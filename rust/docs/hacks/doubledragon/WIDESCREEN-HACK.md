@@ -130,7 +130,12 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
     left (`$FA56`) and an object waits for 8 (`$F8A9`), in the objects' depth order (`$051F`), and
     an object of a margin could otherwise take the slots of one on the screen. Checked: mission 3
     at margin 248, the waiting enemy's 9 sprites on the second page, `$0503` after the build `$A8`
-    as at margin 0 and without the pack;
+    as at margin 0 and without the pack. The page is shown (`$5007` bit 2, `wide_nmi`) only once
+    `wide_spr_start` has cleared it and while the game builds its sprites: hidden from the 6th
+    NMI without a build (the attract demo, the "Mission" cards, the transitions do not run
+    `$E608`; a build comes every 2 NMIs, 3 or 4 on slow frames). Checked from power-on at margin
+    128 (Select 300, Start 500): the page off through the demo (frame 800) and the card (1200),
+    on in play (1600), no sprite of it inside the 4:3 picture;
   - `wide_band` (bank 6 `$8C1D`, in place of `BNE / LDA $25 / CMP #$C0 / BCS`): the removal band
     is 192 + OM pixels from the screen's middle; an object within 192 pixels is in it whatever OM,
     at the game's cost. The removal is told from the triggers by its call's return address on the
@@ -177,7 +182,11 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   the list empty, or the option off, it lives on in the margins until beaten or past the wide band.
   Checked (mission 1 at camera `$76`, margin 248, an active enemy put at x `$1CA` with an entry
   left): on, it is removed and the list's next entry made in its slot on the same frame as without
-  the pack; off, it walks on in the margin and the entry waits.
+  the pack; off, it walks on in the margin and the entry waits. An entry's weapon is made in slot
+  X + 3 only when that slot is free (bank 6 `$92B4`): a knife lying in a margin (action 1, its
+  removal at the edges `$DE00`) gets the game's edges too in that case (`weapon_margin`), so the
+  next enemy comes with its weapon. Checked: a knife put lying at x `$1A0`, camera `$76`, an entry
+  left: removed with the option on, kept in the margin with it off.
 - **CPU time.** With `no_slowdown` off the hack asks for no overclock. Measured with the judge's
   fighting inputs (the menu, mission 1 fought, 6000 frames, `margin_enemies` on with its options):
   929 lag frames without the pack; with it 928 at margin 0, 128 and 248; at margin 128 and 248 the
@@ -361,6 +370,8 @@ WV_EXN          = EXT + $20E    ; the second sprite page: the next sprite's offs
 WV_EXFULL       = EXT + $20F    ; 1 once its 64 sprites are taken
 WV_Y            = EXT + $210    ; the build's Y, kept
 WV_EXINIT       = EXT + $211    ; $A5 once the second page is cleared
+WV_STALE        = EXT + $212    ; NMIs since the last sprites' build (the page hidden from STALE_NMIS)
+STALE_NMIS      = 6             ; a build every 2 NMIs, 3 or 4 on slow frames
 
 ; The game.
 ; The game's code the hack goes on to: the USA's (and the Japanese build's), or with -D EUROPE the
@@ -468,8 +479,18 @@ wide_nmi:
 :   LDA      #HACK_LINES_0
 :   STA      WIDE_OVERCLOCK
 @clocked:
+    LDA      WV_STALE               ; the second page shown only once cleared and while the game
+    CMP      #STALE_NMIS            ; builds its sprites (not on the cards, the transitions)
+    BCS      @hide
+    INC      WV_STALE
+    LDA      WV_EXINIT
+    CMP      #$A5
+    BNE      @hide
     LDA      #$04
-    STA      WIDE_LAYOUT
+    BNE      :+
+@hide:
+    LDA      #$00
+:   STA      WIDE_LAYOUT
     LDA      $2002
     RTS
 
@@ -515,6 +536,7 @@ wide_spr_start:
     LDA      #$00
     STA      WV_EXN
     STA      WV_EXFULL
+    STA      WV_STALE
     JMP      SPRITE_BUILD
 
 ; A sprite the game leaves out ($FA31, in place of LDA #$F8 / STA $0200,X / BNE $FA5A; reached
@@ -771,7 +793,18 @@ wide_fly:
 ; keeps its thrower in $039E,X until it lands ($D9B7 then writes $FF at $D9E9, action 1), so the
 ; thrower's class (0: a player) is read there. Keeps X and Y.
 weapon_margin:
-    LDA      WIDE_OPTIONS
+    LDA      WIDE_OPTIONS_HI        ; a knife lying (action 1) while the list has entries left and
+    AND      #OPT_HI_RESERVE        ; margin_reserve is on: the game's edges, so that it frees its
+    BEQ      :+                     ; slot as in the original (an entry's weapon is made in the
+    LDA      LIST_LEFT              ; slot X + 3 only when it is free, bank 6 $92B4)
+    BEQ      :+
+    LDA      OBJ_ACTION,X
+    AND      #$7F
+    CMP      #$01
+    BNE      :+
+    LDA      #$00
+    RTS
+:   LDA      WIDE_OPTIONS
     AND      #OPT_ATTACKS_4_3
     BEQ      @om
     TYA
