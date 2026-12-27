@@ -7771,6 +7771,27 @@ pub fn patch_for(image: &[u8]) -> Option<&'static BuiltinPatch> {
         .or_else(|| pack_matching(image, rom_data(image)).map(|(patch, _)| patch))
 }
 
+/// The margin the hack called `name` asks for once, at reset (its `wide_boot`), and again only
+/// through its aids: the host asks for it after restoring a state made before that ask (a state
+/// of the game without the hack), which would otherwise keep the sprites out of the margins until
+/// the next reset. `None` for the hacks that ask every frame.
+#[must_use]
+pub fn margin_at_reset(name: &str) -> Option<u8> {
+    const ASKED_AT_RESET: &[&str] = &[
+        TMNT2_USA,
+        KI_USA,
+        KI_REV1,
+        KI_REV1_VC,
+        LF_USA,
+        TMNT3_USA,
+        BLADESOFSTEEL_USA,
+        SUPERDODGEBALL_USA,
+        ADVENTUREISLAND2_USA,
+    ];
+    // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
+    ASKED_AT_RESET.contains(&name).then_some(248)
+}
+
 /// The built-in patch called `name`, if any.
 #[must_use]
 pub fn by_name(name: &str) -> Option<&'static BuiltinPatch> {
@@ -8136,6 +8157,19 @@ mod tests {
         let crc = crc32(&patch);
         patch.extend(crc.to_le_bytes());
         patch
+    }
+
+    #[test]
+    fn the_hacks_that_ask_at_reset_only_get_their_margin_after_a_restore() {
+        for name in [TMNT2_USA, TMNT3_USA, KI_USA, LF_USA, BLADESOFSTEEL_USA] {
+            assert!(by_name(name).is_some(), "{name} is in the catalogue");
+            assert_eq!(margin_at_reset(name), Some(248), "{name}");
+        }
+        for name in [SUPERDODGEBALL_USA, ADVENTUREISLAND2_USA, KI_REV1, KI_REV1_VC] {
+            assert_eq!(margin_at_reset(name), Some(248), "{name}");
+        }
+        // Ice Hockey asks every frame, from its NMI.
+        assert_eq!(margin_at_reset(ICEHOCKEY_USA), None);
     }
 
     #[test]

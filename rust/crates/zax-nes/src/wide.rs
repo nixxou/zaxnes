@@ -370,6 +370,20 @@ impl WideExtension {
         self.unlocked
     }
 
+    /// The margin the ROM asked for at `$5003`, 0 until it asks.
+    #[must_use]
+    pub const fn requested_margin(&self) -> u8 {
+        self.requested_margin
+    }
+
+    /// Asks for `pixels` of margin as a `$5003` write of the ROM would, once unlocked: the
+    /// host's ask for a hack that asks only at reset, restored from a state made before it did.
+    pub fn request_margin(&mut self, pixels: u8) {
+        if self.unlocked {
+            self.requested_margin = pixels;
+        }
+    }
+
     /// The margin captured on each side, in pixels: the host's when a margin decoder fills the
     /// margins, otherwise [`WideExtension::rom_margin`].
     #[must_use]
@@ -938,6 +952,20 @@ mod tests {
             wide.write(0x5000, byte);
         }
         wide
+    }
+
+    #[test]
+    fn the_host_asks_for_a_margin_only_once_unlocked() {
+        let mut locked = WideExtension::new();
+        locked.set_host_margin(64);
+        locked.request_margin(248);
+        assert_eq!(locked.requested_margin(), 0, "a locked extension takes no ask");
+
+        let mut wide = unlocked(64);
+        assert_eq!(wide.rom_margin(), 0);
+        wide.request_margin(248);
+        assert_eq!(wide.requested_margin(), 248);
+        assert_eq!(wide.rom_margin(), 64, "the host's margin caps it");
     }
 
     #[test]

@@ -4323,6 +4323,17 @@ impl NesCore {
         (self.original_image, self.builtin_patch) = patch;
         self.attach_cartridge(cartridge);
         self.install_pack(pack_image.as_deref());
+        // A hack that asks for its margin only at reset, restored from a state made before it
+        // asked (without the hack): the host asks for it, as the reset would have.
+        if let Some(pixels) = self
+            .builtin_patch
+            .and_then(crate::builtin_patches::margin_at_reset)
+        {
+            let wide = self.bus.ppu_mut().wide_mut();
+            if wide.requested_margin() == 0 {
+                wide.request_margin(pixels);
+            }
+        }
         self.region = region;
         self.apply_region();
         self.frame_count = frame_count;
