@@ -66,9 +66,19 @@ the addresses this document gives.
 The main loop's `JMP $E427` goes through the hack: in play (a side-scrolling or driving mode past
 its start) the second sprite page's sprites of the last frame are hidden, the margin's edges
 started at an area's start, the hack's records aged; out of play every record is dropped. The
-overclock is written every frame: in play 18 lines at margin 0 (`HACK_LINES_0`), 98 + OM x 70 /
-128 lines with an objects' margin OM (`hack_lines`: 168 at 128), none in the scenes, 255 with
-`no_slowdown`. The measures are in section 5.
+overclock is written every frame: in play 18 lines at margin 0 (`HACK_LINES_0`); with an
+objects' margin the frame's own counted work (`work_lines`): the band's objects (`WV_NB`), those
+past the original band (`WV_NM`, the game's update and draw of each), the asleep ones' skipped
+updates, the build's sprites, the entries the wide edge reads, the reserve's remakes, the
+pictures, the entries through the spawn and the second page's sprites, each times its measured
+cycles more than the original's (the probe's `CYCLOG`: the hack's code, the game's code it calls,
+the game's work for the objects past the original band; a least-squares fit over 3464 frames of
+5 stages at margins 64 and 128, its mean error about 700 cycles a frame; the fixed part, 2720
+cycles, and a sprite's 128 then set by the lag measures), made lines of 113.67 cycles for the next
+frame (the overclock is armed at line 240: a frame running late gets the last finished one's).
+The drawn object's asleep state is kept for its sprites' tests (`sleep_cached`), which halved
+the hack's own time. None in the scenes, 255 with `no_slowdown`. The
+measures are in section 5.
 
 ### The margin decoder (`wide_decode/vice.rs`)
 
@@ -126,7 +136,9 @@ scrolls back, as the decoder does. The climbing stages (mode 1, one screen) keep
   entry evicted, waits in a record (8 at `$52B0`) and is made as soon as its slot is free, its
   place still off the 4:3 screen. The game's own entry that its slot refused (a live object the
   wider band keeps, `$FEB8`) waits too (`WV_RVGAME`, `$5608`) and is made as soon as the slot is
-  free while its place is in the band `[-112 - OM, 368 + OM)`: one enemy more rather than one lost.
+  free while its place is in the band `[-112 - OM, 368 + OM)`, on the 4:3 screen too (waiting there
+  for the margins lost entries whose slot was taken again meanwhile): one enemy more rather than
+  one lost.
 - `margin_freeze_slotless` (`$EBF4`): an asleep object gives its slot back; its sprites are kept
   as a picture (8 pictures of 16 sprites, `$5500`, `$5800`-`$59FF`) drawn on the second page at
   its place, the object made again in its slot at the game's column. Past the second page's 64
@@ -148,7 +160,8 @@ in the code's first page (`.assert`), so no branch crosses a page.
 `$5200`-`$521F` scalars; `$5220`/`$5230` the made entries' pointers per slot, `$5240`/`$5250` their
 column and row, `$5260` alive, `$5270` asleep, `$5280`/`$5290` the scripts, `$52A0` captured,
 `$52B0`-`$52D7` the reserve, `$52E0` children, `$52F0` play; `$5601`-`$5604` the pictures' turn,
-the overclock's product and the game's-own remake flag, `$5608`-`$560F` the reserve's game-own
+the overclock's product and the game's-own remake flag, `$5605`-`$5607` the frame's work,
+`$5620`-`$5628` its counts, `$5608`-`$560F` the reserve's game-own
 flags; `$5500`-`$554F` the slotless records,
 `$5800`-`$59FF` their sprites. The second sprite page `$5300`-`$54FF` and the report `$57F0` are
 left free.
@@ -192,20 +205,22 @@ left free.
   nametables), the gallery 4-2; driving and climbing empty.
 - **Entries.** An entry log build (`ENTRYLOG`) over 2000 frames from the starts of stages 1, 2,
   3, 5, 6, 7, 8, 9, 14 and 15 with the same pad: with margin 128, the defaults and `invincible`
-  (the same play as the original's run with `invincible`), every entry the original makes is made.
+  (the same play as the original's run with `invincible`), every entry the original makes is made at margins 128 and 64, but one of 1-1 at 128 (`), whose column the wide run never reaches: its Quinn falls in a pit twice and starts again.
   With the defaults alone one entry of 8-1 (`$92CA`, slot 4) is not: the original's run stalls 200
   frames and dies at another place, its slot-4 enemy leaving the band, while the wide run goes on
   with that enemy alive inside the original band (58 pixels left of the screen): its entry waits in
   the reserve, the slot never freed before the death. A reserve test build (`RES_TEST`, every edge
   spawn waits for the game's column) makes the original's entries.
-- **Lag** (`no_slowdown` off, missed NMIs = the change of `$94` less that of `$11`, 2000 frames
-  from stages 3, 8, 5, 2, 1, 6, 7, 9): the original 40, 209, 54, 28, 127, 79, 188, 129 (854);
-  margin 128 37, 193, 47, 18, 98, 25, 304, 264 (986); margin 64 59, 260, 47, 15, 133, 50, 366, 297;
-  margin 32 32, 235, 48, 18, 140, 68, 299, 190. The plays differ once the margins' enemies act, so
-  the totals vary; at margin 0 (`margin_enemies` on) the first frame whose lag differs leans to
-  more lag in 4 stages and less in 3 with 18 lines (all more with 16, all less with 20). The
-  earlier 48 lines at 128 gave 276 against 40 in stage 3.
-- **Aids.** Level select: Select in a scene opens the menu, Up x3 then A starts 4-1. Invincible: an
+- **Lag** (`no_slowdown` off, missed NMIs = the change of `$94` less that of `$11`; the original is
+  the pack with `invincible` only at margin 0, the pack has the defaults with `invincible`, `$6E3`).
+  The plays part after a while (a death, a ledge taken another way), so the missed NMIs are
+  compared when the camera first reaches the same places, the original's against margin 128 and
+  64: `walk1` 2000 frames, 8-1 at `$200`/`$300`/`$400`: 78/68/68, 128/142/131, 217/219/216; 3-1
+  12/14/13. `walk1` for 300 frames then standing: 7-1 at `$156` 15/11/12, 1-1 at `$129` 10/8/9,
+  9-1 at `$27E` 21/21/22. For 600 frames: 8-1 at `$22B` 85/76/76, 1-1 at `$297` 70/59/58. In all
+  430 against 408 and 406. The weights' first fit (3464 frames) left the busier stages lagging
+  more (8-1 at `$400` 323); the fixed part 200 lagged less, 170 these. The fixed overclocks of the
+  first rounds (48 lines, then 168) lagged 276 against 40 and 351 against 238.- **Aids.** Level select: Select in a scene opens the menu, Up x3 then A starts 4-1. Invincible: an
   enemy pinned on Quinn leaves his life at 20 (13 without), the time poked to 2 stays at 1 alive.
   Smooth scrolling: the report equal to the picture's camera over 126 frames at margins 0 and 128.
 - **Gun-Dec (Japan).** Built from the same source (its code from `$D58B` to `$DFD2` 31 bytes lower:
@@ -252,15 +267,11 @@ OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 .ifndef RES_TEST
 RES_TEST        = 0             ; (a test build sets 1: every wide spawn waits in the reserve)
 .endif
-.ifndef HACK_LINES
-HACK_LINES      = 70            ; the overclock in play with an objects' margin OM: HACK_LINES_0
-.endif                          ; + HACK_BASE + OM x HACK_LINES / 128 lines (168 at 128). Measured
-.ifndef HACK_BASE                ; with no_slowdown off, 2000 frames of the same pad from 8 stage
-HACK_BASE       = 80            ; starts, missed NMIs: the original 854 in all; margin 128 986 (less
-.endif                          ; in 6 stages of 8), 64 1227, 32 1030 (less in 4 of 8); 48 lines at
-.ifndef HACK_LINES_0             ; 128 gave 276 against 40 in one stage. HACK_LINES_0 alone at margin
-HACK_LINES_0    = 18            ; 0: at the first frame whose lag differs from the original's, 16
-.endif                          ; lagged more in 7 stages of 7, 20 less in 7 of 7, 18 4 more, 3 less
+.ifndef HACK_LINES_0
+HACK_LINES_0    = 18            ; the overclock in play at margin 0 (margin_enemies on): at the first
+.endif                          ; frame whose lag differs from the original's, 16 lagged more in 7
+                                ; stages of 7, 20 less in 7 of 7, 18 4 more, 3 less. With an objects'
+                                ; margin the frame's counted work (work_lines).
 OM_MAX          = 128
 
 ; Hack RAM ($3200-$32FF, then $3500 up: $3300-$34FF is the second sprite page).
@@ -639,6 +650,8 @@ frame_hide:
     CPX      WV_P2N
     BNE      :-
 @done:
+    LDA      #$FF                   ; the asleep states kept again from this frame
+    STA      WV_CSLOT
     LDA      WV_P2N
     STA      WV_P2OLD
     LDA      #$00
@@ -650,39 +663,176 @@ frame_play:
     STA      WV_DIRTY
     JSR      edge_start
     JSR      records_frame
+    JSR      work_lines
+.ifdef FIXED_LINES
+    LDA      #FIXED_LINES
+.endif
+work_done:
+    TAY
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
     BNE      :+
-    JSR      hack_lines
-    STA      WIDE_OVERCLOCK
+    STY      WIDE_OVERCLOCK
 :   JMP      MAIN_LOOP
 
-; The overclock in play with an objects' margin OM: HACK_LINES_0 + HACK_BASE + OM x HACK_LINES / 128
-; lines (the margins' objects, their sprites and pictures cost partly in proportion to the margin),
-; in A.
-hack_lines:
-    LDA      WV_OM
-    STA      WV_TLO
-    LDA      #HACK_LINES
-    STA      WV_TMUL
+; The overclock in play with an objects' margin: the CPU time the hack's work took this frame
+; (the game's next frame much like it), in lines of 113.67 cycles, in A. Each count of the frame
+; (WV_NB...) times its cycles more than the original's (K_..., in units of 16 cycles: measured
+; with the probe's CYCLOG, the hack's code and the game's work for objects past the original
+; band, a least-squares fit over 3464 frames of 5 stages at margins 64 and 128; the fixed part
+; and the sprites' weight then set by the lag measures, the missed NMIs at the same camera as
+; the original's in 5 stages), plus the fixed part K_BASE; the counts then start again.
+.ifndef K_BASE
+K_BASE          = 170           ; 2720 cycles: the frame's settings, the edges, the records (set
+                                ; by the lag measures: 200 lagged less, 170 matched within 5 %)
+.endif
+.ifndef K_NB
+K_NB            = 12            ; 192: an object the band keeps (the hooks of its update, draw)
+.endif
+.ifndef K_NM
+K_NM            = 204           ; 3267: one past the original's band (the game's update and draw)
+.endif
+K_NS            = 23            ; 367: an asleep one's skipped update
+.ifndef K_NSP
+K_NSP           = 8             ; 128: a sprite of the build (its tests and the game's own work on
+                                ; it; the profile's 14 left the busier stages lagging more)
+.endif
+K_NSC           = 34            ; 542: a list entry the wide edge reads
+K_NRS           = 5             ; 81: a reserve record made again
+K_NPC           = 15            ; 235: a picture drawn
+K_NEX           = 62            ; 997: an entry through the spawn
+.ifndef K_NP2
+K_NP2           = 15            ; 236: a sprite on the second page
+.endif
+work_lines:
+    LDA      #<K_BASE
+    STA      WV_CL
+    LDA      #>K_BASE
+    STA      WV_CM
+    LDA      WV_P2OLD
+    LSR      A
+    LSR      A
+    STA      WV_NP2
+.ifdef COSTLOG
+    LDX      #$08
+:   LDA      WV_NB,X
+    STA      EXT + $610,X
+    DEX
+    BPL      :-
+.endif
+    LDA      WV_NB
+    LDY      #K_NB
+    JSR      work_add
+    LDA      WV_NM
+    LDY      #K_NM
+    JSR      work_add
+    LDA      WV_NS
+    LDY      #K_NS
+    JSR      work_add
+    LDA      WV_NSP
+    LDY      #K_NSP
+    JSR      work_add
+    LDA      WV_NSC
+    LDY      #K_NSC
+    JSR      work_add
+    LDA      WV_NRS
+    LDY      #K_NRS
+    JSR      work_add
+    LDA      WV_NPC
+    LDY      #K_NPC
+    JSR      work_add
+    LDA      WV_NEX
+    LDY      #K_NEX
+    JSR      work_add
+    LDA      WV_NP2
+    LDY      #K_NP2
+    JSR      work_add
     LDA      #$00
     LDX      #$08
-    LSR      WV_TMUL
-@bit:
-    BCC      :+
-    CLC
-    ADC      WV_TLO
-:   ROR      A
-    ROR      WV_TMUL
+:   STA      WV_NB,X
     DEX
-    BNE      @bit
-    ASL      WV_TMUL                ; / 128
-    ROL      A
+    BPL      :-
+    LDA      WV_CL                  ; lines = units x 16 / 113.67 = units x 9 / 64, rounded up
+    STA      WV_TLO                 ; (units x 8 + units, then x 4: its second byte)
+    LDA      WV_CM
+    STA      WV_THI
+    LDA      #$00
+    STA      WV_CH
+    LDX      #$03
+:   ASL      WV_TLO
+    ROL      WV_THI
+    ROL      WV_CH
+    DEX
+    BNE      :-
+    LDA      WV_TLO
     CLC
-    ADC      #HACK_LINES_0 + HACK_BASE
+    ADC      WV_CL
+    STA      WV_TLO
+    LDA      WV_THI
+    ADC      WV_CM
+    STA      WV_THI
+    LDA      WV_CH
+    ADC      #$00
+    STA      WV_CH
+    LDX      #$02
+:   ASL      WV_TLO
+    ROL      WV_THI
+    ROL      WV_CH
+    DEX
+    BNE      :-
+    LDA      WV_CH
+    BNE      @full
+    LDA      WV_THI
+    CLC
+    ADC      #$01
     BCC      :+
+@full:
     LDA      #$FF
 :   RTS
+; Adds count A x Y units to the frame's work (the count's bits from the lowest, done when no bit
+; is left).
+work_add:
+    STA      WV_TMUL
+    STY      WV_TLO
+    LDA      #$00
+    STA      WV_THI
+@bit:
+    LSR      WV_TMUL
+    BCC      :+
+    LDA      WV_TLO
+    CLC
+    ADC      WV_CL
+    STA      WV_CL
+    LDA      WV_THI
+    ADC      WV_CM
+    STA      WV_CM
+:   LDA      WV_TMUL
+    BEQ      @done
+    ASL      WV_TLO
+    ROL      WV_THI
+    JMP      @bit
+@done:
+    RTS
+
+; The drawn object's (OBJ_SLOT) asleep state, kept for its next sprites (A, Z clear when asleep;
+; X kept): its sprites' tests call it for each.
+sleep_cached:
+    LDA      OBJ_SLOT
+.ifndef NOCACHE
+    CMP      WV_CSLOT
+    BEQ      @hit
+.endif
+    STA      WV_CSLOT
+    STX      WV_XS2
+    TAX
+    JSR      is_asleep
+    STA      WV_CASLEEP
+    LDX      WV_XS2
+    LDA      WV_CASLEEP
+    RTS
+@hit:
+    LDA      WV_CASLEEP
+    RTS
 
 frame_clean:
     LDA      #$00
@@ -762,6 +912,21 @@ WV_SROT         = EXT + $601    ; the pictures' turning start
 WV_SCNT         = EXT + $602    ; the pictures left to draw
 WV_GAMEOWN      = EXT + $603    ; a remake of the game's own refused entry
 WV_TMUL         = EXT + $604    ; the overclock's product
+WV_CL           = EXT + $605    ; the frame's work in cycles (24 bits)
+WV_CM           = EXT + $606
+WV_CH           = EXT + $607
+WV_NB           = EXT + $620    ; the frame's work counts: objects kept by the band,
+WV_NM           = EXT + $621    ; those past the original's band, asleep skips, sprites
+WV_NS           = EXT + $622    ; of the build, list entries read, reserve records made
+WV_NSP          = EXT + $623    ; again, pictures drawn, entries through the spawn
+WV_NSC          = EXT + $624
+WV_NRS          = EXT + $625
+WV_NPC          = EXT + $626
+WV_NEX          = EXT + $627
+WV_NP2          = EXT + $628    ; and the second page's sprites
+WV_CSLOT        = EXT + $629    ; the slot whose asleep state is kept ($FF: none)
+WV_CASLEEP      = EXT + $62A
+WV_XS2          = EXT + $62B
 WV_RVGAME       = EXT + $608    ; per reserve record: the game's own entry its slot refused
 WV_SLLO         = EXT + $500    ; the sleepers' pictures: SL_SIZE records of a list entry (high 0:
 WV_SLHI         = EXT + $508    ; free), its column, row and slot, its place in the world,
@@ -860,6 +1025,24 @@ band_x:
     SBC      WV_HI
     BCS      @remove
 @keep:
+    INC      WV_NB                  ; (the work counts: an object kept, one past the original's
+    LDA      WV_TLO                 ; band [-112, 368))
+    SEC
+    SBC      WV_M
+    LDA      WV_THI
+    SBC      #$00
+    BMI      @far
+    BEQ      @near
+    CMP      #$01
+    BNE      @far
+    LDA      WV_TLO
+    SEC
+    SBC      WV_M
+    CMP      #$E0
+    BCC      @near
+@far:
+    INC      WV_NM
+@near:
     RTS
 @remove:
     LDA      #$00                   ; removed as the game removes it, its record dropped (it
@@ -1142,6 +1325,7 @@ scan_column:
     LDA      #$05
     STA      WV_STEP
 @entry:
+    INC      WV_NSC                 ; (the work counts: an entry read)
     LDY      #$00
     LDA      ($25),Y
     CMP      #$FF
@@ -1189,6 +1373,7 @@ scan_column:
     LDA      #$06                   ; mode 1: column, row, sides and slot ($FE95)
     STA      WV_STEP
 @tentry:
+    INC      WV_NSC
     LDY      #$00
     LDA      ($25),Y
     CMP      #$FF
@@ -1258,6 +1443,7 @@ row_in_band:
 ; the game's own entry: that one waits in the reserve (or is dropped without it), as the original
 ; would not have made it yet.
 entry_x:
+    INC      WV_NEX
     LDA      ($25),Y
     AND      #$0F
     TAX
@@ -1414,7 +1600,8 @@ entry_wide:
     RTS
 @game_band:                         ; the game's own entry its slot refused: made where it would
     LDA      WV_HI                  ; be while that place is in the band [-112 - OM, 368 + OM)
-    BEQ      @game_ok
+    BEQ      @game_ok               ; (on the 4:3 screen too: waiting for the margins there lost
+                                    ; entries whose slot was taken again)
     CMP      #$01
     BEQ      @right
     CMP      #$FF
@@ -1631,7 +1818,16 @@ ai_x:
     RTS
 :   JSR      is_asleep              ; asleep until the game's own column reaches its entry
     BEQ      @run                   ; (entry_x) or it is hit (is_asleep), even on the screen:
-    RTS                             ; it starts at the original's moment
+.ifdef WAKE_ON_SCREEN
+    JSR      on_screen
+    BCC      :+
+    LDA      #$00
+    STA      WV_SLEEP,X
+    JMP      OBJ_RUN
+:
+.endif
+    INC      WV_NS                  ; it starts at the original's moment
+    RTS
 @run:
     JMP      OBJ_RUN
 
@@ -1658,12 +1854,7 @@ on_screen:
 sprite_tint:
     LDA      WV_PICT                ; a sleeper's picture
     BNE      @tint
-    STX      WV_XSAVE
-    LDX      OBJ_SLOT
-    JSR      is_asleep
-    PHP
-    LDX      WV_XSAVE
-    PLP
+    JSR      sleep_cached
     BEQ      @no
 @tint:
     LDA      WIDE_OPTIONS
@@ -1702,10 +1893,7 @@ sprite_in_view:
     LDA      WV_SXH                 ; an attack, 4:3: the game's test
     RTS
 @kind:
-    STX      WV_XSAVE
-    LDX      OBJ_SLOT
-    JSR      is_asleep
-    LDX      WV_XSAVE
+    JSR      sleep_cached
     STA      WV_ROUTE
     LDA      WV_SXH
     BEQ      @yes
@@ -1733,6 +1921,7 @@ sprite_in_view:
     RTS
 
 sxa_x:
+    INC      WV_NSP                 ; (the work counts: a sprite of the build)
     TXA
     ADC      $32
     STA      WV_SXH
@@ -1760,6 +1949,7 @@ sya_x:
     RTS
 
 sxb_x:
+    INC      WV_NSP
     LDA      $30
     STA      WV_SXH
     JSR      sprite_in_view
@@ -2046,6 +2236,7 @@ records_frame:
     JSR      children_free
     LDY      WV_RIX
 @free:
+    INC      WV_NRS                 ; (the work counts: a record made again)
     LDA      WV_RVLO,Y
     STA      WV_ELO
     LDA      WV_RVHI,Y
@@ -2240,6 +2431,7 @@ after_x:
 
 ; Draws picture WV_SIX (screen x WV_THI:WV_TLO) on the second page.
 picture_draw:
+    INC      WV_NPC
     LDY      WV_SIX
     LDA      WV_SLYLO,Y             ; its screen y
     SEC
