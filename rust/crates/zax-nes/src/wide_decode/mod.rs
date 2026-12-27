@@ -42,6 +42,7 @@ mod cityconnection;
 mod contra;
 mod crystalis;
 mod dd2;
+mod doubledragon;
 mod excitebike;
 mod faxanadu;
 mod felix;
@@ -489,6 +490,11 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         dd2::SOURCE_CRC | dd2::SOURCE_CRC_REV1 | dd2::SOURCE_CRC_EUROPE | dd2::SOURCE_CRC_JAPAN => {
             Some(&dd2::DOUBLE_DRAGON_2)
         }
+        doubledragon::SOURCE_CRC
+        | doubledragon::SOURCE_CRC_JAPAN
+        | doubledragon::SOURCE_CRC_EUROPE
+        | doubledragon::SOURCE_CRC_EUROPE_VC => Some(&doubledragon::DOUBLE_DRAGON),
+        doubledragon::SOURCE_CRC_BETA => Some(&doubledragon::DOUBLE_DRAGON_BETA),
         zelda1::SOURCE_CRC
         | zelda1::SOURCE_CRC_REV1
         | zelda1::SOURCE_CRC_COLLECTORS

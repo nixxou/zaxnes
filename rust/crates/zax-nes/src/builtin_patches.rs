@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 219] = [
+const CATALOGUE: [BuiltinPatch; 224] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5802,6 +5802,99 @@ const CATALOGUE: [BuiltinPatch; 219] = [
         zone_data: true,
         idle_loop: Some((0xC48E, 0xC490)),
     },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_USA,
+        game: "Double Dragon",
+        rom_name: "Double Dragon (USA)",
+        source_crc: 0x0F1C_C048,
+        // A hack pack (`doubledragonwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/doubledragon.rs`: the stage's screens from the game's screen data). The main
+        // loop waits for the NMI at $E656 (LDA $0107 / BNE): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "doubledragon-widescreen.zxpk",
+        options: DOUBLEDRAGON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE656, 0xE65A)),
+    },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_JAPAN,
+        game: "Double Dragon",
+        rom_name: "Double Dragon - Sou Setsu Ryuu (Japan)",
+        source_crc: 0x6DCE_4B23,
+        // The USA's pack, taken by its signatures: the Japanese build has the USA's code where the
+        // hack hooks and checks (its PRG differs in 4 bytes, the title's); the same decoder.
+        bps: &[],
+        pack_file: "doubledragon-widescreen.zxpk",
+        options: DOUBLEDRAGON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE656, 0xE65A)),
+    },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_EUROPE,
+        game: "Double Dragon",
+        rom_name: "Double Dragon (Europe)",
+        source_crc: 0xA1A0_C13F,
+        // The European build (PAL): the USA's code moved (`doubledragonwide`, `tools/build.py`,
+        // `EUROPE_PLACES`, `-D EUROPE`), a PAL pack; the same decoder. Its main loop waits at $E66F.
+        bps: &[],
+        pack_file: "doubledragon-europe-widescreen.zxpk",
+        options: DOUBLEDRAGON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE66F, 0xE673)),
+    },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_EUROPE_VC,
+        game: "Double Dragon",
+        rom_name: "Double Dragon (Europe) (Virtual Console)",
+        source_crc: 0x6F76_49BD,
+        // The Virtual Console release of the European build: the same code with an NTSC header (its
+        // delay table differs, 4 bytes), the European pack's code in an NTSC pack.
+        bps: &[],
+        pack_file: "doubledragon-europe-vc-widescreen.zxpk",
+        options: DOUBLEDRAGON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE66F, 0xE673)),
+    },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_JAPAN_BETA,
+        game: "Double Dragon",
+        rom_name: "Double Dragon - Sou Setsu Ryuu (Japan) (Beta)",
+        source_crc: 0x4146_2D21,
+        // The Japanese prototype: an earlier program, its routines found by role (`doubledragonwide`,
+        // `tools/build.py`, `BETA_PLACES`, `-D BETA`); the decoder with its animated places' tables
+        // moved. Its main loop waits at $E604.
+        bps: &[],
+        pack_file: "doubledragon-japan-beta-widescreen.zxpk",
+        options: DOUBLEDRAGON_BETA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE604, 0xE608)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7040,6 +7133,118 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+/// Name of the Double Dragon (USA) widescreen patch.
+pub const DOUBLEDRAGON_USA: &str = "Double Dragon (USA) widescreen";
+
+/// Name of the Double Dragon - Sou Setsu Ryuu (Japan) widescreen patch (the USA's pack).
+pub const DOUBLEDRAGON_JAPAN: &str = "Double Dragon - Sou Setsu Ryuu (Japan) widescreen";
+
+/// Name of the Double Dragon (Europe) widescreen patch (PAL).
+pub const DOUBLEDRAGON_EUROPE: &str = "Double Dragon (Europe) widescreen";
+
+/// Name of the Double Dragon (Europe) (Virtual Console) widescreen patch.
+pub const DOUBLEDRAGON_EUROPE_VC: &str = "Double Dragon (Europe) (Virtual Console) widescreen";
+
+/// Name of the Double Dragon - Sou Setsu Ryuu (Japan) (Beta) widescreen patch.
+pub const DOUBLEDRAGON_JAPAN_BETA: &str = "Double Dragon - Sou Setsu Ryuu (Japan) (Beta) widescreen";
+
+const DOUBLEDRAGON_USA_OPTIONS: &[HackOption] = &[
+    // The game's objects, kept on 16-bit x's and off the screen by the game, drawn in the margins
+    // (the sprites' x at $FA1F), removed past the margin instead of 64 pixels past the screen (bank 6
+    // $8C1D), the weapons in flight past the margin too ($DE00); their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A section's enemy waiting for its trigger (bank 6 $86A4: its screen x below its threshold,
+    // $8863, or the band test, $8C1D) keeps the game's trigger: it stands asleep in the margin until
+    // the original wakes it. Off: the triggers move out by the objects' margin.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (until the original wakes them)",
+        label_fr: "Ennemis endormis dans les marges (jusqu'au r\u{e9}veil de l'original)",
+        bit: 5,
+        default: true,
+    },
+    // The sprites of a waiting enemy in a margin greyed ($FA1F).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: a knife Billy throws is removed at the screen's edge, as in the original ($DE00; the other
+    // weapons fly past it in the original). Off: it flies on into the margins and hits the enemies there.
+    HackOption {
+        key: "billy_attacks_4_3",
+        label: "Billy's thrown knives stop at the 4:3 edge",
+        label_fr: "Les couteaux lanc\u{e9}s par Billy s'arr\u{ea}tent au bord du 4:3",
+        bit: 7,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the play NMI's $E104): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera of the next picture kept at the main loop's scroll ($E5F3) and reported at its wait
+    // for the NMI ($E651).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The hits' damage to a player none (bank 4 $AA6F, bank 6 $B5B1); the falls still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (falls still kill)",
+        label_fr: "Invincible (les chutes tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Right on the mode menu moves the starting mission on (1 to 4), Left back ($E2C9); a new game
+    // starts there (the players' records written at $E32F).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Right on the mode menu: next starting mission)",
+        label_fr: "Choix du niveau (Droite sur le menu des modes : mission de d\u{e9}part suivante)",
+        bit: 4,
+        default: false,
+    },
+    // While the section's list has enemies to come ($041E), an enemy leaves at the original's band
+    // (bank 6 $8C1D, its removal): its slot frees when the original frees it and the list's next
+    // enemy comes at the original's moment ($91EC). Off: it lives on in the margins.
+    HackOption {
+        key: "margin_reserve",
+        label: "Next enemies on time (margin enemies leave while more are to come)",
+        label_fr: "Ennemis suivants \u{e0} l'heure (ceux des marges partent tant que d'autres doivent venir)",
+        bit: 9,
+        default: true,
+    },
+];
+
+/// The Japanese prototype's options: the USA's but `billy_attacks_4_3`, its knives having no removal
+/// at the screen's edges to keep (their branch at $DDD4 goes to an RTS).
+const DOUBLEDRAGON_BETA_OPTIONS: &[HackOption] = &[
+    DOUBLEDRAGON_USA_OPTIONS[0],
+    DOUBLEDRAGON_USA_OPTIONS[1],
+    DOUBLEDRAGON_USA_OPTIONS[2],
+    DOUBLEDRAGON_USA_OPTIONS[4],
+    DOUBLEDRAGON_USA_OPTIONS[5],
+    DOUBLEDRAGON_USA_OPTIONS[6],
+    DOUBLEDRAGON_USA_OPTIONS[7],
+    DOUBLEDRAGON_USA_OPTIONS[8],
+];
+
 /// Name of the Gauntlet (USA) widescreen patch.
 pub const GAUNTLET_USA: &str = "Gauntlet (USA) widescreen";
 /// Name of the Gauntlet (USA) (Unl) widescreen patch.
