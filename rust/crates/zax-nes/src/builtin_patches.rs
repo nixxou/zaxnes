@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 163] = [
+const CATALOGUE: [BuiltinPatch; 165] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4822,6 +4822,42 @@ const CATALOGUE: [BuiltinPatch; 163] = [
         zone_data: true,
         idle_loop: Some((0xE656, 0xE65A)),
     },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_EUROPE,
+        game: "Double Dragon",
+        rom_name: "Double Dragon (Europe)",
+        source_crc: 0xA1A0_C13F,
+        // The European build (PAL): the USA's code moved (`doubledragonwide`, `tools/build.py`,
+        // `EUROPE_PLACES`, `-D EUROPE`), a PAL pack; the same decoder. Its main loop waits at $E66F.
+        bps: &[],
+        pack_file: "doubledragon-europe-widescreen.zxpk",
+        options: DOUBLEDRAGON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE66F, 0xE673)),
+    },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_EUROPE_VC,
+        game: "Double Dragon",
+        rom_name: "Double Dragon (Europe) (Virtual Console)",
+        source_crc: 0x6F76_49BD,
+        // The Virtual Console release of the European build: the same code with an NTSC header (its
+        // delay table differs, 4 bytes), the European pack's code in an NTSC pack.
+        bps: &[],
+        pack_file: "doubledragon-europe-vc-widescreen.zxpk",
+        options: DOUBLEDRAGON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE66F, 0xE673)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5438,6 +5474,12 @@ pub const DOUBLEDRAGON_USA: &str = "Double Dragon (USA) widescreen";
 
 /// Name of the Double Dragon - Sou Setsu Ryuu (Japan) widescreen patch (the USA's pack).
 pub const DOUBLEDRAGON_JAPAN: &str = "Double Dragon - Sou Setsu Ryuu (Japan) widescreen";
+
+/// Name of the Double Dragon (Europe) widescreen patch (PAL).
+pub const DOUBLEDRAGON_EUROPE: &str = "Double Dragon (Europe) widescreen";
+
+/// Name of the Double Dragon (Europe) (Virtual Console) widescreen patch.
+pub const DOUBLEDRAGON_EUROPE_VC: &str = "Double Dragon (Europe) (Virtual Console) widescreen";
 
 const DOUBLEDRAGON_USA_OPTIONS: &[HackOption] = &[
     // The game's objects, kept on 16-bit x's and off the screen by the game, drawn in the margins
