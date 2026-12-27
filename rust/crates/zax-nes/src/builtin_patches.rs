@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 165] = [
+const CATALOGUE: [BuiltinPatch; 166] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4858,6 +4858,25 @@ const CATALOGUE: [BuiltinPatch; 165] = [
         zone_data: true,
         idle_loop: Some((0xE66F, 0xE673)),
     },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_JAPAN_BETA,
+        game: "Double Dragon",
+        rom_name: "Double Dragon - Sou Setsu Ryuu (Japan) (Beta)",
+        source_crc: 0x4146_2D21,
+        // The Japanese prototype: an earlier program, its routines found by role (`doubledragonwide`,
+        // `tools/build.py`, `BETA_PLACES`, `-D BETA`); the decoder with its animated places' tables
+        // moved. Its main loop waits at $E604.
+        bps: &[],
+        pack_file: "doubledragon-japan-beta-widescreen.zxpk",
+        options: DOUBLEDRAGON_BETA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE604, 0xE608)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5481,6 +5500,9 @@ pub const DOUBLEDRAGON_EUROPE: &str = "Double Dragon (Europe) widescreen";
 /// Name of the Double Dragon (Europe) (Virtual Console) widescreen patch.
 pub const DOUBLEDRAGON_EUROPE_VC: &str = "Double Dragon (Europe) (Virtual Console) widescreen";
 
+/// Name of the Double Dragon - Sou Setsu Ryuu (Japan) (Beta) widescreen patch.
+pub const DOUBLEDRAGON_JAPAN_BETA: &str = "Double Dragon - Sou Setsu Ryuu (Japan) (Beta) widescreen";
+
 const DOUBLEDRAGON_USA_OPTIONS: &[HackOption] = &[
     // The game's objects, kept on 16-bit x's and off the screen by the game, drawn in the margins
     // (the sprites' x at $FA1F), removed past the margin instead of 64 pixels past the screen (bank 6
@@ -5553,6 +5575,18 @@ const DOUBLEDRAGON_USA_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: false,
     },
+];
+
+/// The Japanese prototype's options: the USA's but `billy_attacks_4_3`, its knives having no removal
+/// at the screen's edges to keep (their branch at $DDD4 goes to an RTS).
+const DOUBLEDRAGON_BETA_OPTIONS: &[HackOption] = &[
+    DOUBLEDRAGON_USA_OPTIONS[0],
+    DOUBLEDRAGON_USA_OPTIONS[1],
+    DOUBLEDRAGON_USA_OPTIONS[2],
+    DOUBLEDRAGON_USA_OPTIONS[4],
+    DOUBLEDRAGON_USA_OPTIONS[5],
+    DOUBLEDRAGON_USA_OPTIONS[6],
+    DOUBLEDRAGON_USA_OPTIONS[7],
 ];
 
 /// The options of the Kirby's Adventure pack.
