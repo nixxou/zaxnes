@@ -47,6 +47,12 @@ const ROOM_LAST: u16 = 0x0027;
 const FIRST_ROW: i32 = 6;
 /// How many of a row's 32 visible columns must show the room.
 const CENTRE_MATCHES: usize = 28;
+/// How many of the playfield's 22 x 32 visible tiles must show the room, and how many of those
+/// must be other than its most common tile (the sky or a wall's fill): a text screen or a dialog
+/// drawn on a cleared nametable whose blank tile happens to be the room's sky matches most rows,
+/// but not the room's ground, trees and walls.
+const PLAYFIELD_MATCHES: usize = 600;
+const PLAYFIELD_SHAPES: usize = 64;
 
 impl MarginDecoder for BattleOfOlympus {
     fn decode_row(
@@ -71,7 +77,7 @@ impl MarginDecoder for BattleOfOlympus {
                 })
             })
             .count();
-        if matching < CENTRE_MATCHES {
+        if matching < CENTRE_MATCHES || !room.on_screen(memory, *row, left) {
             return true;
         }
         for column in columns {
@@ -112,6 +118,30 @@ impl Room {
         let banks = (memory.prg_rom.len() / 0x4000).max(1);
         let bank = if offset >= 0x4000 { banks - 1 } else { self.bank % banks };
         memory.prg_rom.get(bank * 0x4000 + (offset & 0x3FFF)).copied()
+    }
+
+    /// Whether the whole playfield on display (the rows of `row`'s nametable, its left edge at
+    /// world tile column `left`) is the room: [`PLAYFIELD_MATCHES`] tiles equal, of which
+    /// [`PLAYFIELD_SHAPES`] are not the most common one.
+    fn on_screen(&self, memory: &DecoderMemory<'_>, row: BackgroundRow, left: i32) -> bool {
+        let mut counts = [0usize; 256];
+        let mut matching = 0;
+        for y in 0..MAP_ROWS * 2 {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 6..28.
+            let coarse_y = (y + FIRST_ROW) as u16;
+            for column in 0..32 {
+                let Some((tile, _)) = self.tile(memory, left + column, y) else {
+                    continue;
+                };
+                let address = (nametable_address(row, column) & !0x03E0) | (coarse_y << 5);
+                if (memory.nametable)(address) == tile {
+                    matching += 1;
+                    counts[usize::from(tile)] += 1;
+                }
+            }
+        }
+        let common = counts.iter().copied().max().unwrap_or(0);
+        matching >= PLAYFIELD_MATCHES && matching - common >= PLAYFIELD_SHAPES
     }
 
     /// The tile and palette at world tile column `x`, playfield tile row `y`.
