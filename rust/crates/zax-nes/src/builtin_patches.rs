@@ -7158,14 +7158,93 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 pub const POWERBLADE_USA: &str = "Power Blade (USA) widescreen";
 
 const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
-    // The sector's enemies made, moving and drawn in the margins, their bit read by the pack's
-    // code.
+    // The sector's list makes its enemies at the wide view's edges and they live, move and are
+    // drawn in the margins (up to 64 pixels: the game's 8-bit x and page bit, its collision map),
+    // their distances to Nova on 16 bits: the pack's `margin_enemies` component.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
         label_fr: "Ennemis dans les marges",
         bit: 0,
         default: true,
+    },
+    // An entry the margins make ahead runs its first step (its picture), then waits until it is on
+    // the screen's page, where the game makes it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (made ahead, woken at the screen's edge)",
+        label_fr: "Ennemis endormis dans les marges (faits en avance, r\u{e9}veill\u{e9}s au bord de l'\u{e9}cran)",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies (and their pictures) drawn in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Nova's blades removed at the screen's edge, as the original. Off: they fly into the
+    // margins (to 64 pixels past the objects' margin), find the walls and hit the enemies there.
+    HackOption {
+        key: "nova_attacks_4_3",
+        label: "Nova's blades limited to 4:3",
+        label_fr: "Lames de Nova limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // A margin's spawn leaves two of the list's six slots free and waits when it cannot; when the
+    // game's own edge finds them full, it takes back a slot the margins hold.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies (the game's own spawns first)",
+        label_fr: "Place en plus pour les ennemis des marges (ceux du jeu d'abord)",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn by the game's metasprites until the
+    // game's own edge makes it.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until the screen's edge)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au bord de l'\u{e9}cran)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($69:$6A) reported at the NMI's last call, in play.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy's touch or shot costs no life, the time's end no longer kills and the power suit is
+    // not worn down; the pits and the deadly tiles still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no time out; pits and spikes still kill)",
+        label_fr: "Invincible (pas de fin du temps ; les trous et les pics tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select on the sector map moves the cursor to the next of the seven places, the gate too;
+    // Start begins that sector the game's way.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select on the sector map: next sector, the gate too)",
+        label_fr: "Choix du niveau (Select sur la carte des secteurs : secteur suivant, la porte aussi)",
+        bit: 4,
+        default: false,
     },
 ];
 /// Name of the Double Dragon (USA) widescreen patch.
