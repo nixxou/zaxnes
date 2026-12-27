@@ -14,7 +14,7 @@ night's list. Model: `crystaliswide` (MMC3); reference for the options: Adventur
 | A5 edge spawns | done: five handlers (banks 5 and 6) that make objects at the screen's edge |
 | A6 reserve + slotless | done: two slots kept and the changing CHR bank never taken by a margin spawn; records of the slot's bytes, drawn by the game's own draw |
 | A7 invincible | done: the touch's test made the game's own blinking skip; pits, spikes, the squeeze still kill |
-| A8 no slowdown | done; CPU lines (margin_enemies on, no_slowdown off) measured on lag frames: 20 without a margin, 128 with one |
+| A8 no slowdown | done; CPU lines (margin_enemies on, no_slowdown off) measured on lag frames: 16 without a margin (19 lag frames, the original's 19), 128 with one (16; no value of 97-127 gives 19, 124 takes another path) |
 | A9 smooth | done: x and y with fractions, at the scheduler's end of frame |
 | A10 level select | done: Select on the title opens the game's hidden dream select |
 | A11 parity | every option off, margin 0 or 128: byte for byte, stack included, 6000 frames unpinned (USA; Europe and Japan 4000); margin_enemies on at margin 0: logic equal, lag frames 14 against 19 (doc) |
@@ -31,8 +31,9 @@ night's list. Model: `crystaliswide` (MMC3); reference for the options: Adventur
   order, its stop at 64) keeps the console's page to the original's sprites (judge round 1).
 - A sleeper made by the screen-only test (`$D48B`) wakes by that test, not at the band; records
   dropped when the game clears their made flag (a death); the reserve also for records and for the
-  six kinds with their own slot loops (two of them take two slots); the decoder's row check
-  compares palettes and needs non-blank matches (judge round 1).
+  six kinds with their own slot loops (two of them take two slots) and the animal's slot 1 ($D8CF, round 2); the decoder's row check
+  compares palettes and needs non-blank matches (judge round 1). The three builds are in
+  ASKED_AT_RESET (a state made without the pack gets its margin with every option off).
 - Pop-in tests (`$D43C` off the screen, `$D48B` on it): the wide view's only for entries outside the
   original's window; an entry of the original's window keeps the game's test, else one held back
   while it was in the margin (CHR bank, slots) was never made once inside the wide view (found in
