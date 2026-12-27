@@ -187,9 +187,81 @@ impl Stage {
         let attribute = u16::try_from((nametable_row >> 2) * 8 + (column >> 2)).ok()?;
         let value = banked(memory, self.bank, attributes.checked_add(attribute)?)?;
         let shift = ((nametable_row >> 1) & 1) * 4 + ((column >> 1) & 1) * 2;
+        let tile = animated_tile(memory, x, y).unwrap_or(tile);
         Some((tile, (value >> shift) & 3))
     }
 }
+
+/// In bank 1: the animated places of a stage (`sub_CEBB`): `$B706` + `$3D` x 4 + `$3E` the first
+/// of its list at `$B715` (ended by bit 7); per place e, at `$B661` + 4e its width (columns),
+/// height (tiles), timer and last frame, at `$B69D` + 4e the address of its frames' table (a
+/// frame: a word a column, the column's tiles from the top), at `$B69F` + 4e the address of its
+/// columns' nametable addresses, at `$B6D9` + 2e its first column in the stage.
+const ANIM_STAGES: u16 = 0xB706;
+const ANIM_LISTS: u16 = 0xB715;
+const ANIM_SIZES: u16 = 0xB661;
+const ANIM_FRAMES: u16 = 0xB69D;
+const ANIM_ADDRESSES: u16 = 0xB69F;
+const ANIM_COLUMNS: u16 = 0xB6D9;
+const ANIM_BANK: u8 = 1;
+/// The places' states, a pair of bytes each (`$0446` + 2e): bit 7 animating, bit 6 opening (the
+/// frame going up), bits 0-3 the frame; `$CD29` draws the frame then steps it, so while it
+/// animates the frame on the screen is the one before.
+const ANIM_STATES: u16 = 0x0446;
+
+/// The tile an animated place shows at the stage's tile column `x`, row `y` (from the bottom),
+/// its frame as the game last drew it (`$CD29`, bank 1 `$BD81`); none where no place is.
+fn animated_tile(memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<u8> {
+    let stage = u16::from(memory.ram(MISSION)) * 4 + u16::from(memory.ram(AREA));
+    let mut list = u16::from(banked(memory, ANIM_BANK, ANIM_STAGES.checked_add(stage)?)?);
+    if list & 0x80 != 0 {
+        return None;
+    }
+    // The nametable address the game writes this tile at (`tbl_C127`, `tbl_C163`).
+    let ring = y.rem_euclid(60);
+    let address = if ring < 30 {
+        0x2800 + (29 - ring) * 32
+    } else {
+        0x2000 + (59 - ring) * 32
+    } + (x & 31);
+    for _ in 0..16 {
+        let place = banked(memory, ANIM_BANK, ANIM_LISTS.checked_add(list)?)?;
+        if place & 0x80 != 0 {
+            return None;
+        }
+        list += 1;
+        let entry = u16::from(place) * 4;
+        let width = i32::from(banked(memory, ANIM_BANK, ANIM_SIZES + entry)?);
+        let height = i32::from(banked(memory, ANIM_BANK, ANIM_SIZES + entry + 1)?);
+        let last = banked(memory, ANIM_BANK, ANIM_SIZES + entry + 3)?;
+        let first = i32::from(banked(memory, ANIM_BANK, ANIM_COLUMNS + u16::from(place) * 2)?);
+        let column = x - first;
+        if !(0..width).contains(&column) {
+            continue;
+        }
+        let addresses = banked_word(memory, ANIM_BANK, ANIM_ADDRESSES + entry)?;
+        let top = i32::from(banked_word(memory, ANIM_BANK, addresses.checked_add(u16::try_from(column * 2).ok()?)?)?);
+        let below = address - top;
+        if below < 0 || below % 32 != 0 || below / 32 >= height {
+            continue;
+        }
+        let state = memory.ram(ANIM_STATES + u16::from(place) * 2);
+        let frame = state & 0x0F;
+        let shown = if state & 0x80 == 0 {
+            frame
+        } else if state & 0x40 != 0 {
+            frame.saturating_sub(1)
+        } else {
+            (frame + 1).min(last)
+        };
+        let frames = banked_word(memory, ANIM_BANK, ANIM_FRAMES + entry)?;
+        let columns = banked_word(memory, ANIM_BANK, frames.checked_add(u16::from(shown) * 2)?)?;
+        let tiles = banked_word(memory, ANIM_BANK, columns.checked_add(u16::try_from(column * 2).ok()?)?)?;
+        return banked(memory, ANIM_BANK, tiles.checked_add(u16::try_from(below / 32).ok()?)?);
+    }
+    None
+}
+
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row`.
 fn nametable_address(row: BackgroundRow, column: i32) -> u16 {
