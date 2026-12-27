@@ -280,7 +280,7 @@ impl<'a> Sandbox<'a> {
                     byte += 1;
                     address = address.wrapping_add(step);
                 }
-            } else if code & 0x7F == 0 {
+            } else if code == 0x80 {
                 // An attribute column: 8 bytes, 8 apart.
                 for _ in 0..8 {
                     write(address, self.peek_ram(QUEUE_BYTES + byte));
