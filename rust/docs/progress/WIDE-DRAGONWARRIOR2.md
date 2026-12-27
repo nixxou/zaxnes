@@ -1,0 +1,50 @@
+# WIDE: Dragon Warrior II (USA), Dragon Quest II (Japan)
+
+Night lot of 2026-12-27, game 35 of the list (`widescreen-nuit/PROMPT.md`), worked in its own
+worktrees (`wt-ag-dragonwarrior2`, branch `feat/wag-dragonwarrior2`, `feat/wide-new` merged in;
+packs `zxpk-ag-dragonwarrior2`, branch `wag-dragonwarrior2`). Disassembly: Nathan-R-Og's `dq2`
+(commit `0fb64a4`), copied into `dragonwarrior2wide/disasm/` with `SOURCE.txt`.
+
+## State: both builds done, every option or a waiver from the code
+
+| | |
+|---|---|
+| A1 margins | done: decoder `wide_decode/dragonwarrior2.rs`: the overworld's runs (bank 3, shores, special places), towns, caves and towers (USA from PRG-RAM `$7800`, Japan from bank 2 with its roof runs) with roofs, chests and doors; self-check on the centre (tile and palette, 6 of 32) |
+| A2 people in the margins | done: the people loop's x test widened, the people past the band and the halves past the screen drawn on the second sprite page, page cleared with the game's, rotation past 64 sprites |
+| A3 asleep, tint | done: `margin_freeze` (on by default, as Dragon Warrior III) keeps a person past the game's band still until it comes into it (`$D924`, Japan `$D724`); a scripted walk (`$38` bit 7) and a person on a set path (motion `$20`) always move (the prologue and King Midenhall's walk end); `margin_freeze_tint` draws it grey |
+| A4 attacks 4:3 | waived: no attacks on the map, the fights on their own screen |
+| A5 edge spawns | waived: no generators |
+| A6 reserve, slotless | waived: every person has its record from the start; the margins' people take none of the game's 13 sprite groups |
+| A7 invincible | done: battle damage, Defeat and Sacrifice, own Sacrifice, the field's loss; each path tested by forcing it |
+| A8 no slowdown | done; off: the hack's code runs held (`$5007` bit 6, from feat/wide-new's zone hold), each hook giving back the game's cycles it stands in for (`$501E` charge, `$5020` debt), the game's routines called for the margins held by a debt. From power-on, 20000 frames, margins 0, 128 and 248, both builds: the original's lag frames, the same ones, RAM and PRG-RAM the same at every 1000th frame |
+| A9 smooth scrolling | done: x and y, field only (nothing reported while `$31` is 0: title, name entry) |
+| A10 level select | done: Select in the field, the next of 7 save points through the game's Return |
+| A11 parity | every option off: the original byte for byte (RAM and PRG-RAM every 1000 frames to 20000 from power-on, margins 0 and 128), both builds |
+| A12 | Dragon Quest II (Japan) `48349B0B`: own pack, catalogue entry and decoder layout, places found by masked instruction runs; the GoodSet USA dump is the USA build plus 128 bytes |
+| A13 | done: disassembly, hack doc, probes, accessors patch |
+
+## The joypad in the overclock
+
+The first build guarded the joypad read against the overclock's all-1s read (`$C48E`, `$C493`);
+the core fix of `feat/wide-new` ("Let the controller ports see time pass during the widescreen
+overclock") makes the guard useless: it is gone, and the command menu no longer opens by itself
+at margin 248 (Tantegel, 1200 frames, people on, with and without `no_slowdown`; the Japanese
+build's Cannock too).
+
+## The CPU time (judge's verdict of 855a5957, item 3)
+
+The 128 lines after a drawn frame came a frame late and missed the NMI's cost. A second build
+counted every hook's cycles and paid them with overclock lines in the frame (exact, but granted
+at line 240 only: the USA's crowded room from frame 9279 lagged). This build uses the zone hold
+merged from feat/wide-new (b91b7528): the zone made timeless at the reset, the hooks charge the
+game's replaced code (`$501E`) or owe their site's extra (`$5020`), the game's routines they call
+for the people of the margins are held by a debt of their cycles; no overclock with
+`no_slowdown` off. The cycle tools (`tools/costs.py`, the walker) and the wait's own loop are gone.
+
+With invincible, an enemy's Sacrifice shows the resisted Defeat's message (`$40`): both go
+through bank 4 `$AD63`.
+
+## Checks
+
+See the hack doc, sections 5 and 6 (`docs/hacks/dragonwarrior2/WIDESCREEN-HACK.md`); probes and
+scripts in `dragonwarrior2wide/probes/`.
