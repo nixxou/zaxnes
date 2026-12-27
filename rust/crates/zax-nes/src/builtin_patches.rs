@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 248] = [
+const CATALOGUE: [BuiltinPatch; 250] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5121,6 +5121,48 @@ const CATALOGUE: [BuiltinPatch; 248] = [
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
     BuiltinPatch {
+        name: DRAGONWARRIOR2_USA,
+        game: "Dragon Warrior II",
+        rom_name: "Dragon Warrior II (USA)",
+        source_crc: 0x8C5A_784E,
+        // A hack pack (`dragonwarrior2wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/dragonwarrior2.rs`: the town or dungeon decoded in PRG-RAM at $7800, the
+        // overworld's runs in bank 3). The main loop waits for the NMI at $C1E5 (LDA $00 / BNE):
+        // the overclock ends at that wait.
+        bps: &[],
+        pack_file: "dragonwarrior2-widescreen.zxpk",
+        options: DRAGONWARRIOR2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC1E5, 0xC1E8)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST2_JAPAN,
+        game: "Dragon Warrior II",
+        rom_name: "Dragon Quest II - Akuryou no Kamigami (Japan)",
+        source_crc: 0x4834_9B0B,
+        // The Japanese build's own pack (`dragonwarrior2wide`, `tools/build.py`, `-D JAPAN`: UNROM,
+        // the same engine moved; the people's frame settings at the NMI's release of the wait,
+        // no_slowdown in the sound's IRQ), the same options. The decoder's Japanese layout: the
+        // towns and dungeons read from bank 2 with their roof runs, no PRG-RAM. The main loop
+        // waits for the NMI at $C0E7 (LDA $00 / BNE).
+        bps: &[],
+        pack_file: "dragonquest2-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC0E7, 0xC0EA)),
+    },
+    BuiltinPatch {
         name: RIVERCITYRANSOM_USA,
         game: "River City Ransom",
         rom_name: "River City Ransom (USA)",
@@ -7493,6 +7535,84 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Match select (pause, then Select: the match won)",
         label_fr: "Choix du match (pause, puis Select : match gagn\u{e9})",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Dragon Warrior II (USA) widescreen patch.
+pub const DRAGONWARRIOR2_USA: &str = "Dragon Warrior II (USA) widescreen";
+
+/// Name of the Dragon Quest II (Japan) widescreen patch.
+pub const DRAGONQUEST2_JAPAN: &str = "Dragon Quest II (Japan) widescreen";
+
+const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
+    // The people of the towns, castles and shrines (the maps' only moving things: the fights are
+    // random, on their own screen) drawn in the margins on the extension's second sprite page,
+    // from their place and picture (the people loop's x test $DB41 widened, its drawing $DB91),
+    // the game's own sprite groups and logic untouched.
+    HackOption {
+        key: "margin_enemies",
+        label: "People in the margins",
+        label_fr: "Habitants dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The game moves every person of the map wherever it is: off (the game's own rule), the
+    // people of the margins walk; on, a person past the game's band (the people loop's drawing
+    // tests) keeps its place and its step until it comes into the band (the moves' loop $D924,
+    // read with the people's margin). A scripted walk ($38 bit 7) and a person on a set path
+    // (motion $20) always move, so that the cutscenes end.
+    HackOption {
+        key: "margin_freeze",
+        label: "People of the margins still",
+        label_fr: "Habitants des marges immobiles",
+        bit: 5,
+        default: true,
+    },
+    // The still people of the margins drawn grey (the second page's asleep flag).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Still people in grey",
+        label_fr: "Habitants immobiles en gris",
+        bit: 6,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's sound bank switch $C0C6): far
+    // fewer lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The player's place less the screen's offset ($2A:$2B, $2C:$2D) reported at the wait for the
+    // NMI ($C1DC), the frame's work done: x and y in pixels.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // No hit point lost by a party member: the battles' damage (bank 4 $AF31), an enemy's Defeat
+    // or Sacrifice (bank 4 $AD63), the member's own Sacrifice (bank 4 $A394), the field's loss
+    // (bank 6 $A1C7: the poison's steps, the swamps, the damage floors).
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no hit points lost, no instant death)",
+        label_fr: "Invincible (aucun point de vie perdu, pas de mort instantan\u{e9}e)",
+        bit: 1,
+        default: false,
+    },
+    // In the field, Select newly pressed: the next of the 7 save points through the game's own
+    // Return (bank 6 $BF3A: refused in the dungeons, the towers and some castles); the game's save
+    // point and story flags unchanged.
+    HackOption {
+        key: "level_select",
+        label: "Level select (in the field, Select: the next save point, by the Return spell)",
+        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, Select : le point de sauvegarde suivant, par le sort Retour)",
         bit: 4,
         default: false,
     },
@@ -11831,6 +11951,8 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         METALGEAR_USA,
         METALGEAR_EUROPE,
         METALGEAR_JAPAN,
+        DRAGONWARRIOR2_USA,
+        DRAGONQUEST2_JAPAN,
         LITTLENEMO_USA,
         LITTLENEMO_EUROPE,
         LITTLENEMO_JAPAN,
