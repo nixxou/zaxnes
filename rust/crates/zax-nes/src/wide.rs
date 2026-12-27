@@ -16,7 +16,7 @@
 //! | `$5004` | R/W | how far left of x = 0 the picture may show, in pixels |
 //! | `$5005` | R/W | how far right of x = 255 the picture may show, in pixels |
 //! | `$5006` | R/W | overclock: extra CPU time each frame, in scanlines, before the vblank |
-//! | `$5007` | R/W | bit 0: four separate nametables (2 x 2), whatever the cartridge's mirroring; bit 5: sprite high bytes and flags kept per sprite page (`$500C`), an OAM DMA taking those of its source page; bit 4: the PRG window goes on over `$6000`-`$7FFF` (8 KiB more, for a game with nothing there) |
+//! | `$5007` | R/W | bit 0: four separate nametables (2 x 2), whatever the cartridge's mirroring; bit 5: sprite high bytes and flags kept per sprite page (`$500C`), an OAM DMA taking those of its source page; bit 4: the PRG window goes on over `$6000`-`$7FFF` (8 KiB more, for a game with nothing there); bit 6: the execution zone's code runs with the machine held (no PPU or APU time, as the overclock), until the CPU fetches an instruction outside the zone; a `$501E` write from the zone then runs the machine that many CPU cycles (the time of the game's code a hook stands in for), `$5020` adds cycles the machine stays held once the zone is left (a hook's time over the code it stands in for), and `$501F` bit 0 keeps the hold through the game's code until cleared |
 //! | `$5100`-`$51FF` | W | high byte of the x of sprite `(address & $FF) / 4`, taken at the next OAM DMA; `$5101 + 4n` instead: sprite *n*'s flags (bit 0: drawn in the "asleep" tint, grey), taken the same way |
 //! | `$5008` | R/W | PRG window: bit 7 on, bits 0-6 the 16 KiB PRG-ROM bank shown at `$5800`-`$5FFF` |
 //! | `$5009` | R/W | PRG window: first 256-byte page of that bank it shows |
@@ -131,49 +131,23 @@ pub(crate) const RAM_SIZE: usize = 0x0E00;
 /// CPU cycles one overclock scanline stands for: 341 dots at three dots per cycle, rounded up.
 const CYCLES_PER_SCANLINE: u32 = 114;
 
+/// `$5007` bit 6: the code of the execution zone runs with the machine held, as the overclock
+/// holds it: a hack's hooks take none of the game's frame time (lot WIDE-AG, TMNT).
+const ZONE_TIMELESS: u8 = 0x40;
+
+/// [`WideExtension::stall`] while a zone instruction runs held (`$5007` bit 6): no count, the
+/// first instruction fetched outside the zone gives the overclock left back.
+const HOLD: u32 = u32::MAX;
+
 /// The execution zone: `$2000`-`$27FF` shows the code's first bytes, always; `$2800`-`$3FFF` a
 /// page of it.
 const ZONE_FIRST: u16 = 0x2000;
 const ZONE_PAGED: u16 = 0x2800;
 const ZONE_LAST: u16 = 0x3FFF;
-/// `$500B`: the zone on (bit 7), its data at `$3000`-`$3FFF` (bit 6), its time held (bit 5), the
-/// page (bits 0-4).
+/// `$500B`: the zone on (bit 7), its data at `$3000`-`$3FFF` (bit 6), the page (bits 0-5).
 const ZONE_ON: u8 = 0x80;
 const ZONE_DATA: u8 = 0x40;
-const ZONE_TIME: u8 = 0x20;
-const ZONE_PAGE: u8 = 0x1F;
-/// `$501E` (read by the zone's instructions): the machine's cycle count, low byte; its high byte
-/// is latched for `$501F`. Writes queue the game's cycles the zone's exit runs (see
-/// [`WideExtension::leave_zone`]): `$501F` n read cycles (n below `$80`) or n cycles owed (the
-/// value negative), `$501E` n write cycles.
-pub const CLOCK_LOW: u16 = 0x501E;
-const CLOCK_HIGH: u16 = 0x501F;
-/// The most entries one exit of the zone queues.
-const CHARGES: usize = 16;
-
-/// The game's cycles a zone's exit runs, in order: each entry a count (bits 0-6) of read cycles
-/// or, bit 7 set, of write cycles.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ZoneCharge {
-    entries: [u8; CHARGES],
-    len: u8,
-}
-
-impl ZoneCharge {
-    /// The entries: `(write, cycles)`.
-    pub fn entries(&self) -> impl Iterator<Item = (bool, u8)> + '_ {
-        self.entries[..usize::from(self.len)]
-            .iter()
-            .map(|entry| (entry & 0x80 != 0, entry & 0x7F))
-    }
-
-    fn push(&mut self, entry: u8) {
-        if let Some(slot) = self.entries.get_mut(usize::from(self.len)) {
-            *slot = entry;
-            self.len += 1;
-        }
-    }
-}
+const ZONE_PAGE: u8 = 0x3F;
 /// Where the zone's data starts, when it holds its data.
 const ZONE_DATA_FIRST: u16 = 0x3000;
 /// Bytes of the code a page of the zone shows.
@@ -307,21 +281,18 @@ pub struct WideExtension {
     /// The code of the hack pack that runs, which the PRG window shows instead of PRG-ROM
     /// (empty: PRG-ROM). Not part of a state: the pack gives it again on a load or a restore.
     code: Vec<u8>,
-    /// CPU cycles of the current overclock still to run with the machine held ([`Self::owed`]
-    /// among them; a placeholder while [`Self::held`]).
+    /// CPU cycles of the current overclock still to run with the machine held; [`HOLD`] while
+    /// the zone's code runs held.
     stall: u32,
-    /// Of `stall`, the cycles a zone's negative balance owes (`$501F`): the yield at the game's
-    /// wait does not drop them. Not saved: a frame never ends with any (the machine is held).
-    owed: u32,
-    /// The zone's time held (`$500B` bit 5): the overclock's cycles left while the zone's code
-    /// runs, `stall` then standing still. Not saved, as `owed`.
-    held: Option<u32>,
-    /// The game's cycles queued for the zone's exit (`$501E`, `$501F` writes).
-    charge: ZoneCharge,
-    /// The cycles owed queued for the zone's exit (`$501F`, negative values).
-    owe: u32,
-    /// `$501F` as `$501E` latched it.
-    clock_high: u8,
+    /// The overclock left when the zone's code took the machine (`HOLD`): given back after it.
+    /// Not part of a state (a state is made between frames, never in a hold).
+    held_stall: u32,
+    /// `$501F` bit 0: the hold goes on through the game's code too, until cleared (a hack running
+    /// the game's routines for objects the original game does not have).
+    explicit_hold: bool,
+    /// `$5020`: CPU cycles the machine stays held for once the zone's code is left (the game's
+    /// time a hook took over and above the code it stands in for).
+    debt: u32,
 }
 
 impl Default for WideExtension {
@@ -362,11 +333,9 @@ impl WideExtension {
             zone: 0,
             code: Vec::new(),
             stall: 0,
-            owed: 0,
-            held: None,
-            charge: ZoneCharge::default(),
-            owe: 0,
-            clock_high: 0,
+            held_stall: 0,
+            explicit_hold: false,
+            debt: 0,
         }
     }
 
@@ -517,8 +486,7 @@ impl WideExtension {
     /// asks at power-on and reset; with its data at `$3000`-`$3FFF` too when `data` (bit 6).
     pub fn boot_zone(&mut self, data: bool) {
         self.unlocked = true;
-        // The time bit is the pack's own: a state restored keeps it, a reset has cleared it.
-        self.zone = (self.zone & ZONE_TIME) | ZONE_ON | if data { ZONE_DATA } else { 0 };
+        self.zone = ZONE_ON | if data { ZONE_DATA } else { 0 };
     }
 
     /// Whether the execution zone holds the extension's registers and RAM at `$3000`-`$3FFF`
@@ -667,7 +635,6 @@ impl WideExtension {
                 .as_ref()
                 .map(|port| port.metatiles[usize::from(address - 0x5010)]),
             0x501D => Some(self.host_options.to_le_bytes()[1]),
-            CLOCK_HIGH => Some(self.clock_high),
             FIRST_RAM..=LAST_REGISTER => {
                 self.scratch.get(usize::from(address - FIRST_RAM)).copied()
             }
@@ -696,11 +663,17 @@ impl WideExtension {
             0x5008 => self.window_bank = value,
             0x5009 => self.window_page = value,
             0x500B => self.zone = value,
-            CLOCK_LOW if value & 0x7F != 0 => self.charge.push(0x80 | (value & 0x7F)),
-            CLOCK_HIGH if value >= 0x80 => {
-                self.owe += u32::from(value.wrapping_neg());
+            0x501F => {
+                self.explicit_hold = value & 1 != 0;
+                if self.explicit_hold {
+                    self.hold_for_zone();
+                }
             }
-            CLOCK_HIGH if value != 0 => self.charge.push(value),
+            // Owed only by the zone's code under its hold (the machine still): with no hold on,
+            // nothing would pay it back, so it is ignored.
+            0x5020 if self.stall == HOLD && !self.explicit_hold => {
+                self.debt = self.debt.saturating_add(u32::from(value));
+            }
             0x500D => {
                 if let Some(port) = self.terrain.as_mut() {
                     port.column_low = value;
@@ -828,6 +801,14 @@ impl WideExtension {
             if let Some(sprites) = self.scratch.get(page..page + 256) {
                 self.extra_oam.copy_from_slice(sprites);
             }
+            // An entry of four zero bytes is the hack RAM's power-on content, never written:
+            // shown, it would be tile 0 at the 4:3 picture's top-left corner. A pack that turns
+            // the page on before filling all of it would draw 64 such copies there.
+            for entry in self.extra_oam.chunks_exact_mut(4) {
+                if entry == [0, 0, 0, 0] {
+                    entry[0] = 0xFF;
+                }
+            }
             for (n, byte) in self.extra_high.iter_mut().enumerate() {
                 *byte = self.scratch.get(high + (4 * n)).copied().unwrap_or(0);
             }
@@ -908,7 +889,14 @@ impl WideExtension {
     /// The PPU just finished the picture (start of line 240): the overclock, if any, starts.
     pub fn arm_overclock(&mut self) {
         if self.unlocked && self.overclock > 0 {
-            self.stall = self.owed + u32::from(self.overclock) * CYCLES_PER_SCANLINE;
+            let cycles = u32::from(self.overclock) * CYCLES_PER_SCANLINE;
+            // Line 240 reached in a hold (a `$501E` charge, a DMA's stolen cycles): the overclock
+            // waits for the hold's end, the hold kept.
+            if self.stall == HOLD {
+                self.held_stall = cycles;
+            } else {
+                self.stall = cycles;
+            }
         }
     }
 
@@ -933,77 +921,112 @@ impl WideExtension {
     /// Ends the overclock now: the game is waiting for the next frame (see
     /// `BuiltinPatch::idle_loop`), the cycles left would only run its wait loop.
     pub fn end_stall(&mut self) {
-        if self.held.is_none() {
-            self.stall = self.owed;
-        }
+        self.stall = 0;
+        self.held_stall = 0;
+        self.debt = 0;
+        self.explicit_hold = false;
     }
 
-    /// An instruction fetch from the execution zone: with its time held (`$500B` bit 5) the
-    /// machine stands still until the CPU leaves the zone, so that the pack's code takes none of
-    /// the game's time.
-    #[inline]
-    pub fn enter_zone(&mut self) {
-        if self.zone & ZONE_TIME != 0 && self.held.is_none() {
-            self.held = Some(self.stall);
-            self.stall = u32::MAX;
-        }
-    }
-
-    /// An interrupt's entry from the zone: the machine runs for it and its handler (the game's
-    /// time), the charge queued so far kept for the zone's exit.
-    pub fn suspend_zone(&mut self) {
-        if let Some(stall) = self.held.take() {
-            self.stall = stall;
-        }
-    }
-
-    /// Whether the zone's time is held now.
-    #[must_use]
-    pub const fn holding(&self) -> bool {
-        self.held.is_some()
-    }
-
-    /// The first instruction fetch out of the zone: the machine runs again, and the zone's
-    /// charge is returned, for the bus to run those cycles with the CPU halted: the cycles of
-    /// the game's own instructions the pack's code stood in for, less those the hook's game
-    /// bytes took, read cycles and write cycles in the game's order (a DMA starts on a read
-    /// only). The cycles owed hold the machine for as many CPU cycles more.
-    pub fn leave_zone(&mut self) -> Option<ZoneCharge> {
-        let stall = self.held.take()?;
-        self.stall = stall;
-        let owe = std::mem::take(&mut self.owe);
-        self.owed += owe;
-        self.stall += owe;
-        Some(std::mem::take(&mut self.charge))
-    }
-
-    /// The machine's cycle count `$501E` reads: its low byte, the high one latched for `$501F`.
-    pub fn read_clock(&mut self, cycles: i64) -> u8 {
-        let [low, high, ..] = cycles.to_le_bytes();
-        self.clock_high = high;
-        low
-    }
-
-    /// Takes one CPU cycle of the overclock: true when the machine must stay still for it (the
-    /// CPU alone runs it).
-    #[inline]
     /// Whether overclock cycles are owed (lot FAST-1: the fast bus then ticks every cycle).
     #[must_use]
     pub const fn has_stall_cycles(&self) -> bool {
         self.stall != 0
     }
 
-    pub fn take_stall_cycle(&mut self) -> bool {
+    /// Takes one CPU cycle of the overclock: true when the machine must stay still for it (the
+    /// CPU alone runs it). `zone_instruction`: the cycle belongs to an instruction fetched from
+    /// the execution zone, which a hold (`$5007` bit 6) keeps; any other ends it.
+    #[inline]
+    pub fn take_stall_cycle(&mut self, zone_instruction: bool) -> bool {
         if self.stall == 0 {
             return false;
         }
-        if self.held.is_some() {
-            return true;
+
+        if self.stall == HOLD {
+            if zone_instruction || self.explicit_hold {
+                return true;
+            }
+            // Back in the game's code: the overclock left, if any, goes on, and the cycles the
+            // hooks owe.
+            self.stall = self.held_stall.saturating_add(self.debt);
+            self.held_stall = 0;
+            self.debt = 0;
+            if self.stall == 0 {
+                return false;
+            }
         }
 
         self.stall -= 1;
-        self.owed = self.owed.saturating_sub(1);
         true
+    }
+
+    /// An instruction fetch in the execution zone: with `$5007` bit 6, the machine is held
+    /// (the PPU and the APU still) until the CPU fetches an instruction outside the zone again.
+    #[inline]
+    pub fn hold_for_zone(&mut self) {
+        if self.layout & ZONE_TIMELESS != 0 && self.stall != HOLD {
+            self.held_stall = self.stall;
+            self.stall = HOLD;
+        }
+    }
+
+    /// Whether the zone's code holds the machine (`$5007` bit 6) at this moment.
+    #[must_use]
+    pub const fn holding(&self) -> bool {
+        self.stall == HOLD
+    }
+
+    /// Lets the machine run while the zone's code is held, for a `$501E` charge of `cycles`:
+    /// false (no charge) when no hold is on or the hold is kept through the game's code (`$501F`:
+    /// time the original game does not spend). During an overclock the charge's cycles come off
+    /// the overclock left instead (the machine stands still through those anyway): false too.
+    pub fn suspend_hold(&mut self, cycles: u8) -> bool {
+        if self.stall != HOLD || self.explicit_hold {
+            return false;
+        }
+        if self.held_stall != 0 {
+            self.held_stall = self.held_stall.saturating_sub(u32::from(cycles)).max(1);
+            return false;
+        }
+        self.stall = 0;
+        true
+    }
+
+    /// Ends a `$501F` hold left on (the frame's end, the game's wait loop): the game's own code
+    /// must never wait on the PPU with the machine held.
+    pub fn drop_explicit_hold(&mut self) {
+        self.explicit_hold = false;
+    }
+
+    /// Whether a hold or what it owes is in progress, for the state's extended block.
+    #[must_use]
+    pub const fn has_hold_state(&self) -> bool {
+        self.stall == HOLD || self.explicit_hold || self.debt != 0 || self.held_stall != 0
+    }
+
+    /// Appends the hold in progress ([`WideExtension::has_hold_state`]): a frame may end inside
+    /// a `$501E` charge or a DMA stolen in a hold.
+    pub fn save_hold_state(&self, writer: &mut StateWriter) {
+        writer.write_bool(self.stall == HOLD);
+        writer.write_u32(self.held_stall);
+        writer.write_u32(self.debt);
+        writer.write_bool(self.explicit_hold);
+    }
+
+    /// Restores the block [`WideExtension::save_hold_state`] wrote, after
+    /// [`WideExtension::load_state`].
+    ///
+    /// # Errors
+    /// [`InvalidState`] when the block is truncated.
+    pub fn load_hold_state(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        let holding = reader.read_bool()?;
+        self.held_stall = reader.read_u32()?;
+        self.debt = reader.read_u32()?;
+        self.explicit_hold = reader.read_bool()?;
+        if holding {
+            self.stall = HOLD;
+        }
+        Ok(())
     }
 
     /// Appends the register state (the host margin excluded) to `writer`.
@@ -1020,7 +1043,7 @@ impl WideExtension {
         writer.write_u8(self.layout);
         writer.write_u8(self.window_bank);
         writer.write_u8(self.window_page);
-        writer.write_u32(self.held.unwrap_or(self.stall));
+        writer.write_u32(self.stall);
         writer.write_u8(self.zone);
     }
 
@@ -1054,6 +1077,13 @@ impl WideExtension {
             self.window_page = 0;
         }
         self.stall = reader.read_u32()?;
+        if self.stall == HOLD {
+            // Never saved in a hold (see `held_stall`); a damaged block must not freeze the machine.
+            self.stall = 0;
+        }
+        self.held_stall = 0;
+        self.explicit_hold = false;
+        self.debt = 0;
         self.zone = if with_zone { reader.read_u8()? } else { 0 };
         Ok(())
     }
@@ -1077,7 +1107,11 @@ mod tests {
         let mut locked = WideExtension::new();
         locked.set_host_margin(64);
         locked.request_margin(248);
-        assert_eq!(locked.requested_margin(), 0, "a locked extension takes no ask");
+        assert_eq!(
+            locked.requested_margin(),
+            0,
+            "a locked extension takes no ask"
+        );
 
         let mut wide = unlocked(64);
         assert_eq!(wide.rom_margin(), 0);
@@ -1218,13 +1252,67 @@ mod tests {
     }
 
     #[test]
+    fn a_hold_survives_a_state_and_line_240() {
+        let mut wide = unlocked(0);
+        wide.write(0x5007, 0x40);
+        wide.write(0x5006, 1);
+        wide.hold_for_zone();
+        // Line 240 met in a hold (a charge): the overclock waits for the hold's end.
+        wide.arm_overclock();
+        assert!(wide.holding());
+        // A charge during that overclock comes off it.
+        assert!(!wide.suspend_hold(14));
+        wide.write(0x5020, 2);
+        let mut writer = StateWriter::with_capacity(0);
+        wide.save_hold_state(&mut writer);
+        let block = writer.into_vec();
+        let mut other = unlocked(0);
+        other.write(0x5007, 0x40);
+        other
+            .load_hold_state(&mut StateReader::new(&block, 0).unwrap())
+            .unwrap();
+        assert!(other.holding());
+        let held = std::iter::from_fn(|| other.take_stall_cycle(false).then_some(())).count();
+        assert_eq!(held, 114 - 14 + 2);
+    }
+    #[test]
+    fn the_zone_holds_the_machine_until_code_outside_it_runs() {
+        let mut wide = unlocked(0);
+        wide.hold_for_zone();
+        assert!(!wide.take_stall_cycle(true), "bit 6 off: no hold");
+        wide.write(0x5007, 0x40);
+        wide.write(0x5006, 1);
+        wide.arm_overclock();
+        assert!(wide.take_stall_cycle(false));
+        wide.hold_for_zone();
+        for _ in 0..1000 {
+            assert!(wide.take_stall_cycle(true));
+        }
+        // Out of the zone: the overclock left (114 - 1) goes on, then the machine runs again.
+        let held = std::iter::from_fn(|| wide.take_stall_cycle(false).then_some(())).count();
+        assert_eq!(held, 113);
+        wide.hold_for_zone();
+        assert!(
+            !wide.take_stall_cycle(false),
+            "no overclock left: the first outside cycle runs"
+        );
+        // The hold kept through the game's code, then the debt paid once out.
+        wide.write(0x501F, 1);
+        assert!(wide.take_stall_cycle(false));
+        wide.write(0x5020, 9); // ignored: the hold kept through the game's code owes nothing
+        wide.write(0x501F, 0);
+        wide.write(0x5020, 3);
+        let held = std::iter::from_fn(|| wide.take_stall_cycle(false).then_some(())).count();
+        assert_eq!(held, 3);
+    }
+    #[test]
     fn overclock_holds_the_machine_for_whole_scanlines() {
         let mut wide = unlocked(0);
         wide.arm_overclock();
-        assert!(!wide.take_stall_cycle());
+        assert!(!wide.take_stall_cycle(false));
         wide.write(0x5006, 2);
         wide.arm_overclock();
-        let held = std::iter::from_fn(|| wide.take_stall_cycle().then_some(())).count();
+        let held = std::iter::from_fn(|| wide.take_stall_cycle(false).then_some(())).count();
         assert_eq!(held, 228);
     }
 
@@ -1255,58 +1343,5 @@ mod tests {
         let mut wide = unlocked(0);
         wide.write(0x5280, 7);
         assert_eq!(wide.read(0x5280), Some(7));
-    }
-
-    #[test]
-    fn the_zones_time_is_held_and_its_exit_runs_the_charge_in_order() {
-        let mut wide = unlocked(0);
-        wide.write(0x500B, 0xC0);
-        wide.enter_zone();
-        assert!(!wide.holding(), "bit 5 clear: the zone's time is the game's");
-        wide.write(0x500B, 0xE0);
-        wide.enter_zone();
-        assert!(wide.holding());
-        assert!(wide.take_stall_cycle(), "held: the machine stands still");
-        wide.write(0x501F, 4);
-        wide.write(0x501E, 1);
-        wide.write(0x501F, 6);
-        wide.write(0x501F, 0xFE);
-        let charge = wide.leave_zone().expect("it was held");
-        assert_eq!(charge.entries().collect::<Vec<_>>(), [(false, 4), (true, 1), (false, 6)]);
-        assert!(!wide.holding());
-        assert!(wide.take_stall_cycle() && wide.take_stall_cycle(), "two cycles owed");
-        assert!(!wide.take_stall_cycle());
-        assert_eq!(wide.leave_zone(), None, "not held: nothing to run");
-    }
-
-    #[test]
-    fn owed_cycles_outlive_the_yield_and_an_interrupt_keeps_the_queue() {
-        let mut wide = unlocked(0);
-        wide.write(0x500B, 0xE0);
-        wide.enter_zone();
-        wide.write(0x501F, 0xFD);
-        let _ = wide.leave_zone();
-        wide.end_stall();
-        let owed = std::iter::from_fn(|| wide.take_stall_cycle().then_some(())).count();
-        assert_eq!(owed, 3, "the yield drops the overclock only");
-        wide.enter_zone();
-        wide.write(0x501F, 2);
-        wide.suspend_zone();
-        assert!(!wide.holding());
-        assert_eq!(wide.leave_zone(), None);
-        wide.enter_zone();
-        let charge = wide.leave_zone().expect("held again");
-        assert_eq!(charge.entries().collect::<Vec<_>>(), [(false, 2)], "kept for the exit");
-    }
-
-    #[test]
-    fn a_reset_clears_the_zones_time_and_a_boot_keeps_it() {
-        let mut wide = unlocked(0);
-        wide.write(0x500B, 0xE0);
-        wide.boot_zone(true);
-        assert_eq!(wide.read(0x500B), Some(0xE0));
-        wide.reset();
-        wide.boot_zone(true);
-        assert_eq!(wide.read(0x500B), Some(0xC0));
     }
 }

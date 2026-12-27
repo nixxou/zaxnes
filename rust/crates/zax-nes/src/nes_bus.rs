@@ -23,6 +23,10 @@ const RAM_SIZE: usize = 2048;
 /// asked yet, and the cold path it sends the read cycle to simply runs the cycle.
 const DMA_HALT: u8 = 0x01;
 
+/// The address a DMA halt of a `$501E` charge names: one of the execution zone's, whose re-reads
+/// the DMA units do not make (`ZONE`).
+const ZONE_CHARGE_ADDRESS: u16 = 0x2000;
+
 /// [`NesBus::dma`]: the DMC's **dummy** cycle is still owed. The memory reader needs a halt and
 /// a dummy cycle before it may read, which is what makes a lone DMC fetch three or four cycles
 /// rather than two (nesdev, "DMA").
@@ -242,9 +246,9 @@ pub struct NesBus {
     /// data accesses at `$3000`-`$3FFF` reach the extension when the zone holds its data there
     /// (`WideExtension::zone_data`), the game's still reach the PPU.
     zone_instruction: bool,
-    /// An interrupt's entry runs from a program counter in the execution zone: its dummy fetches
-    /// there do not hold the machine (`CpuBus::interrupt_entry`).
-    zone_interrupt: bool,
+    /// A DMA unit is stealing cycles from the CPU: during a hold of the extension's zone
+    /// (`$5007` bit 6) they still run the machine, as the original game's own would.
+    dma_steal: bool,
     /// The Game Genie's patches (lot CHEATS), `None` without any. Boxed and last, and read on
     /// the [`PatchedBoard`](crate::cartridges::PatchedBoard) path only: the frame takes that path
     /// while there are some, so no other path holds a test for them.
@@ -330,7 +334,7 @@ impl NesBus {
             fast_limit: i64::MAX,
             apu_quiet: 0,
             zone_instruction: false,
-            zone_interrupt: false,
+            dma_steal: false,
             rom_patches: None,
         }
     }
@@ -793,12 +797,47 @@ impl NesBus {
         self.tick_as::<AnyBoard>();
     }
 
+    /// `$501E` written from the execution zone while its code runs held (`$5007` bit 6): the
+    /// machine runs `cycles` CPU cycles' worth now, the time of the game's code a hook stands
+    /// in for, so that the game keeps its own frame timing (lot WIDE-AG, TMNT). Nothing during an
+    /// overclock, whose cycles the machine does not see either.
+    #[inline(never)]
+    fn charge_zone_cycles_as<K: BoardKind>(&mut self, cycles: u8) {
+        if !self.ppu.wide_mut().suspend_hold(cycles) {
+            return;
+        }
+        let mut left = cycles;
+        while left > 0 {
+            self.tick_as::<K>();
+            left -= 1;
+            // A DMA unit that wants the bus now would have halted the game's code on this
+            // cycle: its cycles are stolen here, the next charged one being the CPU's read
+            // after it (as in `halted_zone_read_cycle`).
+            if self.dma != 0 && left > 0 {
+                self.dma &= !DMA_DMC_GHOST;
+                self.promote_dmc_wait(self.cycles);
+                if (self.dma & (DMA_DMC | DMA_OAM)) != 0 {
+                    if self.dma == (DMA_DMC | DMA_DUMMY | DMA_HALT) {
+                        self.dmc_only_dma_as::<K, true>(ZONE_CHARGE_ADDRESS);
+                    } else {
+                        self.run_dma_as::<K, true>(ZONE_CHARGE_ADDRESS);
+                    }
+                    // The cycle just run was the halt, stolen too: the read it halted is still owed.
+                    left += 1;
+                }
+            }
+        }
+        self.ppu.wide_mut().hold_for_zone();
+    }
+
     /// [`Self::tick`] with the board reached through `K` (lot CORE-2).
     pub fn tick_as<K: BoardKind>(&mut self) {
         // Widescreen extension overclock: the PPU and the APU stay still for this cycle. The
         // cartridge still sees it: MMC1 tells consecutive writes apart by their cycle, and a
         // bank switch is five writes in a row.
-        if self.ppu.wide_mut().take_stall_cycle() {
+        if self.ppu.wide_mut().take_stall_cycle(self.zone_instruction)
+            && !(self.dma_steal && self.ppu.wide().holding())
+        {
             self.stall_cycles += 1;
             if let Some(cartridge) = self.cartridge.as_mut() {
                 cartridge.step_cpu_cycle_as::<K>();
@@ -1686,10 +1725,6 @@ impl NesBus {
         if address < 0x4000 {
             // The extension's registers, as a read of `$5xxx` reaches them (no PPU catch-up).
             if let Some(register) = self.zone_data_address(address) {
-                if register == crate::wide::CLOCK_LOW {
-                    let cycles = self.cycles;
-                    return self.ppu.wide_mut().read_clock(cycles);
-                }
                 return match self.ppu.wide().read(register) {
                     Some(value) => value,
                     None => self.external_bus(),
@@ -2004,6 +2039,8 @@ impl NesBus {
                 self.ppu.wide_mut().write(register, value);
                 if register == 0x500E {
                     self.answer_terrain();
+                } else if register == 0x501E {
+                    self.charge_zone_cycles_as::<K>(value);
                 }
                 return;
             }
@@ -2443,10 +2480,13 @@ impl NesBus {
         if self.dma == (DMA_DMC | DMA_DUMMY | DMA_HALT) && (address & 0xFFE0) != 0x4000 {
             // A lone DMC fetch, which is most of what a game playing DPCM comes here for, and a
             // fixed three or four cycles rather than a state machine (lot MF-4a-ter step 3).
+            self.dma_steal = true;
             self.dmc_only_dma_as::<K, false>(address);
         } else {
+            self.dma_steal = true;
             self.run_dma_as::<K, false>(address);
         }
+        self.dma_steal = false;
         self.tick_as::<K>();
         // The cycle the CPU finally reads on, for the five `SH*` stores: they drop the AND with
         // the address high byte when the RDY line went low on their dummy read (see
@@ -2515,10 +2555,13 @@ impl NesBus {
             return;
         }
         if self.dma == (DMA_DMC | DMA_DUMMY | DMA_HALT) {
+            self.dma_steal = true;
             self.dmc_only_dma_as::<K, true>(address);
         } else {
+            self.dma_steal = true;
             self.run_dma_as::<K, true>(address);
         }
+        self.dma_steal = false;
         // The cycle the CPU finally fetches on; its byte comes from the code buffer.
         self.tick_as::<K>();
     }
@@ -2565,15 +2608,10 @@ impl NesBus {
     #[inline(always)]
     fn cpu_read_code_as<K: BoardKind>(&mut self, address: u16) -> u8 {
         let zone = self.ppu.wide().zone_offset(address);
-        if zone.is_some() {
-            if !self.zone_interrupt {
-                self.ppu.wide_mut().enter_zone();
-            }
-        } else if self.zone_instruction {
-            self.leave_zone_as::<K>(address);
-        }
         self.zone_instruction = zone.is_some();
         if let Some(offset) = zone {
+            // `$5007` bit 6: the hack's code takes none of the game's time.
+            self.ppu.wide_mut().hold_for_zone();
             self.zone_read_cycle_as::<K>(address);
             let value = self.ppu.wide().code().get(offset).copied().unwrap_or(0xFF);
             self.data_bus = value;
@@ -2582,24 +2620,19 @@ impl NesBus {
         self.cpu_read_as::<K>(address)
     }
 
-    /// The CPU's first fetch out of the execution zone: the machine runs again, then for the
-    /// cycles the zone's balance gives with the CPU halted (`WideExtension::leave_zone`).
-    #[cold]
-    fn leave_zone_as<K: BoardKind>(&mut self, address: u16) {
-        self.zone_interrupt = false;
-        let Some(charge) = self.ppu.wide_mut().leave_zone() else {
-            return;
-        };
-        for (write, cycles) in charge.entries() {
-            for _ in 0..cycles {
-                if write {
-                    self.tick_as::<K>();
-                } else {
-                    // A read the game's own instruction made here: a DMA may start on it.
-                    let _ = self.cpu_read_as::<K>(address);
-                }
-            }
+    /// `RTS`'s dummy read of its return address ([`CpuBus::read_return_address`]): a fetch, but
+    /// one of the `RTS`'s cycles, which keeps the zone state of the instruction it belongs to (a
+    /// return from the zone into the game's code stays held, one into the zone is the game's).
+    #[allow(clippy::inline_always)] // The RTS path of every game.
+    #[inline(always)]
+    fn cpu_read_return_as<K: BoardKind>(&mut self, address: u16) -> u8 {
+        if let Some(offset) = self.ppu.wide().zone_offset(address) {
+            self.zone_read_cycle_as::<K>(address);
+            let value = self.ppu.wide().code().get(offset).copied().unwrap_or(0xFF);
+            self.data_bus = value;
+            return value;
         }
+        self.cpu_read_as::<K>(address)
     }
 
     fn cpu_write_as<K: BoardKind>(&mut self, address: u16, value: u8) {
@@ -2783,6 +2816,10 @@ impl CpuBus for NesBus {
         self.cpu_read_code_as::<AnyBoard>(address)
     }
 
+    fn read_return_address(&mut self, address: u16) -> u8 {
+        self.cpu_read_return_as::<AnyBoard>(address)
+    }
+
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn decode_opcode(&self, opcode: u8) -> u8 {
@@ -2817,13 +2854,6 @@ impl CpuBus for NesBus {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.dma_gave_back
-    }
-
-    fn interrupt_entry(&mut self, pc: u16) {
-        self.zone_interrupt = (0x2000..0x4000).contains(&pc);
-        if self.zone_interrupt {
-            self.ppu.wide_mut().suspend_zone();
-        }
     }
 }
 
@@ -2861,6 +2891,10 @@ impl<K: BoardKind> CpuBus for KindBus<'_, K> {
         self.bus.cpu_read_code_as::<K>(address)
     }
 
+    fn read_return_address(&mut self, address: u16) -> u8 {
+        self.bus.cpu_read_return_as::<K>(address)
+    }
+
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn decode_opcode(&self, opcode: u8) -> u8 {
@@ -2893,14 +2927,6 @@ impl<K: BoardKind> CpuBus for KindBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
-    }
-
-    fn interrupt_entry(&mut self, pc: u16) {
-        self.bus.zone_interrupt = (0x2000..0x4000).contains(&pc);
-        if self.bus.zone_interrupt {
-            self.bus.ppu.wide_mut().suspend_zone();
-            self.bus.fast_left = self.bus.fast_horizon();
-        }
     }
 }
 
@@ -2935,6 +2961,10 @@ impl<K: BoardKind> CpuBus for FidelityBus<'_, K> {
         self.bus.cpu_read_code_as::<Fid<K>>(address)
     }
 
+    fn read_return_address(&mut self, address: u16) -> u8 {
+        self.bus.cpu_read_return_as::<Fid<K>>(address)
+    }
+
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn decode_opcode(&self, opcode: u8) -> u8 {
@@ -2963,14 +2993,6 @@ impl<K: BoardKind> CpuBus for FidelityBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
-    }
-
-    fn interrupt_entry(&mut self, pc: u16) {
-        self.bus.zone_interrupt = (0x2000..0x4000).contains(&pc);
-        if self.bus.zone_interrupt {
-            self.bus.ppu.wide_mut().suspend_zone();
-            self.bus.fast_left = self.bus.fast_horizon();
-        }
     }
 }
 
@@ -3363,12 +3385,19 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
             bus.fast_left = bus.fast_horizon();
             return value;
         }
-        if self.bus.zone_instruction {
+        self.bus.zone_instruction = false;
+        self.read(address)
+    }
+
+    #[allow(clippy::inline_always)] // The RTS path.
+    #[inline(always)]
+    fn read_return_address(&mut self, address: u16) -> u8 {
+        if (0x2000..0x4000).contains(&address) {
             let bus = &mut *self.bus;
             bus.flush_fast_as::<K>();
-            bus.leave_zone_as::<K>(address);
-            bus.zone_instruction = false;
+            let value = bus.cpu_read_return_as::<K>(address);
             bus.fast_left = bus.fast_horizon();
+            return value;
         }
         self.read(address)
     }
@@ -3416,14 +3445,6 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
-    }
-
-    fn interrupt_entry(&mut self, pc: u16) {
-        self.bus.zone_interrupt = (0x2000..0x4000).contains(&pc);
-        if self.bus.zone_interrupt {
-            self.bus.ppu.wide_mut().suspend_zone();
-            self.bus.fast_left = self.bus.fast_horizon();
-        }
     }
 }
 

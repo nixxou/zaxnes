@@ -15,6 +15,13 @@ pub trait CpuBus {
         self.read(address)
     }
 
+    /// `RTS`'s last cycle, its dummy read of the return address: [`CpuBus::read_code`], but part
+    /// of the `RTS` itself, not of the instruction it returns to (the widescreen extension's zone
+    /// holds the machine for its own instructions whole, `$5007` bit 6).
+    fn read_return_address(&mut self, address: u16) -> u8 {
+        self.read_code(address)
+    }
+
     /// The opcode the CPU decodes from the byte `opcode` it fetched: the byte itself, unless
     /// the cartridge's famiclone CPU scrambles its opcode fetches (NES20DB step 7). No cycle.
     #[allow(clippy::inline_always)]
@@ -51,13 +58,5 @@ pub trait CpuBus {
     /// pasted into about a hundred places inside `Cpu6502::step`.
     fn dma_gave_back_at(&self) -> i64 {
         i64::MIN
-    }
-
-    /// An interrupt's entry is about to start with the program counter at `pc` (not `BRK`): a
-    /// bus that holds the machine while the widescreen extension's execution zone runs counts
-    /// the entry as the game's time even when `pc` is in the zone (the interrupt came at the
-    /// end of the game's instruction that jumped there).
-    fn interrupt_entry(&mut self, pc: u16) {
-        let _ = pc;
     }
 }

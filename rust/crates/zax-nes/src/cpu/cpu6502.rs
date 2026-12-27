@@ -392,7 +392,6 @@ impl Cpu6502 {
             // BRK has already consumed its opcode; it also skips the signature byte.
             self.read_pc(bus);
         } else {
-            bus.interrupt_entry(self.pc);
             self.read_code(bus, self.pc);
             self.read_code(bus, self.pc);
         }
@@ -625,7 +624,9 @@ impl Cpu6502 {
                 let lo = self.pull(bus);
                 let hi = self.pull(bus);
                 let target = word(lo, hi);
-                self.read_code(bus, target); // Dummy read while PC is incremented.
+                // Dummy read while PC is incremented.
+                let _ = bus.read_return_address(target);
+                self.end_cycle(bus);
                 self.pc = target.wrapping_add(1);
                 return;
             }
