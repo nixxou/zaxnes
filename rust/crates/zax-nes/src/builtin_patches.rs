@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 218] = [
+const CATALOGUE: [BuiltinPatch; 219] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5142,6 +5142,27 @@ const CATALOGUE: [BuiltinPatch; 218] = [
         idle_loop: Some((0xC1E5, 0xC1E8)),
     },
     BuiltinPatch {
+        name: DRAGONQUEST2_JAPAN,
+        game: "Dragon Warrior II",
+        rom_name: "Dragon Quest II - Akuryou no Kamigami (Japan)",
+        source_crc: 0x4834_9B0B,
+        // The Japanese build's own pack (`dragonwarrior2wide`, `tools/build.py`, `-D JAPAN`: UNROM,
+        // the same engine moved; the people's frame settings at the NMI's release of the wait,
+        // no_slowdown in the sound's IRQ), the same options. The decoder's Japanese layout: the
+        // towns and dungeons read from bank 2 with their roof runs, no PRG-RAM. The main loop
+        // waits for the NMI at $C0E7 (LDA $00 / BNE).
+        bps: &[],
+        pack_file: "dragonquest2-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC0E7, 0xC0EA)),
+    },
+    BuiltinPatch {
         name: RIVERCITYRANSOM_USA,
         game: "River City Ransom",
         rom_name: "River City Ransom (USA)",
@@ -6924,6 +6945,9 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Dragon Warrior II (USA) widescreen patch.
 pub const DRAGONWARRIOR2_USA: &str = "Dragon Warrior II (USA) widescreen";
+
+/// Name of the Dragon Quest II (Japan) widescreen patch.
+pub const DRAGONQUEST2_JAPAN: &str = "Dragon Quest II (Japan) widescreen";
 
 const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
     // The people of the towns, castles and shrines (the maps' only moving things: the fights are
@@ -10568,6 +10592,7 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         METALGEAR_EUROPE,
         METALGEAR_JAPAN,
         DRAGONWARRIOR2_USA,
+        DRAGONQUEST2_JAPAN,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
