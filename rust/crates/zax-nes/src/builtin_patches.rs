@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 156] = [
+const CATALOGUE: [BuiltinPatch; 157] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4685,6 +4685,27 @@ const CATALOGUE: [BuiltinPatch; 156] = [
         zone_data: true,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: ADVENTUREISLAND2_USA,
+        game: "Adventure Island II",
+        rom_name: "Adventure Island II (USA)",
+        source_crc: 0x771C_8855,
+        // A hack pack (`adventureisland2wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/adventureisland2.rs`: the round's screens from the game's layouts). The main loop
+        // runs between NMIs: no idle loop, and the widescreen runs code only at
+        // the reset.
+        bps: &[],
+        pack_file: "adventureisland2-widescreen.zxpk",
+        options: ADVENTUREISLAND2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5032,6 +5053,28 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The camera ($C4:$C3) reported at the main loop's scroll load ($F12E), its logic done.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+];
+
+/// Name of the Adventure Island II (USA) widescreen patch.
+pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";
+
+const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($B3:$B2) reported at the NMI's last call ($E142), its logic done.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -8135,7 +8178,10 @@ mod tests {
             Some(ADVENTURE_ISLAND_USA),
             for_game_name("Adventure Island (Europe)").map(|patch| patch.name)
         );
-        assert!(for_game_name("Adventure Island II (USA)").is_none());
+        assert_eq!(
+            Some(ADVENTUREISLAND2_USA),
+            for_game_name("Adventure Island II (USA)").map(|patch| patch.name)
+        );
         assert!(for_game_name("Adventure Island 3 (USA)").is_none());
         assert!(for_game_name("Adventure Islands").is_none());
         assert_eq!(
