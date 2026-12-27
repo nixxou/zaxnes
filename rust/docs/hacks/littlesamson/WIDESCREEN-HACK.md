@@ -10,8 +10,8 @@ are first notes, partly wrong: this section 2 wins where they differ). The banks
 are disassembled at `$8000` (their labels are off by `$2000`); the code they leave as data was
 read from the ROM's bytes with a 6502 disassembler, at the addresses this document gives.
 
-**Partial: the USA build only.** Every option of the list is here; the Europe and Japan builds
-(A12) are not done yet (section 3, "Not here").
+Every option of the list is here, for the three builds: *Little Samson (USA)*, *Little Samson
+(Europe)* and *Seirei Densetsu Lickle (Japan)* (A12, section 3, "The other builds").
 
 ---
 
@@ -22,6 +22,7 @@ read from the ROM's bytes with a 6502 disassembler, at the addresses this docume
 | Source ROM | *Little Samson (USA)*, MMC3, 256 KiB PRG, 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `B5E392E2` |
 | Pack | `littlesamson-widescreen.zxpk` (format 2, NTSC, MMC3) |
+| Other builds | *Little Samson (Europe)*, CRC-32 `5B5AB1F8`: `littlesamson-europe-widescreen.zxpk` (PAL); *Seirei Densetsu Lickle (Japan)*, CRC-32 `0D3482D7`: `littlesamson-japan-widescreen.zxpk` (NTSC) |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed banks and in banks 14 and 18 (and the heroes' banks for invincible); nothing in the game's free space |
 
 ## 2. The game
@@ -179,7 +180,8 @@ the one the original makes at that column.
 - **Level select** (`level_select`, bit 4): Select (edge-detected from the held buttons `$25`) in
   play, where the game would open its heroes' menu (its gates `$E21A`-`$E242`), at the play
   loops' test of Start (`$E214`, `$E371`), starts the next stage (0-`$22` in turn, then 0) from its
-  beginning the way the game restarts a stage after a death (the hero's tune, `$E1D2`). Its
+  beginning the way the game restarts a stage after a death (the hero's tune, `$E1D2`). A press
+waits up to a second for the gates (an attack still flying, the player in the air). Its
   story's progress `$A2` is the one the game's continue gives that stage (`$E541`); a prologue
   (stages 0-3) is played by its own hero (`$50`), a later stage with the four heroes in the party
   (`$A3`, as after the prologues). The lives and the life are kept.
@@ -194,11 +196,23 @@ the one the original makes at that column.
   shaft or a tower (filler cells, never shown); the boss fights run with their arena closed and
   spawners off the screen (D33): the objects there are the game's. (With pages there, the boss
   stage `$16` once crashed into RAM, its cause not found: the rule also keeps that away.)
-- **Other builds (A12): not done yet.** *Little Samson (Europe)* (PAL, CRC `5B5AB1F8`) has banks
-  14 and 18 the same but its fixed banks and the heroes' banks 1A and 1C rewritten (3000 to 6900
-  bytes differ each); *Seirei Densetsu Lickle (Japan)* (CRC `0D3482D7`) differs in bank 18 too and
-  in the fixed banks, its map banks changed. Each needs a port of its places and of the decoder's
-  tables; listed as not done yet.
+
+### The other builds (A12)
+
+The same source (`src/wide.s`, `tools/build.py`), built for each build's places, its role the
+USA's (the same code at each place, the bytes there checked as for the USA):
+
+- *Little Samson (Europe)* (PAL, `-D EUROPE`): banks 14 and 18 at the USA's places; the fixed
+  bank's code moved, by 20 bytes from `$E1D2` on (`$E0C6`-`$E0CD` in place, the NMI's short path
+  +7), the world map and the screens' sets at `$FA64` and `$F82C`; the hurting tiles of Samson at
+  1A `$9AA4` and of K.O. at 1C `$9796`.
+- *Seirei Densetsu Lickle (Japan)* (`-D JAPAN`): bank 18 the USA's but for the operands of the
+  spawn's kind tables (`$91FB`, `$9200`: in bank 19, read the same way); the fixed bank's code
+  moved by 9 bytes (`$E1xx`-`$E7xx`), 6 (`$F7xx`-`$FAxx`), 2 (`$E0C6`); the world map and sets
+  at `$FA56` and `$F81E`; the hurting tiles of Kikira at 1B `$8E79` and `$9DF5`, of K.O. at 1C
+  `$978C`.
+
+The decoder is the USA's with each build's two table addresses (`wide_decode/littlesamson.rs`).
 
 ## 4. Checks
 
@@ -210,9 +224,21 @@ the one the original makes at that column.
 - **Lag.** Stage 1, 2000 frames from a state, the same inputs: the original 2 lag frames (`$11`
   not counted); the pack with every widescreen option on and no_slowdown off at margin 128: 58 with
   32 lines, 27 with 128, 12 with 160, 3 with 192 (kept); at margin 0, 2 with 8 lines (and with 0).
+  With the records' loop fixed (section 4, "Spawns"), 1 at 192 lines against the original's 2.
 - **Objects made.** Stage 1, 900 frames: the list entries made are the same set with and without
   the margins (`$03C0`), the wide ones earlier; with every margin spawn waiting (`RES_KEEP=12`)
   the original's entries at the original's frames (102, 124, 349, 410, 650, 704, 725).
+- **Spawns.** Every call of the game's spawn (`$91F8`) over 6000 frames of stage 0 with every
+  option on, in the three builds: the kind's descriptor read in bank 19 (`$A000`-`$BFFF`), the
+  list entry one of the list's. (Two faults found this way and fixed: the records' loop counted from
+  a stale index when a record was free, and the list's marks held 64 entries where the game's
+  lists have up to 256; a record made at the frame's end now maps bank 19 at `$A000` as the
+  read-ahead does, the list's entries having been able to map another.)
+- **The other builds.** Each pack applied with all its parts found; parity as above (6000 frames,
+  0 bytes, nametables equal) for the Europe and Japan builds; the Japan build's objects (`$0500`
+  -`$06FF`) equal to the USA's under the same inputs with the pack at margin 128, as their
+  originals are; the Europe build's differ as its original's do (PAL); level select through
+  stages 0-5 and the margins drawn in the three.
 - **Margins.** Stages 0, 1 and 5 at margin 128: the decoded columns continue the screen; the
   walls' sides blank; the story's map screen blank.
 - **Objects in the margins.** Stage 1: enemies made at the wide edge, asleep and greyed until x
@@ -225,11 +251,13 @@ the one the original makes at that column.
   a pit still kills.
 - **Level select.** Select from stage 1: stages 2, 3, 4, 5 in turn, each from its beginning with
   its hero; from the boss of stage `$16` to `$17`; a tour of every stage 1-`$22` with every option
-  on at margin 128 without a hang.
+  on at margin 128 without a hang; a tour of stages 0-`$0A` at margin 248, Select pressed every 900
+  frames among attacks (A every 137 frames), each press taken.
 
 ### What is not checked
 
-The owner's movies (none for this game); every stage's every entry against the original (stage
+The owner's movies (none for this game); the Europe and Japan builds beyond stages 0-5 and their
+lag; every stage's every entry against the original (stage
 1 only); the heroes Gamm and K.O.'s attacks with `samson_attacks_4_3` off (Samson's bells and
 Kikira's fire checked).
 
@@ -278,7 +306,31 @@ OPT_SLOTLESS    = $04           ; bit 10: margin_freeze_slotless
 
 ; The game.
 RESET_GO        = $E002         ; the reset after its SEI and CLD
+.if .defined(EUROPE)
+OAM_CLEAR       = $E6E9         ; Little Samson (Europe): moved
+NMI_SHORT       = $E177
+WAIT_NMI        = $E711
+RESTART         = $E1E6
+SOUND           = $E7D1
+PROGRESS        = $E555
+BANK_A000       = $E73F
+.elseif .defined(JAPAN)
+OAM_CLEAR       = $E6DE         ; Seirei Densetsu Lickle (Japan): moved
+NMI_SHORT       = $E179
+WAIT_NMI        = $E706
+RESTART         = $E1DB
+SOUND           = $E7C6
+PROGRESS        = $E54A
+BANK_A000       = $E734
+.else
 OAM_CLEAR       = $E6D5         ; the sprite build's first call: every sprite hidden
+NMI_SHORT       = $E170         ; the NMI's short path (the main loop not waiting)
+WAIT_NMI        = $E6FD         ; the main loop's wait for the NMI
+RESTART         = $E1D2         ; a stage started from its beginning ($3F), as after a death
+SOUND           = $E7BD         ; plays sound or tune A
+PROGRESS        = $E541         ; per stage, the story's progress the continue gives it
+BANK_A000       = $E72B         ; bank A at $A000 (its shadow $41)
+.endif
 PLAYER_DRAW     = $A006         ; bank $1D: the player's sprites
 CAMERA_X        = $2E           ; the camera across: pixels, the screen ($2F), the fraction ($2D)
 CAMERA_SCREEN   = $2F
@@ -316,7 +368,7 @@ WV_FREE         = EXT + $213    ; scratch: the free enemy slots
 WV_PG           = EXT + $220    ; per slot: the x's high byte (0 the screen, 1 right, $FF left)
 WV_SLEEP        = EXT + $230    ; per slot: asleep, made ahead on the right (1) or the left ($FF)
 WV_WAS          = EXT + $240    ; per slot: active before a margin object's script
-WV_DONE         = EXT + $280    ; per list entry (64): made by the wide column
+WV_DONE         = EXT + $600    ; per list entry (256, as $03C0,X): made by the wide column
 SPR_Y           = EXT + $400    ; the margins' sprites (40 of 4 bytes each, + 4 n)
 SPR_N           = 40
 SPR_HI          = EXT + $500    ; their high bytes and flags (+ 4 n, + 4 n + 1)
@@ -1084,8 +1136,6 @@ wide_match:
     LDY      WV_Y
     JMP      $9107
 @own:
-    CPX      #$40
-    BCS      @make
     LDA      WV_DONE,X
     BNE      @no
 @make:
@@ -1141,11 +1191,9 @@ wide_spawned:
     LDA      WV_SPG
     STA      WV_PG,X
     LDY      $03
-    CPY      #$40
-    BCS      :+
     LDA      #$01
     STA      WV_DONE,Y
-:   LDA      WIDE_OPTIONS
+    LDA      WIDE_OPTIONS
     AND      #OPT_FREEZE
     BEQ      @done
     LDA      WV_PG,X                ; past the screen's edge: asleep on its side
@@ -1168,10 +1216,10 @@ wide_spawned:
 ; the wide pass's marks cleared.
 wide_list_start:
     LDA      #$00
-    LDX      #$3F
+    TAX
 :   STA      WV_DONE,X
-    DEX
-    BPL      :-
+    INX
+    BNE      :-
     JSR      records_clear
     LDX      $0100
     LDA      $A050,X
@@ -1320,9 +1368,9 @@ records_clear:
 records_frame:
     LDX      #REC_N - 1
 @record:
+    STX      WV_RIX                 ; before the free record's skip: @next counts from it
     LDA      REC_E,X
     BEQ      @next
-    STX      WV_RIX
     LDA      WV_OM
     BEQ      @drop                  ; no objects' margin: dropped
     LDA      SCROLL_MODE
@@ -1394,7 +1442,13 @@ record_spawn:
     INY                             ; the entry's kind, as at $912C
     LDA      #$03
     STA      WV_PASS
+    LDA      $41                    ; the list's and the kinds' tables are in bank $19 at $A000,
+    PHA                             ; as at the read-ahead ($E2D4); a list entry may have mapped
+    LDA      #$19                   ; another bank there since
+    JSR      BANK_A000
     JSR      $910E
+    PLA
+    JSR      BANK_A000
     LDA      #$00
     STA      WV_PASS
     LDX      WV_RIX
@@ -1477,7 +1531,7 @@ wide_clock:
     BNE      :+
     PLA                             ; the loop not waiting: the NMI's short path, as the game's
     PLA
-    JMP      $E170
+    JMP      NMI_SHORT
 :   RTS
 
 ; Smooth scrolling (the component smooth_scroll): the play loop's wait for the NMI ($E30A, in
@@ -1538,7 +1592,7 @@ wide_smooth:
     LDA      WV_T
     STA      REPORT
 @wait:
-    JMP      $E6FD
+    JMP      WAIT_NMI
 
 ; Level select (the component level_select): the play loop's test of Start ($E214, in place of
 ; LDA $29 / AND #$10). Select pressed (edge-detected from the held buttons $25) where the game
@@ -1550,14 +1604,21 @@ wide_smooth:
 ; ($50 = the stage), a later stage with the four heroes in the party ($A3, as after the
 ; prologues). The lives and the life are kept.
 WV_SELECT       = EXT + $214    ; Select held last frame
+WV_LWAIT        = EXT + $217    ; frames a press still waits for the gates
+LEVEL_WAIT      = 60
 wide_level:
     LDA      $25
     AND      #$20
     TAX
     EOR      WV_SELECT
     STX      WV_SELECT
-    AND      WV_SELECT              ; pressed now, not held before
+    AND      WV_SELECT              ; pressed now, not held before: it waits up to a second for
+    BEQ      :+                     ; the gates (an attack ending, the player landing)
+    LDA      #LEVEL_WAIT
+    STA      WV_LWAIT
+:   LDA      WV_LWAIT
     BEQ      @game
+    DEC      WV_LWAIT
     LDA      $40                    ; the game's gates of its menu
     AND      #$01
     BNE      @game
@@ -1588,7 +1649,7 @@ wide_level:
     BCC      :+
     LDY      #$00
 :   STY      $3F
-    LDA      $E541,Y                ; its progress, as the continue gives it
+    LDA      PROGRESS,Y             ; its progress, as the continue gives it
     STA      $A2
     CPY      #$04
     BCS      :+
@@ -1598,13 +1659,15 @@ wide_level:
     ORA      #$0F
     STA      $A3
 @go:
+    LDA      #$00
+    STA      WV_LWAIT
     LDX      #$FF                   ; the restart's own stack, as at $E495
     TXS
     LDA      $50                    ; the hero's tune, then the stage from its start ($E4C3)
     CLC
     ADC      #$02
-    JSR      $E7BD
-    JMP      $E1D2
+    JSR      SOUND
+    JMP      RESTART
 @game:
     LDA      $29
     AND      #$10
@@ -1634,11 +1697,51 @@ and the ROM keeps its size. The margins are the decoder's (Zaxnes, wide_decode/l
 
 NAME = 'Little Samson (USA) widescreen'
 SOURCE_CRC = 0xB5E392E2         # Little Samson (USA), data without the header
-# The builds: (name, region, places moved from the USA's).
+EUROPE_CRC = 0x5B5AB1F8         # Little Samson (Europe), PAL: the fixed banks' code moved
+JAPAN_CRC = 0x0D3482D7          # Seirei Densetsu Lickle (Japan): the fixed banks' code moved
+
+
+def shifted(table):
+    """The places of the USA's fixed banks in another build: each USA address range (first, last)
+    with the shift of the build's code there (found by the bytes around each place, the operands
+    that are addresses left out: probes/delta.py)."""
+    def place(address):
+        for first, last, shift in table:
+            if first <= address <= last:
+                return address + shift
+        raise KeyError(hex(address))
+    return place
+
+
+# Little Samson (Europe): banks 14 and 18 the same; the fixed bank's code 20 bytes later from $E1xx
+# on (the NMI's head, $E0xx, where it was or 7 later), the heroes' banks 1A and 1C rewritten.
+EUROPE_FIXED = shifted([(0xE000, 0xE0CF, 0), (0xE170, 0xE170, 7), (0xE1D2, 0xFAFF, 20),
+                        (0xFFFC, 0xFFFC, 0)])
+EUROPE_BANKED = {(0x1A, 0x9AD4): (0x1A, 0x9AA4), (0x1C, 0x9792): (0x1C, 0x9796)}
+# Seirei Densetsu Lickle (Japan): banks 14 and 18 the same (18's kinds' tables in bank 19 moved);
+# the fixed bank's code 9 bytes later from $E1xx, 6 from $F7xx, 2 at the NMI's head; Kikira's and
+# K.O.'s banks 1B and 1C moved.
+JAPAN_FIXED = shifted([(0xE000, 0xE0BF, 0), (0xE0C6, 0xE0CF, 2), (0xE170, 0xE6FF, 9),
+                       (0xE700, 0xE7FF, 9), (0xF700, 0xFAFF, 6), (0xFFFC, 0xFFFC, 0)])
+JAPAN_BANKED = {(0x1B, 0x8E85): (0x1B, 0x8E79), (0x1B, 0x9E5E): (0x1B, 0x9DF5),
+                (0x1C, 0x9792): (0x1C, 0x978C)}
+
+# The builds: (name, region, the fixed banks' places, the switchable banks' places moved, the
+# define of src/wide.s).
 BUILDS = {
-    0xB5E392E2: (NAME, 'ntsc', {}),
+    SOURCE_CRC: (NAME, 'ntsc', lambda a: a, {}, None),
+    EUROPE_CRC: ('Little Samson (Europe) widescreen', 'pal', EUROPE_FIXED, EUROPE_BANKED, 'EUROPE'),
+    JAPAN_CRC: ('Seirei Densetsu Lickle (Japan) widescreen', 'ntsc', JAPAN_FIXED, JAPAN_BANKED, 'JAPAN'),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
+
+
+def mv(place):
+    """A USA place in the build being made."""
+    fixed, banked = BUILD[2], BUILD[3]
+    if isinstance(place, tuple):
+        return banked.get(place, place)
+    return fixed(place)
 MAPPERS = (4,)
 PRG_BANKS = 16                  # of 16 KiB
 FIXED = 0x1F                    # the last 8 KiB bank, at $E000 (the one before it at $C000)
@@ -1700,14 +1803,14 @@ AIDS = [
         (0xE68A, '4c be e6', lambda s: jmp(s['wide_append'])),
         (0xE6BB, '20 06 a0', lambda s: jsr(s['wide_last'])),
         (0xF7C2, 'a5 2e 18 65 44 85 44 a5 2f 69 00 85 00',
-         lambda s: jsr(s['wide_terrain']) + jmp(0xF7CF)),
+         lambda s: jsr(s['wide_terrain']) + jmp(mv(0xF7CF))),
         (0xF7B2, 'a5 00 18 65 44 85 44 a5 01 69 00 85 00',
-         lambda s: jsr(s['wide_terrain_split']) + jmp(0xF7CF)),
+         lambda s: jsr(s['wide_terrain_split']) + jmp(mv(0xF7CF))),
     ]),
     # No slowdown: the NMI's test of the main loop's wait (LDA $12 / BNE / JMP $E170): the overclock
     # first.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
-        (0xE0C6, 'a5 12 d0 03 4c 70 e1', lambda s: jsr(s['wide_clock']) + jmp(0xE0CD)),
+        (0xE0C6, 'a5 12 d0 03 4c 70 e1', lambda s: jsr(s['wide_clock']) + jmp(mv(0xE0CD))),
     ]),
     # Smooth scrolling: the play loop's wait for the NMI (JSR $E6FD), its logic done.
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
@@ -1828,9 +1931,9 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
-    code, sym = assemble(extra)
+    name, region, _, _, define = BUILD
+    code, sym = assemble(extra + ([define] if define else []))
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    name, region, moved = BUILD
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
@@ -1838,14 +1941,19 @@ def pack(data, out):
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place
-        place = moved.get(place, place)
+        place = mv(place)
         at = offset_of(place)
+        if define:
+            # The build's bytes: the USA's but for the operands into the moved code.
+            here = data[at:at + len(original)]
+            assert sum(1 for x, y in zip(here, original) if x != y) <= 2, f'{place}: not the bytes'
+            original = here
         assert data[at:at + len(original)] == original, f'{place}: not the expected bytes'
         group.hook(*pack_place(place), original, new)
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for place, length in CHECKS:
-        core.check(*pack_place(moved.get(place, place)), length)
+        core.check(*pack_place(mv(place)), length)
     for place, original, new in HOOKS:
         hook(core, place, original, new)
     for component, label, label_fr, places in AIDS:
