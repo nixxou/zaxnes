@@ -830,6 +830,20 @@ impl NesBus {
         self.ppu.wide_mut().hold_for_zone();
     }
 
+    /// `$5023` written from the execution zone while its code runs held: as a `$501E` charge,
+    /// but write cycles of the game's code (a store's last cycle, a push), on which no DMA unit
+    /// can halt the CPU: one that wants the bus waits for the next read (lot WAG-POWERBLADE).
+    #[inline(never)]
+    fn charge_zone_write_cycles_as<K: BoardKind>(&mut self, cycles: u8) {
+        if !self.ppu.wide_mut().suspend_hold(cycles) {
+            return;
+        }
+        for _ in 0..cycles {
+            self.tick_as::<K>();
+        }
+        self.ppu.wide_mut().hold_for_zone();
+    }
+
     /// [`Self::tick`] with the board reached through `K` (lot CORE-2).
     pub fn tick_as<K: BoardKind>(&mut self) {
         // Widescreen extension overclock: the PPU and the APU stay still for this cycle. The
@@ -2055,6 +2069,8 @@ impl NesBus {
                     self.answer_terrain();
                 } else if register == 0x501E {
                     self.charge_zone_cycles_as::<K>(value);
+                } else if register == 0x5023 {
+                    self.charge_zone_write_cycles_as::<K>(value);
                 }
                 return;
             }
@@ -2233,6 +2249,9 @@ impl NesBus {
                 // A charge from a zone without its data at $3000 (the registers at $5000): the
                 // same cycles given back.
                 self.charge_zone_cycles_as::<K>(value);
+            } else if address == 0x5023 {
+                // Likewise a charge of write cycles.
+                self.charge_zone_write_cycles_as::<K>(value);
             }
         }
 
