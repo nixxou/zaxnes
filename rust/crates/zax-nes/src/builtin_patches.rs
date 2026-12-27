@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 177] = [
+const CATALOGUE: [BuiltinPatch; 178] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5097,6 +5097,27 @@ const CATALOGUE: [BuiltinPatch; 177] = [
         zone_data: true,
         idle_loop: Some((0xC131, 0xC134)),
     },
+    BuiltinPatch {
+        name: GARGOYLESQUEST2_USA,
+        game: "Gargoyle's Quest II",
+        rom_name: "Gargoyle's Quest II (USA)",
+        source_crc: 0xF0E9_971B,
+        // A hack pack (`gargoylesquest2wide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/gargoylesquest2.rs`: the map's screens from the game's layouts). The game
+        // runs tasks; its scheduler waits for one to be ready at $FEA4-$FEB7 (the NMI readies the
+        // one waiting for the frame): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "gargoylesquest2-widescreen.zxpk",
+        options: GARGOYLESQUEST2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFEA4, 0xFEB9)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5983,6 +6004,11 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+
+/// Name of the Gargoyle's Quest II (USA) widescreen patch.
+pub const GARGOYLESQUEST2_USA: &str = "Gargoyle's Quest II (USA) widescreen";
+
+const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[];
 
 /// Name of the Adventure Island II (USA) widescreen patch.
 pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";

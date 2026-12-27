@@ -43,6 +43,7 @@ mod felix;
 mod ff1;
 mod journeytosilius;
 mod former_dawn;
+mod gargoylesquest2;
 mod ghostsngoblins;
 mod gradius;
 pub mod guest;
@@ -156,7 +157,7 @@ impl BackgroundRow {
     }
 }
 
-/// One tile a decoder hands back: screen column `column` (x = 8 × column − fine X, 0 being the
+/// One tile a decoder hands back: screen column `column` (x = 8 Ã— column âˆ’ fine X, 0 being the
 /// leftmost column of the 256-pixel picture), CHR tile `tile` of the row's background pattern
 /// table, in sub-palette `palette`: 0-3 the frame's background sub-palettes, 4-7 those of the
 /// decoder's margin palette ([`MarginDecoder::margin_palette`]; without one, 4-7 read as 0-3).
@@ -395,6 +396,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
         bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
+        gargoylesquest2::SOURCE_CRC => Some(&gargoylesquest2::GargoylesQuest2),
         superdodgeball::SOURCE_CRC
         | superdodgeball::SOURCE_CRC_VC
         | superdodgeball::SOURCE_CRC_JAPAN
