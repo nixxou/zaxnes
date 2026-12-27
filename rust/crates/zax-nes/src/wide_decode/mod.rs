@@ -528,7 +528,8 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         }
         crate::builtin_patches::NINJAGAIDEN2_USA
         | crate::builtin_patches::NINJAGAIDEN2_VC
-        | crate::builtin_patches::NINJAGAIDEN2_SAMPLE => {
+        | crate::builtin_patches::NINJAGAIDEN2_SAMPLE
+        | crate::builtin_patches::NINJAGAIDEN2_EUROPE => {
             Some(&ninjagaiden2::NinjaGaiden2)
         }
         crate::builtin_patches::BATMAN_USA | crate::builtin_patches::BATMAN_EUROPE => {
