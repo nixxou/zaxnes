@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 158] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4706,6 +4706,27 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
+    BuiltinPatch {
+        name: RIVERCITYRANSOM_USA,
+        game: "River City Ransom",
+        rom_name: "River City Ransom (USA)",
+        source_crc: 0xE9C3_87EC,
+        // A hack pack (`rivercityransomwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/rivercityransom.rs`: the section's screens from the game's records). The
+        // play loop runs on a 30 Hz beat and waits for it at $F2C9 (LDA $010B / CMP #$02 / BCC):
+        // the overclock ends at that wait.
+        bps: &[],
+        pack_file: "rcr-widescreen.zxpk",
+        options: RIVERCITYRANSOM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF2C9, 0xF2CF)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5167,6 +5188,65 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Level select (Select in play clears the stage)",
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the River City Ransom (USA) widescreen patch.
+pub const RIVERCITYRANSOM_USA: &str = "River City Ransom (USA) widescreen";
+
+const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
+    // The gang members, the weapons, the people and the bosses drawn in the margins (the sprite
+    // build's x tests, $EF2B); a running gang member removed past the margin instead of at the
+    // screen's edge ($967F of bank 12), a walking one turned back 10 pixels past it ($93A1).
+    HackOption {
+        key: "margin_enemies",
+        label: "Gang members and objects in the margins",
+        label_fr: "Membres des gangs et objets dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The gang spawner's spawn points ($BC16 of bank 9): the first one off the wide view instead
+    // of off the screen, the game's own test when none is.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Gang members arrive from past the widescreen edge",
+        label_fr: "Membres des gangs arrivant d'au-del\u{e0} du bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255) from the play NMI's first call ($F16D).
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($DD:$DC less $3B) reported at the play loop's scroll for the next picture
+    // ($F2A2).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A hit takes no stamina from a player (bank 8, $8CF1, the game's only decrease in play).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Select with Down or Up held ($F7AC) goes to the next or previous district's start (the
+    // game's respawn points, $F49A), through its own change of section.
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Down / Up, press Select: next / previous district)",
+        label_fr: "Choix du niveau (Bas / Haut tenu, Select : quartier suivant / pr\u{e9}c\u{e9}dent)",
         bit: 4,
         default: false,
     },
