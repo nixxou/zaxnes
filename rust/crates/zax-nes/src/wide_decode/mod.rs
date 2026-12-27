@@ -68,6 +68,7 @@ mod smb1;
 mod smb2;
 mod smb3;
 mod tecmosuperbowl;
+mod wizardsandwarriors;
 mod zelda1;
 mod zelda2;
 
@@ -443,6 +444,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         tecmosuperbowl::SOURCE_CRC | tecmosuperbowl::SOURCE_CRC_JAPAN => {
             Some(&tecmosuperbowl::RELEASE)
         }
+        wizardsandwarriors::SOURCE_CRC => Some(&wizardsandwarriors::WizardsAndWarriors),
         tecmosuperbowl::SOURCE_CRC_BETA => {
             Some(&tecmosuperbowl::BETA)
         }
