@@ -31,6 +31,7 @@ mod castlevania;
 mod castlevania3;
 mod dragonwarrior;
 mod dragonwarrior3;
+mod dragonwarrior4;
 mod ducktales2;
 mod ducktales;
 mod chipndale;
@@ -455,6 +456,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         castlevania3::SOURCE_CRC_JAPAN => Some(&castlevania3::JAPAN),
         dragonwarrior::SOURCE_CRC | dragonwarrior::SOURCE_CRC_REV1 => {
             Some(&dragonwarrior::DRAGON_WARRIOR)
+        }
+        dragonwarrior4::SOURCE_CRC => Some(&dragonwarrior4::DRAGON_WARRIOR_4),
+        dragonwarrior4::SOURCE_CRC_JAPAN | dragonwarrior4::SOURCE_CRC_JAPAN_REV1 => {
+            Some(&dragonwarrior4::DRAGON_QUEST_4_JAPAN)
         }
         crystalis::SOURCE_CRC | crystalis::SOURCE_CRC_USA_EUROPE => Some(&crystalis::CRYSTALIS),
         dd2::SOURCE_CRC | dd2::SOURCE_CRC_REV1 | dd2::SOURCE_CRC_EUROPE | dd2::SOURCE_CRC_JAPAN => {

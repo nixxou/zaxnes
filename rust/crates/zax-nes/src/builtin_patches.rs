@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 188] = [
+const CATALOGUE: [BuiltinPatch; 191] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5305,6 +5305,63 @@ const CATALOGUE: [BuiltinPatch; 188] = [
         zone_data: true,
         idle_loop: Some((0xC344, 0xC348)),
     },
+    BuiltinPatch {
+        name: DRAGONWARRIOR4_USA,
+        game: "Dragon Warrior IV",
+        rom_name: "Dragon Warrior IV (USA)",
+        source_crc: 0x506E_259D,
+        // A hack pack (`dragonwarrior4wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core (in both fixed banks of the MMC1 SUROM halves where
+        // the code is shared). The margins are the margin decoder's (`wide_decode/dragonwarrior4.rs`:
+        // the town decoded in PRG-RAM, the overworld's runs in bank $0B). The main loop waits for the
+        // NMI at $FF77 (NOP / NOP / INC $12 / CMP $050C / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "dragonwarrior4-widescreen.zxpk",
+        options: DRAGONWARRIOR4_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF77, 0xFF7F)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST4_JAPAN,
+        game: "Dragon Warrior IV",
+        rom_name: "Dragon Quest IV - Michibikareshi Monotachi (Japan)",
+        source_crc: 0x2DD7_1ACB,
+        // The Japanese build's own pack (`dragonwarrior4wide`, `tools/build.py`, `JAPAN_PLACES` and
+        // `-D JAPAN`: the object pass and the people's drawing $1D bytes on, the town's exit $0D
+        // back), the same options; its Rev 1 takes the same pack. The decoder's map code $0D back.
+        bps: &[],
+        pack_file: "dragonquest4-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR4_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF77, 0xFF7F)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST4_JAPAN_REV1,
+        game: "Dragon Warrior IV",
+        rom_name: "Dragon Quest IV - Michibikareshi Monotachi (Japan) (Rev 1)",
+        source_crc: 0x0794_F2A5,
+        // Rev 1: every place of the Japanese pack the same.
+        bps: &[],
+        pack_file: "dragonquest4-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR4_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF77, 0xFF7F)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -6358,6 +6415,63 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+/// Name of the Dragon Warrior IV (USA) widescreen patch.
+pub const DRAGONWARRIOR4_USA: &str = "Dragon Warrior IV (USA) widescreen";
+/// Name of the Dragon Quest IV (Japan) widescreen patch.
+pub const DRAGONQUEST4_JAPAN: &str = "Dragon Quest IV (Japan) widescreen";
+/// Name of the Dragon Quest IV (Japan) (Rev 1) widescreen patch.
+pub const DRAGONQUEST4_JAPAN_REV1: &str = "Dragon Quest IV (Japan) (Rev 1) widescreen";
+
+const DRAGONWARRIOR4_USA_OPTIONS: &[HackOption] = &[
+    // The people of the towns, castles and caves (the maps' only moving things: the fights are
+    // random, on their own screen) drawn in the margins on the extension's second sprite page, from
+    // their place and picture (bank 15 $E1D3), the game's own sprites and logic untouched.
+    HackOption {
+        key: "margin_enemies",
+        label: "People in the margins",
+        label_fr: "Habitants dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's free bytes $C1B9): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera of the field's object pass ($EC:$EA, $ED:$EB) reported at the field's wait
+    // ($CA08), the frame's work done: x and y with their fractions.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // No hit point lost by a party member ($6002 + 30 n, the companions' $6110 and $6116): the
+    // battles' stat subtraction (bank 16 $8460), the status operation's death (bank 16 $96E4,
+    // Beat, Defeat), the field's damage (bank 30 $B20E: the poison, the hurting floors).
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no hit points lost, no instant death)",
+        label_fr: "Invincible (aucun point de vie perdu, pas de mort instantan\u{e9}e)",
+        bit: 1,
+        default: false,
+    },
+    // In the field, Select newly pressed (on foot, standing): the next place the party knows of
+    // the Return spell's, through the game's own Return (bank 30 functions 43 and 44: refused
+    // where the spell is, in a cave, a tower, during some events); the story's flags unchanged.
+    HackOption {
+        key: "level_select",
+        label: "Level select (in the field, Select: the next Return destination)",
+        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, Select : la destination de Retour suivante)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// Name of the Dragon Warrior III (USA) widescreen patch.
 pub const DRAGONWARRIOR3_USA: &str = "Dragon Warrior III (USA) widescreen";
 /// Name of the Dragon Quest III (Japan) widescreen patch.
@@ -9404,6 +9518,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         SUPERDODGEBALL_JAPAN,
         SUPERDODGEBALL_JAPAN_VC,
         ADVENTUREISLAND2_USA,
+        DRAGONWARRIOR4_USA,
+        DRAGONQUEST4_JAPAN,
+        DRAGONQUEST4_JAPAN_REV1,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
