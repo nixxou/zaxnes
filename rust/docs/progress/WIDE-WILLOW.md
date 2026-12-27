@@ -21,7 +21,7 @@ belong to the screen in play.
 | A8 no slowdown | done (`$C0EB`, 255); the core writes the overclock every frame (0 off: the frame counter `$23` equal to the original's over 6000 frames at margin 0 and 128) |
 | A9 smooth scrolling | done (`$DF45`, `$DCE6`; Japan `$E04E`, `$DDEF`): x and y of the scrolls between screens; 64 of 64 moving frames offset 0 (USA, Europe, Japan) |
 | A10 level select | done: a warp (Left/Right held + Select, bank 6 `$801C`) to the game's 8 restart places (`$B90C`) through the continue's tail (`$DE44`); no debug menu in the title's code (`$DD9A`-`$DE77`: Start and Password only) |
-| A11 parity | done: margin 0, options off, 6000 frames changing screens: RAM, PRG-RAM, nametables equal; margin 128: 5 dead stack bytes; smooth_scroll: 2 more dead stack bytes |
+| A11 parity | done: margin 0 or 128, options off, 6000 frames changing screens: RAM, PRG-RAM, nametables equal but for up to 5 dead stack bytes below the stack pointer; smooth_scroll: 2 more dead stack bytes; level_select unpressed: as options off |
 | A12 builds | done: Europe `D9323EE6` (same places, PAL pack), Japan `752743EC` (fixed bank shifted, own places), both run into the village with every part found, warp and smooth checked, Japan invincible checked |
 | A13 | done: disassembly (`willowwide/disasm/lb-local`, `SOURCE.txt`), doc, probes and the accessors patch |
 
