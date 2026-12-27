@@ -56,7 +56,7 @@ impl MarginDecoder for ManiacMansion {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        decode(memory, row, columns, out)
+        decode(memory, *row, columns, out)
     }
 
     /// The rows the PPU kept no margins of: the screen's first one (the split's scroll down
@@ -69,7 +69,7 @@ impl MarginDecoder for ManiacMansion {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        decode(memory, row, columns, out)
+        decode(memory, *row, columns, out)
     }
 
     fn fills_first_row_margins(&self) -> bool {
@@ -80,7 +80,7 @@ impl MarginDecoder for ManiacMansion {
 /// The margins of `row`: the room's columns on the playfield's rows, the blank tile elsewhere.
 fn decode(
     memory: &DecoderMemory<'_>,
-    row: &BackgroundRow,
+    row: BackgroundRow,
     columns: &mut dyn Iterator<Item = i32>,
     out: &mut Vec<DecodedTile>,
 ) -> bool {

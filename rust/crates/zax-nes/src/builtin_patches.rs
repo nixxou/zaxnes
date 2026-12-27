@@ -4633,7 +4633,7 @@ const CATALOGUE: [BuiltinPatch; 165] = [
         // black past its ends). The main loop's wait for its next tick ($C126-$C12C: LDA $B8 /
         // CMP $6119 / BCC).
         bps: &[],
-        pack_file: "maniacmansion-wide.zxpk",
+        pack_file: "maniacmansion-widescreen.zxpk",
         options: MANIACMANSION_USA_OPTIONS,
         after_other_way_state: None,
         advanced: false,
@@ -4651,7 +4651,7 @@ const CATALOGUE: [BuiltinPatch; 165] = [
         // The pack of Maniac Mansion (USA): its hooks find their bytes in the beta too (its code
         // is the USA's at every place; its scripts and texts differ).
         bps: &[],
-        pack_file: "maniacmansion-wide.zxpk",
+        pack_file: "maniacmansion-widescreen.zxpk",
         options: MANIACMANSION_USA_OPTIONS,
         after_other_way_state: None,
         advanced: false,
@@ -4661,12 +4661,12 @@ const CATALOGUE: [BuiltinPatch; 165] = [
         zone_data: true,
         idle_loop: Some((0xC126, 0xC12D)),
     },
-    maniacmansion_europe(MANIACMANSION_EUROPE, "Maniac Mansion (Europe)", 0xF59C_FC3D, "maniacmansion-europe-wide.zxpk"),
-    maniacmansion_europe(MANIACMANSION_FRANCE, "Maniac Mansion (France)", 0xF4B7_0BFE, "maniacmansion-france-wide.zxpk"),
-    maniacmansion_europe(MANIACMANSION_GERMANY, "Maniac Mansion (Germany)", 0x60EA_98A0, "maniacmansion-germany-wide.zxpk"),
-    maniacmansion_europe(MANIACMANSION_ITALY, "Maniac Mansion (Italy)", 0xDC52_9482, "maniacmansion-italy-wide.zxpk"),
-    maniacmansion_europe(MANIACMANSION_SPAIN, "Maniac Mansion (Spain)", 0xF5B2_AFCA, "maniacmansion-spain-wide.zxpk"),
-    maniacmansion_europe(MANIACMANSION_SWEDEN, "Maniac Mansion (Sweden)", 0x3F2B_DA65, "maniacmansion-sweden-wide.zxpk"),
+    maniacmansion_europe(MANIACMANSION_EUROPE, "Maniac Mansion (Europe)", 0xF59C_FC3D, "maniacmansion-europe-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_FRANCE, "Maniac Mansion (France)", 0xF4B7_0BFE, "maniacmansion-france-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_GERMANY, "Maniac Mansion (Germany)", 0x60EA_98A0, "maniacmansion-germany-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_ITALY, "Maniac Mansion (Italy)", 0xDC52_9482, "maniacmansion-italy-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_SPAIN, "Maniac Mansion (Spain)", 0xF5B2_AFCA, "maniacmansion-spain-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_SWEDEN, "Maniac Mansion (Sweden)", 0x3F2B_DA65, "maniacmansion-sweden-widescreen.zxpk"),
     BuiltinPatch {
         name: TMNT3_USA,
         game: "Teenage Mutant Ninja Turtles III - The Manhattan Project",
