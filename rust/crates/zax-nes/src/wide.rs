@@ -136,10 +136,44 @@ const CYCLES_PER_SCANLINE: u32 = 114;
 const ZONE_FIRST: u16 = 0x2000;
 const ZONE_PAGED: u16 = 0x2800;
 const ZONE_LAST: u16 = 0x3FFF;
-/// `$500B`: the zone on (bit 7), its data at `$3000`-`$3FFF` (bit 6), the page (bits 0-5).
+/// `$500B`: the zone on (bit 7), its data at `$3000`-`$3FFF` (bit 6), its time held (bit 5), the
+/// page (bits 0-4).
 const ZONE_ON: u8 = 0x80;
 const ZONE_DATA: u8 = 0x40;
-const ZONE_PAGE: u8 = 0x3F;
+const ZONE_TIME: u8 = 0x20;
+const ZONE_PAGE: u8 = 0x1F;
+/// `$501E` (read by the zone's instructions): the machine's cycle count, low byte; its high byte
+/// is latched for `$501F`. Writes queue the game's cycles the zone's exit runs (see
+/// [`WideExtension::leave_zone`]): `$501F` n read cycles (n below `$80`) or n cycles owed (the
+/// value negative), `$501E` n write cycles.
+pub const CLOCK_LOW: u16 = 0x501E;
+const CLOCK_HIGH: u16 = 0x501F;
+/// The most entries one exit of the zone queues.
+const CHARGES: usize = 16;
+
+/// The game's cycles a zone's exit runs, in order: each entry a count (bits 0-6) of read cycles
+/// or, bit 7 set, of write cycles.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ZoneCharge {
+    entries: [u8; CHARGES],
+    len: u8,
+}
+
+impl ZoneCharge {
+    /// The entries: `(write, cycles)`.
+    pub fn entries(&self) -> impl Iterator<Item = (bool, u8)> + '_ {
+        self.entries[..usize::from(self.len)]
+            .iter()
+            .map(|entry| (entry & 0x80 != 0, entry & 0x7F))
+    }
+
+    fn push(&mut self, entry: u8) {
+        if let Some(slot) = self.entries.get_mut(usize::from(self.len)) {
+            *slot = entry;
+            self.len += 1;
+        }
+    }
+}
 /// Where the zone's data starts, when it holds its data.
 const ZONE_DATA_FIRST: u16 = 0x3000;
 /// Bytes of the code a page of the zone shows.
@@ -273,8 +307,21 @@ pub struct WideExtension {
     /// The code of the hack pack that runs, which the PRG window shows instead of PRG-ROM
     /// (empty: PRG-ROM). Not part of a state: the pack gives it again on a load or a restore.
     code: Vec<u8>,
-    /// CPU cycles of the current overclock still to run with the machine held.
+    /// CPU cycles of the current overclock still to run with the machine held ([`Self::owed`]
+    /// among them; a placeholder while [`Self::held`]).
     stall: u32,
+    /// Of `stall`, the cycles a zone's negative balance owes (`$501F`): the yield at the game's
+    /// wait does not drop them. Not saved: a frame never ends with any (the machine is held).
+    owed: u32,
+    /// The zone's time held (`$500B` bit 5): the overclock's cycles left while the zone's code
+    /// runs, `stall` then standing still. Not saved, as `owed`.
+    held: Option<u32>,
+    /// The game's cycles queued for the zone's exit (`$501E`, `$501F` writes).
+    charge: ZoneCharge,
+    /// The cycles owed queued for the zone's exit (`$501F`, negative values).
+    owe: u32,
+    /// `$501F` as `$501E` latched it.
+    clock_high: u8,
 }
 
 impl Default for WideExtension {
@@ -315,6 +362,11 @@ impl WideExtension {
             zone: 0,
             code: Vec::new(),
             stall: 0,
+            owed: 0,
+            held: None,
+            charge: ZoneCharge::default(),
+            owe: 0,
+            clock_high: 0,
         }
     }
 
@@ -465,7 +517,8 @@ impl WideExtension {
     /// asks at power-on and reset; with its data at `$3000`-`$3FFF` too when `data` (bit 6).
     pub fn boot_zone(&mut self, data: bool) {
         self.unlocked = true;
-        self.zone = ZONE_ON | if data { ZONE_DATA } else { 0 };
+        // The time bit is the pack's own: a state restored keeps it, a reset has cleared it.
+        self.zone = (self.zone & ZONE_TIME) | ZONE_ON | if data { ZONE_DATA } else { 0 };
     }
 
     /// Whether the execution zone holds the extension's registers and RAM at `$3000`-`$3FFF`
@@ -614,6 +667,7 @@ impl WideExtension {
                 .as_ref()
                 .map(|port| port.metatiles[usize::from(address - 0x5010)]),
             0x501D => Some(self.host_options.to_le_bytes()[1]),
+            CLOCK_HIGH => Some(self.clock_high),
             FIRST_RAM..=LAST_REGISTER => {
                 self.scratch.get(usize::from(address - FIRST_RAM)).copied()
             }
@@ -642,6 +696,11 @@ impl WideExtension {
             0x5008 => self.window_bank = value,
             0x5009 => self.window_page = value,
             0x500B => self.zone = value,
+            CLOCK_LOW if value & 0x7F != 0 => self.charge.push(0x80 | (value & 0x7F)),
+            CLOCK_HIGH if value >= 0x80 => {
+                self.owe += u32::from(value.wrapping_neg());
+            }
+            CLOCK_HIGH if value != 0 => self.charge.push(value),
             0x500D => {
                 if let Some(port) = self.terrain.as_mut() {
                     port.column_low = value;
@@ -849,7 +908,7 @@ impl WideExtension {
     /// The PPU just finished the picture (start of line 240): the overclock, if any, starts.
     pub fn arm_overclock(&mut self) {
         if self.unlocked && self.overclock > 0 {
-            self.stall = u32::from(self.overclock) * CYCLES_PER_SCANLINE;
+            self.stall = self.owed + u32::from(self.overclock) * CYCLES_PER_SCANLINE;
         }
     }
 
@@ -874,7 +933,55 @@ impl WideExtension {
     /// Ends the overclock now: the game is waiting for the next frame (see
     /// `BuiltinPatch::idle_loop`), the cycles left would only run its wait loop.
     pub fn end_stall(&mut self) {
-        self.stall = 0;
+        if self.held.is_none() {
+            self.stall = self.owed;
+        }
+    }
+
+    /// An instruction fetch from the execution zone: with its time held (`$500B` bit 5) the
+    /// machine stands still until the CPU leaves the zone, so that the pack's code takes none of
+    /// the game's time.
+    #[inline]
+    pub fn enter_zone(&mut self) {
+        if self.zone & ZONE_TIME != 0 && self.held.is_none() {
+            self.held = Some(self.stall);
+            self.stall = u32::MAX;
+        }
+    }
+
+    /// An interrupt's entry from the zone: the machine runs for it and its handler (the game's
+    /// time), the charge queued so far kept for the zone's exit.
+    pub fn suspend_zone(&mut self) {
+        if let Some(stall) = self.held.take() {
+            self.stall = stall;
+        }
+    }
+
+    /// Whether the zone's time is held now.
+    #[must_use]
+    pub const fn holding(&self) -> bool {
+        self.held.is_some()
+    }
+
+    /// The first instruction fetch out of the zone: the machine runs again, and the zone's
+    /// charge is returned, for the bus to run those cycles with the CPU halted: the cycles of
+    /// the game's own instructions the pack's code stood in for, less those the hook's game
+    /// bytes took, read cycles and write cycles in the game's order (a DMA starts on a read
+    /// only). The cycles owed hold the machine for as many CPU cycles more.
+    pub fn leave_zone(&mut self) -> Option<ZoneCharge> {
+        let stall = self.held.take()?;
+        self.stall = stall;
+        let owe = std::mem::take(&mut self.owe);
+        self.owed += owe;
+        self.stall += owe;
+        Some(std::mem::take(&mut self.charge))
+    }
+
+    /// The machine's cycle count `$501E` reads: its low byte, the high one latched for `$501F`.
+    pub fn read_clock(&mut self, cycles: i64) -> u8 {
+        let [low, high, ..] = cycles.to_le_bytes();
+        self.clock_high = high;
+        low
     }
 
     /// Takes one CPU cycle of the overclock: true when the machine must stay still for it (the
@@ -890,8 +997,12 @@ impl WideExtension {
         if self.stall == 0 {
             return false;
         }
+        if self.held.is_some() {
+            return true;
+        }
 
         self.stall -= 1;
+        self.owed = self.owed.saturating_sub(1);
         true
     }
 
@@ -909,7 +1020,7 @@ impl WideExtension {
         writer.write_u8(self.layout);
         writer.write_u8(self.window_bank);
         writer.write_u8(self.window_page);
-        writer.write_u32(self.stall);
+        writer.write_u32(self.held.unwrap_or(self.stall));
         writer.write_u8(self.zone);
     }
 
