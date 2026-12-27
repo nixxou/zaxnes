@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 147] = [
+const CATALOGUE: [BuiltinPatch; 148] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4506,6 +4506,26 @@ const CATALOGUE: [BuiltinPatch; 147] = [
         zone_data: true,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: KI_USA,
+        game: "Kid Icarus",
+        rom_name: "Kid Icarus (USA, Europe)",
+        source_crc: 0xD9F0_749F,
+        // A hack pack (`kidicaruswide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/kidicarus.rs`: the vertical stages' rows around). No idle loop: a stage's loop
+        // stirs the random number between two NMIs (bank 2 $8095).
+        bps: &[],
+        pack_file: "ki-widescreen.zxpk",
+        options: KI_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4668,6 +4688,44 @@ const TMNT2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
     // Paused in play, Select ends the stage as its last enemy beaten does (the NMI's hook).
+    HackOption {
+        key: "level_select",
+        label: "Level select (paused, Select: next stage)",
+        label_fr: "S\u{e9}lecteur de niveau (en pause, Select : niveau suivant)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Kid Icarus (USA, Europe) widescreen patch.
+pub const KI_USA: &str = "Kid Icarus (USA, Europe) widescreen";
+
+const KI_USA_OPTIONS: &[HackOption] = &[
+    // The damage taken from the health (bank 7 $DB2E) becomes 0.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera of a vertical stage ($1A screen, $FD line) reported by the stage loop (bank 2).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Paused in a stage, Select clears it as its end does (bit 7 of $AB).
     HackOption {
         key: "level_select",
         label: "Level select (paused, Select: next stage)",
