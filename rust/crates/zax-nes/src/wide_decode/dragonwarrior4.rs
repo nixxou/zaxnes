@@ -149,10 +149,14 @@ impl MarginDecoder for DragonWarrior4 {
         let camera_y = resolve_ring(ring_top.rem_euclid(BLOCK), BLOCK, estimate_y);
         let first = (camera_x - i32::from(row.fine_x)).div_euclid(8);
         let tile_y = (camera_y + row.line - fine_y).div_euclid(8);
+        // A column counts when both its tile and its palette (the attribute table's) are the
+        // map's: a window's blank tiles alone, or a plain sea, do not make a row the map's.
         let matching = (0..32)
             .filter(|&column| {
-                (memory.nametable)(nametable_address(*row, column))
-                    == map.tile(first + column, tile_y).0
+                let address = nametable_address(*row, column);
+                let (tile, palette) = map.tile(first + column, tile_y);
+                (memory.nametable)(address) == tile
+                    && attribute_palette(memory, address) == palette & 0x03
             })
             .count();
         if matching < CENTRE_MATCHES {
@@ -330,6 +334,16 @@ impl Map<'_, '_> {
             _ => kind,
         }
     }
+}
+
+/// The palette the attribute table gives the tile at nametable address `address`.
+fn attribute_palette(memory: &DecoderMemory<'_>, address: u16) -> u8 {
+    let coarse_y = (address >> 5) & 31;
+    let x = address & 31;
+    let attribute =
+        (memory.nametable)((address & 0x2C00) | 0x3C0 | ((coarse_y >> 2) << 3) | (x >> 2));
+    let shift = ((coarse_y & 2) << 1) | (x & 2);
+    (attribute >> shift) & 0x03
 }
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row`, on the plane
