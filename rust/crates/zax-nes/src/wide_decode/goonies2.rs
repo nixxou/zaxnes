@@ -1,4 +1,4 @@
-//! The Goonies II (USA): the margins of the side view, the ring of two nametables limited to the
+//! The Goonies II (USA, and its Europe and Japan builds): the margins of the side view, the ring of two nametables limited to the
 //! area, and nothing beside the status bar nor in the other views.
 //!
 //! The side view (`$00` = 5, `$1C` = 3) scrolls across an area of whole screens: the camera
@@ -17,11 +17,30 @@
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct Goonies2;
+/// The decoder, with the build's place of the area bounds' table.
+pub struct Goonies2 {
+    /// The area bounds' table of pointers, per world `$20` (USA `$F564`, read at `$F548`).
+    area_table: u16,
+}
+
+/// The USA build.
+pub const USA: Goonies2 = Goonies2 { area_table: 0xF564 };
+
+/// The Europe build: its fixed bank 7 bytes later from `$C0BD` on.
+pub const EUROPE: Goonies2 = Goonies2 { area_table: 0xF56B };
+
+/// The Japan build (Goonies 2: Fratelli Saigo no Chousen): its fixed bank `$BE` bytes earlier
+/// there.
+pub const JAPAN: Goonies2 = Goonies2 { area_table: 0xF4A6 };
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x9995_77B6;
+
+/// CRC-32 of the Europe build's data (PAL).
+pub const SOURCE_CRC_EUROPE: u32 = 0x8897_A8F1;
+
+/// CRC-32 of the Japan build's data.
+pub const SOURCE_CRC_JAPAN: u32 = 0x92F0_4530;
 
 /// The columns of the ring the game keeps drawn on each side of the screen, in pixels.
 pub const RING_MARGIN: i32 = 96;
@@ -32,9 +51,6 @@ const STATUS_LINES: i32 = 44;
 /// The fixed bank's place in the PRG-ROM image (UNROM: the last of eight 16 KiB banks).
 const FIXED_BANK: usize = 7 * 0x4000;
 
-/// The area bounds' table of pointers, per world `$20` (`$F548`).
-const AREA_TABLE: u16 = 0xF564;
-
 /// A byte of the fixed bank at CPU address `address` (`$C000-$FFFF`).
 fn fixed(memory: &DecoderMemory<'_>, address: u16) -> Option<u8> {
     let offset = FIXED_BANK + usize::from(address.checked_sub(0xC000)?);
@@ -42,12 +58,12 @@ fn fixed(memory: &DecoderMemory<'_>, address: u16) -> Option<u8> {
 }
 
 /// The pages `[first, end)` of the area the camera is in, as `$F548` reads them.
-fn area_pages(memory: &DecoderMemory<'_>) -> Option<(i32, i32)> {
+fn area_pages(memory: &DecoderMemory<'_>, area_table: u16) -> Option<(i32, i32)> {
     let world = memory.ram(0x20);
     if world > 3 {
         return None;
     }
-    let entry = AREA_TABLE + u16::from(world) * 2;
+    let entry = area_table + u16::from(world) * 2;
     let pointer = u16::from(fixed(memory, entry)?) | (u16::from(fixed(memory, entry + 1)?) << 8);
     let area = pointer.checked_add(u16::from(memory.ram(0x3D)) * 2)?;
     let first = i32::from(fixed(memory, area)?);
@@ -76,7 +92,7 @@ impl MarginDecoder for Goonies2 {
         if memory.ram(0x00) != 5 || memory.ram(0x1C) != 3 || row.line < STATUS_LINES {
             return true;
         }
-        let Some((first, end)) = area_pages(memory) else {
+        let Some((first, end)) = area_pages(memory, self.area_table) else {
             return true;
         };
         let camera = row_camera(memory, row);
@@ -130,7 +146,7 @@ mod tests {
     /// A PRG-ROM image whose area table gives the world 0, area 1 the pages [1, 4).
     fn rom() -> Vec<u8> {
         let mut rom = vec![0u8; 8 * 0x4000];
-        let at = FIXED_BANK + usize::from(AREA_TABLE - 0xC000);
+        let at = FIXED_BANK + usize::from(USA.area_table - 0xC000);
         rom[at] = 0x6C;
         rom[at + 1] = 0xF5;
         let pairs = FIXED_BANK + 0x356C;
@@ -158,7 +174,7 @@ mod tests {
         };
         let mut out = Vec::new();
         let row = BackgroundRow { line, v, fine_x: 0 };
-        let handled = Goonies2.decode_row(&memory, &row, &mut (-16..0).chain(32..48), &mut out);
+        let handled = USA.decode_row(&memory, &row, &mut (-16..0).chain(32..48), &mut out);
         (handled, out)
     }
 
