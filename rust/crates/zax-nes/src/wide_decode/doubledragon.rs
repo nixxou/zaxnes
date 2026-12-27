@@ -59,8 +59,11 @@ const STAGES: u16 = 0x1E;
 const GRID_WIDTH: usize = 8;
 const SCREEN_ROWS: usize = 30;
 
-/// How many of a row's 32 centre columns must show the screen.
+/// How many of a row's 32 centre columns must show the screen, blank tiles not counted.
 const CENTRE_MATCHES: usize = 6;
+/// The blank tile, of the status bar, the cards and the stages alike: a match of it proves
+/// nothing.
+const BLANK_TILE: u8 = 0x00;
 
 impl MarginDecoder for DoubleDragon {
     fn decode_row(
@@ -92,7 +95,9 @@ impl MarginDecoder for DoubleDragon {
             .filter(|&column| {
                 stage
                     .tile(memory, self.anim_shift, left + column, tile_row)
-                    .is_some_and(|(tile, _)| (memory.nametable)(nametable_address(*row, column)) == tile)
+                    .is_some_and(|(tile, _)| {
+                        tile != BLANK_TILE && (memory.nametable)(nametable_address(*row, column)) == tile
+                    })
             })
             .count();
         if matching < CENTRE_MATCHES {
