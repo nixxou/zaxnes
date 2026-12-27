@@ -17,8 +17,8 @@ run time with the probe (`probes/`).
 |---|---|
 | Source ROM | *Dragon Warrior IV (USA)*, MMC1 (SUROM), 512 KiB PRG, CHR-RAM, 8 KiB battery PRG-RAM |
 | Source data (iNES header excluded) | CRC-32 `506E259D` |
-| Pack | `dragonwarrior4-widescreen.zxpk` (format 2, NTSC, MMC1) |
-| Changes | new code in the zone fantôme (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in both fixed banks (15 and 31) and in bank 16; nothing in the game's free space, the ROM keeps its size |
+| Pack | `dragonwarrior4-widescreen.zxpk` (format 2, NTSC, MMC1); the Japanese builds' `dragonquest4-japan-widescreen.zxpk` (section 6) |
+| Changes | new code in the zone fantÃ´me (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in both fixed banks (15 and 31) and in bank 16; nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
 
@@ -196,11 +196,25 @@ the game's, the second page stays empty.
 - **Not checked**: the poison and the hurting floors (no way to reach them was found in the probe
   runs; a status set by hand did not hurt while walking); the chapters with the wagon after a warp;
   worlds 1-3 of the overworld and the dark caves in pictures.
-- **Other builds**: *Dragon Quest IV - Michibikareshi Monotachi (Japan)* and its Rev 1 (data
-  CRCs `2DD71ACB`, `0794F2A5`): the NMI's free bytes, the field's wait, Select's wait and the
-  stat subtraction are at the same places, but the object pass, the people's drawing, the map's
-  code (`$D251`-`$D523`), the entrance table and bank `$0B` are moved or different (`E1D3` is at
-  `$E1F0`, `$E147` at `$E164`): they need their own pack and decoder. Not done yet.
+## 6. Other builds
+
+*Dragon Quest IV - Michibikareshi Monotachi (Japan)* and its Rev 1 (data CRCs `2DD71ACB`,
+`0794F2A5`, NTSC) have the same engine, moved in places (`probes/jpscan.py`, `probes/jp2.py`):
+
+- the same places: the NMI's free bytes (`$C1B6`), the field's wait (`$CA08`), Select's wait
+  (`$CA1A`), the stat subtraction (bank 16 `$8460`), the town's exit's far routine (bank 30
+  `$9155`), the RAM and PRG-RAM the hack and the decoder read;
+- moved (`JAPAN_PLACES` in `tools/build.py`, `-D JAPAN` in `src/wide.s`): the object pass
+  (`$E08B`, its first call `$E164`), a person's column (`$E1F0`) and the pictures' table address
+  (`$E3FD`), $1D bytes on; the town's exit (`$CE34`: `JSR $CF80`, then `$CE9C`), $0D bytes back;
+- the map code ($0D bytes back: the worlds' widths at `$D2D6`) and the entrance table (bank 14
+  `$BE6C`, the same records): the decoder `DRAGON_QUEST_4_JAPAN`, registered by both CRCs.
+
+Both revisions give the same pack, `dragonquest4-japan-widescreen.zxpk`, every part found
+(`PACKDBG`). Run from power-on through the Japanese name entry into Burland's throne room: the
+margins and the people in them, then the level select to Izmit and Santeem with the overworld's
+margins (Rev 0), and to Izmit (Rev 1). Not run there: invincible (its bytes are the USA's at the
+same place), smooth scrolling (the same code at the same place).
 
 ### A. `src/wide.s`
 
@@ -279,7 +293,15 @@ CAMERA_Y        = $ED
 NPC_SUB_Y_REL   = $E0           ; the person's place down against the camera (sub-block, block)
 NPC_Y_REL       = $E1
 SPRITE_Y_ADJUST = $07BC
+.ifdef JAPAN                    ; Dragon Quest IV (Japan), both revisions: these moved
+OBJECT_PASS     = $E164
+TO_OVERWORLD    = $CF80
+STEP_END        = $CE9C
+.else
 OBJECT_PASS     = $E147         ; the hero's sprites, the field's object pass's first call
+TO_OVERWORLD    = $CF8D         ; the far call (BRK $02 $EF) a town's exit makes
+STEP_END        = $CEA9         ; the exit's next calls, as at $CE4A
+.endif
 JOYPAD          = $14           ; the buttons held (A bit 0 ... Right bit 7)
 IN_SELECT       = $04
 STEP_LEFT       = $3E           ; the pixels of the step still to go
@@ -291,8 +313,6 @@ MAP_NUMBER      = $63           ; the town (its submap $64)
 STORY_SANTEEM   = $6281           ; the map inside a town's ($63 the town's)
 TOWN_X          = $44           ; the party's block in a town
 TOWN_WIDTH      = $3F
-TO_OVERWORLD    = $CF8D         ; the far call (BRK $02 $EF) a town's exit makes
-STEP_END        = $CEA9         ; the exit's next calls, as at $CE4A
 STEP_DONE       = $C010
 WAIT_COUNT      = $052F         ; the field's frames to wait
 STAT_LEN        = $6E0D         ; the stat operation's length and field
@@ -858,34 +878,49 @@ from the game's map data.
 
 NAME = 'Dragon Warrior IV (USA) widescreen'
 SOURCE_CRC = 0x506E259D         # Dragon Warrior IV (USA), data without the header
-# The builds: (name, region, places moved from the USA's).
+# The places of the Japanese builds (Dragon Quest IV, both revisions) moved from the USA's: the
+# object pass and the people's drawing $1D bytes on, the town's exit $0D bytes back (wide.s: -D
+# JAPAN for the routines it calls).
+JAPAN_PLACES = {0xE06E: 0xE08B, 0xE1D3: 0xE1F0, 0xE147: 0xE164, 0xE1D9: 0xE1F6, 0xE3E0: 0xE3FD,
+                0xCF8D: 0xCF80, 0xCE41: 0xCE34}
+# The builds: (name, region, places moved from the USA's, wide.s defines).
 BUILDS = {
-    0x506E259D: (NAME, 'ntsc', {}),
+    0x506E259D: (NAME, 'ntsc', {}, ()),
+    0x2DD71ACB: ('Dragon Quest IV (Japan) widescreen', 'ntsc', JAPAN_PLACES, ('JAPAN',)),
+    0x0794F2A5: ('Dragon Quest IV (Japan) widescreen', 'ntsc', JAPAN_PLACES, ('JAPAN',)),
 }
+MOVED = {}                      # set by main() for the build being made
 MAPPERS = (1,)
 PRG_BANKS = 32
 FIXED = (15, 31)                # the two fixed banks of the halves
 
 
 def both(address):
-    """A place of the fixed banks' shared code ($C03D-$E54B): in both halves' fixed banks."""
+    """A place of the fixed banks' shared code ($C03D-$E54B): in both halves' fixed banks, moved
+    for the build being made."""
     assert 0xC03D <= address <= 0xE54B, hex(address)
-    return [(bank, address) for bank in FIXED]
+    return [(bank, MOVED.get(address, address)) for bank in FIXED]
+
+
+def layout():
+    """The hooks, checks and aids of the build being made (MOVED set)."""
+    return HOOKS(), CHECKS(), AIDS()
 
 
 # The widescreen's patches: (place, the game's bytes, the new bytes); a place (bank, CPU address).
 # The NMI's free bytes after its bank restore ($C1B6, three of its seven NOPs): the frame's
 # settings. The people in the margins (margin_enemies, its bit read by the code): the field's
 # object pass's first call, a person's column once its roof and row passed.
-HOOKS = (
+HOOKS = lambda: (
     [(place, 'ea ea ea', lambda s: jsr(s['wide_nmi'])) for place in both(0xC1B6)]
-    + [(place, '20 47 e1', lambda s: jsr(s['wide_pass'])) for place in both(0xE06E)]
+    + [(place, jsr(MOVED.get(0xE147, 0xE147)).hex(), lambda s: jsr(s['wide_pass']))
+       for place in both(0xE06E)]
     + [(place, 'bd 00 71 38 e5 ea', lambda s: jsr(s['wide_person'])) for place in both(0xE1D3)]
 )
 # The game's code the hack relies on: (place, length): the NMI after its free bytes, the object
 # pass's call and its column test after the hook, the people's pictures' table address, the
 # town's exit the level select goes through, the stat subtraction around its hook.
-CHECKS = (
+CHECKS = lambda: (
     [(place, 0x03) for place in both(0xC1BD)]
     + [(place, 0x03) for place in both(0xE147)]
     + [(place, 0x14) for place in both(0xE1D9)]
@@ -895,7 +930,7 @@ CHECKS = (
     + [((16, 0x8463), 0x2D)]
 )
 # The aids: (component, label, label_fr, hooks).
-AIDS = [
+AIDS = lambda: [
     # No slowdown: the NMI's next free bytes ($C1B9): the overclock 255.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements',
      [(place, 'ea ea ea', lambda s: jsr(s['wide_clock'])) for place in both(0xC1B9)]),
@@ -986,14 +1021,15 @@ def assemble(defines=()):
     return open(binary, 'rb').read(), sym
 
 
-def pack(data, out, name, region):
+def pack(data, out, name, region, defines=()):
     tools = os.environ.get('ZAXNES_TOOLS')
     if not tools or not os.path.isfile(os.path.join(tools, 'hackpack.py')):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    extra = list(defines) + [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     code, sym = assemble(extra)
+    hooks, checks, aids = layout()
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
@@ -1007,11 +1043,11 @@ def pack(data, out, name, region):
         group.hook(*place, original, new)
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
-    for place, length in CHECKS:
+    for place, length in checks:
         core.check(*place, length)
-    for place, original, new in HOOKS:
+    for place, original, new in hooks:
         hook(core, place, original, new)
-    for component, label, label_fr, places in AIDS:
+    for component, label, label_fr, places in aids:
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for place, original, new in places:
             hook(group, place, original, new)
@@ -1030,10 +1066,11 @@ def main():
     data = image[header:]
     crc = zlib.crc32(data)
     assert crc in BUILDS, f'not a known build of {NAME[:-11]} ({crc:08X})'
-    name, region, moved = BUILDS[crc]
-    assert not moved, 'a build with moved places needs its own HOOKS'
+    name, region, moved, defines = BUILDS[crc]
+    MOVED.clear()
+    MOVED.update(moved)
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
-        pack(data, sys.argv[3], name, region)
+        pack(data, sys.argv[3], name, region, defines)
         return
     sys.exit('usage: build.py <rom> --pack <out.zxpk>')
 
