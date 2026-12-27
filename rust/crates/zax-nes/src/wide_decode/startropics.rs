@@ -116,15 +116,16 @@ impl MarginDecoder for StarTropics {
         out: &mut Vec<DecodedTile>,
     ) -> bool {
         match memory.ram(GAME_MODE) & 0x7F {
-            0 | 1 => overworld_row(memory, row, columns, out),
-            3 => dungeon_row(memory, self.room_ops, row, columns, out),
+            0 | 1 => overworld_row(memory, *row, columns, out),
+            3 => dungeon_row(memory, self.room_ops, *row, columns, out),
             _ => {}
         }
         true
     }
 
-    /// The playfield's background palette, PaletteBuffer ($01A0, uploaded at each vblank): the
-    /// status bar's split rewrites palette 3 in the middle of the frame (Irq_PaletteSplit, bank 30),
+    /// The playfield's background palette, `PaletteBuffer` (`$01A0`, uploaded at each vblank): the
+    /// status bar's split rewrites palette 3 in the middle of the frame (`Irq_PaletteSplit`, bank
+    /// 30),
     /// so the palette at the frame's end is not the playfield's.
     fn margin_palette(&self, memory: &DecoderMemory<'_>) -> Option<[u8; 16]> {
         if !matches!(memory.ram(GAME_MODE) & 0x7F, 0 | 1 | 3) {
@@ -140,7 +141,7 @@ impl MarginDecoder for StarTropics {
 
 fn overworld_row(
     memory: &DecoderMemory<'_>,
-    row: &BackgroundRow,
+    row: BackgroundRow,
     columns: &mut dyn Iterator<Item = i32>,
     out: &mut Vec<DecodedTile>,
 ) {
@@ -163,7 +164,7 @@ fn overworld_row(
         let matching = (0..32)
             .filter(|&column| {
                 map.tile(memory, left + column, screen_row, coarse_y)
-                    .is_some_and(|(tile, _)| (memory.nametable)(nametable_address(*row, column)) == tile)
+                    .is_some_and(|(tile, _)| (memory.nametable)(nametable_address(row, column)) == tile)
             })
             .count();
         if best.is_none_or(|(most, _)| matching > most) {
@@ -585,7 +586,7 @@ fn nametable_tile(memory: &DecoderMemory<'_>, ring: i32, y: i32) -> Option<(u8, 
 fn dungeon_row(
     memory: &DecoderMemory<'_>,
     room_ops: u16,
-    row: &BackgroundRow,
+    row: BackgroundRow,
     columns: &mut dyn Iterator<Item = i32>,
     out: &mut Vec<DecodedTile>,
 ) {
@@ -614,7 +615,7 @@ fn dungeon_row(
         let matching = (0..32)
             .filter(|&column| {
                 room_tile(memory, &dungeon, left + column, grid_y, y, false)
-                    .is_some_and(|(tile, _)| (memory.nametable)(nametable_address(*row, column)) == tile)
+                    .is_some_and(|(tile, _)| (memory.nametable)(nametable_address(row, column)) == tile)
             })
             .count();
         if best.is_none_or(|(most, _, _)| matching > most) {
