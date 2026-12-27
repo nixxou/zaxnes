@@ -50,6 +50,23 @@ worktrees the same day (`feat/wag-tmnt2`, packs `wag-tmnt2`).
 - The decoder's tables were not at the USA's places in the other builds (Europe + 7, Japan its
   own): found by the code reading them, `tmnt2::EUROPE`, `tmnt2::JAPAN`.
 
+## After the judge's review
+
+- A state made without the pack hung with it (the hooks' vectors 0 until the frame's settings):
+  the two vectored hooks fall back to the game's calls; checked with the judge's `np1700.st`,
+  options 0 and `7E5`.
+- A state made with the pack is no longer offered without it (`to_off` False, reason in
+  `build.py`: an object made ahead asleep in a slot, its entry passed, both in the extension's
+  RAM). The judge's stall of `s11_2600.st` without the pack is the wave in progress ($8B 1, a
+  generator sending, Right held), the same with the pack; the real fault was the early object
+  and the entry made twice.
+- STAGE_SCREENS moved per build (Europe `$ECEF`, Japan `$ECEA`), checked with its table and the
+  game's read (`$DDBB`).
+- A lent picture slot is given back with its three y's cleared, as `$F4D1`.
+- A4 with the attacks off: drawn in the margins, hitting nothing; why not a 16-bit hit test is in
+  the doc (the enemies' hurt and death states move with the 8-bit `$F793` and never touch the
+  flag).
+
 ## Not checked
 
 - The owner's movies: none for this game.

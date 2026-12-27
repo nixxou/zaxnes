@@ -120,6 +120,17 @@ on the bank (`probes/`).
   an edge: its 8-bit compare would take one 200 pixels into a margin for one on the other side of
   the screen, and nothing in a margin can be hit by the game's rule. The turtles themselves
   cannot leave the screen and fight hand to hand.
+  With the option off the attacks are drawn in the margins but hit nothing there; making them hit
+  is not done because the enemy hit there could not be played on. The hit test skips a flagged
+  enemy before any compare (`$E813`), and its compare is of 8-bit screen x's (`$E8A6`): both could
+  be widened. But a hit puts the soldier in its hurt, thrown or dying states, and those move it
+  with `$F793` (34 calls in banks 10-11, against one of the flag-aware `$F3F1`) or write its x
+  directly (21 places): screen coordinates, clamped at 0, the flag never changed. Only the walk-in
+  state clears the flag, at the wrap (`$891D`). A soldier hit in a margin would keep its flag
+  with an x those states take for the screen's (one in the left margin clamped to x 0, 256 pixels
+  from where it was), hidden from every later hit by the same `$E813`, until the band removes
+  it: the hack would have to rewrite every state of every enemy kind for a 16-bit x, which is
+  the game's AI itself, not a hook.
 - **Edge spawns** (`margin_edge_spawns`, bit 8, on): the generators' foot soldiers (bank 10
   `$815A`) are sent OM further out past their edge (the same `push_x`, within the stage's ends).
   The generator's own cap (its count of its kind alive, `$81C1`) and the slot pairs bound them.
@@ -133,12 +144,15 @@ on the bank (`probes/`).
   is a picture instead: made in a free pair, its script run once (its bank pair `$20`), its frame,
   palette, kind and place kept, its slot freed (`$F4D1`); at the sprite build's end (`$CE95`) each
   picture is drawn through the draw's copy in a free slot (7-17) lent for the draw alone, greyed;
-  at its trigger the picture is dropped and the game makes the entry itself. An object with
+  at its trigger the picture is dropped and the game makes the entry itself. The lent slot is
+  given back as the game frees one (kind, frame, flag, x, attribute and the three y's,
+  `$F4D1`). An object with
   nothing to draw after its set-up (frame 0: the turrets of stage 9, the crawlers `$96` and the
   pipe `$9A` of stage 11), or with the four pictures taken, stays a sleeper in its slot instead.
 - **No CPU time without a margin**: without OM the hack's code each frame is the frame's
-  settings and two indirect jumps per object (5 cycles each); the game's object draw and script
-  calls are its own.
+  settings and, per object, two hooks that test their vector (unset, 0, in a state made without
+  the pack or with the pack turned on in play: then the game's call) and jump to the game's draw
+  and script call (10 and 11 cycles); the game's object draw and script calls are its own.
 - **No slowdown** (component `no_slowdown`, on): the NMI's copy of the camera (`$FE47`) becomes
   `JSR wide_clock` and a jump to `$FE5D`: overclock 255, then the same copy. Off, the frame's
   settings ask for `HACK_LINES` (16) lines with OM, none without. The overclock is armed at line
@@ -285,6 +299,13 @@ The routines `src/wide.s` calls (`READ_JOY`, `NMI_TASK`, `OBJ_DRAW`, `MAP_PAIR`,
 are the build's own at its place, the same instruction as the USA's (checked, its address
 operand the build's).
 
+Savestates: one made without the pack loads with it (its hooks take the game's path until the
+frame's settings set their vectors: checked with a state of stage 1 made without the pack,
+options 0 and `7E5`, the game running on). One made with it is not offered to the game without
+it: an object made ahead sits asleep in a slot with its list entry passed, both in the
+extension's RAM; without the hack it would act a screen early and the list would make its entry
+again at its trigger.
+
 ## Appendices
 
 ### A. `src/wide.s`
@@ -303,9 +324,11 @@ operand the build's).
 ; The game runs whole in its NMI ($FE0C) and the IRQs of its raster split; between them the main
 ; loop ($FDE7) stirs the random number $22, which the enemies read. Every cycle the NMI takes is a
 ; cycle less of that loop, and an interrupt lands on another cycle when the instructions it
-; interrupts differ: code run each frame would change the random numbers. So the widescreen
-; itself runs code only at the reset (the margin asked for once, the host's margin then followed
-; by the extension); each aid's code runs only while its option is on.
+; interrupts differ: code run each frame changes the random numbers. So the widescreen keeps its
+; code each frame without a margin to the least: the frame's settings at the sprite build's first
+; call ($CE07), and per object two hooks that test their vector and jump to the game's draw
+; ($CED6) and script call ($F10A); with a margin, the copy of the draw, the bands, the list's
+; spawns and the objects made ahead. Each aid's code runs only while its option is on.
 
 EXT             = $3000
 WIDE_REQ        = EXT + $003    ; W: margin asked for
@@ -494,7 +517,9 @@ WV_DRAWVEC      = EXT + $204    ; the object draw of this frame: $CED6 or wide_d
 WV_PTR          = EXT + $206    ; scratch: the stage's number of screens
 STAGE           = $42           ; the stage, 0-11
 .ifndef STAGE_SCREENS
+.ifndef STAGE_SCREENS
 STAGE_SCREENS   = $ECE8         ; per stage: its header (+2: its number of screens), as $DDBF
+.endif
 .endif
 SPR_OBJ_X       = $02           ; the sprite build: the object's x
 SPR_SIDE        = $06           ; the sprite build: the object's flag (0, 1, 2)
@@ -565,8 +590,16 @@ wide_frame:
 ; where it lands moves its sound and its reads of the pad (a read the DMC's fetch spoils is
 ; dropped, $FF05): a per-sprite test in the game's loop moved a pad press by a frame at margin
 ; 0. Without OM the game's loop runs untouched.
+; The vector is 0 until the frame's settings set it: a state made without the pack, or the pack
+; turned on in play, reaches this hook before them; the game's draw then. Y is the object's x
+; ($02), as the game leaves it for $CED6.
 wide_draw:
+    LDY      WV_DRAWVEC + 1
+    BEQ      :+
+    LDY      SPR_OBJ_X
     JMP      (WV_DRAWVEC)
+:   LDY      SPR_OBJ_X
+    JMP      OBJ_DRAW
 
 ; The game's object draw ($CEA3-$D043), copied, its sprites' place tested by wide_spr ($CFED).
 ; X is the object, A its frame; the game's $00-$13 as the game uses them.
@@ -1466,7 +1499,10 @@ to_picture:
 ; moves a world object ($F7BC: x less the step, the flag counted down past the edge); it wakes
 ; at its trigger, when it reaches the screen, or with margin_freeze off.
 wide_obj:
+    LDA      WV_OBJVEC + 1          ; not set yet (a state made without the pack, the pack turned
+    BEQ      :+                     ; on in play): the game's call
     JMP      (WV_OBJVEC)
+:   JMP      OBJ_RUN
 
 wide_obj_sleep:
     LDA      WV_SLEEP,X
@@ -1630,6 +1666,9 @@ draw_picture:
     STA      OBJ_SIDE,X
     STA      OBJ_X,X
     STA      OBJ_ATTR,X
+    STA      OBJ_YDRAW,X            ; and its y's, as the game frees a slot ($F4D1)
+    STA      OBJ_Y,X
+    STA      OBJ_YOFF,X
     STA      WV_SLEEP,X
     RTS
 
@@ -1667,13 +1706,14 @@ _PAL_MOVES = {
     0xFE6F: 0xFE76, 0xFE75: 0xFE7C, 0xFE79: 0xFE80, 0xFED9: 0xFEE0,
     0xCE07: 0xCE0B, 0xCE71: 0xCE75, 0xCE87: 0xCE8B, 0xCE95: 0xCE99, 0xCE99: 0xCE9D, 0xCEA3: 0xCEA7,
     0xCED6: 0xCEDA, 0xCF73: 0xCF77, 0xD053: 0xD057, 0xD172: 0xD176,
+    0xDDBB: 0xDDC2, 0xECE8: 0xECEF,
     0xD2F5: 0xD2FC, 0xD314: 0xD31B, 0xD33B: 0xD342, 0xD3FD: 0xD404, 0xDB11: 0xDB18,
     0xE827: 0xE82E, 0xE82B: 0xE832, 0xE82E: 0xE835, 0xF0F1: 0xF0F8, 0xF10A: 0xF111, 0xF3D2: 0xF3D9,
     0xF3DD: 0xF3E4, 0xF3E6: 0xF3ED, 0xF3EB: 0xF3F2, 0xF4D1: 0xF4D8, 0xF7BC: 0xF7C3,
 }
 # The game's routines src/wide.s calls, at their build's place.
 _PAL_DEFINES = ('READ_JOY=$FEE0', 'NMI_TASK=$D404', 'OBJ_DRAW=$CEDA', 'MAP_PAIR=$DB18',
-                'OBJ_SORT=$D057', 'OBJ_RUN=$F111', 'OBJ_FREE=$F4D8')
+                'OBJ_SORT=$D057', 'OBJ_RUN=$F111', 'OBJ_FREE=$F4D8', 'STAGE_SCREENS=$ECEF')
 # The Japanese original (Teenage Mutant Ninja Turtles, Konami VRC4, mapper 25): the same code
 # moved almost everywhere, its bank pair mapping ($DAF8) VRC4's, its NMI in another order (the
 # pad read, its call after it, the sprite build last but for two copies), the players' sprite
@@ -1683,6 +1723,7 @@ _JP_MOVES = {
     0xFE6F: 0xFE8E, 0xFE75: 0xFE9C, 0xFE79: 0xFEA0, 0xFED9: 0xFF00,
     0xCE07: 0xCDCB, 0xCE71: 0xCE35, 0xCE87: 0xCE4B, 0xCE95: 0xCE59, 0xCE99: 0xCE5D, 0xCEA3: 0xCE67,
     0xCED6: 0xCE9A, 0xCF73: 0xCF37, 0xD053: 0xD017, 0xD172: 0xD136,
+    0xDDBB: 0xDDB8, 0xECE8: 0xECEA,
     0xD2F5: 0xD2CC, 0xD314: 0xD2EB, 0xD33B: 0xD312, 0xD3FD: 0xD3E4, 0xDB11: 0xDAF8,
     0xE827: 0xE824, 0xE82B: 0xE828, 0xE82E: 0xE82B, 0xF0F1: 0xF178, 0xF10A: 0xF191, 0xF3D2: 0xF459,
     0xF3DD: 0xF464, 0xF3E6: 0xF46D, 0xF3EB: 0xF472, 0xF4D1: 0xF558, 0xF7BC: 0xF843,
@@ -1692,7 +1733,7 @@ _JP_MOVES = {
 }
 _JP_DEFINES = ('READ_JOY=$FF00', 'NMI_TASK=$D3E4', 'OBJ_DRAW=$CE9A', 'MAP_PAIR=$DAF8',
                'OBJ_SORT=$D017', 'OBJ_RUN=$F191', 'OBJ_FREE=$F558', 'SPR_TAB_20=$B55A',
-               'SPR_TAB_PL=$9B38')
+               'SPR_TAB_PL=$9B38', 'STAGE_SCREENS=$ECEA')
 # The builds: (name, region, places moved from the USA's, src/wide.s defines, mappers).
 BUILDS = {
     0xA9217EA2: (NAME, 'ntsc', {}, (), (4,)),
@@ -1753,7 +1794,9 @@ CHECKS = [(0xFDAB, 0x14), (0xFE5D, 0x0C), (0xFE6F, 0x06), (0xD3FD, 0x03), (0xFE7
           # The list: its read ($A8CF-$A8ED, its BMI after the hook), its making ($A8F2-$A9A7),
           # its tables; the object loop's script call ($F10A); the scroll's world move ($F7BC).
           ((9, 0xA8CF), 0x1F), ((9, 0xA8F2), 0xB6), ((9, 0xA9D4), 0x18), (0xF10A, 0x1F), (0xF7BC, 0x2A),
-          (0xDB11, 0x17), (0xF4D1, 0x14), (0xCE99, 0x0A), (0xE827, 0x04), (0xE82E, 0x0A)]
+          (0xDB11, 0x17), (0xF4D1, 0x14), (0xCE99, 0x0A), (0xE827, 0x04), (0xE82E, 0x0A),
+          # The stage's header table (STAGE_SCREENS, push_x's cap) and the game's read of it.
+          (0xECE8, 0x18), (0xDDBB, 0x0C)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # No slowdown: the NMI's copy of the camera for the raster split (LDX #$00 and its loop, 22
@@ -1905,9 +1948,13 @@ def pack(data, out):
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for place, original, new in places:
             hook(group, place, original, new)
-    # Portable savestates: a state made with or without the hack goes on the same in the other
-    # mode (the hack keeps nothing of the game's state of its own).
-    result.states(to_off=True, to_on=True)
+    # Savestates: one made without the hack goes on with it (to_on: its hooks fall back to the
+    # game's calls until the frame's settings set their vectors). One made with it is not offered
+    # to the game without it (to_off False): an object made ahead sits in a slot, asleep, its
+    # list entry passed, and both facts live in the extension's RAM (WV_SLEEP, WV_MARKS); without
+    # the hack the object would act at once, a screen early, and the list (its cursor $7E still
+    # before the entry) would make the entry a second time at its trigger.
+    result.states(to_off=False, to_on=True)
     built = result.build(data, PRG_BANKS * 0x4000)
     open(out, 'wb').write(built)
     print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks)} hooks), '
