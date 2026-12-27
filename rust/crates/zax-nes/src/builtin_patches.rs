@@ -4629,9 +4629,9 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         source_crc: 0xBB6D_7949,
         // A hack pack (`tmnt3wide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/tmnt3.rs`: the stage's screens from the game's layouts). The main loop
-        // stirs the random number between NMIs: no idle loop, and the widescreen runs code only at
-        // the reset.
+        // (`wide_decode/tmnt3.rs`: the stage's screens from the game's layouts). The game runs in
+        // its NMI; the main loop stirs the random number $43/$44 between NMIs ($F7F1-$F813): the
+        // game's wait, where Zaxnes ends the overclock.
         bps: &[],
         pack_file: "tmnt3-widescreen.zxpk",
         options: TMNT3_USA_OPTIONS,
@@ -4641,7 +4641,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xF7F1, 0xF813)),
     },
     BuiltinPatch {
         name: BLADESOFSTEEL_USA,
@@ -5000,6 +5000,37 @@ const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
 pub const TMNT3_USA: &str = "Teenage Mutant Ninja Turtles III (USA) widescreen";
 
 const TMNT3_USA_OPTIONS: &[HackOption] = &[
+    // The enemies off the screen (their 16-bit x relative to the screen) drawn in the margins (up
+    // to 224 pixels): the list of the objects to draw ($973A), their place and sprites on 16 bits
+    // ($9369, $93CF, $96A7, $970B); the stage's objects from kind $C0 kept within the wide view
+    // when the scroll leaves them (bank 11 $CF15). The pack's code reads the bit.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The waves of the stage's scripts make their enemies at x -1 or 257 (bank 1 $DC2E), or on the
+    // page left or right ($DBB9): made at the wide view's edge instead, they walk in through the
+    // margin.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy waves start at the widescreen edge",
+        label_fr: "Vagues d'ennemis au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // On: an enemy a turtle threw stops being a missile as it leaves the screen (bank 1 $DAAD) and
+    // hits only enemies on the screen (bank 14 $A8C7), as the original. Off: it flies on into the
+    // margin and knocks down the enemies there.
+    HackOption {
+        key: "turtle_attacks_4_3",
+        label: "Thrown enemies stop at 4:3",
+        label_fr: "Ennemis lanc\u{e9}s arr\u{ea}t\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
     // The stores of a player's health after a hit ($04F1,X: bank 6 $A449 and $AA44, bank 7 $D214
     // and $D861) skipped.
     HackOption {
@@ -5007,6 +5038,15 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         label: "Invincible",
         label_fr: "Invincible",
         bit: 1,
+        default: false,
+    },
+    // Select while paused ($FE22) ends the stage the way a boss's defeat does ($40 = $0F): the
+    // turtle walks off, the stage's clear, the next stage.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next stage)",
+        label_fr: "S\u{e9}lecteur de niveau (pause, puis Select : sc\u{e8}ne suivante)",
+        bit: 4,
         default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
@@ -5017,7 +5057,8 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera ($7B, high byte $FF bit 0) reported at the NMI's last call ($F856), its logic done.
+    // The camera ($7B, high byte $FF bit 0; down $7E x 240 + $7D) reported at the NMI's last call
+    // ($F856), its logic done, in play only.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
