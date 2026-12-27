@@ -56,6 +56,8 @@ const EDGE_MATCHES: usize = 9;
 /// How many edge columns must hold a tile other than the blank one to judge a row.
 const BLANK_TILE: u8 = 0;
 const EDGE_DRAWN: usize = 4;
+/// The status bar's split (sprite 0, bank 1 `$8BFF`): the first line of the status bar.
+const SPLIT_LINE: i32 = 176;
 
 impl MarginDecoder for IronSword {
     fn decode_row(
@@ -90,10 +92,16 @@ impl MarginDecoder for IronSword {
                 differing += 1;
             }
         }
-        if counted < EDGE_DRAWN || differing > EDGE_COLUMNS.len() - EDGE_MATCHES {
+        // A row that runs across the status bar's split (line 176: the row is kept on its line
+        // with fine Y 1, so it covers that line - 1 to line + 6) would show its last lines in the
+        // margins under the split, beside the status bar: it keeps empty margins.
+        let straddles = row.line - 1 < SPLIT_LINE && row.line + 6 >= SPLIT_LINE;
+        if straddles || counted < EDGE_DRAWN || differing > EDGE_COLUMNS.len() - EDGE_MATCHES {
             // Not the room: the margins stay empty, and the centre's first columns, which the
-            // decoder redraws for every row, are the nametable's own, in the row's own colours.
-            for column in columns.filter(|&column| (0..self.redrawn_left_columns()).contains(&column)) {
+            // decoder redraws for every row, are the nametable's own, in the row's own colours;
+            // column 0 is left out, as the game hides it (`$01` = `$18`): with a fine x scroll it
+            // reaches into the left margin (the status bar's first icon).
+            for column in columns.filter(|&column| (1..self.redrawn_left_columns()).contains(&column)) {
                 let ring_column = i32::from(row.coarse_x()) + column;
                 let tile = (memory.nametable)(nametable_address(ring_column, ring_row));
                 let attribute = (memory.nametable)(attribute_address(ring_column, ring_row));
