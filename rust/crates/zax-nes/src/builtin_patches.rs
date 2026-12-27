@@ -7980,6 +7980,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         BLADESOFSTEEL_USA,
         SUPERDODGEBALL_USA,
         ADVENTUREISLAND2_USA,
+        DRAGONWARRIOR4_USA,
+        DRAGONQUEST4_JAPAN,
+        DRAGONQUEST4_JAPAN_REV1,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
