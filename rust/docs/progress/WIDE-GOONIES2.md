@@ -10,15 +10,15 @@ Branch `feat/wag-goonies2` (Zaxnes), `wag-goonies2` (packs, `goonies2wide/`). Th
 | A1 margins | done: decoder `wide_decode/goonies2.rs`, the game's ring (96 pixels a side) limited to the area; status bar and other views empty |
 | A2 enemies | done: `margin_enemies` component (draw, band `[OM + 32, 224 - OM)`, lists A, B, C widened, OM up to 88) |
 | A3 asleep + tint | done: `margin_freeze`, `margin_freeze_tint` (wake at the entry's own place) |
-| A4 attacks | done: `mikey_attacks_4_3` (stones and bombs into the margins, 16-bit hits) |
+| A4 attacks | done: `mikey_attacks_4_3` (stones and bombs into the margins, 16-bit hits), checked in play (slingshot and bombs given by RAM, an enemy held in the left margin: killed with the option off, untouched with it on, no hit on the far side) in the three builds |
 | A5 edge spawns | done: `margin_edge_spawns` (type 7's waiting place) |
-| A6 reserve, slotless | done: `margin_reserve` (slot priority, give-back, list B records), `margin_freeze_slotless` (8 picture records) |
+| A6 reserve, slotless | done: `margin_reserve` (slot priority, give-back, list B records), `margin_freeze_slotless` (8 picture records); list C needs no record (the margins cannot fill its 3 slots, below) |
 | A7 invincible | done (pits still kill) |
-| A8 no slowdown | done; 16 / 32 lines measured without it |
+| A8 no slowdown | done; 16 / 32 lines measured without it (Europe, PAL: 4 / 16) |
 | A9 smooth | done, 627/627 moving frames offset 0 at margins 128 and 0 |
 | A10 level select | done: Right / Left + Select, next / previous area of the world |
 | A11 parity | done: every option off at margin 0, 6000 frames, RAM equal to the unpatched game's (stack included); options on at margin 0: only the idle-loop random number `$0F` |
-| A12 builds | Europe (PAL) and Japan looked at: ports of their own, not done yet |
+| A12 builds | done: Europe `8897A8F1` (PAL pack) and Japan `92F04530`, their own packs (`-D EUROPE`, `-D JAPAN`, places found by role), catalogue entries, decoders; parity exact over 6000 frames at margins 0 and 128 |
 | A13 | disassembly, doc, probes, accessors patch in `goonies2wide/` |
 
 ## Choices made without asking
@@ -33,7 +33,26 @@ Branch `feat/wag-goonies2` (Zaxnes), `wag-goonies2` (packs, `goonies2wide/`). Th
 ## Not checked
 
 - The judge's REVIEW.md round; the owner's movies (none for this game).
-- List C (the things, three slots): an entry the game finds no slot for is lost as in the
-  original, not kept in a record.
-- Mikey's bombs thrown into a margin were not exercised in play (the slingshot's stones were not
-  either: they need the slingshot found).
+- The CPU lines with the margins on were compared to the original up to frame 2400 ($0F
+  pinned); past that the runs differ through play (a life lost a frame apart), so the counter is
+  one frame off there in the USA and Europe runs, by the play, not by lag.
+
+## Results of the second session (2026-12-27)
+
+- List C (the things, slots 5-7): the game drops an entry it finds no slot for (bank 0
+  `$B77D`-`$B782`, `$51` already advanced; the left path `$B7AF` the same). The margins cannot
+  cause it: a thing never moves in x, is made at most 240 + OM ahead and kept until OM + 32
+  behind, so two live together only within 448 pixels (OM 88); four entries of one area never fit
+  in that (smallest span 480, world 2 area 10, `probes/listc_span.py`), and nothing else takes
+  slots 5-7 in the side view. So no retry routine was added (the request was to add one only when
+  the margins cause the loss).
+- Attacks in play: `s_right.st` (USA), `jp1000.st`, `eu1000.st` (scratch), slingshot `$0517` = 1
+  and `$050E` stones, bombs `$0518` = 1 and `$0501`; enemy pinned at `$D0` with its page bit.
+  Off: the stone crosses the edge with its page and kills it; on: removed at x 7. Far side (page
+  clear): no hit. Bombs the same in the USA build.
+- Europe and Japan: banks 0 and 2 identical to the USA's, the fixed bank shifted (+7 / -$BE),
+  Japan's bank 6 places -$0A; places in `tools/build.py` `EUROPE_PLACES`, `JAPAN_PLACES`, the
+  fixed-bank constants in `wide.s` under `-D EUROPE` / `-D JAPAN`. Checked: every part found;
+  parity exact (RAM with the stack, PRG-RAM, nametables) over 6000 frames at margins 0 and 128 vs
+  `PATCH=0 OPTS=0`; margins and margin enemies drawn; invincible, level select, smooth, CPU lines.
+- The pack's French smooth label had broken accents (mojibake), fixed (the catalogue's was right).
