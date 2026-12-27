@@ -198,7 +198,11 @@ impl Area {
                 }
             }
         }
-        if solid_matching * 4 < solid * 3 && matching >= CENTRE_MATCHES {
+        // A row of blank tiles only (the sky of most rows, the black of a dialog) proves nothing:
+        // it counts below the centre's rule, kept only by the area's other rows.
+        if solid == 0 {
+            matching.min(CENTRE_MATCHES - 1)
+        } else if solid_matching * 4 < solid * 3 && matching >= CENTRE_MATCHES {
             0
         } else {
             matching
