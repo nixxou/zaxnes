@@ -23,7 +23,11 @@
 //! CHR bank, the palette, the music) and the one at `$9F74` (screen y, x; `$9F85` a palette),
 //! looked up by `$9DC9` at each change of screen. A neighbour whose entry would change either is
 //! drawn by the game in other tiles or colours than the screen in play: the margins leave it empty,
-//! as past the grid's edges.
+//! as past the grid's edges. So does a neighbour the game never scrolls to: the screens of the grid
+//! are not all one land (caves, houses and towns sit beside unrelated screens), and Willow leaves a
+//! screen across only by walking off its edge, so the margin shows the screen beside only when a
+//! metatile row is open on both sides of their common edge (collision type 0, the byte `$18` pages
+//! past the metatile's, as `$C439` reads it; `$832D` lets Willow walk on 0 only).
 //!
 //! A nametable row is that row of a screen; the decoder takes, for each row, the screen of the
 //! grid it shows (the one in play, or the one above or below it while the camera scrolls between
@@ -39,6 +43,9 @@ pub struct Willow;
 
 /// CRC-32 of the ROM's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x103E_7E7F;
+/// The European and Japanese builds: the same map data, tables and RAM at the same places.
+pub const SOURCE_CRC_EUROPE: u32 = 0xD932_3EE6;
+pub const SOURCE_CRC_JAPAN: u32 = 0x7527_43EC;
 
 const SCREEN_X: u16 = 0x0042;
 const SCREEN_Y: u16 = 0x0043;
@@ -102,10 +109,19 @@ impl MarginDecoder for Willow {
             return true;
         }
         let shown = (left >> 5, (left + 31) >> 5);
+        let mut known: Option<(i32, bool)> = None;
         for column in columns {
             let world = left + column;
             let grid_x = world >> 5;
-            if grid_x != shown.0 && grid_x != shown.1 && !map.same_look(grid_y, grid_x) {
+            let open = match known {
+                Some((x, open)) if x == grid_x => open,
+                _ => {
+                    let open = map.reachable(grid_y, grid_x, shown);
+                    known = Some((grid_x, open));
+                    open
+                }
+            };
+            if !open {
                 continue;
             }
             if let Some((tile, palette)) = map.tile(grid_y, world, tile_row) {
@@ -144,20 +160,70 @@ impl Map<'_, '_> {
         let x = u8::try_from(world >> 5).ok()?;
         let column = u8::try_from(world & 31).ok()?;
         let tile_row = u8::try_from(tile_row).ok()?;
-        let (meta_row, meta_column) = (tile_row >> 1, column >> 1);
+        let metatile = self.byte(3, self.metatile_at(y, x, tile_row >> 1, column >> 1, 0)?)?;
+        let k = (column & 1) * 2 + (tile_row & 1);
+        Some(((metatile & 0x3F).wrapping_mul(4).wrapping_add(k), metatile >> 6))
+    }
+
+    /// The bank 3 address of metatile (`meta_row`, `meta_column`) of screen (`y`, `x`) in the
+    /// block tables (`pages` 0), or of its collision type (`pages` `$18`: `$C439` reads it there).
+    fn metatile_at(&self, y: u8, x: u8, meta_row: u8, meta_column: u8, pages: u8) -> Option<u16> {
+        if y >= 32 || x >= 32 || meta_row >= 15 || meta_column >= 16 {
+            return None;
+        }
         let entry = SCREEN_TABLE + u16::from(y) * 64 + u16::from(x) * 2;
         let page = self.byte(3, entry)?.wrapping_mul(4);
         let descriptor = self.byte(3, entry + 1)?;
         let bank = if y < BANK3_ROWS { 2 } else { 3 };
         let block = self.byte(
             bank,
-            0x8000 + u16::from(descriptor) * 64 + u16::from(meta_row >> 1) * 8 + u16::from(meta_column >> 1),
+            0x8000
+                + u16::from(descriptor) * 64
+                + u16::from(meta_row >> 1) * 8
+                + u16::from(meta_column >> 1),
         )?;
-        let high = (block >> 6).wrapping_add(0x90).wrapping_add(page);
+        let high = (block >> 6).wrapping_add(0x90).wrapping_add(page).wrapping_add(pages);
         let quads = (u16::from(high) << 8) | u16::from(block << 2);
-        let metatile = self.byte(3, quads + u16::from((meta_row & 1) * 2 + (meta_column & 1)))?;
-        let k = (column & 1) * 2 + (tile_row & 1);
-        Some(((metatile & 0x3F).wrapping_mul(4).wrapping_add(k), metatile >> 6))
+        Some(quads + u16::from((meta_row & 1) * 2 + (meta_column & 1)))
+    }
+
+    /// Whether Willow can walk from screen (`y`, `left`) into the one right of it, or back: a
+    /// metatile row open (collision type 0, `$832D`) on both sides of their common edge. Past a
+    /// closed edge the game never scrolls (a cave's wall, a town's fence, a screen of the grid
+    /// that belongs to another place).
+    fn passable(&self, y: i32, left: i32) -> bool {
+        let (Ok(y), Ok(left)) = (u8::try_from(y), u8::try_from(left)) else {
+            return false;
+        };
+        let Some(right) = left.checked_add(1) else {
+            return false;
+        };
+        (0..15).any(|meta_row| {
+            let open = |x: u8, column: u8| {
+                self.metatile_at(y, x, meta_row, column, 0x18)
+                    .and_then(|at| self.byte(3, at))
+                    == Some(0)
+            };
+            open(left, 15) && open(right, 0)
+        })
+    }
+
+    /// Whether screen (`y`, `x`) shows in the margins beside the screens `shown` (the left one
+    /// and the right one the centre shows): reached from them through open edges only, each
+    /// screen on the way keeping the frame's tiles and colours.
+    fn reachable(&self, y: i32, x: i32, shown: (i32, i32)) -> bool {
+        if x >= shown.0 && x <= shown.1 {
+            return true;
+        }
+        let (mut at, step) = if x < shown.0 { (shown.0, -1) } else { (shown.1, 1) };
+        while at != x {
+            let next = at + step;
+            if !self.passable(y, at.min(next)) || !self.same_look(y, next) {
+                return false;
+            }
+            at = next;
+        }
+        true
     }
 
     /// Whether the game, walking into screen (`grid_y`, `grid_x`) from the one in play, keeps
