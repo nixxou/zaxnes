@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 180] = [
+const CATALOGUE: [BuiltinPatch; 236] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4674,8 +4674,9 @@ const CATALOGUE: [BuiltinPatch; 180] = [
         source_crc: 0x8891_29CB,
         // A hack pack (`startropicswide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/startropics.rs`: the overworld's screens around). No idle loop declared: the
-        // main loop waits on a frame counter the NMI counts down (WaitFrame).
+        // (`wide_decode/startropics.rs`: the overworld's screens around, the dungeons' rooms beside).
+        // The game's logic runs in its NMI; the main loop waits on a frame counter the NMI counts
+        // down (WaitFrame, bank 31 $E5BC).
         bps: &[],
         pack_file: "startropics-widescreen.zxpk",
         options: STARTROPICS_USA_OPTIONS,
@@ -4685,7 +4686,62 @@ const CATALOGUE: [BuiltinPatch; 180] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xE5BC, 0xE5BF)),
+    },
+    BuiltinPatch {
+        name: STARTROPICS_USA_VC,
+        game: "StarTropics",
+        rom_name: "StarTropics (USA) (Virtual Console)",
+        source_crc: 0xE7B3_4C02,
+        // The USA pack: this release has the same code where the hack hooks and checks it (only 29
+        // bytes of banks 3 and 5 differ).
+        bps: &[],
+        pack_file: "startropics-widescreen.zxpk",
+        options: STARTROPICS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE5BC, 0xE5BF)),
+    },
+    BuiltinPatch {
+        name: STARTROPICS_EUROPE,
+        game: "StarTropics",
+        rom_name: "StarTropics (Europe)",
+        source_crc: 0x9984_22FC,
+        // The USA hack built for the European code (`startropicswide`, `tools/build.py`, -D EUROPE:
+        // bank 30's NMI and ReadControllers moved, banks 25, 26, 28 and 29 the USA's); a PAL pack.
+        // The decoder's RoomDrawOpData is 9 bytes later. WaitFrame is at the USA's place.
+        bps: &[],
+        pack_file: "startropics-europe-widescreen.zxpk",
+        options: STARTROPICS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE5BC, 0xE5BF)),
+    },
+    BuiltinPatch {
+        name: STARTROPICS_EUROPE_VC,
+        game: "StarTropics",
+        rom_name: "StarTropics (Europe) (Virtual Console)",
+        source_crc: 0xF6A6_4735,
+        // The European pack: this release has the same code where the hack hooks and checks it
+        // (only 29 bytes of banks 3 and 5 differ, as in the USA one).
+        bps: &[],
+        pack_file: "startropics-europe-widescreen.zxpk",
+        options: STARTROPICS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE5BC, 0xE5BF)),
     },
     BuiltinPatch {
         name: LF_USA,
@@ -4694,8 +4750,9 @@ const CATALOGUE: [BuiltinPatch; 180] = [
         source_crc: 0xC4BC_85A2,
         // A hack pack (`lifeforcewide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/lifeforce.rs`: the horizontal stages). No idle loop: the main loop stirs the
-        // random number between two NMIs ($E761).
+        // (`wide_decode/lifeforce.rs`: the horizontal stages). The idle loop is the main loop
+        // ($E761-$E76A), which only stirs the random number $2D between two NMIs: the overclock
+        // ends there, so a frame that does not need it adds no turn of the stirring.
         bps: &[],
         pack_file: "lf-widescreen.zxpk",
         options: LF_USA_OPTIONS,
@@ -4705,7 +4762,83 @@ const CATALOGUE: [BuiltinPatch; 180] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
+        name: LF_REV1,
+        game: "Life Force - Salamander",
+        rom_name: "Life Force (USA) (Rev 1)",
+        source_crc: 0x4061_D767,
+        // The Life Force pack built for this build (`lifeforcewide`, `-D REV1`: the sprite build one
+        // byte later, the pause's frame at $FDB2, the NMI's last call to $F54B; the engine at the
+        // USA build's places), the same margins and options.
+        bps: &[],
+        pack_file: "lf-widescreen-rev1.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
+        name: LF_EUROPE_VC,
+        game: "Life Force - Salamander",
+        rom_name: "Life Force - Salamander (Europe) (Virtual Console)",
+        source_crc: 0xD1DF_88C6,
+        // The Rev 1 layout (`-D REV1`) in a PAL pack, the same margins and options.
+        bps: &[],
+        pack_file: "lf-widescreen-europe-vc.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
+        name: LF_EUROPE,
+        game: "Life Force - Salamander",
+        rom_name: "Life Force - Salamander (Europe)",
+        source_crc: 0x7002_FE8D,
+        // The Life Force pack built for this build (`-D EUROPE`, PAL: the sprite build $11 bytes
+        // earlier, the pause's frame at $FDA0, the NMI's last call to $F539; the engine at the USA
+        // build's places), the same margins and options.
+        bps: &[],
+        pack_file: "lf-widescreen-europe.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
+        name: SAL_JAPAN,
+        game: "Life Force - Salamander",
+        rom_name: "Salamander (Japan)",
+        source_crc: 0xAC65_2B47,
+        // The Life Force pack built for the Japanese game (`lifeforcewide`, `-D SALAMANDER`): VRC3,
+        // the engine moved and partly reworked (the sprite build rewritten in bank 3, the pages
+        // packed, the blocks' tiles in PRG-RAM, terrain types), each place found by its role; the
+        // margins the decoder's (`wide_decode/lifeforce.rs`, `SALAMANDER`), the same options. The
+        // idle loop is its main loop ($E66E-$E677).
+        bps: &[],
+        pack_file: "sal-widescreen.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE66E, 0xE677)),
     },
     BuiltinPatch {
         name: ICEHOCKEY_USA,
@@ -4727,6 +4860,52 @@ const CATALOGUE: [BuiltinPatch; 180] = [
         zone_data: true,
         idle_loop: Some((0x8050, 0x8059)),
     },
+    BuiltinPatch {
+        name: MANIACMANSION_USA,
+        game: "Maniac Mansion",
+        rom_name: "Maniac Mansion (USA)",
+        source_crc: 0x0D9F_5BD1,
+        // A hack pack (`maniacmansionwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core, all in the options' components (the
+        // core none: every option off, the original cycle for cycle). The margins are the margin
+        // decoder's (`wide_decode/maniacmansion.rs`: the room the game keeps whole in its two
+        // nametables, black past its ends). The main loop's wait for its next tick ($C126-$C12C: LDA $B8 /
+        // CMP $6119 / BCC).
+        bps: &[],
+        pack_file: "maniacmansion-widescreen.zxpk",
+        options: MANIACMANSION_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC126, 0xC12D)),
+    },
+    BuiltinPatch {
+        name: MANIACMANSION_USA_BETA,
+        game: "Maniac Mansion",
+        rom_name: "Maniac Mansion (USA) (Beta)",
+        source_crc: 0xDE0C_29A9,
+        // The pack of Maniac Mansion (USA): its hooks find their bytes in the beta too (its code
+        // is the USA's at every place; its scripts and texts differ).
+        bps: &[],
+        pack_file: "maniacmansion-widescreen.zxpk",
+        options: MANIACMANSION_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC126, 0xC12D)),
+    },
+    maniacmansion_europe(MANIACMANSION_EUROPE, "Maniac Mansion (Europe)", 0xF59C_FC3D, "maniacmansion-europe-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_FRANCE, "Maniac Mansion (France)", 0xF4B7_0BFE, "maniacmansion-france-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_GERMANY, "Maniac Mansion (Germany)", 0x60EA_98A0, "maniacmansion-germany-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_ITALY, "Maniac Mansion (Italy)", 0xDC52_9482, "maniacmansion-italy-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_SPAIN, "Maniac Mansion (Spain)", 0xF5B2_AFCA, "maniacmansion-spain-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_SWEDEN, "Maniac Mansion (Sweden)", 0x3F2B_DA65, "maniacmansion-sweden-widescreen.zxpk"),
     BuiltinPatch {
         name: TMNT3_USA,
         game: "Teenage Mutant Ninja Turtles III - The Manhattan Project",
@@ -5096,6 +5275,802 @@ const CATALOGUE: [BuiltinPatch; 180] = [
         boot_zone: true,
         zone_data: true,
         idle_loop: Some((0xC131, 0xC134)),
+    },
+    BuiltinPatch {
+        name: NINJAGAIDEN2_USA,
+        game: "Ninja Gaiden II",
+        rom_name: "Ninja Gaiden II - The Dark Sword of Chaos (USA)",
+        source_crc: 0xB780_521C,
+        // A hack pack (`ninjagaiden2wide`, `tools/build.py --pack`): the code in the zone fantome,
+        // the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/ninjagaiden2.rs`: the areas' layouts in PRG-ROM). The play loop waits for
+        // the NMI at $9BD9 (bank 4: BIT $15 / BPL): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "ninjagaiden2-widescreen.zxpk",
+        options: NINJAGAIDEN2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x9BD9, 0x9BDC)),
+    },
+    BuiltinPatch {
+        name: NINJAGAIDEN2_VC,
+        game: "Ninja Gaiden II",
+        rom_name: "Ninja Gaiden II - The Dark Sword of Chaos (USA) (Virtual Console)",
+        source_crc: 0x75CE_6EE2,
+        // The USA pack built from the Virtual Console's ROM: its code is the USA's but for an IRQ
+        // latch and a call in bank 5 (the flashes toned down), none of the hack's places.
+        bps: &[],
+        pack_file: "ninjagaiden2-vc-widescreen.zxpk",
+        options: NINJAGAIDEN2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x9BD9, 0x9BDC)),
+    },
+    BuiltinPatch {
+        name: NINJAGAIDEN2_SAMPLE,
+        game: "Ninja Gaiden II",
+        rom_name: "Ninja Gaiden - Episode II - The Dark Sword of Chaos (USA) (Sample) (1990-01-18)",
+        source_crc: 0x7D5F_149B,
+        // The USA pack built from the January 1990 sample: its fixed banks, its layouts and the
+        // hack's bank 4 places are the USA's (the differences are in other banks' code and data).
+        bps: &[],
+        pack_file: "ninjagaiden2-sample-widescreen.zxpk",
+        options: NINJAGAIDEN2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x9BD9, 0x9BDC)),
+    },
+    BuiltinPatch {
+        name: NINJAGAIDEN2_EUROPE,
+        game: "Ninja Gaiden II",
+        rom_name: "Shadow Warriors II - Ninja Gaiden II (Europe)",
+        source_crc: 0xBC25_A18B,
+        // The USA pack built for the European code (PAL): the same code and RAM, bank 4 past
+        // $9700 $11 bytes earlier, bank 14 6 bytes later, bank 15 3 earlier (`ninjagaiden2wide`,
+        // `tools/build.py`, -D EUROPE). The play loop's wait at $9BC8.
+        bps: &[],
+        pack_file: "ninjagaiden2-europe-widescreen.zxpk",
+        options: NINJAGAIDEN2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x9BC8, 0x9BCB)),
+    },
+    BuiltinPatch {
+        name: NINJAGAIDEN2_JAPAN,
+        game: "Ninja Gaiden II",
+        rom_name: "Ninja Ryuuken Den II - Ankoku no Jashin Ken (Japan)",
+        source_crc: 0x7BF8_A890,
+        // The USA pack built for the Japanese code: the same RAM, bank 4 past $9700 $18 bytes
+        // earlier, the fixed banks rearranged (the play loop in bank 14), each place found by its
+        // code (`ninjagaiden2wide`, `tools/build.py`, -D JAPAN). The play loop's wait at $9BC1.
+        bps: &[],
+        pack_file: "ninjagaiden2-japan-widescreen.zxpk",
+        options: NINJAGAIDEN2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x9BC1, 0x9BC4)),
+    },
+    BuiltinPatch {
+        name: DRAGONWARRIOR3_USA,
+        game: "Dragon Warrior III",
+        rom_name: "Dragon Warrior III (USA)",
+        source_crc: 0xA86A_5318,
+        // A hack pack (`dragonwarrior3wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/dragonwarrior3.rs`: every map's cells from the game's map data). The
+        // main loop waits for the NMI at $C344 (CMP $06D2 / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "dragonwarrior3-widescreen.zxpk",
+        options: DRAGONWARRIOR3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC344, 0xC348)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST3_JAPAN,
+        game: "Dragon Warrior III",
+        rom_name: "Dragon Quest III - Soshite Densetsu e... (Japan)",
+        source_crc: 0xA49B_48B8,
+        // The USA hack built for the Japanese code (`dragonwarrior3wide`, `tools/build.py --pack`,
+        // -D JAPAN): the same map, people and field code and RAM, moved; its own NMI hooks
+        // (`$C967`, `$C972`). The margins are the decoder's (its overworld rows 4 bytes on).
+        bps: &[],
+        pack_file: "dragonquest3-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC344, 0xC348)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST3_JAPAN_REV1,
+        game: "Dragon Warrior III",
+        rom_name: "Dragon Quest III - Soshite Densetsu e... (Japan) (Rev 1)",
+        source_crc: 0x8695_01CA,
+        // The USA hack built for the Japanese code (`dragonwarrior3wide`, `tools/build.py --pack`,
+        // -D JAPAN -D REV1): the same map, people and field code and RAM, moved; its own NMI hooks
+        // (`$C967`, `$C972`). The margins are the decoder's (its overworld rows 4 bytes on).
+        bps: &[],
+        pack_file: "dragonquest3-japan-rev1-widescreen.zxpk",
+        options: DRAGONWARRIOR3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC344, 0xC348)),
+    },
+    BuiltinPatch {
+        name: DRAGONWARRIOR4_USA,
+        game: "Dragon Warrior IV",
+        rom_name: "Dragon Warrior IV (USA)",
+        source_crc: 0x506E_259D,
+        // A hack pack (`dragonwarrior4wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core (in both fixed banks of the MMC1 SUROM halves where
+        // the code is shared). The margins are the margin decoder's (`wide_decode/dragonwarrior4.rs`:
+        // the town decoded in PRG-RAM, the overworld's runs in bank $0B). The main loop waits for the
+        // NMI at $FF77 (NOP / NOP / INC $12 / CMP $050C / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "dragonwarrior4-widescreen.zxpk",
+        options: DRAGONWARRIOR4_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF77, 0xFF7F)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST4_JAPAN,
+        game: "Dragon Warrior IV",
+        rom_name: "Dragon Quest IV - Michibikareshi Monotachi (Japan)",
+        source_crc: 0x2DD7_1ACB,
+        // The Japanese build's own pack (`dragonwarrior4wide`, `tools/build.py`, `JAPAN_PLACES` and
+        // `-D JAPAN`: the object pass and the people's drawing $1D bytes on, the town's exit $0D
+        // back), the same options; its Rev 1 takes the same pack. The decoder's map code $0D back.
+        bps: &[],
+        pack_file: "dragonquest4-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR4_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF77, 0xFF7F)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST4_JAPAN_REV1,
+        game: "Dragon Warrior IV",
+        rom_name: "Dragon Quest IV - Michibikareshi Monotachi (Japan) (Rev 1)",
+        source_crc: 0x0794_F2A5,
+        // Rev 1: every place of the Japanese pack the same.
+        bps: &[],
+        pack_file: "dragonquest4-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR4_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF77, 0xFF7F)),
+    },
+    BuiltinPatch {
+        name: BATTLEOFOLYMPUS_USA,
+        game: "The Battle of Olympus",
+        rom_name: "Battle of Olympus, The (USA)",
+        source_crc: 0x6B53_006A,
+        // A hack pack (`battleofolympuswide`, `tools/build.py --pack`): the code in the zone fantome,
+        // the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/battleofolympus.rs`: the room's map the game keeps in RAM at $0500). The main
+        // loop runs the frame's logic after its wait for the NMI at $D42B (LDA $20 / BEQ): the
+        // overclock ends at that wait.
+        bps: &[],
+        pack_file: "battleofolympus-widescreen.zxpk",
+        options: BATTLEOFOLYMPUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xD42B, 0xD42E)),
+    },
+    BuiltinPatch {
+        name: BATTLEOFOLYMPUS_EUROPE,
+        game: "The Battle of Olympus",
+        rom_name: "Battle of Olympus, The (Europe)",
+        source_crc: 0xA975_67A4,
+        // The USA pack's code for the European build (PAL), its fixed bank moved (`-D EUROPE`, the
+        // places in `tools/build.py`); the same margin decoder. Its wait for the NMI is at $D43F.
+        bps: &[],
+        pack_file: "battleofolympus-widescreen-europe.zxpk",
+        options: BATTLEOFOLYMPUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xD43F, 0xD442)),
+    },
+    BuiltinPatch {
+        name: BATTLEOFOLYMPUS_JAPAN,
+        game: "The Battle of Olympus",
+        rom_name: "Olympus no Tatakai (Japan)",
+        source_crc: 0x03D5_6CF7,
+        // The USA pack's code for the Japanese build (`-D JAPAN`): its fixed bank and bank 0 moved,
+        // its zero page from $75 up four bytes higher (the places in `tools/build.py`); the same
+        // margin decoder. Its wait for the NMI is at $D42A.
+        bps: &[],
+        pack_file: "battleofolympus-widescreen-japan.zxpk",
+        options: BATTLEOFOLYMPUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xD42A, 0xD42D)),
+    },
+    BuiltinPatch {
+        name: RYGAR_USA,
+        game: "Rygar",
+        rom_name: "Rygar (USA)",
+        source_crc: 0xB378_3F2A,
+        // A hack pack (`rygarwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/rygar.rs`: the game's strip routine $C1D4 run in a sandbox). The game runs
+        // everything in its NMI; the reset ends in JMP $C08F to itself: the overclock ends there.
+        bps: &[],
+        pack_file: "rygar-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
+    BuiltinPatch {
+        name: RYGAR_USA_REV1,
+        game: "Rygar",
+        rom_name: "Rygar (USA) (Rev 1)",
+        source_crc: 0x37C4_74D5,
+        // Rev 1: two bytes differ from the USA build (bank 3 $9DBE, the fixed bank's table $D04C),
+        // none of them in a hooked or checked place: the USA pack, taken by its signatures.
+        // A hack pack (`rygarwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/rygar.rs`: the game's strip routine $C1D4 run in a sandbox). The game runs
+        // everything in its NMI; the reset ends in JMP $C08F to itself: the overclock ends there.
+        bps: &[],
+        pack_file: "rygar-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
+    BuiltinPatch {
+        name: RYGAR_EUROPE,
+        game: "Rygar",
+        rom_name: "Rygar (Europe)",
+        source_crc: 0x8F19_7B0A,
+        // Its own pack (PAL) of the USA's code, ported by role (`rygarwide/tools/build.py`): the
+        // fixed bank moved by six bytes from $C15B (the tasks' words, banks and the strip routine
+        // $C1DA, the decoder's), the count of the area's enemies at bank 6 $90FA. Its tasks' loop
+        // has no budget: no_slowdown keeps the enemies' budget only.
+        bps: &[],
+        pack_file: "rygar-europe-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
+    BuiltinPatch {
+        name: RYGAR_JAPAN,
+        game: "Rygar",
+        rom_name: "Argos no Senshi (Japan)",
+        source_crc: 0xE1B2_60DA,
+        // Its own pack of the USA's code, ported by role: the generator's edge and spawn one byte
+        // earlier (bank 6 $AB7D, $AB96), the count of the area's enemies at bank 6 $909A, the stops'
+        // tables at bank 5 $A5E6; the strip routine at the USA's $C1D4 (the USA decoder).
+        bps: &[],
+        pack_file: "rygar-japan-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
+    BuiltinPatch {
+        name: METALGEAR_USA,
+        game: "Metal Gear",
+        rom_name: "Metal Gear (USA)",
+        source_crc: 0x8174_31EC,
+        // A hack pack (`metalgearwide`, `tools/build.py --pack`): the code in the zone fantome; the
+        // core is the reset vector (the margin asked for once, `margin_at_reset`) and the checks,
+        // every frame hook its option's component (none runs with every option off). The margins
+        // are the margin decoder's
+        // (`wide_decode/metalgear.rs`: the rooms left and right, from the game's room data). The
+        // game runs in its NMI; the reset ends in `JMP $C069` to itself: the overclock ends there.
+        bps: &[],
+        pack_file: "metalgear-widescreen.zxpk",
+        options: METALGEAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC069, 0xC06C)),
+    },
+    BuiltinPatch {
+        name: METALGEAR_EUROPE,
+        game: "Metal Gear",
+        rom_name: "Metal Gear (Europe)",
+        source_crc: 0x84C4_A12E,
+        // The USA hack built for the European ROM (`metalgearwide`, `tools/build.py`, PAL): banks
+        // 0-6 at the USA's places, the fixed bank's places moved (`EUROPE_PLACES`, `-D EUROPE`).
+        // The room data is the USA's: the same decoder. The reset ends in `JMP $C044` to itself.
+        bps: &[],
+        pack_file: "metalgear-europe-widescreen.zxpk",
+        options: METALGEAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC044, 0xC047)),
+    },
+    BuiltinPatch {
+        name: METALGEAR_JAPAN,
+        game: "Metal Gear",
+        rom_name: "Metal Gear (Japan)",
+        source_crc: 0x805F_81BC,
+        // The USA hack built for the Japanese original (`metalgearwide`, `tools/build.py`): the
+        // same code at other places in every bank (`JAPAN_PLACES`, `-D JAPAN`); the decoder's
+        // bank 4 tables moved (`METALGEAR_JAPAN`). The reset ends in `JMP $C056` to itself.
+        bps: &[],
+        pack_file: "metalgear-japan-widescreen.zxpk",
+        options: METALGEAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC056, 0xC059)),
+    },
+    BuiltinPatch {
+        name: RCPROAM_USA,
+        game: "R.C. Pro-Am",
+        rom_name: "R.C. Pro-Am (USA)",
+        source_crc: 0xDD06_2F9C,
+        // A hack pack (`rcproamwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/rcproam.rs`: the track from its own map). A race's frame runs in the NMI;
+        // the game then waits for the next one at $A3E8 (JMP $A3E8), which the pack makes a jump
+        // to its code: after its own drawing it spins at $2000 (JMP $2000), where the overclock
+        // ends.
+        bps: &[],
+        pack_file: "rcproam-widescreen.zxpk",
+        options: RCPROAM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x2000, 0x2002)),
+    },
+    BuiltinPatch {
+        name: RCPROAM_EUROPE,
+        game: "R.C. Pro-Am",
+        rom_name: "R.C. Pro-Am (Europe)",
+        source_crc: 0xE5A9_72BE,
+        // The USA's pack built for the European build (PAL, AxROM: the same code, bank 0 from
+        // $A2xx on 3 to 8 bytes further; no_slowdown on the music's call, the race frame's tail
+        // calling no bumps there). Its margins: the decoder's `EUROPE` tables.
+        bps: &[],
+        pack_file: "rcproam-europe-widescreen.zxpk",
+        options: RCPROAM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x2000, 0x2002)),
+    },
+    BuiltinPatch {
+        name: RCPROAM_USA_REV1,
+        game: "R.C. Pro-Am",
+        rom_name: "R.C. Pro-Am (USA) (Rev 1)",
+        source_crc: 0xAAED_295C,
+        // The pack ported to Rev 1 (MMC1, 32 KiB of PRG, CHR-ROM): its race frame rewritten
+        // (the sprite builder called directly at $9BF8, its lists by frame alone, $EE00/$EE6D),
+        // the hooks at their Rev 1 places; the decoder's `REV1` tables (the cells' halves
+        // inline, $DC7D).
+        bps: &[],
+        pack_file: "rcproam-rev1-widescreen.zxpk",
+        options: RCPROAM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x2000, 0x2002)),
+    },
+    BuiltinPatch {
+        name: RCPROAM_EUROPE_REV1,
+        game: "R.C. Pro-Am",
+        rom_name: "R.C. Pro-Am (Europe) (Rev 1)",
+        source_crc: 0x4693_1EA0,
+        // The Rev 1 pack built for the European Rev 1 (PAL, MMC1): 5 bytes further from $A0xx
+        // on; no_slowdown on the music's call (the bumps run before the split there).
+        bps: &[],
+        pack_file: "rcproam-europe-rev1-widescreen.zxpk",
+        options: RCPROAM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x2000, 0x2002)),
+    },
+    BuiltinPatch {
+        name: GAUNTLET_USA,
+        game: "Gauntlet",
+        rom_name: "Gauntlet (USA)",
+        source_crc: 0xEC96_8C51,
+        // A hack pack (`gauntletwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core, every per-frame hook in its option's component.
+        // The margins are the margin decoder's (`wide_decode/gauntlet.rs`: the room, which the
+        // game keeps whole in its four nametables). The room frame waits for the NMI's frame count
+        // at $C48E (CMP $05 / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "gauntlet-widescreen.zxpk",
+        options: GAUNTLET_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC48E, 0xC490)),
+    },
+    BuiltinPatch {
+        name: GAUNTLET_USA_UNL,
+        game: "Gauntlet",
+        rom_name: "Gauntlet (USA) (Unl)",
+        source_crc: 0xCD50_A092,
+        // The unlicensed Tengen build: the same code at every place the hack uses (bank 7's title
+        // data and the CHR differ), its own pack of the same sources (`BUILDS`).
+        bps: &[],
+        pack_file: "gauntlet-unl-widescreen.zxpk",
+        options: GAUNTLET_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC48E, 0xC490)),
+    },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_USA,
+        game: "Double Dragon",
+        rom_name: "Double Dragon (USA)",
+        source_crc: 0x0F1C_C048,
+        // A hack pack (`doubledragonwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/doubledragon.rs`: the stage's screens from the game's screen data). The main
+        // loop waits for the NMI at $E656 (LDA $0107 / BNE): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "doubledragon-widescreen.zxpk",
+        options: DOUBLEDRAGON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE656, 0xE65A)),
+    },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_JAPAN,
+        game: "Double Dragon",
+        rom_name: "Double Dragon - Sou Setsu Ryuu (Japan)",
+        source_crc: 0x6DCE_4B23,
+        // The USA's pack, taken by its signatures: the Japanese build has the USA's code where the
+        // hack hooks and checks (its PRG differs in 4 bytes, the title's); the same decoder.
+        bps: &[],
+        pack_file: "doubledragon-widescreen.zxpk",
+        options: DOUBLEDRAGON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE656, 0xE65A)),
+    },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_EUROPE,
+        game: "Double Dragon",
+        rom_name: "Double Dragon (Europe)",
+        source_crc: 0xA1A0_C13F,
+        // The European build (PAL): the USA's code moved (`doubledragonwide`, `tools/build.py`,
+        // `EUROPE_PLACES`, `-D EUROPE`), a PAL pack; the same decoder. Its main loop waits at $E66F.
+        bps: &[],
+        pack_file: "doubledragon-europe-widescreen.zxpk",
+        options: DOUBLEDRAGON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE66F, 0xE673)),
+    },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_EUROPE_VC,
+        game: "Double Dragon",
+        rom_name: "Double Dragon (Europe) (Virtual Console)",
+        source_crc: 0x6F76_49BD,
+        // The Virtual Console release of the European build: the same code with an NTSC header (its
+        // delay table differs, 4 bytes), the European pack's code in an NTSC pack.
+        bps: &[],
+        pack_file: "doubledragon-europe-vc-widescreen.zxpk",
+        options: DOUBLEDRAGON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE66F, 0xE673)),
+    },
+    BuiltinPatch {
+        name: DOUBLEDRAGON_JAPAN_BETA,
+        game: "Double Dragon",
+        rom_name: "Double Dragon - Sou Setsu Ryuu (Japan) (Beta)",
+        source_crc: 0x4146_2D21,
+        // The Japanese prototype: an earlier program, its routines found by role (`doubledragonwide`,
+        // `tools/build.py`, `BETA_PLACES`, `-D BETA`); the decoder with its animated places' tables
+        // moved. Its main loop waits at $E604.
+        bps: &[],
+        pack_file: "doubledragon-japan-beta-widescreen.zxpk",
+        options: DOUBLEDRAGON_BETA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE604, 0xE608)),
+    },
+    BuiltinPatch {
+        name: LITTLENEMO_USA,
+        game: "Little Nemo - The Dream Master",
+        rom_name: "Little Nemo - The Dream Master (USA)",
+        source_crc: 0x5B4B_6056,
+        // A hack pack (`littlenemowide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/littlenemo.rs`: the dream's screens from the game's map). The core is the
+        // reset vector alone (the margin asked for once); every other part is an option's
+        // component. The game runs its logic in tasks; the scheduler waits for the NMI at $FC33
+        // (LDA $13 / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "littlenemo-widescreen.zxpk",
+        options: LITTLENEMO_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFC33, 0xFC36)),
+    },
+    BuiltinPatch {
+        name: LITTLENEMO_EUROPE,
+        game: "Little Nemo - The Dream Master",
+        rom_name: "Little Nemo - The Dream Master (Europe)",
+        source_crc: 0xE0FF_FBD2,
+        // The USA's pack ported (`littlenemowide`, BUILDS): PAL, the fixed bank's places 4 to 5 bytes
+        // down, the zero page one byte lower from $7B up; the scheduler's wait at $FC2E.
+        bps: &[],
+        pack_file: "littlenemo-europe-widescreen.zxpk",
+        options: LITTLENEMO_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFC2E, 0xFC31)),
+    },
+    BuiltinPatch {
+        name: LITTLENEMO_JAPAN,
+        game: "Little Nemo - The Dream Master",
+        rom_name: "Pajama Hero - Nemo (Japan)",
+        source_crc: 0x3BE9_1A23,
+        // The USA's pack ported (`littlenemowide`, BUILDS): the fixed bank's places 2 to 3 bytes up
+        // (the title's 7), the zero page one byte lower from $7B up; the scheduler's wait at $FC35.
+        bps: &[],
+        pack_file: "pajamahero-japan-widescreen.zxpk",
+        options: LITTLENEMO_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFC35, 0xFC38)),
+    },
+    BuiltinPatch {
+        name: GOONIES2_USA,
+        game: "The Goonies II",
+        rom_name: "Goonies II, The (USA)",
+        source_crc: 0x9995_77B6,
+        // A hack pack (`goonies2wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/goonies2.rs`: the ring of two nametables, limited to the area). The game's
+        // logic runs in its NMI; the main loop stirs a random number until the next one ($C072:
+        // LDA $02 / SEC / ADC $0F / STA $0F / JMP $C072): the overclock ends there.
+        bps: &[],
+        pack_file: "goonies2-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
+        name: GOONIES2_EUROPE,
+        game: "The Goonies II",
+        rom_name: "Goonies II, The (Europe)",
+        source_crc: 0x8897_A8F1,
+        // The USA pack built for the European code (PAL, `goonies2wide`, `tools/build.py`, -D
+        // EUROPE): banks 0 and 2 and the RAM the USA's, the fixed bank 7 bytes later from $C0BD
+        // on (the NMI's last call $C484, the camera's copy $E062, the pause test $E3C7). The main
+        // loop's wait at $C072, as in the USA build.
+        bps: &[],
+        pack_file: "goonies2-europe-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
+        name: GOONIES2_JAPAN,
+        game: "The Goonies II",
+        rom_name: "Goonies 2 - Fratelli Saigo no Chousen (Japan)",
+        source_crc: 0x92F0_4530,
+        // The USA pack built for the Japanese code (`goonies2wide`, `tools/build.py`, -D JAPAN):
+        // banks 0 and 2 and the RAM the USA's, the fixed bank $BA to $BE bytes earlier from $CE00
+        // on (the camera's copy $DF9D, the pause test $E302), bank 6's shots and blast $0A earlier
+        // ($91B6, $921B). The main loop's wait at $C072, as in the USA build.
+        bps: &[],
+        pack_file: "goonies2-japan-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
+        name: BUCKYOHARE_USA,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (USA)",
+        source_crc: 0xE19E_E99C,
+        // A hack pack (`buckyoharewide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/buckyohare.rs`: a horizontal area's screens from the game's layouts). The
+        // game's logic runs in its NMI; the reset ends in a loop that only waits (JMP $FB83): the
+        // overclock ends there.
+        bps: &[],
+        pack_file: "buckyohare-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB83, 0xFB85)),
+    },
+    BuiltinPatch {
+        name: BUCKYOHARE_EUROPE,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (Europe)",
+        source_crc: 0x6720_ABAC,
+        // The USA build's pack in PAL (`BUILDS` of `buckyoharewide/tools/build.py`): the same
+        // source lines of the disassembly (its VER_EUR build), the fixed banks 2 bytes further
+        // from $D158 on, the level lists further in bank 8. The waiting loop at $FB85.
+        bps: &[],
+        pack_file: "buckyohare-europe-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB85, 0xFB87)),
+    },
+    BuiltinPatch {
+        name: BUCKYOHARE_JAPAN,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (Japan)",
+        source_crc: 0x26E8_2008,
+        // The USA build's pack (`BUILDS` of `buckyoharewide/tools/build.py`, the disassembly's
+        // VER_JPN build): every place the same but the level lists in bank 8.
+        bps: &[],
+        pack_file: "buckyohare-japan-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB83, 0xFB85)),
     },
     BuiltinPatch {
         name: GARGOYLESQUEST2_USA,
@@ -5681,19 +6656,54 @@ pub const KI_REV1: &str = "Kid Icarus (USA, Europe) (Rev 1) widescreen";
 /// Name of the Kid Icarus (USA, Europe) (Rev 1) (Virtual Console) widescreen patch.
 pub const KI_REV1_VC: &str = "Kid Icarus (USA, Europe) (Rev 1) (Virtual Console) widescreen";
 
-/// Name of the StarTropics (USA) widescreen patch.
+/// Name of the `StarTropics` (USA) widescreen patch.
 pub const STARTROPICS_USA: &str = "StarTropics (USA) widescreen";
 
+/// Name of the `StarTropics` (USA) (Virtual Console) widescreen patch.
+pub const STARTROPICS_USA_VC: &str = "StarTropics (USA) (Virtual Console) widescreen";
+
+/// Name of the `StarTropics` (Europe) widescreen patch.
+pub const STARTROPICS_EUROPE: &str = "StarTropics (Europe) widescreen";
+
+/// Name of the `StarTropics` (Europe) (Virtual Console) widescreen patch.
+pub const STARTROPICS_EUROPE_VC: &str = "StarTropics (Europe) (Virtual Console) widescreen";
+
 const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
-    // Hud_Playing's damage (bank 26 $A163) becomes 0.
+    // On the map, the people (and the parked Sub-C) taken as near Mike within the margins too
+    // (MapObjects_NearPlayerX, bank 29 $AB7C) and drawn there with their 16-bit x ($B09F); in a
+    // dungeon's wide room, the enemies of the other half the game holds off the screen drawn in
+    // the margins (EnemySprites_UpdateFlags $B8AE, EnemySprites_Build $B8DC, the multiplexer's
+    // OAM places after SpriteMux_Run). Their bit is read by the pack's code.
     HackOption {
-        key: "invincible",
-        label: "Invincible",
-        label_fr: "Invincible",
-        bit: 1,
-        default: false,
+        key: "margin_enemies",
+        label: "People and enemies in the margins",
+        label_fr: "Personnages et ennemis dans les marges",
+        bit: 0,
+        default: true,
     },
-    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    // A person the game would hold still off the screen (past $80 / $87 pixels of Mike) is drawn
+    // in the margin but neither wanders nor blocks ($AC49, $ADD1) until the game's own band takes
+    // it; a dungeon's margin enemy is held as the game holds it off the screen (no chase, shot nor
+    // contact) until the screen takes it or a shot of Mike's reaches it. Off, both act in the
+    // margins: the enemies are on the screen for the game with a ninth bit of x in every compare
+    // with Mike, his weapon and the shots (bank 24 AI, bank 25 Combat, bank 27 projectiles).
+    HackOption {
+        key: "margin_freeze",
+        label: "Asleep in the margins (people and enemies wait until the original screen reaches them)",
+        label_fr: "Endormis dans les marges (personnages et ennemis attendent que l'\u{e9}cran d'origine les atteigne)",
+        bit: 5,
+        default: true,
+    },
+    // The asleep people's and enemies' sprites drawn in grey (`$3101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep people and enemies in grey",
+        label_fr: "Personnages et ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames. Off, no lines: the hack's
+    // work adds no lag frame (measured).
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
@@ -5701,35 +6711,156 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The game's own debug start (bank 30 $8001 set): at power-on, Select+Start opens the chapter
-    // select and Start the dungeon select.
-    HackOption {
-        key: "level_select",
-        label: "Level select (at power-on: Select+Start chapters, Start dungeons)",
-        label_fr: "S\u{e9}lecteur de niveau (\u{e0} l'allumage : Select+Start chapitres, Start donjons)",
-        bit: 4,
-        default: false,
-    },
-];
-
-/// Name of the Life Force (USA) widescreen patch.
-pub const LF_USA: &str = "Life Force (USA) widescreen";
-
-const LF_USA_OPTIONS: &[HackOption] = &[
-    // Nearly a frame more of CPU time (overclock 255): no lag frames.
-    HackOption {
-        key: "no_slowdown",
-        label: "No slowdown",
-        label_fr: "Sans ralentissements",
-        bit: 2,
-        default: true,
-    },
-    // The camera ($44:$43, fraction $42) of a horizontal stage reported at the NMI's end ($E7C5).
+    // The camera of the next picture reported at the NMI's logic done (bank 30 $818D): on the map
+    // Mike's position less 128 pixels both ways, in a dungeon the next scroll's x unrolled.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+    // Hud_Playing's damage (bank 26 $A163) becomes 0; a fatal fall (PendingDamage bit 7) still
+    // kills.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (fatal falls still kill)",
+        label_fr: "Invincible (les chutes mortelles tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // The game's own debug start (bank 30 $8001 set): at power-on, Select+Start opens the
+    // chapter select and Start the dungeon select; a game begun there is never saved. Its other
+    // debug tests are kept off: Start walking through walls (bank 29 $A190), Select held making a
+    // dungeon left by its entrance finished and saved (bank 31 $E411), Select alone starting the
+    // ending (bank 31 $E140, to the title instead). A game begun from the title saves as usual.
+    HackOption {
+        key: "level_select",
+        label: "Level select (at power-on: Select+Start chapters, Start dungeons; those games are not saved)",
+        label_fr: "Choix du niveau (\u{e0} l'allumage : Select+Start chapitres, Start donjons ; ces parties ne sont pas sauvegard\u{e9}es)",
+        bit: 4,
+        default: false,
+    },
+    // On: Mike's shots are removed at the 4:3 screen's edge as in the original (bank 26 $AFBD).
+    // Off, in a wide room, they fly on into the margins (within the room) with a ninth bit of x,
+    // hit the enemies there (16-bit Combat_CheckWeapon1/2) and wake an asleep one they reach.
+    HackOption {
+        key: "mike_attacks_4_3",
+        label: "Mike's shots limited to the 4:3 screen",
+        label_fr: "Tirs de Mike limit\u{e9}s \u{e0} l'\u{e9}cran 4:3",
+        bit: 7,
+        default: true,
+    },
+];
+
+/// Name of the Life Force (USA) widescreen patch.
+pub const LF_USA: &str = "Life Force (USA) widescreen";
+/// Name of the Life Force (USA) (Rev 1) widescreen patch.
+pub const LF_REV1: &str = "Life Force (USA) (Rev 1) widescreen";
+/// Name of the Life Force - Salamander (Europe) (Virtual Console) widescreen patch.
+pub const LF_EUROPE_VC: &str = "Life Force - Salamander (Europe) (Virtual Console) widescreen";
+/// Name of the Life Force - Salamander (Europe) widescreen patch.
+pub const LF_EUROPE: &str = "Life Force - Salamander (Europe) widescreen";
+/// Name of the Salamander (Japan) widescreen patch.
+pub const SAL_JAPAN: &str = "Salamander (Japan) widescreen";
+
+const LF_USA_OPTIONS: &[HackOption] = &[
+    // The enemies keep a 9-bit x by slot (the pack's high byte, tracked from each run's move):
+    // made ahead from the stage's list read ahead by the objects' margin (up to 240 pixels,
+    // horizontal stages), going on into the margins past the screen's edges (both orientations),
+    // drawn there, removed past the wide band; in a margin they touch nothing.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A spawn of the list made ahead in the right margin runs its first state, then waits, its
+    // handler not run, moving with the terrain, out of the collisions, until it reaches x 240,
+    // where the game makes it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // A generator (the list's kind 3, sending its enemies at x 240, $DCDA) on the screen sends them
+    // at the wide view's right edge, at most 3 at once on their way in, 4 slots left free.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // On: the ship's shots removed at the screen's edge as the original's. Off: they fly on into
+    // the right margin and hit the enemies there (the shots' test of a pair in the same margin).
+    HackOption {
+        key: "vic_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // A margin's spawn leaves two slots free for the game's own (else it waits, a record, made at
+    // the latest where the game makes it); a game's spawn finding no slot takes back a margin's.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back after its first state: a picture drawn by the game's own
+    // builder, made again by the game's spawn where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera reported at the NMI's end ($E7C5), in play: a horizontal stage's x ($44:$43,
+    // fraction $42), a vertical one's y (from $44 and $43, its fraction from $42).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy's touch passed as during the game's own invincibility after a new ship ($D1A9), the
+    // terrain's touch passed ($C3E2).
+    HackOption {
+        key: "invincible",
+        label: "Invincible (enemies and walls harmless)",
+        label_fr: "Invincible (ennemis et murs inoffensifs)",
+        bit: 1,
+        default: false,
+    },
+    // Select in the pause ends the stage the game's own way ($4E, as a boss's death).
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next stage)",
+        label_fr: "Choix du niveau (pause, puis Select : niveau suivant)",
+        bit: 4,
         default: false,
     },
 ];
@@ -5780,6 +6911,101 @@ const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+];
+
+/// Name of the Maniac Mansion (USA) widescreen patch.
+pub const MANIACMANSION_USA: &str = "Maniac Mansion (USA) widescreen";
+/// Name of the Maniac Mansion (USA) (Beta) widescreen patch.
+pub const MANIACMANSION_USA_BETA: &str = "Maniac Mansion (USA) (Beta) widescreen";
+/// Names of the European builds' Maniac Mansion widescreen patches.
+pub const MANIACMANSION_EUROPE: &str = "Maniac Mansion (Europe) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_FRANCE: &str = "Maniac Mansion (France) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_GERMANY: &str = "Maniac Mansion (Germany) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_ITALY: &str = "Maniac Mansion (Italy) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_SPAIN: &str = "Maniac Mansion (Spain) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_SWEDEN: &str = "Maniac Mansion (Sweden) widescreen";
+
+/// A European build of Maniac Mansion (PAL; English, French, German, Italian, Spanish, Swedish):
+/// a later version of the engine, the same RAM, its code moved; a pack each, built by
+/// `maniacmansionwide/tools/build.py` from the build's places. The main loop's wait for its next
+/// tick, scaled for 50 Hz ($C2E9-$C2FD).
+const fn maniacmansion_europe(
+    name: &'static str,
+    rom_name: &'static str,
+    source_crc: u32,
+    pack_file: &'static str,
+) -> BuiltinPatch {
+    BuiltinPatch {
+        name,
+        game: "Maniac Mansion",
+        rom_name,
+        source_crc,
+        bps: &[],
+        pack_file,
+        options: MANIACMANSION_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC2E9, 0xC2FE)),
+    }
+}
+
+const MANIACMANSION_USA_OPTIONS: &[HackOption] = &[
+    // The room's characters (the kids, the Edisons, the tentacles...) drawn in the margins: the
+    // actors' visibility test (bank 0 $97DE), their screen x ($F377) and each sprite's x
+    // ($ED2F) widened to 16 bits: the pack's component of this key (off: the game's own code),
+    // its bit also read by the code. Every actor of the room has its slot from the room's entry
+    // and acts off the screen: only the drawing changes.
+    HackOption {
+        key: "margin_enemies",
+        label: "Characters in the margins",
+        label_fr: "Personnages dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The script opcode putActorInRoom ($CFD4) puts no kid (actors 1-7) in the dungeon (room 4):
+    // the Edisons' capture. The puzzles' deaths are the game's.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no kid locked in the dungeon; the puzzles' deaths remain)",
+        label_fr: "Invincible (aucun enfant enferm\u{e9} au cachot ; les morts des \u{e9}nigmes restent)",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's $E37F): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The playfield's scroll ($07) reported after the NMI's split ($E3E0) and again where the main
+    // loop stores a new one ($E4B5, STA $07), the picture the next frame shows; in a room.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // In the pause menu, Select moves the kid played to the next room of the house (Left +
+    // Select the previous one), loaded on "Back to the Mansion" ($F7B1, the keys' read).
+    HackOption {
+        key: "level_select",
+        label: "Room select (pause, Select: next room, Left + Select: previous; then Back to the Mansion)",
+        label_fr: "Choix de la pi\u{e8}ce (pause, Select : pi\u{e8}ce suivante, Gauche + Select : pr\u{e9}c\u{e9}dente ; puis Back to the Mansion)",
+        bit: 4,
         default: false,
     },
 ];
@@ -6242,6 +7468,1138 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+
+/// Name of the Bucky O'Hare (USA) widescreen patch.
+pub const BUCKYOHARE_USA: &str = "Bucky O'Hare (USA) widescreen";
+/// Name of the Bucky O'Hare (Europe) widescreen patch.
+pub const BUCKYOHARE_EUROPE: &str = "Bucky O'Hare (Europe) widescreen";
+/// Name of the Bucky O'Hare (Japan) widescreen patch.
+pub const BUCKYOHARE_JAPAN: &str = "Bucky O'Hare (Japan) widescreen";
+
+const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
+    // Component `margin_enemies` (every hook of the margins, none applied with it off): each slot's
+    // ninth bit, the list read ahead at the wide edges, the scripts seen at the screen's edge, the
+    // terrain of the true column, the collisions and the sprites on 16 bits. None in the vertical
+    // areas and the escape pod's ride.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The entries made ahead wait asleep (no script, no hit) until they come on the screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // The crew's shots go at the screen's edge, as in the original; off, they fly through the
+    // band, wake the sleepers they reach and give their slot back when a new shot needs it.
+    HackOption {
+        key: "bucky_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The floating logs (Enemy19, bank 2 $891F) start at the band's edge.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // An object in a margin whose slot the game's read gives to a new entry is kept still,
+    // and put back, every byte, once its slot is free.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // With margin_freeze, an entry read ahead is a picture taking no slot until the game's own
+    // read makes it.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot",
+        label_fr: "Ennemis endormis sans case",
+        bit: 10,
+        default: true,
+    },
+    // Component `no_slowdown`: the NMI's call of UpdateSound ($FBC3) asks for the overclock.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // Component `smooth_scroll`: after UpdateLevelScroll ($C3EF), the camera from game RAM.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Component `invincible`: the damage's test of the player's life (bank 0 $8519) and the
+    // deadly floors (bank 0 $92A6, made solid); the pits still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Component `level_select`: the paused frame ($C3E7); Select goes to the next area.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next area)",
+        label_fr: "Choix du niveau (pause, puis Select : zone suivante)",
+        bit: 4,
+        default: false,
+    },
+];
+/// Name of The Goonies II (USA) widescreen patch.
+pub const GOONIES2_USA: &str = "The Goonies II (USA) widescreen";
+
+/// Name of The Goonies II (Europe) widescreen patch.
+pub const GOONIES2_EUROPE: &str = "The Goonies II (Europe) widescreen";
+
+/// Name of the Goonies 2 (Japan) widescreen patch.
+pub const GOONIES2_JAPAN: &str = "Goonies 2 (Japan) widescreen";
+
+const GOONIES2_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies and things made, moving and drawn in the margins (up to 88 pixels): list
+    // A's window, list B's read-ahead and list C's window moved out, the removal band past the
+    // wide view, the sprites' high bytes. The pack's component of that name: every widescreen
+    // hook, so that off the game is the original.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the hack makes in a margin runs its first frame, then waits (its handler and
+    // animation not run, touching nothing) until its list entry reaches the place the game makes
+    // it, or it is hit (`wide_ai`).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies (and their pictures) drawn in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Mikey's slingshot stones and bombs removed at the screen's edges, an enemy off the
+    // screen untouchable, as in the original. Off: they fly on into the margins and hit the enemies
+    // there (16-bit distances, `wide_shot`, `wide_hitgate`, `wide_hitdx`).
+    HackOption {
+        key: "mikey_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The swooping enemy (type 7) waits past the wide view's right edge instead of 32 pixels past
+    // the screen's (`wide_edge7`).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Swooping enemies wait past the widescreen edge",
+        label_fr: "Ennemis plongeurs en attente au-del\u{e0} du bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's entry of list A waits while an entry of the game's window waits for its slot; an
+    // asleep margin's enemy gives its slot back to an entry the game makes; list B's entries
+    // refused for their slot at the wide edge are tried again up to the game's edge.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn by the game's own object draw in the
+    // spare sprites, made again where the game makes its entry.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's last call $C0BC): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll the next NMI writes ($12, $10 bit 0) and the camera's fraction $2E, reported at
+    // the play loop's copy of the camera ($E01B), in the side view only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Enemies, their touch and the hurting places harmless, a bomb's blast too (bank 0 $B175, bank 6
+    // $9225: the energy's loss made 0); the hurt still knocks Mikey back, a fall into a pit still
+    // loses the life.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // In the side view, Right or Left held and Select pressed: the next or previous area of the
+    // world, entered at its first restart point the way the game restarts an area ($E3C0).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Right / Left, press Select: next / previous area)",
+        label_fr: "Choix du niveau (Droite / Gauche tenu, Select : zone suivante / pr\u{e9}c\u{e9}dente)",
+        bit: 4,
+        default: false,
+    },
+];
+/// Name of the Little Nemo: The Dream Master (USA) widescreen patch.
+pub const LITTLENEMO_USA: &str = "Little Nemo: The Dream Master (USA) widescreen";
+
+/// Name of the Little Nemo: The Dream Master (Europe) widescreen patch.
+pub const LITTLENEMO_EUROPE: &str = "Little Nemo: The Dream Master (Europe) widescreen";
+
+/// Name of the Pajama Hero Nemo (Japan) widescreen patch.
+pub const LITTLENEMO_JAPAN: &str = "Pajama Hero Nemo (Japan) widescreen";
+
+const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies made, moving and drawn in the margins (up to 160 pixels): the list's scan
+    // ($D34A, four screens), its window, the pop-in tests and the removal band ($D5B9) moved out,
+    // the sprites' x of the build (bank 10 $812E), the margins' sprites on the second sprite page:
+    // a component of the pack (its code runs only with the option on), the options below read
+    // their bits in it.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the list makes in a margin waits, its handler not run ($D599), touching neither
+    // Nemo nor his candy and shots, until it reaches the place the game makes its enemies at (32
+    // pixels past the screen's edges; on the screen for the kinds the game makes only there).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Nemo's candy and scepter shots (slots 14 and 15) unseen past the screen's edge and
+    // removed at the original's band. Off: drawn in the margins, they hit the enemies there.
+    HackOption {
+        key: "nemo_attacks_4_3",
+        label: "Nemo's candy and shots limited to 4:3",
+        label_fr: "Bonbons et tirs de Nemo limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The objects the enemies' handlers make at the screen's edge (banks 5 and 6: at the camera
+    // plus 256, or at a random edge) made past the wide view's edge instead.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's spawn (kept in its slot or as a record) leaves two enemy slots free for the
+    // game's own and never takes the CHR bank the game's enemies of another kind need ($D8FB and
+    // the six kinds' own slot loops): it waits, made at the latest where the game makes it.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a record of its slot's bytes, drawn by the game's own
+    // draw on a slot lent for the draw alone, put back in a slot where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($55:$56 across, $58:$59 down, their fractions) reported at the scheduler's end
+    // of the frame ($FC2F), every task done.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy's touch or its shot no longer costs life ($E0BE, the game's own skip while Nemo
+    // blinks); pits, spikes and the scrolling's squeeze ($D66A) still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits, spikes and the scrolling's squeeze still kill)",
+        label_fr: "Invincible (les trous, les pics et l\u{2019}\u{e9}crasement du d\u{e9}filement tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select on the title opens the game's own hidden dream select ($CA1E, which its code Up,
+    // Select, Left, Right, A, A, B opens): A picks the next dream, Start begins it.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select on the title: A picks the dream, Start)",
+        label_fr: "Choix du niveau (Select sur le titre : A choisit le r\u{ea}ve, Start)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Double Dragon (USA) widescreen patch.
+pub const DOUBLEDRAGON_USA: &str = "Double Dragon (USA) widescreen";
+
+/// Name of the Double Dragon - Sou Setsu Ryuu (Japan) widescreen patch (the USA's pack).
+pub const DOUBLEDRAGON_JAPAN: &str = "Double Dragon - Sou Setsu Ryuu (Japan) widescreen";
+
+/// Name of the Double Dragon (Europe) widescreen patch (PAL).
+pub const DOUBLEDRAGON_EUROPE: &str = "Double Dragon (Europe) widescreen";
+
+/// Name of the Double Dragon (Europe) (Virtual Console) widescreen patch.
+pub const DOUBLEDRAGON_EUROPE_VC: &str = "Double Dragon (Europe) (Virtual Console) widescreen";
+
+/// Name of the Double Dragon - Sou Setsu Ryuu (Japan) (Beta) widescreen patch.
+pub const DOUBLEDRAGON_JAPAN_BETA: &str = "Double Dragon - Sou Setsu Ryuu (Japan) (Beta) widescreen";
+
+const DOUBLEDRAGON_USA_OPTIONS: &[HackOption] = &[
+    // The game's objects, kept on 16-bit x's and off the screen by the game, drawn in the margins
+    // (the sprites' x at $FA1F), removed past the margin instead of 64 pixels past the screen (bank 6
+    // $8C1D), the weapons in flight past the margin too ($DE00); their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A section's enemy waiting for its trigger (bank 6 $86A4: its screen x below its threshold,
+    // $8863, or the band test, $8C1D) keeps the game's trigger: it stands asleep in the margin until
+    // the original wakes it. Off: the triggers move out by the objects' margin.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (until the original wakes them)",
+        label_fr: "Ennemis endormis dans les marges (jusqu'au r\u{e9}veil de l'original)",
+        bit: 5,
+        default: true,
+    },
+    // The sprites of a waiting enemy in a margin greyed ($FA1F).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: a knife Billy throws is removed at the screen's edge, as in the original ($DE00; the other
+    // weapons fly past it in the original). Off: it flies on into the margins and hits the enemies there.
+    HackOption {
+        key: "billy_attacks_4_3",
+        label: "Billy's thrown knives stop at the 4:3 edge",
+        label_fr: "Les couteaux lanc\u{e9}s par Billy s'arr\u{ea}tent au bord du 4:3",
+        bit: 7,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the play NMI's $E104): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera of the next picture kept at the main loop's scroll ($E5F3) and reported at its wait
+    // for the NMI ($E651).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The hits' damage to a player none (bank 4 $AA6F, bank 6 $B5B1); the falls still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (falls still kill)",
+        label_fr: "Invincible (les chutes tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Right on the mode menu moves the starting mission on (1 to 4), Left back ($E2C9); a new game
+    // starts there (the players' records written at $E32F).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Right on the mode menu: next starting mission)",
+        label_fr: "Choix du niveau (Droite sur le menu des modes : mission de d\u{e9}part suivante)",
+        bit: 4,
+        default: false,
+    },
+    // While the section's list has enemies to come ($041E), an enemy leaves at the original's band
+    // (bank 6 $8C1D, its removal): its slot frees when the original frees it and the list's next
+    // enemy comes at the original's moment ($91EC). Off: it lives on in the margins.
+    HackOption {
+        key: "margin_reserve",
+        label: "Next enemies on time (margin enemies leave while more are to come)",
+        label_fr: "Ennemis suivants \u{e0} l'heure (ceux des marges partent tant que d'autres doivent venir)",
+        bit: 9,
+        default: true,
+    },
+];
+
+/// The Japanese prototype's options: the USA's but `billy_attacks_4_3`, its knives having no removal
+/// at the screen's edges to keep (their branch at $DDD4 goes to an RTS).
+const DOUBLEDRAGON_BETA_OPTIONS: &[HackOption] = &[
+    DOUBLEDRAGON_USA_OPTIONS[0],
+    DOUBLEDRAGON_USA_OPTIONS[1],
+    DOUBLEDRAGON_USA_OPTIONS[2],
+    DOUBLEDRAGON_USA_OPTIONS[4],
+    DOUBLEDRAGON_USA_OPTIONS[5],
+    DOUBLEDRAGON_USA_OPTIONS[6],
+    DOUBLEDRAGON_USA_OPTIONS[7],
+    DOUBLEDRAGON_USA_OPTIONS[8],
+];
+
+/// Name of the Gauntlet (USA) widescreen patch.
+pub const GAUNTLET_USA: &str = "Gauntlet (USA) widescreen";
+/// Name of the Gauntlet (USA) (Unl) widescreen patch.
+pub const GAUNTLET_USA_UNL: &str = "Gauntlet (USA) (Unl) widescreen";
+
+const GAUNTLET_USA_OPTIONS: &[HackOption] = &[
+    // The object scan widened to the margins (bank 1 $990D, the component margin_enemies): the
+    // monsters, generators and sprite-drawn objects (Death, acid, the Hydra) there run, their
+    // sprites and the monsters' shots drawn there; up to 128 pixels, the whole room.
+    HackOption {
+        key: "margin_enemies",
+        label: "Monsters in the margins",
+        label_fr: "Monstres dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A monster or generator in a margin is not run (wide_move $9980, wide_generator $996A): it
+    // waits, drawn, until the game's own 15 columns scan it, as the original leaves them off its
+    // screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Monsters asleep in the margins",
+        label_fr: "Monstres endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The extension's grey is for sprites: the sprite-drawn ones asleep (Death, acid, the
+    // Hydra's heads); the monsters are tiles of the maze and keep their colours.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep Death, acid and Hydra in grey (tile monsters keep their colours)",
+        label_fr: "Mort, acide et Hydre endormis en gris (les monstres en tuiles gardent leurs couleurs)",
+        bit: 6,
+        default: true,
+    },
+    // On: the heroes' shots removed at the original's band, the screen ($B0FB). Off: they fly
+    // into the margins and hit what is there.
+    HackOption {
+        key: "hero_attacks_4_3",
+        label: "Heroes' shots limited to 4:3",
+        label_fr: "Tirs des h\u{e9}ros limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // An awake margin generator (margin_freeze off) makes a monster only while 12 object slots
+    // stay free for the screen's (wide_generator $996A).
+    HackOption {
+        key: "margin_reserve",
+        label: "Free slots kept for the screen's generators",
+        label_fr: "Cases libres gard\u{e9}es pour les g\u{e9}n\u{e9}rateurs de l'\u{e9}cran",
+        bit: 9,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($5F:$60 across, $61:$62 down) reported where the room frame sets the next
+    // picture's scroll ($C4B9).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Every hit harmless (SubtractPlayerHealth's own invulnerability test always on) and the
+    // health no longer drains with time.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no damage, no health drain)",
+        label_fr: "Invincible (aucun d\u{e9}g\u{e2}t, la sant\u{e9} ne baisse plus)",
+        bit: 1,
+        default: false,
+    },
+    // Select in a room takes the players through the game's own exit to the next level.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in a room: next level)",
+        label_fr: "Choix du niveau (Select dans une salle : niveau suivant)",
+        bit: 4,
+        default: false,
+    },
+];
+/// Name of the R.C. Pro-Am (USA) widescreen patch.
+pub const RCPROAM_USA: &str = "R.C. Pro-Am (USA) widescreen";
+
+/// Name of the R.C. Pro-Am (Europe) widescreen patch.
+pub const RCPROAM_EUROPE: &str = "R.C. Pro-Am (Europe) widescreen";
+
+/// Name of the R.C. Pro-Am (USA) (Rev 1) widescreen patch.
+pub const RCPROAM_USA_REV1: &str = "R.C. Pro-Am (USA) (Rev 1) widescreen";
+
+/// Name of the R.C. Pro-Am (Europe) (Rev 1) widescreen patch.
+pub const RCPROAM_EUROPE_REV1: &str = "R.C. Pro-Am (Europe) (Rev 1) widescreen";
+
+const RCPROAM_USA_OPTIONS: &[HackOption] = &[
+    // The rival cars, the weapons and the track's objects drawn in the margins (up to 224
+    // pixels): the drawing records' test across widened ($AF5A, the margins' records kept in the
+    // hack's own list), the game's records counted at the sprite builder's entry (bank 1 $8009),
+    // their sprites past the screen drawn on the extension's second sprite page at the race
+    // frame's wait for the NMI ($A3E8), in overclock lines asked there; the objects of the
+    // track's farther segments in a margin run there by their own handlers. Their bit read by
+    // the code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Cars and track objects in the margins",
+        label_fr: "Voitures et objets de la piste dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A track object the game does not run yet (not in the player's segment nor the next ones)
+    // shown in a margin with its state put back after its draw, until the game runs it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Track objects asleep in the margins",
+        label_fr: "Objets de la piste endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep track objects in grey",
+        label_fr: "Objets de la piste endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255) for the race's logic still running at the
+    // frame's end.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($33:$32 across, $37:$36 down, their fractions from the car's sub-pixels)
+    // reported after the status bar's split ($A3BE).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The player's car never spun (rival bumps, oil), crashed (barriers at speed, explosions) nor
+    // slowed by puddles; walls and barriers still bounce it.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no spin, crash nor stall)",
+        label_fr: "Invincible (ni t\u{ea}te-\u{e0}-queue, ni crash, ni panne)",
+        bit: 1,
+        default: false,
+    },
+    // Select in a race gives the player its laps: he wins it the game's way (results, points, the
+    // next track).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in a race: win it, next track)",
+        label_fr: "Choix du niveau (Select en course : victoire, circuit suivant)",
+        bit: 4,
+        default: false,
+    },
+];
+
+
+/// Name of the Metal Gear (USA) widescreen patch.
+pub const METALGEAR_USA: &str = "Metal Gear (USA) widescreen";
+/// Name of the Metal Gear (Europe) widescreen patch.
+pub const METALGEAR_EUROPE: &str = "Metal Gear (Europe) widescreen";
+/// Name of the Metal Gear (Japan) widescreen patch.
+pub const METALGEAR_JAPAN: &str = "Metal Gear (Japan) widescreen";
+
+const METALGEAR_USA_OPTIONS: &[HackOption] = &[
+    // The guards and objects of the rooms left and right drawn in the margins, still where the
+    // game makes them when Snake walks in (their room's list, bank 4 `$801C`): pictures on the
+    // extension's second sprite page, built by this option's hook at the NMI's call of the
+    // frame's logic (`$C0AA`) once a room; with the bit off the hook is not applied.
+    HackOption {
+        key: "margin_enemies",
+        label: "Guards of the rooms beside in the margins (still until Snake walks in)",
+        label_fr: "Gardes des salles voisines dans les marges (immobiles jusqu'\u{e0} l'entr\u{e9}e de Snake)",
+        bit: 0,
+        default: true,
+    },
+    // Snake's life `$6D` kept at every damage: touch, bullets, the hurting floors, the gas rooms
+    // (bank 0 `$B487`) and floors with sound `$27` (`$BA5E`), the traps. The escape timer's end
+    // (bank 0 `$BF62`) still sets it to 0.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (Snake loses no life; the escape timer still kills)",
+        label_fr: "Invincible (Snake ne perd pas de vie ; le compte \u{e0} rebours final tue toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255) at the NMI's call of the bank switch (`$C09E`).
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The play routine's Select test (`$D7FB`): with Left or Right held, a warp to the next or
+    // previous of the game's five start places (the new game's, its four demos').
+    HackOption {
+        key: "level_select",
+        label: "Warp (hold Left / Right, press Select in play: the game's 5 start places)",
+        label_fr: "T\u{e9}l\u{e9}portation (Gauche / Droite tenu, Select en jeu : les 5 d\u{e9}parts du jeu)",
+        bit: 4,
+        default: false,
+    },
+    // The margins' pictures drawn grey (their second-page flag, `$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Grey the still guards in the margins",
+        label_fr: "Gardes immobiles des marges en gris",
+        bit: 6,
+        default: true,
+    },
+    // The alarm's generator (bank 0 `$A765`): a soldier it makes at the room's left or right edge
+    // held by this option's hook at its last stores (`$A7BA`) and walked in from up to 64 pixels
+    // out (the margin), then handed to the game where it made him (`$D824`, the objects' call);
+    // drawn after the frame's logic (`$C0AD`, which writes the frame's overclock).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Alarm soldiers come in from the widescreen edge",
+        label_fr: "Les soldats de l'alerte arrivent du bord de l'\u{e9}cran large",
+        bit: 8,
+        default: true,
+    },
+];
+/// Name of the Rygar (USA) widescreen patch.
+pub const RYGAR_USA: &str = "Rygar (USA) widescreen";
+
+/// Name of the Rygar (USA) (Rev 1) widescreen patch (the USA pack).
+pub const RYGAR_USA_REV1: &str = "Rygar (USA) (Rev 1) widescreen";
+
+/// Name of the Rygar (Europe) widescreen patch.
+pub const RYGAR_EUROPE: &str = "Rygar (Europe) widescreen";
+
+/// Name of the Argos no Senshi (Japan) widescreen patch.
+pub const RYGAR_JAPAN: &str = "Argos no Senshi (Japan) widescreen";
+
+const RYGAR_USA_OPTIONS: &[HackOption] = &[
+    // The objects kept, moving and drawn in the margins (up to 88 pixels): their bands across
+    // (bank 5 $B107) widened, their sprites placed there (bank 3 $80B4, $80F8), kept out of the
+    // touches past the original's band ($AD98, $AD0A); their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An object of the area's list made ahead (the columns past the game's, read by task 4's
+    // wrapper) waits, its routine not run (bank 5 $AF7A), until it reaches the place the game
+    // makes it at (x 256, or 0 scrolling left); drawn with the frame its first run gives.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // An asleep object gives its slots back: a record in hack RAM (its two spawn ids, its place
+    // in the area, its picture) drawn through the game's sprite build in a lent slot (bank 3
+    // $803D), made again by the game's spawn $CD46 where it wakes (the enemies' task's word
+    // $C1BA).
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until the screen's edge)",
+        label_fr: "Ennemis fig\u{e9}s sans case (images jusqu'au bord de l'\u{e9}cran)",
+        bit: 10,
+        default: true,
+    },
+    // The area's timed generator (bank 6 $AB0F) makes its enemy at the wide view's edge (bank 6
+    // $AB7E) instead of the screen's, in a side view; the game's limit $31 kept.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // On: Rygar's weapon (slot 1) drawn back at the screen's edges as by the game (bank 5 $AC6D)
+    // and never touching the objects past the original's band (bank 5 $AD0A). Off: its x on 9
+    // bits, it reaches into the margins (bank 5 $AC6A), drawn there and hitting their objects.
+    HackOption {
+        key: "rygar_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The objects past the original's band are not counted in the area's limit (bank 6 $9114),
+    // and the hack's spawns (ahead, at the wide edge) leave three enemy slots to the game's own.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255) and every task of the frame run (the tasks'
+    // budget $C163 CMP #$68 made $FF): no frame skips a task.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($15:$17 across, $14:$16 down, the fractions in the high nibbles) reported after
+    // the frame's tasks ($C135), in play only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The one loss of life (bank 5 $AEAD, an enemy's touch or shot) takes nothing; pits still
+    // kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Up or Down held and Select pressed in play (bank 6 $802D, not paused): the next or previous
+    // of the 16 areas' first entrances, entered as a door enters it ($1D, state 6).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Up or Down, press Select: next or previous area)",
+        label_fr: "Choix du niveau (Haut ou Bas maintenu, Select : zone suivante ou pr\u{e9}c\u{e9}dente)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Battle of Olympus (USA) widescreen patch.
+pub const BATTLEOFOLYMPUS_USA: &str = "The Battle of Olympus (USA) widescreen";
+
+/// Name of the Battle of Olympus (Europe) widescreen patch.
+pub const BATTLEOFOLYMPUS_EUROPE: &str = "The Battle of Olympus (Europe) widescreen";
+
+/// Name of the Olympus no Tatakai (Japan) widescreen patch.
+pub const BATTLEOFOLYMPUS_JAPAN: &str = "Olympus no Tatakai (Japan) widescreen";
+
+const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
+    // The room's enemies drawn in the margins (up to 248 pixels): the sprite helpers' column tests
+    // and the handlers' whole-object tests take the margins, the sprites' high bytes kept through
+    // the copy to the page; their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The game puts an enemy more than 256 pixels from Orpheus back in its first state, neither run
+    // nor drawn ($902C): on, such an enemy in its first state in the wide view is drawn there asleep,
+    // as the game left it, and wakes where the game wakes it (or when the fire hits it), one on its
+    // way stays awake; off, it is run awake in the wide view.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the Staff of Fennel's fire removed at the screen's edge as in the original ($8828). Off:
+    // it flies on in the margins and hits the enemies there.
+    HackOption {
+        key: "orpheus_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The flying enemies that come back from the screen's edge ($8058) come from 32 pixels past the
+    // wide view's edge instead, out of sight.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The playfield's scroll ($28 x 8 + $25) reported after the play frame's scroll update
+    // ($C0B5), with Orpheus' x fraction ($52) while the camera follows him.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The enemies' touch and their shots harmless (the game's own blinking after a hit, $66, seen
+    // by both touch tests); pits and the sea still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits and the sea still kill)",
+        label_fr: "Invincible (les trous et la mer tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // In play, Left or Right held and Select pressed: the previous or next of the areas 0-5,
+    // through the game's own change of area ($44, $C111); Select alone opens the menu.
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Left / Right, press Select: area warp)",
+        label_fr: "Choix du niveau (Gauche / Droite tenu, Select : t\u{e9}l\u{e9}portation de r\u{e9}gion)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Dragon Warrior IV (USA) widescreen patch.
+pub const DRAGONWARRIOR4_USA: &str = "Dragon Warrior IV (USA) widescreen";
+/// Name of the Dragon Quest IV (Japan) widescreen patch.
+pub const DRAGONQUEST4_JAPAN: &str = "Dragon Quest IV (Japan) widescreen";
+/// Name of the Dragon Quest IV (Japan) (Rev 1) widescreen patch.
+pub const DRAGONQUEST4_JAPAN_REV1: &str = "Dragon Quest IV (Japan) (Rev 1) widescreen";
+
+const DRAGONWARRIOR4_USA_OPTIONS: &[HackOption] = &[
+    // The people of the towns, castles and caves (the maps' only moving things: the fights are
+    // random, on their own screen) drawn in the margins on the extension's second sprite page, from
+    // their place and picture (bank 15 $E1D3), the game's own sprites and logic untouched.
+    HackOption {
+        key: "margin_enemies",
+        label: "People in the margins",
+        label_fr: "Habitants dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's free bytes $C1B9): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera of the field's object pass ($EC:$EA, $ED:$EB) reported at the field's wait
+    // ($CA08), the frame's work done: x and y with their fractions.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // No hit point lost by a party member ($6002 + 30 n, the companions' $6110 and $6116): the
+    // battles' stat subtraction (bank 16 $8460), the status operation's death (bank 16 $96E4,
+    // Beat, Defeat), the field's damage (bank 30 $B20E: the poison, the hurting floors).
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no hit points lost, no instant death)",
+        label_fr: "Invincible (aucun point de vie perdu, pas de mort instantan\u{e9}e)",
+        bit: 1,
+        default: false,
+    },
+    // In the field, Select newly pressed (on foot, standing): the next place the party knows of
+    // the Return spell's, through the game's own Return (bank 30 functions 43 and 44: refused
+    // where the spell is, in a cave, a tower, during some events); the story's flags unchanged.
+    HackOption {
+        key: "level_select",
+        label: "Level select (in the field, Select: the next Return destination)",
+        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, Select : la destination de Retour suivante)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Dragon Warrior III (USA) widescreen patch.
+pub const DRAGONWARRIOR3_USA: &str = "Dragon Warrior III (USA) widescreen";
+/// Name of the Dragon Quest III (Japan) widescreen patch.
+pub const DRAGONQUEST3_JAPAN: &str = "Dragon Quest III (Japan) widescreen";
+/// Name of the Dragon Quest III (Japan) (Rev 1) widescreen patch.
+pub const DRAGONQUEST3_JAPAN_REV1: &str = "Dragon Quest III (Japan) (Rev 1) widescreen";
+
+const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
+    // The people of the towns and castles (the maps' only people: the fights are random) drawn
+    // in the margins from their records, on the second sprite page (in the NMI, $C999). Off: the
+    // original screen and the original timing.
+    HackOption {
+        key: "margin_enemies",
+        label: "People in the margins",
+        label_fr: "Habitants dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The game steps a person only while its cell is on the screen (bank 13 $96F0, $9B95): on, the
+    // people of the margins stand still as the game keeps them off the screen (they still turn
+    // round); off, they walk there as on the screen (the two screen tests made the wide view's,
+    // a person without sprites stepping without their update, $9736), drawn on the second page.
+    HackOption {
+        key: "margin_freeze",
+        label: "People of the margins still (as the game keeps them off the screen)",
+        label_fr: "Habitants des marges immobiles (comme le jeu les garde hors de l'\u{e9}cran)",
+        bit: 5,
+        default: true,
+    },
+    // The still people of the margins drawn grey (the second page's asleep flag).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Still people in grey",
+        label_fr: "Habitants immobiles en gris",
+        bit: 6,
+        default: true,
+    },
+    // A party member's hit points less the damage (bank 0 $9302, the one routine that takes hit
+    // points) take nothing.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no hit points lost)",
+        label_fr: "Invincible (aucun point de vie perdu)",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255, at the NMI's sound call $C981): no lag
+    // frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The map pixel at the screen's top left, across and down, reported at the main loop's wait
+    // for the next frame ($C341): the player's cell less 8 and 7, less the step's lag ($87).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Select in the field ($CD7D): the next of the Return spell's 20 places (Left + Select: the
+    // previous), set by the spell's own code (bank 6 $B59D), then the spell's own way there
+    // ($B561).
+    HackOption {
+        key: "level_select",
+        label: "Level select (in the field, Select: the next town, Left + Select: the previous)",
+        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, Select : la ville suivante, Gauche + Select : la pr\u{e9}c\u{e9}dente)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Ninja Gaiden II (USA) widescreen patch.
+pub const NINJAGAIDEN2_USA: &str = "Ninja Gaiden II (USA) widescreen";
+
+/// Name of the Ninja Gaiden II (USA, Virtual Console) widescreen patch.
+pub const NINJAGAIDEN2_VC: &str = "Ninja Gaiden II (USA, Virtual Console) widescreen";
+
+/// Name of the Ninja Gaiden Episode II (USA, Sample) widescreen patch.
+pub const NINJAGAIDEN2_SAMPLE: &str = "Ninja Gaiden Episode II (USA, Sample) widescreen";
+
+/// Name of the Shadow Warriors II (Europe) widescreen patch.
+pub const NINJAGAIDEN2_EUROPE: &str = "Shadow Warriors II (Europe) widescreen";
+
+/// Name of the Ninja Ryuuken Den II (Japan) widescreen patch.
+pub const NINJAGAIDEN2_JAPAN: &str = "Ninja Ryuuken Den II (Japan) widescreen";
+
+const NINJAGAIDEN2_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies and orbs made, living and drawn in the margins: the enemy list ($C56F) and
+    // the orbs' list ($9F30) read up to M / 16 blocks ahead, the removal band ($D478, $D494) moved
+    // out by M, the enemies that come from behind Ryu made at the wide view's edge, the behaviours
+    // translated and the ground read from the layout outside the screen (`wide_nmi`, WV_MO). The
+    // pack's component of that name: every widescreen hook, so that off the game is the original.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the list makes ahead runs its first turns, then sleeps (no behaviour, no move of
+    // its own, no collisions) until it is on the screen, where the game would have made it, or a
+    // reaching attack hits it (`wide_behaviour`, SLEEP).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Ryu's special weapons removed at the screen's edge and nothing outside the screen hit
+    // (`wide_hit_x`, `move_gate`). Off: the weapons fly on in the margins and the sword and the
+    // weapons hit what is there, from the 16-bit distances.
+    HackOption {
+        key: "ryu_attacks_4_3",
+        label: "Ryu's attacks limited to 4:3",
+        label_fr: "Attaques de Ryu limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // Awake enemies made ahead (margin_freeze off) live in four records of the extension's RAM,
+    // run each frame through a lent slot, not in the game's slots, which the game's own enemies
+    // always find (`reserve_run`). Off: they take the game's slots, three kept free.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn through a slot lent for the sprite build
+    // alone, made again by the game at its own block (`slotless_capture`).
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255), written at the NMI's start: no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($3B:$3A, fraction $39) reported at the play loop's wait ($E242), its logic done.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The touch of enemies and their shots, the spikes and the fire take no health ($CBFC,
+    // $CC6D); the knockback stays, pits and the timer still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits and the timer still kill)",
+        label_fr: "Invincible (les trous et le temps tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // The game's own debug stage select ($DC37), whose call at a new game the game left out
+    // ($CD36): A+Right / A+Left change the area, Start plays it.
+    HackOption {
+        key: "level_select",
+        label: "Level select (new game: A+Right / A+Left, then Start)",
+        label_fr: "Choix du niveau (nouvelle partie : A+Droite / A+Gauche, puis Start)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// Name of the Willow (USA) widescreen patch.
 pub const WILLOW_USA: &str = "Willow (USA) widescreen";
 
@@ -9082,6 +11440,8 @@ pub fn patch_for(image: &[u8]) -> Option<&'static BuiltinPatch> {
 /// the next reset. `None` for the hacks that ask every frame.
 #[must_use]
 pub fn margin_at_reset(name: &str) -> Option<u8> {
+    // The Goonies II asks for 88 (its `MAX_MARGIN`: the objects' band on the other page).
+    const ASKED_88_AT_RESET: &[&str] = &[GOONIES2_USA, GOONIES2_EUROPE, GOONIES2_JAPAN];
     const ASKED_AT_RESET: &[&str] = &[
         TMNT2_USA,
         TMNT2_EUROPE,
@@ -9091,6 +11451,10 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         KI_REV1,
         KI_REV1_VC,
         LF_USA,
+        LF_REV1,
+        LF_EUROPE_VC,
+        LF_EUROPE,
+        SAL_JAPAN,
         TMNT3_USA,
         TMNT3_JAPAN,
         BLADESOFSTEEL_USA,
@@ -9102,10 +11466,25 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         SUPERDODGEBALL_JAPAN,
         SUPERDODGEBALL_JAPAN_VC,
         ADVENTUREISLAND2_USA,
+        DRAGONWARRIOR4_USA,
+        DRAGONQUEST4_JAPAN,
+        DRAGONQUEST4_JAPAN_REV1,
+        METALGEAR_USA,
+        METALGEAR_EUROPE,
+        METALGEAR_JAPAN,
+        LITTLENEMO_USA,
+        LITTLENEMO_EUROPE,
+        LITTLENEMO_JAPAN,
+        BUCKYOHARE_USA,
+        BUCKYOHARE_EUROPE,
+        BUCKYOHARE_JAPAN,
         GARGOYLESQUEST2_USA,
         GARGOYLESQUEST2_EUROPE,
         REDARREMER2_JAPAN,
     ];
+    if ASKED_88_AT_RESET.contains(&name) {
+        return Some(88);
+    }
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
 }
@@ -9485,6 +11864,10 @@ mod tests {
         }
         for name in [SUPERDODGEBALL_USA, ADVENTUREISLAND2_USA, KI_REV1, KI_REV1_VC] {
             assert_eq!(margin_at_reset(name), Some(248), "{name}");
+        }
+        for name in [GOONIES2_USA, GOONIES2_EUROPE, GOONIES2_JAPAN] {
+            assert!(by_name(name).is_some(), "{name} is in the catalogue");
+            assert_eq!(margin_at_reset(name), Some(88), "{name}");
         }
         // Ice Hockey asks every frame, from its NMI.
         assert_eq!(margin_at_reset(ICEHOCKEY_USA), None);
