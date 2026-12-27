@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 159] = [
+const CATALOGUE: [BuiltinPatch; 161] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4750,6 +4750,43 @@ const CATALOGUE: [BuiltinPatch; 159] = [
         boot_zone: true,
         zone_data: true,
         idle_loop: Some((0x8048, 0x804B)),
+    },
+    BuiltinPatch {
+        name: WIZARDSANDWARRIORS_USA,
+        game: "Wizards & Warriors",
+        rom_name: "Wizards & Warriors (USA) (Rev 1)",
+        source_crc: 0x2653_5EF5,
+        // The same pack built for Rev 1 (`tools/build.py`, its BUILDS): bank 3's sprite builder
+        // 12 bytes on, banks 0-2 and the map the same, so the same margin decoder and wait.
+        bps: &[],
+        pack_file: "wizardsandwarriors-rev1-widescreen.zxpk",
+        options: WIZARDSANDWARRIORS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x8048, 0x804B)),
+    },
+    BuiltinPatch {
+        name: WIZARDSANDWARRIORS_USA,
+        game: "Wizards & Warriors",
+        rom_name: "Wizards & Warriors (Europe)",
+        source_crc: 0x5E6D_9975,
+        // The same pack built for the PAL release (`tools/build.py`, its BUILDS): bank 2 (the
+        // map) the same, so the same margin decoder; bank 0 and bank 3 moved, the frame's
+        // sprite-0 wait at bank 0 $802F.
+        bps: &[],
+        pack_file: "wizardsandwarriors-europe-widescreen.zxpk",
+        options: WIZARDSANDWARRIORS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x802F, 0x8032)),
     },
 ];
 
