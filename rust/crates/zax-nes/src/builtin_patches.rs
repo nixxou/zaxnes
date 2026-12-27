@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 183] = [
+const CATALOGUE: [BuiltinPatch; 185] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4963,6 +4963,46 @@ const CATALOGUE: [BuiltinPatch; 183] = [
         idle_loop: Some((0xC072, 0xC079)),
     },
     BuiltinPatch {
+        name: GOONIES2_EUROPE,
+        game: "The Goonies II",
+        rom_name: "Goonies II, The (Europe)",
+        source_crc: 0x8897_A8F1,
+        // The USA pack built for the European code (PAL, `goonies2wide`, `tools/build.py`, -D
+        // EUROPE): banks 0 and 2 and the RAM the USA's, the fixed bank 7 bytes later from $C0BD
+        // on (the NMI's last call $C484, the camera's copy $E062, the pause test $E3C7). The main
+        // loop's wait at $C072, as in the USA build.
+        bps: &[],
+        pack_file: "goonies2-europe-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
+        name: GOONIES2_JAPAN,
+        game: "The Goonies II",
+        rom_name: "Goonies 2 - Fratelli Saigo no Chousen (Japan)",
+        source_crc: 0x92F0_4530,
+        // The USA pack built for the Japanese code (`goonies2wide`, `tools/build.py`, -D JAPAN):
+        // banks 0 and 2 and the RAM the USA's, the fixed bank $BA to $BE bytes earlier from $CE00
+        // on (the camera's copy $DF9D, the pause test $E302), bank 6's shots and blast $0A earlier
+        // ($91B6, $921B). The main loop's wait at $C072, as in the USA build.
+        bps: &[],
+        pack_file: "goonies2-japan-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
         name: RIVERCITYRANSOM_USA,
         game: "River City Ransom",
         rom_name: "River City Ransom (USA)",
@@ -6201,6 +6241,12 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 ];
 /// Name of The Goonies II (USA) widescreen patch.
 pub const GOONIES2_USA: &str = "The Goonies II (USA) widescreen";
+
+/// Name of The Goonies II (Europe) widescreen patch.
+pub const GOONIES2_EUROPE: &str = "The Goonies II (Europe) widescreen";
+
+/// Name of the Goonies 2 (Japan) widescreen patch.
+pub const GOONIES2_JAPAN: &str = "Goonies 2 (Japan) widescreen";
 
 const GOONIES2_USA_OPTIONS: &[HackOption] = &[
     // The area's enemies and things made, moving and drawn in the margins (up to 88 pixels): list
