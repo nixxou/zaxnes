@@ -18,6 +18,7 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
 | Source ROM | *Dragon Warrior II (USA)*, MMC1, 256 KiB PRG, CHR-RAM, 8 KiB battery PRG-RAM |
 | Source data (iNES header excluded) | CRC-32 `8C5A784E` |
 | Pack | `dragonwarrior2-widescreen.zxpk` (format 2, NTSC, MMC1) |
+| Japanese build | *Dragon Quest II - Akuryou no Kamigami (Japan)*, UNROM (mapper 2), 128 KiB PRG, CHR-RAM, no PRG-RAM, data CRC-32 `48349B0B`: `dragonquest2-japan-widescreen.zxpk` (format 2, NTSC, mapper 2), its own places (6. Other builds) |
 | Changes | new code in the zone fantôme (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank (15, at `$C000`) and in banks 4 and 6; nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
@@ -106,7 +107,9 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
 - **The frame's settings** (component `margin_enemies`, `wide_nmi`, `$C0C3` in place of
   `JSR $C60B`, every NMI): the margin again, the people's margin (below) and their band, the
   second sprite page's mode (`$5007` bit 2, once the page is cleared), and the CPU time: without
-  `no_slowdown`, 64 lines while the people are drawn, 0 otherwise.
+  `no_slowdown`, 128 lines after a frame the people loop drew a person (`wide_draw` sets the flag,
+  the NMI clears it), 0 otherwise: a map's load, the menus' screen and the battles keep the
+  original's time.
 - **The people in the margins** (`margin_enemies`, labelled "People in the margins": the maps'
   only moving things are their people, the fights are random and on their own screen). The
   game's logic, sprite groups and sprites stay the original's; a person past the screen's edges
@@ -129,14 +132,18 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
 
   A person crossing the screen's edge is drawn by the game on its side and by the page on the
   other, from the same x. The 8-sprites-per-line limit now counts the margins' people too.
-- **The joypad in the overclock** (`margin_enemies` `$C48E`, in place of `LDX $0C / JSR $C3AB`;
-  `no_slowdown` `$C493`, in place of `STX $0C / RTS`): Zaxnes' overclock runs after the picture
-  with the PPU and the APU still, and the bus's cycle count with them, so a `$4016` strobe made
-  in it does not reload the controller before the overclock ends: the read gives eight 1s, `$2F`
-  `$FF`, every button held, and the field opened its command menu (seen in Tantegel at margin 248,
-  the people on: a step's last frame ran past the picture and the next read came in the
-  overclock). A read of `$FF` (Up and Down together, which a pad cannot give) keeps the last
-  read's buttons. Each component that asks for CPU time has its own place.
+- **Still people** (`margin_freeze`, off by default: the game's own rule is that every person
+  walks wherever it is; and `margin_freeze_tint`, on by default), read by `wide_still` at the
+  people's moves (`$D924`, in place of `LDA $03 / AND #$0F`, X the person, with the people's
+  margin only): a person past the game's own band (its x less the player's plus 128 from -7 to
+  262 and its y plus `$6F` from -13 to 242, the tests of the people's drawing `$DB41` and `$DB58`)
+  keeps its place, its step and its facing (the moves' next person, `$DB29`) and walks again from
+  where it stood once it is in the band; the RNG is not drawn for it meanwhile. With the tint, its
+  sprites on the second page carry the asleep flag (`$3400 + 4 n + 1` bit 0: drawn grey).
+- **The joypad in the overclock**: the first build of the pack kept the last buttons when a read
+  gave `$FF`; Zaxnes' core now counts the overclock's cycles for the controller ports (a `$4016`
+  strobe made in it reloads the controller), so the guard is gone and the joypad read is the
+  game's own.
 - **No slowdown** (component `no_slowdown`): `wide_clock` (`$C0C6`, in place of
   `LDA #$03 / JSR $C3D8`, the NMI's bank switch to the sound), after the frame's settings: the
   overclock 255. Zaxnes ends it at the game's wait (`idle_loop` `$C1E5`-`$C1E8`).
@@ -166,10 +173,6 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
   after the spell's menu (`$C712`: `$35` 0, `$C700`). The story's flags and the save point are not
   changed: a place reached early is as the game has it then.
 - **Not here, for this game** (with the code that says so):
-  - asleep people and their tint (A3): the hack makes nothing ahead; every person is made when the
-    map is entered (Tantegel's 14 people, the same records and pictures over 2400 frames walked)
-    and the game moves each one wherever it is (`$D91A`: two a frame in turn, on or off the
-    screen; a person 13 blocks away moved), so none waits for the player to come near;
   - the player's attacks limited to 4:3 (A4): there are none on the map; the fights are on their
     own screen;
   - edge spawns (A5): no generators; the people come from the map's list, the fights at random;
@@ -182,6 +185,8 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the people of the towns, castles and shrines drawn in the margins |
+| `margin_freeze` | 5 | off | the people past the game's band stand still until they come into it |
+| `margin_freeze_tint` | 6 | on | the still people of the margins drawn grey |
 | `invincible` | 1 | off | no hit points lost: the battles' damage, Defeat, Sacrifice, the poison, the swamps, the floors |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the player's pixel less the screen's offset reported at the wait for the NMI, x and y |
@@ -223,9 +228,16 @@ and PRG-RAM are the original's byte for byte (5, Parity).
   frame 16000.
 - **Lag and the CPU time**: walking 2400 frames in Tantegel (14 people), with the people on and
   `no_slowdown` off: 0 lines diverge from the original at margin 128 (the player's place and the
-  random numbers), 32 and 64 lines give the original's place and random numbers exactly, at
-  margin 128 and 248; with `no_slowdown` on too. The pack asks for 64. Without the joypad guard
-  (above) margin 248 diverged at frame 219, the menu opened by the overclock's read.
+  random numbers), 32 and 64 lines give the original's place and random numbers there. The
+  Japanese build, walking out of Cannock (map 6) onto the overworld: 64 lines diverge at margin
+  248 (more people drawn), 128 and 192 give the original's place and random numbers at frames 1200
+  and 2400; with the lines given after any frame, the overworld's load (the people's margin set,
+  nothing drawn) took fewer frames than the original's: hence the lines only after a frame the
+  people were drawn. The pack asks for 128; USA Tantegel and Cannock at margins 128 and 248, 2400
+  frames: the original's place and random numbers. With the core's controller fix the command
+  menu never opens by itself (Tantegel, margin 248, the people on, with and without
+  `no_slowdown`, 1200 frames, `$35` watched every frame: 0 frames open; the same in the Japanese
+  build's Cannock).
 - **Smooth scrolling**: on the overworld walking right, the camera reported against the PPU's
   playfield on each of the 16 frames it moved, a constant offset (-128); in Tantegel walking up
   and down, the reported y against the scroll `$06` a constant 192 (mod 240) on every frame.
@@ -234,26 +246,76 @@ and PRG-RAM are the original's byte for byte (5, Parity).
   return to Midenhall; with it 28 throughout, a slug dying. Sacrifice forced (the attack `$06E1`
   set to `$16` at `$A944` by the probe): without the option the status `$062D` `$84` to `$04` and
   the hit points to 0; with it 28 and `$84`. The poison (`$062D` `$A4`, the step count `$05FB` 3):
-  one step, 28 to 27 without the option, 28 with it.
+  one step, 28 to 27 without the option, 28 with it. The hero's own Sacrifice (the command's
+  action forced to spell `$0C` at bank 4 `$A136`, its magic points set to 255): without the
+  option the enemies die (`$98` `$FD`) and the hero (`$063B` 0, back to Midenhall); with it the
+  enemies die and the hero keeps 28. A Defeat that lands (the enemy's action `$15` at `$A944`, the
+  1-in-8 test's random number 0 at `$B00C`, called from `$AD53`): without the option the hero
+  dies, with it every Defeat of the fight resisted (three in 200 frames), 28 kept. A damage floor (the floor's kind
+  forced to `$80` at bank 6 `$A123`, 15 points a step): without the option 28, 13, 0; with it 28.
 - **Level select**: from the overworld by Cannock, eight presses: Tantegel (`$3A`, `$2E`),
   Osterfair (`$D6`, `$8E`), Beran (`$23`, `$C0`), Rhone's shrine (`$8A`, `$9B`), Hamlin (`$7D`,
   `$56`), Midenhall (`$D6`, `$3C`), Cannock (`$A0`, `$11`), Tantegel; `$48` kept 0 each time, the
   ship's place moved as the spell moves it. In the cave to Hamlin: refused, nothing moves. Select
   held from frame 30 to 250 with the command menu opened at 20 and closed at 80: no warp.
+- **Still people** (margin 128, `margin_freeze` on): in Tantegel over 900 frames standing, the
+  11 people past the band all keep their place (4 of them walk without the option), the one in
+  the band walks; in Cannock over 300 frames the 14 past the band still, the people of the right
+  margin drawn grey with the tint and in colour without it; walking right 100 frames, the two
+  people of the right margin come into the band and walk again (x 320 to 237 then 256). With the
+  option on at margin 0 nothing is still (Tantegel, 900 frames: the same 4 people walk as without it).
 - **States**: a state made without the pack (Midenhall's throne room) loaded with it: the game goes
   on, the level select and the people work.
 - **Not checked (untested)**: the people of the later towns, shrines and Hargon's castle (the same
   people code); the ship (no state with the ship); the shoals, the watergate and Malroth's
-  places on the overworld (the decoder follows their code; not seen in pictures); the hero's own
-  Sacrifice under invincible (a level-1 hero does not know it; the code path read).
+  places on the overworld (the decoder follows their code; not seen in pictures); a still
+  person whose script must walk it off the screen (it waits at the band's edge while the
+  option is on); the swamps (the same field routine as the floors and the poison).
 
 ## 6. Other builds
 
 - *Dragon Quest II - Akuryou no Kamigami (Japan)* (data CRC `48349B0B`, the Hackset's `[!!]`):
-  another cartridge, 128 KiB of PRG on mapper 2 (UxROM, its fixed bank 7), the code moved and
-  rewritten in places (the people loop's x test and drawing are not found by their bytes, the
-  sprite page clear and the joypad read are at bank 7 `$8372`/`$8380`, the battles' damage at bank
-  4 `$AED6`). It needs a port of its own (places, the decoder's tables): not done yet.
+  its own pack (`tools/build.py`, `-D JAPAN`, `dragonquest2-japan-widescreen.zxpk`), the same
+  options. UNROM, 128 KiB, the fixed bank 7 at `$C000`, the bank switch `$C2D0` (`$05F6`), no
+  PRG-RAM; the same engine, its code moved. Each place was found from the USA's by its
+  instruction run (opcodes, immediates, branches and the zero page kept, the absolute operands
+  masked, the run found once in the ROM; `probes/findseq.py`, `probes/mapjp.py`) and read there:
+  - the reset `$C4BB` (SEI, then CLD and the polls at `$C4BC`: `wide_boot` 14 cycles more, a NOP
+    and a BIT of the zero page in place of the MMC1 reset);
+  - the NMI (`$C000`) has no bank work and no sound: the sound runs in the APU frame IRQ (`$C49D`,
+    bank 3 `$8000`); the people's frame settings go at the NMI's release of the main loop's wait
+    (`$C096`, `LDA #$00 / STA $00`, after the picture's writes), no_slowdown at the IRQ's sound
+    bank switch (`$C4A7`, `LDA #$03 / JSR $C2D5`; the frame settings then leave the overclock to
+    it); the wait at `$C0E3` (`LDA #$01 / STA $00`, smooth scrolling), `$C0E7` (`idle_loop`);
+  - the people: their moves `$D724`, their loop's x test `$D94D` (29 bytes, written with JMPs), its
+    y test `+$11` (-17 to 238), their drawing `$D9A0`, the sprite group `$DB7D`, the next person
+    `$D9AD`, the picture `$DB45` (its attribute from the table, no follower's case), bank 3 `$FE9A`,
+    the moves' next person `$D932`; the sprite page's clear `$C372`;
+  - the field loop's A test `$C580`, the Return's test `$D0DF` (bank 5 `$BEDC`), the sound `$C46C`,
+    the warp `$D68F`, the field loop `$C579`;
+  - the battles' damage bank 4 `$AED6`, Defeat `$AD08` (its resisted message `$9C8C`), the own
+    Sacrifice `$A339`, the field's loss bank 6 `$AF3F`.
+
+  The decoder's Japanese layout (`DRAGON_QUEST_2_JAPAN`): the overworld's rows at `$DD9B`
+  (`$9CC0`, bank 3, the same runs), the shores `$DEA0`-`$DECF`, the block tables `$DC6F`; a town or
+  dungeon is read from bank 2 at the pointer `$23:$24` (`$DFC8`, no PRG-RAM), a dungeon's block
+  in bits 5-7 times 4 (`$DFE8`); the roofs are runs at `$25:$26` (`$E046`: a row's runs end with
+  bit 7, each covers `(byte & mask) + 1` blocks, mask `$3F` in a town, `$0F` in a dungeon, the
+  roof the bits above it).
+
+  Checks: the decoder's model (`probes/model_jp.py`) against the nametables: Midenhall's throne
+  room 888 of 960 (the rest the open window), the overworld 888 of 960 (the status window), six
+  towns and castles 960 of 960 (one under a roof: map `$0F`, roof 1), the cave to Hamlin (map
+  `$2B`, type 2, dark) and a tower (map `$58`, type 3) 960 of 960; pictures at margin 128 with
+  the margins going on. Parity: every option off against the ROM without the pack, 20000 frames
+  from power-on (`probes/press_jp_par.txt`: the title, the name entry, the prologue, then walking
+  out of the throne room), RAM the same byte for byte at frames 2000 to 20000, margins 0 and 128.
+  The people: Cannock, the centre with the people on and off the same RAM but the stack page
+  (`$1E9`-`$1FC`); margin people drawn; still and grey as in the USA build (14 past the band
+  still over 600 frames, walking right brings two into the band, they walk). Invincible: the
+  battles' damage, the hero's own Sacrifice, a Defeat that lands, a damage floor, as the USA
+  build (the hero dies or keeps 28). Level select: seven warps in turn, refused in the cave, `$48`
+  kept. Smooth scrolling: 16 of 16 moving frames at -128 across. Lag: above.
 - The Hackset's `zz_Dragon Warrior II [USA][GoodSet]` is the USA build with 128 bytes of the
   game's name after the PRG (its first 256 KiB are `8C5A784E`), not another build. Its
   translations and hacks are not builds of the game.
@@ -292,8 +354,11 @@ WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
 WIDE_MODE       = EXT + $007    ; bit 2: the second sprite page
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 OPT_ENEMIES     = $01           ; margin_enemies (the people)
+OPT_FREEZE      = $20           ; margin_freeze (the people past the screen still)
+OPT_TINT        = $40           ; margin_freeze_tint (and drawn grey)
 PAGE2           = EXT + $300    ; the second sprite page: 64 sprites, OAM format
 PAGE2_HI        = EXT + $400    ; + 4 n: the high byte of the x of its sprite n
+PAGE2_GREY      = EXT + $401    ; + 4 n: bit 0, its sprite n drawn grey (asleep)
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
 ; The hack's RAM (the extension's, $3200 up, clear of the second page and of the report).
@@ -304,6 +369,8 @@ WV_LV           = EXT + $202    ; a sprite in the left margin shows from this x 
 WV_LIMLO        = EXT + $203    ; the band's width: 2 M + 271 (a person from -M-15 to 255+M)
 WV_LIMHI        = EXT + $204
 WV_NT           = EXT + $206    ; the NMI's scratch
+WV_FZ           = EXT + $207    ; 1: the people past the screen still (margin_freeze, people on)
+WV_GREY         = EXT + $208    ; 1: and drawn grey (margin_freeze_tint)
 ; Written by the main code:
 WV_INIT         = EXT + $210    ; $A5 once the second page is cleared
 WV_N            = EXT + $211    ; the second page's sprites made this pass
@@ -325,16 +392,23 @@ WV_PAD          = EXT + $220    ; the buttons held at the field's last look (the
 WV_SEEN         = EXT + $221    ; the frame count then
 WV_TOWN         = EXT + $222    ; the level select's last save point
 WV_SAVE         = EXT + $223    ; the game's own save point, kept
+WV_OUT          = EXT + $224    ; the person being drawn is past the game's band (0 or 1)
+WV_S0           = EXT + $225    ; the still test's scratch
+WV_S1           = EXT + $226
+WV_DRAWN        = EXT + $227    ; 1: the people loop drew since the last NMI (its CPU time)
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
 .ifndef HACK_LINES
-HACK_LINES      = 64            ; the CPU time the people's drawing takes, without no_slowdown
+HACK_LINES      = 128           ; the CPU time the people's drawing takes, without no_slowdown
 .endif
 
 ; The game.
 NPC_X           = $053C         ; a person's block across, ,X (8 bytes a person)
+NPC_Y           = $053D         ; down
+NPC_SUB_X       = $053E         ; its pixel in the block across (0-15)
+NPC_SUB_Y       = $053F         ; down
 NPC_FLAGS       = $0540         ; its motion and facing
 NPC_SPRITE      = $0541         ; its picture ($FF: nobody)
 X_REL_LO        = $0E           ; at $DB7D: its x less the player's, plus 128 (screen pixels)
@@ -353,19 +427,39 @@ SAVE_POINTS     = 7             ; Midenhall, Cannock, Tantegel, Osterfair, Beran
 PLAYER_X_PX     = $2A           ; the player's place in pixels, across ($2B high) and down
 PLAYER_Y_PX     = $2C
 
+SND_RETURN      = $95
+.ifdef JAPAN
+; Dragon Quest II (Japan): UNROM, 8 banks, the fixed one 7 at $C000; the same engine, moved (the
+; places found by their instruction runs, the operands masked: tools/build.py).
+PICTURE_PTR     = $DB45         ; Y the person: $12/$13 its picture
+LOAD_BANK3      = $FE9A
+NPC_GROUP       = $DB7D         ; the next of the 13 sprite groups (X its OAM offset)
+NPC_NEXT        = $D9AD         ; the people loop's next person (X the person)
+BANK_SWITCH     = $C2D5         ; A the bank (the IRQ's own, without its record)
+RETURN_TEST     = $D0DF         ; X 2: CLC, ($0C) the Return's warp, where the Return works
+WARP            = $D68F         ; the warp to ($0C) (the spell's end), A the facing
+PLAY_SOUND      = $C46C
+FIELD_LOOP      = $C579
+NPC_MOVED       = $D932         ; the moves' next person (X the person)
+DEFEAT_MESSAGE  = $9C8C         ; bank 4: the battle message A
+Y_BAND          = $80           ; the people's y band test: + $6F + $11 (-17 to 238)
+OPT_NO_SLOWDOWN = $04
+.else
 PICTURE_PTR     = $DD3F         ; Y the person: $12/$13 its picture, $6D its number
 PARTY_ATTR      = $DD75         ; a follower's sprite attribute (carry set: A)
 LOAD_BANK3      = $F775
 NPC_GROUP       = $DDCB         ; the next of the 13 sprite groups (X its OAM offset)
 NPC_NEXT        = $DB9E         ; the people loop's next person (X the person)
-CLEAR_OAM       = $C468         ; every sprite of the page hidden (y $F0)
 NMI_PART        = $C60B         ; the NMI's MMC1 refresh
 BANK_SWITCH     = $C3D8         ; A the bank (the NMI's own, without its record)
 RETURN_TEST     = $D2E7         ; X 2: CLC, ($0C) the Return's warp, where the Return works
 WARP            = $D88F         ; the warp to ($0C) (the spell's end), A the facing
 PLAY_SOUND      = $C561
-SND_RETURN      = $95
 FIELD_LOOP      = $C700
+NPC_MOVED       = $DB29         ; the moves' next person (X the person)
+DEFEAT_MESSAGE  = $9CE5         ; bank 4: the battle message A
+Y_BAND          = $7C           ; the people's y band test: + $6F + $0D (-13 to 242)
+.endif
 
 .segment "CODE"
 .org $2000
@@ -377,6 +471,20 @@ FIELD_LOOP      = $C700
 ; store 6, four NOPs 8), two polls exactly: the wait ends on the same cycle and the game runs as
 ; without the hack from there. Nothing of the widescreen runs after this: the people's code and
 ; the NMI's settings are the component margin_enemies'.
+.ifdef JAPAN
+; The Japanese build: the vector at $FFFC points here instead of $C4BB (SEI, then CLD and the
+; same $2002 polls at $C4BC); the load and store 6, a NOP 2, a BIT of the zero page 3 and the
+; JMP 3: 14 cycles, two polls.
+RESET_GO        = $C4BC
+
+wide_boot:
+    SEI
+    LDA      #MAX_MARGIN
+    STA      WIDE_REQ
+    NOP
+    BIT      $00
+    JMP      RESET_GO
+.else
 RESET_GO        = $C5AF
 MMC1_RESET      = $FFDE
 
@@ -390,6 +498,7 @@ wide_boot:
     NOP
     NOP
     JMP      RESET_GO
+.endif
 
 ; The NMI's MMC1 refresh ($C0C3, in place of JSR $C60B, every NMI): the settings of the frame.
 wide_nmi:
@@ -409,6 +518,21 @@ wide_nmi:
     BEQ      :+
     LDY      WV_M
 :   STY      WV_MO
+    ; Still people (margin_freeze) and grey (margin_freeze_tint): with the people only.
+    LDA      #$00
+    STA      WV_FZ
+    STA      WV_GREY
+    CPY      #$00
+    BEQ      @awake
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      @awake
+    INC      WV_FZ
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      @awake
+    INC      WV_GREY
+@awake:
     TYA                             ; a sprite of the left margin: from x 256 - M - 7 (low byte)
     CLC
     ADC      #$07
@@ -439,13 +563,30 @@ wide_nmi:
     LDA      #$04
 :   STA      WIDE_MODE
     ; Without no_slowdown (its own 255): the lines that pay for the people's drawing (Zaxnes ends
-    ; them at the game's wait, $C1E5).
+    ; them at the game's wait, $C1E5; the Japanese build's $C0E7).
+.ifdef JAPAN
+    ; The Japanese build's no_slowdown asks in the sound's IRQ: left to it when on.
+    LDA      WIDE_OPTIONS
+    AND      #OPT_NO_SLOWDOWN
+    BNE      @clocked
+.endif
     LDA      #$00
     LDX      WV_MO
     BEQ      :+
+    LDX      WV_DRAWN               ; only after a frame the people loop ran: a map's load, the
+    BEQ      :+                     ; menus' screen and the battles keep the original's time
     LDA      #HACK_LINES
 :   STA      WIDE_OVERCLOCK
+@clocked:
+    LDA      #$00
+    STA      WV_DRAWN
+.ifdef JAPAN
+    LDA      #$00                   ; the NMI's release of the wait (its two instructions)
+    STA      $00
+    RTS
+.else
     JMP      NMI_PART
+.endif
 
 ; No slowdown (the component no_slowdown): the NMI's bank switch to the sound ($C0C6, in place
 ; of LDA #$03 / JSR $C3D8), after the frame's settings: nearly a frame more of CPU time.
@@ -454,34 +595,6 @@ wide_clock:
     STA      WIDE_OVERCLOCK
     LDA      #$03
     JMP      BANK_SWITCH
-
-; The joypad read with the CPU time the hack asks for. Zaxnes' overclock runs after the picture
-; with the PPU and the APU still, and the bus's cycle count with them: a $4016 strobe made then
-; does not reload the controller until the overclock ends, so a read in it gives eight 1s ($2F
-; $FF, every button, which opens the command menu). The game reads the joypad in one place
-; ($C476, from the field loop and the menus); a read of $FF (Up and Down together, which a pad
-; cannot give) keeps the last read's buttons instead. Each component that asks for CPU time has
-; its own place: the people (margin_enemies) the read's end ($C48E, in place of LDX $0C /
-; JSR $C3AB), no_slowdown its last bytes ($C493, in place of STX $0C / RTS).
-WV_LASTPAD      = EXT + $224    ; the last joypad read that was not $FF
-RANDOM          = $C3AB
-
-pad_guard_people:
-    JSR      pad_check
-    LDX      $0C
-    JMP      RANDOM
-
-pad_guard_clock:
-    STX      $0C
-
-pad_check:
-    LDA      JOYPAD
-    CMP      #$FF
-    BNE      :+
-    LDA      WV_LASTPAD
-    STA      JOYPAD
-:   STA      WV_LASTPAD
-    RTS
 
 ; The second page cleared once (y 247 everywhere, x high bytes 0), then on.
 page2_init:
@@ -601,26 +714,35 @@ wide_draw:
     TAY
     LDA      WV_MO
     BEQ      @game
+    LDA      #$01
+    STA      WV_DRAWN
     LDA      X_REL_LO
     STA      WV_XL
     LDA      X_REL_HI
     STA      WV_XH
     LDA      Y_REL_LO
     STA      WV_Y
+    LDA      #$00                   ; the game's band: -7 to 255
+    LDY      WV_XH
+    BEQ      @band
+    CPY      #$FF
+    BNE      @out
+    LDY      WV_XL
+    CPY      #$F9
+    BCS      @band
+@out:
+    LDA      #$01
+@band:
+    STA      WV_OUT
     TXA
+    TAY
     PHA
     JSR      people_sprites
     PLA
     TAX
     TAY
-    LDA      WV_XH                  ; the game's band: -7 to 255
+    LDA      WV_OUT
     BEQ      @game
-    CMP      #$FF
-    BNE      @past
-    LDA      WV_XL
-    CMP      #$F9
-    BCS      @game
-@past:
     PLA                             ; this JSR's return: the loop's next person, X the person
     PLA
     JMP      NPC_NEXT
@@ -712,6 +834,7 @@ sprite:
     LDA      (PICTURE),Y
     STA      PAGE2 + 1,X
     INY
+.ifndef JAPAN
     LDA      PICTURE_ID
     CMP      #$03
     BCS      @table
@@ -720,6 +843,7 @@ sprite:
     LDX      WV_T0
     BCS      @attr
 @table:
+.endif
     LDA      (PICTURE),Y
 @attr:
     STA      PAGE2 + 2,X
@@ -727,8 +851,84 @@ sprite:
     STA      PAGE2 + 3,X
     LDA      WV_HH
     STA      PAGE2_HI,X
+    LDA      WV_OUT                 ; grey: a still person (past the game's band), the tint on
+    AND      WV_GREY
+    STA      PAGE2_GREY,X
     INC      WV_N
     RTS
+
+; Still people (margin_freeze, with the people): the people's moves ($D924, in place of
+; LDA $03 / AND #$0F, X the person, A and the flags as they leave them). The game moves every
+; person of the map wherever it is (two a frame); here a person past the game's own band (its x
+; less the player's plus 128 from -7 to 262, its y plus $6F from -13 to 242, the tests of the
+; people's drawing $DB41 and $DB58) keeps its place and its step (the moves' next person,
+; $DB29), and moves again once in the band. The game's RNG is not drawn for it meanwhile.
+wide_still:
+    LDA      WV_FZ
+    BEQ      @move
+    LDA      NPC_X,X                ; across: block x 16 + pixel - the player's + 128 + 7
+    STA      WV_S1
+    LDA      #$00
+    LSR      WV_S1
+    ROR
+    LSR      WV_S1
+    ROR
+    LSR      WV_S1
+    ROR
+    LSR      WV_S1
+    ROR
+    ORA      NPC_SUB_X,X
+    SEC
+    SBC      PLAYER_X_PX
+    STA      WV_S0
+    LDA      WV_S1
+    SBC      PLAYER_X_PX + 1
+    STA      WV_S1
+    LDA      WV_S0
+    CLC
+    ADC      #$87
+    STA      WV_S0
+    LDA      WV_S1
+    ADC      #$00
+    BEQ      @down
+    CMP      #$01
+    BNE      @still
+    LDA      WV_S0
+    CMP      #$07
+    BCS      @still
+@down:
+    LDA      NPC_Y,X                ; down: block y 16 + pixel - the player's + $6F + 13
+    STA      WV_S1
+    LDA      #$00
+    LSR      WV_S1
+    ROR
+    LSR      WV_S1
+    ROR
+    LSR      WV_S1
+    ROR
+    LSR      WV_S1
+    ROR
+    ORA      NPC_SUB_Y,X
+    SEC
+    SBC      PLAYER_Y_PX
+    STA      WV_S0
+    LDA      WV_S1
+    SBC      PLAYER_Y_PX + 1
+    STA      WV_S1
+    LDA      WV_S0
+    CLC
+    ADC      #Y_BAND
+    LDA      WV_S1
+    ADC      #$00
+    BNE      @still
+@move:
+    LDA      FRAMES
+    AND      #$0F
+    RTS
+@still:
+    PLA                             ; this JSR's return
+    PLA
+    JMP      NPC_MOVED
 
 ; Smooth scrolling (the component smooth_scroll): the wait for the NMI ($C1DC, in place of
 ; LDA #$00 / STA $6007), the frame's work done: the camera of the next picture, the player's
@@ -759,15 +959,20 @@ wide_smooth:
 @none:
     LDA      #$00
 :   STA      REPORT
+.ifdef JAPAN
+    LDA      #$01                   ; the wait's own two instructions ($C0E3)
+    STA      $00
+.else
     LDA      #$00
     STA      $6007
+.endif
     RTS
 
 ; Invincible (the component invincible), an enemy's Defeat or Sacrifice on a party member (bank
 ; 4 $AD63, in place of JSR $AF55, the death): as a Defeat the member resists (bank 4 $AD5A).
 wide_defeat:
     LDA      #$40
-    JMP      $9CE5
+    JMP      DEFEAT_MESSAGE
 
 ; Level select (the component level_select): the field loop's A test ($C707, in place of
 ; LDA $2F / LSR A; the carry and A as they leave them). Select newly pressed in the field (the
@@ -836,6 +1041,7 @@ wide_end:
 """Builds the Dragon Warrior II (USA) widescreen hack pack.
 
 Usage: python -I tools/build.py <Dragon Warrior II (USA).nes> --pack <out.zxpk>
+       python -I tools/build.py <Dragon Quest II (Japan).nes> --pack <out.zxpk>
 
 A Zaxnes hack pack, format 2, written by Zaxnes' shared builder (tools/hackpack.py of Zaxnes, its
 folder in the environment variable ZAXNES_TOOLS): NTSC, MMC1 (256 KiB of PRG in 16 banks of
@@ -850,23 +1056,24 @@ the game's map data.
 
 NAME = 'Dragon Warrior II (USA) widescreen'
 SOURCE_CRC = 0x8C5A784E         # Dragon Warrior II (USA), data without the header
-# The builds: (name, region, places moved from the USA's, wide.s defines).
+JAPAN_CRC = 0x48349B0B          # Dragon Quest II - Akuryou no Kamigami (Japan), UNROM 128 KiB
+# The builds: (name, region, layout, wide.s defines, mappers, PRG banks, fixed bank).
 BUILDS = {
-    0x8C5A784E: (NAME, 'ntsc', {}, ()),
+    SOURCE_CRC: (NAME, 'ntsc', 'usa', (), (1,), 16, 15),
+    JAPAN_CRC: ('Dragon Quest II (Japan) widescreen', 'ntsc', 'japan', ('JAPAN',), (2,), 8, 7),
 }
-MOVED = {}                      # set by main() for the build being made
-MAPPERS = (1,)
-PRG_BANKS = 16
-FIXED = 15
+BUILD = {'layout': 'usa', 'mappers': (1,), 'banks': 16, 'fixed': 15}   # set by main()
 
 
 def fixed(address):
-    """A place of the fixed bank, moved for the build being made."""
-    return (FIXED, MOVED.get(address, address))
+    """A place of the fixed bank of the build being made."""
+    return (BUILD['fixed'], address)
 
 
 def layout():
-    """The hooks, checks and aids of the build being made (MOVED set)."""
+    """The hooks, checks and aids of the build being made."""
+    if BUILD['layout'] == 'japan':
+        return HOOKS_JP(), CHECKS_JP(), AIDS_JP()
     return HOOKS(), CHECKS(), AIDS()
 
 
@@ -885,7 +1092,7 @@ CHECKS = lambda: [
     (fixed(0xC46C), 0x0A), (fixed(0xDB58), 0x39), (fixed(0xDB9E), 0x08), (fixed(0xDDCB), 0x17),
     (fixed(0xDD3F), 0x36), (fixed(0xDD75), 0x4D), (fixed(0xF775), 0x04), (fixed(0xD2E7), 0x0A),
     (fixed(0xD88F), 0x08), (fixed(0xC561), 0x03), (fixed(0xC700), 0x07), (fixed(0xC712), 0x07),
-    (fixed(0xC476), 0x18), (fixed(0xC3AB), 0x0B),
+    (fixed(0xD928), 0x07), (fixed(0xDB29), 0x0C),
     ((4, 0xAD56), 0x0B), ((6, 0xBF3A), 0x25), ((6, 0x8C51), 0x11),
 ]
 # The aids: (component, label, label_fr, hooks).
@@ -893,20 +1100,18 @@ AIDS = lambda: [
     # The people in the margins: the NMI's MMC1 refresh (the frame's settings: the margin, the
     # second page, the lines the drawing takes); the game's sprite page clear (the second page
     # with it); the people loop's x test (widened to the margins); its drawing (those past the
-    # game's band, and the halves past the screen, on the second page); the joypad read's
-    # end (a read made in the overclock, all 1s, keeps the last buttons).
+    # game's band, and the halves past the screen, on the second page, grey when still); the
+    # people's moves (margin_freeze read there: those past the game's band keep their place).
     ('margin_enemies', 'People in the margins', 'Habitants dans les marges',
      [(fixed(0xC0C3), '20 0b c6', lambda s: jsr(s['wide_nmi'])),
       (fixed(0xC468), 'a2 00 a9 f0', lambda s: jsr(s['wide_pass'])),
       (fixed(0xDB41), 'a5 0e 18 69 07 85 0e a5 0f 69 00 f0 0a c9 01 d0 4c a5 0e c9 07 b0 46',
        lambda s: jsr(s['wide_band']) + b'\xf0\x12' + jmp(0xDB9E)),
       (fixed(0xDB91), '8a a8 20 cb dd', lambda s: jsr(s['wide_draw'])),
-      (fixed(0xC48E), 'a6 0c 20 ab c3', lambda s: jsr(s['pad_guard_people']))]),
-    # No slowdown: the NMI's bank switch to the sound ($C0C6): the overclock 255; the joypad
-    # read's last bytes (a read made in the overclock keeps the last buttons).
+      (fixed(0xD924), 'a5 03 29 0f', lambda s: jsr(s['wide_still']))]),
+    # No slowdown: the NMI's bank switch to the sound ($C0C6): the overclock 255.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements',
-     [(fixed(0xC0C6), 'a9 03 20 d8 c3', lambda s: jsr(s['wide_clock'])),
-      (fixed(0xC493), '86 0c 60', lambda s: jmp(s['pad_guard_clock']))]),
+     [(fixed(0xC0C6), 'a9 03 20 d8 c3', lambda s: jsr(s['wide_clock']))]),
     # Smooth scrolling: the wait for the NMI ($C1DC), the frame's work done.
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)',
      [(fixed(0xC1DC), 'a9 00 8d 07 60', lambda s: jsr(s['wide_smooth']))]),
@@ -928,6 +1133,49 @@ AIDS = lambda: [
      'Sélecteur de niveau (sur le terrain, Select : le point de sauvegarde suivant, '
      'par le sort Retour)',
      [(fixed(0xC707), 'a5 2f 4a', lambda s: jsr(s['wide_level']))]),
+]
+
+# The Japanese build (UNROM, 8 banks, bank 7 fixed at $C000): the same engine, the places moved and
+# found from the USA's by their instruction runs (opcodes, immediates, branches and the zero page
+# kept, absolute operands masked; each run found once in the ROM): the people's moves $D724
+# (USA $D924), their loop's x test $D94D ($DB41, written with JMPs: 29 bytes), their drawing $D9A0
+# ($DB91), the sprite page's clear $C372 ($C468), the field loop's A test $C580 ($C707), the
+# battles' damage, Defeat and Sacrifice (bank 4 $AED6, $AD08, $A339), the field's loss (bank 6
+# $AF3F). This build plays its sound in the APU's frame IRQ ($C49D), its NMI has no bank work:
+# the people's frame settings go at the NMI's release of the main loop's wait ($C096, LDA #$00 /
+# STA $00, after the picture's writes), no_slowdown at the IRQ's sound bank switch ($C4A7), the
+# smooth scrolling at the wait ($C0E3, LDA #$01 / STA $00).
+HOOKS_JP = lambda: [
+    (fixed(0xFFFC), 'bb c4', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
+]
+CHECKS_JP = lambda: [
+    (fixed(0xC4BC), 0x0B), (fixed(0xC2D5), 0x07), (fixed(0xC376), 0x09), (fixed(0xC08D), 0x09),
+    (fixed(0xC0E7), 0x09), (fixed(0xD96A), 0x36), (fixed(0xD9AD), 0x18), (fixed(0xDB7D), 0x17),
+    (fixed(0xDB45), 0x38), (fixed(0xFE9A), 0x0D), (fixed(0xD0DF), 0x0C), (fixed(0xD68F), 0x08),
+    (fixed(0xC46C), 0x06), (fixed(0xC579), 0x07), (fixed(0xC58B), 0x07), (fixed(0xD728), 0x07),
+    (fixed(0xD932), 0x0C),
+    ((4, 0xACFE), 0x0B), ((5, 0xBEDC), 0x25), ((6, 0x9A0C), 0x11),
+]
+AIDS_JP = lambda: [
+    ('margin_enemies', AIDS()[0][1], AIDS()[0][2],
+     [(fixed(0xC096), 'a9 00 85 00', lambda s: jsr(s['wide_nmi'])),
+      (fixed(0xC372), 'a2 00 a9 f0', lambda s: jsr(s['wide_pass'])),
+      (fixed(0xD94D), 'a5 0e 18 69 07 85 0e a5 0f 69 00 f0 10 c9 01 f0 03 4c ad d9 a5 0e c9 07 '
+       '90 03 4c ad d9', lambda s: jsr(s['wide_band']) + b'\xf0\x18' + jmp(0xD9AD)),
+      (fixed(0xD9A0), '8a a8 20 7d db', lambda s: jsr(s['wide_draw'])),
+      (fixed(0xD724), 'a5 03 29 0f', lambda s: jsr(s['wide_still']))]),
+    ('no_slowdown', AIDS()[1][1], AIDS()[1][2],
+     [(fixed(0xC4A7), 'a9 03 20 d5 c2', lambda s: jsr(s['wide_clock']))]),
+    ('smooth_scroll', AIDS()[2][1], AIDS()[2][2],
+     [(fixed(0xC0E3), 'a9 01 85 00', lambda s: jsr(s['wide_smooth']))]),
+    ('invincible', AIDS()[3][1], AIDS()[3][2], [
+        ((4, 0xAED6), 'a5 b0 85 9b a5 b1 85 9c', 'a9 00 85 9b a9 00 85 9c'),
+        ((4, 0xAD08), '20 fa ae', lambda s: jsr(s['wide_defeat'])),
+        ((4, 0xA339), 'a9 27 4c fa ae', '60 27 4c fa ae'),
+        ((6, 0xAF3F), '85 0c', '60 0c'),
+    ]),
+    ('level_select', AIDS()[4][1], AIDS()[4][2],
+     [(fixed(0xC580), 'a5 2f 4a', lambda s: jsr(s['wide_level']))]),
 ]
 
 # ---------------------------------------------------------------------------------------------
@@ -1012,7 +1260,7 @@ def pack(data, out, name, region, defines=()):
     code, sym = assemble(extra)
     hooks, checks, aids = layout()
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
+    result = hackpack.Pack(name, code[:used], region=region, mappers=BUILD['mappers'])
 
     def hook(group, place, original, new):
         original = bytes.fromhex(original)
@@ -1035,7 +1283,7 @@ def pack(data, out, name, region, defines=()):
     # Portable savestates: a state made with or without the hack goes on the same in the other
     # mode (the hack keeps nothing of the game's state of its own).
     result.states(to_off=True, to_on=True)
-    built = result.build(data, PRG_BANKS * 0x4000)
+    built = result.build(data, BUILD['banks'] * 0x4000)
     open(out, 'wb').write(built)
     print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks)} hooks), '
           f'pack CRC {zlib.crc32(built):08X}')
@@ -1047,9 +1295,8 @@ def main():
     data = image[header:]
     crc = zlib.crc32(data)
     assert crc in BUILDS, f'not a known build of {NAME[:-11]} ({crc:08X})'
-    name, region, moved, defines = BUILDS[crc]
-    MOVED.clear()
-    MOVED.update(moved)
+    name, region, kind, defines, mappers, banks, fixed_bank = BUILDS[crc]
+    BUILD.update(layout=kind, mappers=mappers, banks=banks, fixed=fixed_bank)
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3], name, region, defines)
         return
