@@ -2,6 +2,7 @@
 
 Branches: Zaxnes `feat/wag-superc` (worktree `G:/3DSen/wt-ag-superc`), packs `wag-superc`
 (`G:/3DSen/zxpk-ag-superc/supercwide`). ROM: Super C (USA), MMC3, data CRC `305B4E62`.
+The document: `docs/hacks/superc/WIDESCREEN-HACK.md` (from `supercwide/tools/make_doc.py`).
 
 ## Disassembly
 
@@ -12,13 +13,21 @@ with our own ca65/ld65 and its labels) and `supercwide/disasm/cyneprepou4uk`.
 
 - [x] A1 decoder `wide_decode/superc.rs`: the layout grid, screens of 8 x 8 super-tiles, rows 0-29
       of each screen shown (`Y_SCREEN` from the scroll's row down, the next screen above it).
-- [x] Pack skeleton: frame settings, sprites (16-bit x, second page), enemy loop, list read ahead,
-      records, generator, shots.
+      Model: every row 32/32 on levels 1, 2, 5, 7, 8; pictures continuous on levels 1-8.
+- [x] Pack: frame settings, sprites (16-bit x, second page), enemy loop, list read ahead,
+      records (asleep without a slot, the reserve), generator, shots.
 - [x] A11 parity: margin 0 and options off against no pack, RNG `$23` pinned, 2400 frames from
       power-on: RAM equal but the stack and `$07ED` (the bank switch's X backup), nametables equal.
-- [ ] A2-A6 checks in play, every option
-- [ ] Aids A7-A10 checks
-- [ ] Doc, probes, other builds (A12)
+- [x] A2-A6 in play: enemies born to dx 383, asleep and grey, soldiers at the wide edges (375-378),
+      shots off 4:3 kill in the right margin (3 against 0), REVIEW 2 entry sets equal (levels 1, 3;
+      4 and 8 only extra entries), the reserve seen with a FEW_SLOTS test build.
+- [x] Aids: invincible (2 lives kept against 0), no slowdown (0 lag), level select (level 4 picked),
+      smooth x (394/394 level 3) and y (69/69 level 7).
+- [x] CPU time: 160 lines with enemies in the margins (0-2 lag frames measured; 128 lines gave 9).
+- [x] A12: Super C (World) Anniversary `6CA0B45C` and Konami Collector's Series `69603DB7` by
+      signatures (catalogue entries, decoder CRCs), first level played. Not done yet: Probotector II
+      Europe/World and Super Contra (Japan), code moved everywhere.
+- [x] Doc, probes (`supercwide/probes`, `tools/zaxnes-probe-accessors.patch`), pack in `packs/`.
 
 ## Choices made
 
@@ -26,3 +35,5 @@ with our own ca65/ld65 and its labels) and `supercwide/disasm/cyneprepou4uk`.
   levels (2, 5, 6, 7) are one screen across (the layout's other column is the empty screen 0).
 - A margin's enemy gives its slot to the game's own when none is free (one past the left edge
   first), never to the hack's read ahead: the game's spawns are never refused for the margins.
+- Records keep a picture and the list entry; the enemy is made again by the game's own spawn
+  (a full copy of the slot broke links between slots: a CPU jam on level 3).
