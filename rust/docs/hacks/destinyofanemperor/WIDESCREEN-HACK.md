@@ -230,7 +230,10 @@ PRG-RAM are the original's byte for byte (5, Parity).
   it run on (every run above).
 - **Not checked (untested)**: the halving event (bank 13 `$AB2F`) and the effect `$1A` (bank 14
   `$BA8D`) were read, not reached in play; a block of class 7 (hurting ground) was not walked on
-  (the same `$E5B1` as the food's); the later chapters' maps, ships and their doors.
+  (the same `$E5B1` as the food's); the decoder's chests opened and changed screens (`$6600`,
+  `$6570`, read as `$D964` and `$D8D8` read them) were not met in play (no chest nor changed screen
+  in the maps reached), so the run of REVIEW point 3 was not made; the later chapters' maps, ships
+  and their doors. There are no owner's movies of this game.
 
 ## 6. Other builds
 
