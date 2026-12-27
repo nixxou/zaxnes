@@ -93,22 +93,39 @@ limits that stay). Sections 2 to 5 give the USA build's addresses; section 6 the
   - The AI's distance (`$F374` `JMP wide_dist`, `$F3A0` `wide_dir`): the game's for distances
     within 255 pixels; with OM, a distance past them reads 255 instead of its wrapped low byte, so
     that an enemy in the far margin walks to the player instead of acting as if beside him.
-  - The NMI's tick (`$C0E1`, `wide_tick`): the overclock (below); out of the play loop for four
-    NMIs the sprite page's high bytes are cleared and OM given up (titles, maps, the ending).
+  - `wide_band` with an object two pages or more from the camera: the game's own test of the
+    low byte (animated, not drawn, or sent back), as in the original. `wide_spr` for an object in
+    screen coordinates (`$0560` bit 4 clear): the game's own test, a sprite past x 255 left out.
+  - The NMI's tick (`$C0E1`, `wide_tick`): the overclock (below); after three NMIs without the
+    play loop's sprite build (the pause, `$98`; the game over, `$62`; the `$B7` path; titles,
+    maps, the ending: each skips the build to `$C9A7` and the NMI keeps copying the last page)
+    the margins' sprites the hack wrote in the page are hidden (`hide_flushed`: y `$F8` for each
+    entry still holding the tile and x it wrote), then the page's high bytes cleared and OM
+    given up: no margin sprite is ever drawn at its low x inside the 4:3 picture.
 - **The list read ahead** (`wide_list`, after the game's build). The entries from `$9E` on whose
   x lies within the wide view (one page ahead, x low under OM) get a record (6 at most: entry,
   place, type's flags, kind and animation). The game still makes each of them at its own column
   as it does without the hack.
   - `SpawnEnemy`'s head (`$80E4`, `wide_spawn`): an entry already beaten in a margin is not made
-    again at its column.
+    again at its column. Beaten means the game's defeat: its life below 0 (`$0490` bit 7), or
+    `ResetEnemyActive`'s spawn index `$FF` in a frame where the game's defeat count `$54` rose
+    (`list_slots`). An entry made ahead that leaves its slot any other way (a stage script
+    clearing the objects, bank 5 `$AAC8`; DrawObject's removal; its slot taken) is only no longer
+    made ahead: its record stays a picture (state 3, never made ahead again) and the game makes it
+    at its column.
+  - Nothing is made ahead in a slot in stage 4's second section (DrawObject sends every object
+    off the camera's page back or removes it there, `$EA3F`), nor while a stage bank's object
+    (kind `$60`-`$9F`: bosses and scripted objects) is active, nor for an entry of such a kind
+    (its own script makes and clears the slots).
   - The foe counts (`$96C9` of the generator's count, `$9702` of the lock's, `wide_count`): an
-    enemy made ahead is not one of the game's foes until the game's own list reaches it, so the
-    generator and the scroll's lock count what they count without the hack.
+    enemy made ahead is not one of the game's foes until the game's own list reaches it, or, awake,
+    until it stands on the camera's page (the 4:3 screen), so the generator and the scroll's lock
+    count what they count without the hack.
 - **Asleep in the margins** (`margin_freeze`, tint `margin_freeze_tint`). A list entry seen in
   the right margin does nothing until the game's own list reaches it: `UpdateEnemies`' slot test
   (bank 12 `$800B`, `wide_awake`) skips it, and when `$9E` passes its entry it wakes as the game
   makes it (its animation from the start, facing the player) and runs that same frame. Greyed
-  with the tint (the page's flag bit 0).
+  with the tint (the page's flag bit 0, from `WV_MD` bit 2).
 - **Asleep enemies take no slot** (`margin_freeze_slotless`, on): an asleep entry is a picture
   only: the game's own `DrawObject` draws its record in a free slot lent for the draw alone
   (`list_pictures`, `lend`/`give`: the 11 bytes the draw changes put back); no slot is held, the
@@ -167,7 +184,7 @@ What stays, for this game:
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the enemies and objects drawn and alive in the margins (up to 128 pixels), the list read ahead |
-| `invincible` | 1 | off | no health lost to a hit, the special move costs none |
+| `invincible` | 1 | off | no health lost to a hit, the special move costs none (French: "Invincible (aucun point de vie perdu)") |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frame |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select in play ends the section: the next section, the next stage, the ending |
@@ -197,10 +214,12 @@ play, through every stage to the ending).
     transition the original reaches at 11973), no frame of real lag in play; the pack at margin
     128 49, the same opening, no frame of real lag (88 lines leave one, frame 3549; 64 lines 68;
     none 1717); at margin 0 the original's lag frames one for one (12 lines leave more);
-  - Europe: the original 55 (the opening, and 6 frames in play), the pack 54 (the opening, 5 in
+  - Europe: the original 55 (the opening, and 6 frames in play), the pack 56 (the opening, 7 in
     play: the fights differ once enemies stand in the margins); at margin 0 one for one;
-  - Japan: the original 51 (the opening, 2 in play), the pack 51 (the opening, 2 in play); at
-    margin 0 one for one;
+  - Japan: the original 51 (the opening, 2 in play: 3831, 7354), the pack 53 (the opening, the
+    same 3831 and 7354, and 7530, 10173 in fights the margins' awake enemies changed; 112 lines
+    remove those but also the original's own 3831, more than the hack's cost); at margin 0 one
+    for one;
   - `no_slowdown` on: 49, the opening only (USA), in the three builds no lag in play.
 - The decoder: pictures at margin 128 of every stage's sections (the level-select tour): the
   streets, the subway, the harbour, the factory and the last stage continuous across both
@@ -211,6 +230,17 @@ play, through every stage to the ending).
   the first two entries made ahead asleep at the section's start (dx 328, 376) and woken when
   `$9E` passed them, never made twice; with freeze off made ahead awake, never made twice. The
   generator's gangs born at dx 404 / -144 with the edge option (272 / -16 without).
+- The pause, the game over and the continue screen (margin 128, `7E5`): Start at frames
+  3201-3203 of `press3.txt`: from 3206 on the margin enemies are hidden, none drawn inside the
+  4:3 picture; lives and health set to 0 / 1 at frame 3150: the game over's frames and the
+  continue screen with no stray sprite.
+- The beaten marks: the `press5.txt` tour with `3F5` and `7D5` (36000 frames, margin 128),
+  every frame's `WV_DONE`: no mark at all (no enemy made ahead was beaten in a margin before
+  its column), and the last stage's last section's kind `$6E` object made by the game at its
+  column as with the margins off (`010`).
+- The grey: the asleep picture's pixels (frame 2050, `7E1`) are the colours `$10`, `$20`, `$30`
+  with the tint, `$11`, `$26`, `$36` without it (the flag was read from the wrong bit before
+  this check).
 - Attacks: at frames 3200-4100 an enemy in the right margin (dx 261-380): its bit 7 clear with
   the option on (`fl 10`), set with it off (`fl 90`), set in both once on the screen.
 - The reserve: the game's list entries (`$9E`) advance at the same frames with the reserve on and
@@ -340,6 +370,9 @@ RENDER_OFF      = $EE           ; non-zero at the NMI: the frame not done (a lag
 OAM_NEXT        = $97           ; oamHideStart: the next free sprite entry
 IRQ_ON          = $9B           ; 1: the raster splits of the play screen
 SPAWN_NEXT      = $9E           ; totalEnemies: the list's next entry
+KILLS           = $54           ; enemiesDefeated: the game's defeat count
+SECTION         = $60           ; stageSection
+STAGE           = $61           ; stage
 PRG_8000        = $F4
 PRG_A000        = $F5
 CAMERA_PAGE     = $F9
@@ -353,6 +386,7 @@ OBJ_XPAGE       = $0380
 OBJ_Y           = $03C0
 OBJ_YPAGE       = $03E0
 OBJ_SPAWN       = $0480         ; objSpawnIndex: the list entry a slot was made from
+OBJ_LIFE        = $0490         ; objLife: below 0, beaten
 OBJ_FLAGS       = $0560
 OBJ_FRAME       = $0570
 OBJ_ANIM        = $0580
@@ -406,6 +440,11 @@ WV_R            = EXT + $217
 WV_SAVE         = EXT + $218    ; a borrowed slot's bytes (11)
 WV_SMF          = EXT + $223    ; 1: the play loop reported its camera since the last NMI
 WV_SELREQ       = EXT + $224    ; non-zero: Select pressed, the section's end asked for
+WV_FS           = EXT + $225    ; the sprite page's entries wide_flush wrote: first, and end
+WV_FE           = EXT + $226
+WV_SCR          = EXT + $227    ; the object drawn: $10 world coordinates, 0 screen coordinates
+WV_KIND         = EXT + $228    ; scratch: 1 while a stage-bank object (kind $60-$9F) is active
+WV_KILLS        = EXT + $229    ; the game's defeat count ($54) at the last list_slots
 WV_EIDX         = EXT + $230    ; per slot: the list entry + 1 of an enemy made ahead (0: none)
 WV_ESLP         = EXT + $240    ; per slot: $80 asleep
 WV_DONE         = EXT + $250    ; per list entry (32): 1 when an enemy made ahead was beaten
@@ -472,13 +511,51 @@ wide_tick:
     INC      WV_PLAY
     CMP      #3
     BNE      @out
-    LDA      #$02
+    JSR      hide_flushed           ; the page not rebuilt (pause, game over): the margins'
+    LDA      #$02                   ; sprites hidden before their high bytes go
     STA      WIDE_PAGE
     LDA      #$00
     STA      WV_OM
 @out:
     LDX      #$FF
     STX      NMI_TICK
+    RTS
+
+; The margins' sprites wide_flush wrote in the page (WV_FS up to WV_FE) hidden (y $F8), each one
+; still holding the tile and x it wrote: a page the game built since keeps its own sprites.
+hide_flushed:
+    TYA
+    PHA
+    LDX      WV_FS
+    CPX      WV_FE
+    BEQ      @done
+    LDY      WV_ROT
+@next:
+    LDA      OAM + 1,X
+    CMP      BUF_T,Y
+    BNE      :+
+    LDA      OAM + 3,X
+    CMP      BUF_X,Y
+    BNE      :+
+    LDA      #$F8
+    STA      OAM,X
+:   INX
+    INX
+    INX
+    INX
+    CPX      WV_FE
+    BEQ      @done
+    INY
+    CPY      WV_N
+    BCC      @next
+    LDY      #$00
+    BEQ      @next
+@done:
+    LDA      #$00
+    STA      WV_FS
+    STA      WV_FE
+    PLA
+    TAY
     RTS
 
 ; The play loop's sprite build ($C99D, in place of LDA #$04 / STA $97 / JSR $C31D / JSR $E9BC,
@@ -494,6 +571,8 @@ wide_draw:
     STA      WV_PLAY
     STA      WV_N
     STA      WV_PIC
+    STA      WV_FS
+    STA      WV_FE
     LDA      WIDE_OPTIONS
     AND      #OPT_ENEMIES
     BEQ      @om
@@ -529,6 +608,7 @@ wide_obj:
     STA      WV_MD
     LDA      OBJ_FLAGS,X
     AND      #$10
+    STA      WV_SCR
     RTS
 
 ; DrawObject's test of an object on another page than the camera ($EA24): A the page difference,
@@ -554,6 +634,14 @@ wide_band:
     BEQ      @right
     CMP      #$FF
     BEQ      @left
+    LDA      SPRITE_X               ; two pages or more away: the game's test of the low byte
+    BIT      WV_DXH                 ; (the borrow is the difference's sign)
+    BPL      :+
+    EOR      #$FF
+    CLC
+    ADC      #$01
+:   CMP      #BAND
+    RTS
 @far:
     SEC
     RTS
@@ -643,7 +731,10 @@ wide_vis:
 ; margin). X the page's entry, Y the frame list's index: both kept.
 wide_spr:
     LDA      WV_OM
-    BNE      @wide
+    BEQ      @game
+    LDA      WV_SCR                 ; an object in screen coordinates: the game's test (a sprite
+    BNE      @wide                  ; past x 255 left out)
+@game:
     LDA      SPRITE_X               ; the game's test
     CLC
     ADC      ptr01
@@ -709,8 +800,7 @@ wide_spr:
     STA      BUF_X,Y
     LDA      WV_SH
     STA      BUF_H,Y
-    LDA      WV_MD
-    LSR
+    LDA      WV_MD                  ; bit 2: grey
     LSR
     LSR
     AND      #$01
@@ -739,6 +829,7 @@ wide_flush:
     TAY
     LDA      WV_N
     STA      WV_K
+    STX      WV_FS
 @next:
     LDA      BUF_Y,Y
     STA      OAM,X
@@ -765,6 +856,7 @@ wide_flush:
     BNE      @next
 @full:
     STX      OAM_NEXT
+    STX      WV_FE
 @done:
     RTS
 
@@ -801,6 +893,8 @@ wide_list:
 :   STA      WV_DONE,X
     DEX
     BPL      :-
+    LDA      KILLS
+    STA      WV_KILLS
 @kept:
     LDA      LEVEL
     STA      WV_LVL
@@ -827,8 +921,11 @@ wide_list:
     STA      PRG_A000
     JMP      SET_BANKS
 
-; The slots of entries made ahead: one gone (beaten in a margin) is marked, so that the game does
-; not make it again at its column; one the game has reached is the game's.
+; The slots of entries made ahead. One beaten (its life gone below 0, or ResetEnemyActive's spawn
+; index $FF: the game's defeat paths) is marked, so that the game does not make it again at its
+; column. One gone otherwise (a stage script's clearing, DrawObject's removal, its slot taken) is
+; only no longer made ahead: its record stays a picture and the game makes it at its column. One
+; the game has reached is the game's.
 list_slots:
     LDX      #$0D
 @slot:
@@ -838,18 +935,43 @@ list_slots:
     SBC      #$01
     TAY
     LDA      OBJ_ACTIVE,X
-    BPL      @gone
-    TYA
+    BPL      @lost
+    LDA      OBJ_SPAWN,X
+    CMP      #$FF
+    BNE      :+
+    LDA      KILLS                  ; ResetEnemyActive's mark, counted by the game this frame
+    CMP      WV_KILLS
+    BNE      @beaten
+    BEQ      @lost
+:   TYA
     CMP      OBJ_SPAWN,X
-    BNE      @gone
-    CMP      SPAWN_NEXT
+    BNE      @lost
+    LDA      OBJ_LIFE,X
+    BMI      @beaten
+    CPY      SPAWN_NEXT
     BCS      @next
     BCC      @clear
-@gone:
+@beaten:
+    CPY      SPAWN_NEXT
+    BCS      :+
+    JMP      @clear
+:   LDA      #$01
+    STA      WV_DONE,Y
+    BNE      @clear
+@lost:
     CPY      SPAWN_NEXT
     BCC      @clear
-    LDA      #$01
-    STA      WV_DONE,Y
+    STY      WV_T                   ; its record: a picture, never made ahead again
+    LDY      #REC_MAX - 1
+:   LDA      REC_ST,Y
+    BEQ      :+
+    LDA      REC_IDX,Y
+    CMP      WV_T
+    BNE      :+
+    LDA      #$03
+    STA      REC_ST,Y
+:   DEY
+    BPL      :--
 @clear:
     LDA      #$00
     STA      WV_EIDX,X
@@ -858,6 +980,8 @@ list_slots:
     DEX
     CPX      #$02
     BNE      @slot
+    LDA      KILLS
+    STA      WV_KILLS
     ; a record the game has made (its entry passed) is dropped
     LDX      #REC_MAX - 1
 :   LDA      REC_ST,X
@@ -987,6 +1111,27 @@ list_make:
     BEQ      @make
     RTS
 @make:
+    LDA      STAGE                  ; stage 4's second section: DrawObject sends every object off
+    CMP      #$03                   ; the camera's page back or removes it ($EA3F)
+    BNE      :+
+    LDA      SECTION
+    CMP      #$01
+    BEQ      @none
+:   LDY      #$0D                  ; a boss or a stage's scripted object (a stage bank's kind,
+:   LDA      OBJ_ACTIVE,Y           ; $60-$9F) on: nothing made ahead (its script clears and
+    BPL      :+                     ; makes the slots)
+    LDA      OBJ_KIND,Y
+    CMP      #$60
+    BCC      :+
+    CMP      #$A0
+    BCC      @none
+:   DEY
+    CPY      #$02
+    BNE      :--
+    BEQ      @free
+@none:
+    RTS
+@free:
     JSR      free_slots
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_RESERVE
@@ -1001,7 +1146,12 @@ list_make:
     LDA      REC_ST,X
     CMP      #$01
     BNE      @next
-    JSR      free_slots
+    LDA      REC_KI,X               ; a stage bank's kind: its own script makes it
+    CMP      #$60
+    BCC      :+
+    CMP      #$A0
+    BCC      @next
+:   JSR      free_slots
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_RESERVE
     BEQ      :+
@@ -1107,9 +1257,9 @@ list_pictures:
     STA      WV_R
 @rec:
     LDX      WV_R
-    LDA      REC_ST,X
-    CMP      #$01
-    BNE      @next
+    LDA      REC_ST,X               ; 1 or 3: a picture
+    LSR
+    BCC      @next
     LDA      REC_Y,X                ; an object the game drops from above the playfield (y below
     CMP      #$28                   ; 40): nothing shown until the game makes it
     BCC      @next
@@ -1250,6 +1400,14 @@ wide_count:
     SBC      #$01
     CMP      SPAWN_NEXT
     BCC      @in
+    LDA      WV_ESLP,Y              ; an awake one on the 4:3 screen is a foe
+    BMI      @out
+    LDA      OBJ_X,Y
+    CMP      CAMERA_X
+    LDA      OBJ_XPAGE,Y
+    SBC      CAMERA_PAGE
+    BEQ      @in
+@out:
     LDA      #$00
     RTS
 @in:
@@ -1543,7 +1701,7 @@ AIDS = [
     ]),
     # Invincible: the health a hit takes (LDA $3A / SEC / SBC $FD16,Y: SBC #$00) and the health
     # the special move costs (bank 0, SBC #$06 twice: SBC #$00).
-    ('invincible', 'Invincible (no health lost)', 'Invincible (aucune vie perdue)', [
+    ('invincible', 'Invincible (no health lost)', 'Invincible (aucun point de vie perdu)', [
         (0xF925, 'a5 3a 38 f9 16 fd', 'a5 3a 38 e9 00 ea'),
         ((0, 0x8776), 'a5 3a 38 e9 06', 'a5 3a 38 e9 00'),
         ((0, 0x8852), 'a5 3a 38 e9 06', 'a5 3a 38 e9 00'),
