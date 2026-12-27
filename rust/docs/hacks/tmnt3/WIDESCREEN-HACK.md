@@ -107,9 +107,16 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
   tests it) and its x within OM + 32 of the edge. Its place across (`$9369` and `$93CF`, in place
   of the offset's add and overflow test; `wide_obj`) is 16-bit; the other objects' high byte is 0
   (`$937E`, `$93DC`, `$9412`: `wide_obj0`, `wide_obj0b`, `wide_obj_end`). Each sprite's x
-  (`$96A7`, `$970B`; `wide_sx`) is the object's 16-bit x plus the sprite's offset: on the screen
-  the game's; in a margin of OM drawn, its high byte at `WIDE_SPRHI + 4n`; past it left out as the
-  game leaves one out. A sprite of an object on the screen that overhangs the edge is drawn in the
+  (`$96A7`, `$970B`; `wide_sx`) is the object's 16-bit x plus the sprite's offset. The screen's
+  sprites stay the game's, in its order: a sprite in a margin of OM, and every sprite of an
+  object of a margin (also the ones of its body that reach into the 4:3), is left out of the page
+  as the game leaves out one past the edge and kept for later (`DEFER_*`, up to 64); at the build's
+  end (`$94A2`, `wide_last`), the game's own sprites all in the page, the kept ones go into the
+  sprites it left free, their high bytes at `WIDE_SPRHI + 4n`, from a place that moves on each
+  frame the page fills (`WV_ROT`), so that the margins share what is left over time. The margins
+  never take a sprite of the screen's; the 8-sprites-per-line limit drops theirs first, being
+  later in the page. (The second sprite page of the extension takes 8 x 8 sprites only; the game's
+  are 8 x 16, `$2000` bit 5.) A sprite of an object on the screen that overhangs the edge is drawn in the
   margin too. The flags stay the game's: an enemy in a margin acts and does not collide, as the
   original's off the screen. The stage's objects from kind `$C0` are kept within OM + 32 of the
   edge when the scroll leaves them (bank 11 `$CF15`, in place of `LDA $79 / BEQ $CF5B`;
@@ -303,7 +310,8 @@ All runs from power-on with the same scripted inputs (title, one turtle, Leo), p
   the playfield's scroll on all (offset 0); nothing reported on the 1427 frames of the title, the
   menus and the stage's start.
 - **CPU time.** Without `no_slowdown`, the hack asks for HACK_LINES_0 = 6 lines without an objects'
-  margin and HACK_LINES = 24 with one (Zaxnes ends them at the game's wait, `idle_loop`
+  margin and HACK_LINES = 40 with one (24 before the margins' sprites were kept for the build's
+  end: then `$59` at M = 128 and `$58` at 248; with 40, `$5C` and `$5B`; with 32, `$5B` and `$5A`) (Zaxnes ends them at the game's wait, `idle_loop`
   `$F7F1`-`$F813`). The game's frame counter `$23` after 2400 frames from power-on (the title, the
   menus, the first wave, walking): `$5B` without the pack; with it, options off, at margin 0 and
   128 alike: `$5B` with 0 lines, `$5A` with 4, `$5B` with 6, `$5C` with 8 and 12; with the objects'
@@ -342,6 +350,17 @@ All runs from power-on with the same scripted inputs (title, one turtle, Leo), p
   3866, 6506, 9176, 43292), one flying into the left margin (frame 9194, x -2, its missile bit
   kept there, as the option off keeps it); no other enemy was in that margin, so no hit there was
   seen in play (the margin's pair test is the poked check above).
+- **The screen's sprites** (M = 248, the original's main loop made not to stir the random number,
+  `ROR $43 / ROR $44` at `$F80D` made `NOP`s in a copy of the ROM so that both runs play the same;
+  the turtle standing in stage 1's first waves, 801 frames, `margin_enemies` on against off, the
+  same inputs): the game's state the same on every frame (but the sprite build's own scratch and
+  `$1B`); the page's game sprites (the first `$1B` bytes of the run without the margins) the same
+  on all 801 frames, the margins' sprites added after them on 86; the 4:3 centre the same pixel for
+  pixel on 781 frames, the 20 others differing only at its right edge (x 237-255): there an
+  enemy of the right margin has the part of its body that reaches into the 4:3 drawn, which the
+  original does not draw at all (it draws no object off the screen). With seven more Foot
+  soldiers poked into the margins (600 frames): the game's sprites again the same on every frame
+  (at most 25 of them, the page never full, so the turn of `WV_ROT` was not reached in play).
 - **The Japanese build** (its pack, M = 128, the same inputs): the title, the menus, stage 1 at
   frame 2000 with its margins and a Foot soldier drawn in the right margin; the status bar from its
   VRC4 split as the original.
@@ -386,7 +405,7 @@ MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 OM_MAX          = 224           ; the objects' margin: the game keeps an enemy's x on 16 bits,
                                 ; relative to the screen, never below -256 (bank 1 $DB1A)
 .ifndef HACK_LINES
-HACK_LINES      = 24            ; with the objects' margin (measured: section 5 of the doc)
+HACK_LINES      = 40            ; with the objects' margin (measured: section 5 of the doc)
 .endif
 .ifndef HACK_LINES_0
 HACK_LINES_0    = 6             ; without the objects' margin (measured: section 5 of the doc)
@@ -595,6 +614,7 @@ wide_pre:
 :   STA      WV_BAND
     LDA      #$00
     STA      WV_OHI
+    STA      WV_DN                  ; no margin sprite kept yet
     LDA      WIDE_OPTIONS           ; without no_slowdown (its own 255), the lines that pay for
     AND      #OPT_NO_SLOWDOWN       ; the hack's work: HACK_LINES with the objects' margin,
     BNE      :++                    ; HACK_LINES_0 without (Zaxnes ends them at the game's wait)
@@ -737,8 +757,11 @@ wide_sx:
     PLA
     BPL      @positive
     ADC      $0A                    ; to the left: drawn when the add carries
-    BCC      @out
+    BCC      @left_out
     CLC
+    RTS
+@left_out:
+    SEC
     RTS
 @positive:
     ADC      $0A                    ; to the right: drawn when it does not
@@ -756,8 +779,12 @@ wide_sx:
     STA      WV_LO
     LDA      WV_OHI
     ADC      WV_HI
-    BEQ      @screen
     STA      WV_HI
+    BNE      :+
+    LDA      WV_OHI                 ; on the screen: the game's, unless its object is of a margin
+    BEQ      @screen                ; (kept for later, as the margins' sprites)
+    BNE      @margin
+:   LDA      WV_HI
     CMP      #$01
     BEQ      @right
     CMP      #$FF
@@ -772,16 +799,83 @@ wide_sx:
     CMP      WV_OM
     BCS      @out
 @margin:
+    STY      WV_SY                  ; kept for later: the sprite the game wrote at X (its y, tile
+    LDY      WV_DN                  ; and attributes), its x and high byte, its tint; left out of
+    CPY      #DEFER_MAX             ; the page now, as the game leaves out one past the edge
+    BCS      @full
+    LDA      $0200,X
+    STA      DEFER_Y,Y
+    LDA      $0201,X
+    STA      DEFER_T,Y
+    LDA      $0202,X
+    STA      DEFER_A,Y
+    LDA      WV_LO
+    STA      DEFER_X,Y
     LDA      WV_HI
-    STA      WIDE_SPRHI,X
-    LDA      WV_GREY                ; bit 0: the asleep tint
-    STA      WIDE_SPRHI + 1,X
+    STA      DEFER_H,Y
+    LDA      WV_GREY
+    STA      DEFER_G,Y
+    INC      WV_DN
+@full:
+    LDY      WV_SY
+    SEC
+    RTS
 @screen:
     LDA      WV_LO
     CLC
     RTS
 @out:
     SEC
+    RTS
+
+; The margins' sprites (from wide_last, the game's own sprites all in the page): put into the
+; sprites it left free (from $1B, $0C of them less one), from a place that moves on each frame the
+; page fills, so that the margins share the sprites left over time; the screen's sprites are the
+; original's, in its order, whatever the margins hold.
+flush_margins:
+    LDA      WV_DN
+    BEQ      @done
+    STA      WV_DC
+    LDA      WV_ROT
+:   CMP      WV_DN
+    BCC      :+
+    SBC      WV_DN
+    BCS      :-
+:   TAY
+@sprite:
+    LDA      $0C
+    BMI      @filled
+    LDX      $1B
+    LDA      DEFER_Y,Y
+    STA      $0200,X
+    LDA      DEFER_T,Y
+    STA      $0201,X
+    LDA      DEFER_A,Y
+    STA      $0202,X
+    LDA      DEFER_X,Y
+    STA      $0203,X
+    LDA      DEFER_H,Y
+    STA      WIDE_SPRHI,X
+    LDA      DEFER_G,Y
+    STA      WIDE_SPRHI + 1,X
+    INX
+    INX
+    INX
+    INX
+    STX      $1B
+    DEC      $0C
+    INY
+    CPY      WV_DN
+    BCC      :+
+    LDY      #$00
+:   DEC      WV_DC
+    BNE      @sprite
+    BEQ      @done
+@filled:
+    INC      WV_ROT                 ; some left out: others first next frame
+@done:
+    LDA      #$00
+    STA      WV_DN
     RTS
 
 ; The stage's objects from kind $C0 on (props, hazards, the hidden helpers) are removed as soon
@@ -1129,6 +1223,17 @@ WV_S11          = EXT + $217
 WV_LOCKED       = EXT + $218    ; a lock met: the scan ends past its camera
 WV_LKL          = EXT + $219
 WV_LKH          = EXT + $21A
+WV_SY           = EXT + $21B    ; Y kept
+WV_DN           = EXT + $21C    ; the margins' sprites kept this frame
+WV_DC           = EXT + $21D    ; how many are left to put in
+WV_ROT          = EXT + $21E    ; the first one put in, moved on each frame the page fills
+DEFER_MAX       = 64
+DEFER_Y         = EXT + $800    ; the margins' sprites kept: y, tile, attributes, x, x's high byte,
+DEFER_T         = EXT + $840    ; tint
+DEFER_A         = EXT + $880
+DEFER_X         = EXT + $8C0
+DEFER_H         = EXT + $900
+DEFER_G         = EXT + $940
 WV_SLEEP        = EXT + $220    ; per enemy: its list entry + 1 while asleep, 0 awake
 WV_PVN          = EXT + $228    ; the pictures of this frame
 WV_PVK          = EXT + $230    ; their kinds
@@ -1663,6 +1768,7 @@ wide_last:
     LDA      #$00
     STA      WV_OHI
     STA      WV_GREY
+    JSR      flush_margins
     LDA      $0C
     BPL      :+
     PLA                             ; the page full: the build's end

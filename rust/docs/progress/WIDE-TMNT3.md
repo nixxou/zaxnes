@@ -16,7 +16,7 @@ Japanese build).
 | A5 edge spawns | done (`margin_edge_spawns`, bit 8, on): the waves' places at x -1/257 (bank 1 `$DC2E`) and on the side pages (`$DBB9`) pushed out by OM, kept inside the stage |
 | A6 reserve, slotless | done (`margin_reserve` bit 9 on: C7 way 2, two slots free to make one, a slot given back when the game finds none at `$A32A`, `$A0A6`, `$D368`; `margin_freeze_slotless` bit 10 on: the asleep are pictures, the last of their kind in the stage, seeded from `tools/kinds.txt`) |
 | A7 invincible | done: the four stores of a player's health after a hit and the two drains while held (bank 6 `$AD0C`, `$B22E`); falls still kill (bank 7 `$D826`) |
-| A8 no slowdown | done (`$F822`); without it, 6 lines without an objects' margin, 24 with one (frame counter `$23` at 2400 frames: `$5B` as the original at margin 0 and 128, `$5C` at 248) |
+| A8 no slowdown | done (`$F822`); without it, 6 lines without an objects' margin, 40 with one (frame counter `$23` at 2400 frames: `$5B` as the original at margin 0, `$5C` at 128, `$5B` at 248) |
 | A9 smooth scrolling | done (`$F856`): x and y, in play only |
 | A10 level select | done: pause, then Select ends the stage the way a boss's defeat does (`$40 = $0F`); the game's own OPTION menu kept as is |
 | A11 parity | timing only: options off, margin 0, the frame counter equal at 2400 frames; the random number `$43/$44` differs (D11) |
@@ -63,8 +63,14 @@ Japanese build).
 - Lock releases with held props: the game's release (`$D965`) ignores the list's objects; stage
   0's `$0080` lock released at M = 128; stage 7's `$00C0` stays on for the bot at M = 0 as well
   (a wave enemy it does not beat).
-- Not done from the judges' checklist: margin enemies take sprites in the game's draw order, so
-  in a full page they can push on-screen sprites out (point 8; the pictures, drawn last, cannot).
+- Sprites (checklist point 8): every margin sprite (and every sprite of a margin object) is kept
+  aside during the game's build and put into the sprites the game left free at its end (`$94A2`),
+  from a place that turns each frame the page fills; the second page cannot hold 8 x 16 sprites.
+  Checked with the main loop's random stir made NOPs in a ROM copy (both runs play the same, M =
+  248): the game's sprites identical on all 801 and 600 frames; the 4:3 centre identical on 781 of
+  801, the 20 others only at x 237-255 where a margin enemy's body reaches into the 4:3. The page
+  never filled in these scenes (the turn not reached in play). Overclock lines with the margin now
+  40 (`$23` at 2400 frames: `$5C` at M = 128, `$5B` at 248; the original `$5B`).
 
 ## Not checked
 
