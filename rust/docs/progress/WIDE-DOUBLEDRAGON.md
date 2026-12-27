@@ -1,13 +1,34 @@
 # WIDE: Double Dragon (USA)
 
-Night lot of 2026-12-27, game 27 of the list (`widescreen-nuit/PROMPT.md`).
+Agent lot of 2026-12-27 (branch `feat/wag-doubledragon`; packs `wag-doubledragon`, folder
+`doubledragonwide`). The hack doc: `rust/docs/hacks/doubledragon/WIDESCREEN-HACK.md`.
 
-## State: blocked (study only, nothing shipped)
+## The night's blocker, solved
 
-- In the probe the title screen never reacts: Start (5 or 40 frames), A, from power-on over 2400
-  frames and from a state, the picture stays the same; the camera `$DB/$DC` stays 0. To check in
-  the app (an emulation or input question: `HANDOFF.md` notes the IRQ vector `$E165` as close to
-  the main loop).
-- Known from the disassembly: the camera `$DB/$DC` (x) and `$DD/$DE` (y), the scroll `$FD`/`$FC`,
-  the column buffer `$0528` uploaded by `$CB9E` (fixed bank); the producer of the columns and the
-  level format are still to be read (the Double Dragon II decoder does not apply as is).
+The title screen reacts to **Select**, not Start: the logo's loop (`$E212`) only waits, and the
+NMI (`$E0C5`) goes to the mode menu on `$F7 & $F5 & $20` (Select). The probe's inputs were right;
+`300-305:sel,500-505:st` from power-on starts mission 1 (play from about frame 1250).
+
+## State: done for the USA and Japan builds; Europe not done yet
+
+| | Point | State |
+|---|---|---|
+| A1 | margins from the stage's screens | done (decoder `wide_decode/doubledragon.rs`, self-check, masked column drawn) |
+| A2 | `margin_enemies` | done (sprites at the build's "left out" `$FA31`, removal band bank 6 `$8C1D`, weapons in flight `$DE00`) |
+| A3 | `margin_freeze` + tint | done: the waiting enemies keep the game's triggers (asleep), off moves them out by OM (`$8863`, the band); tint flag written (grey not visible in the probe's picture, to see in the app) |
+| A4 | `billy_attacks_4_3` | done: a weapon Billy threw (holder marked at `$D9B7`) removed at the 4:3 edge, off flies into the margins; not run (no throw scripted) |
+| A5 | edge spawns | waived: no generators (all enemies from the sections' lists, `$91EC`, waiting for their triggers `$86A4`) |
+| A6 | reserve, slotless | waived: entries made one by one as an enemy slot frees, not by the view (`$041E`, `$0427` bit 7): the margins never make a spawn wait |
+| A7 | invincible | done (bank 4 `$AA6F`, bank 6 `$B5B1`; falls still kill): life `$40` kept 16000 frames |
+| A8 | no slowdown | done (`$E104`); off: 0 lines needed (measured, `$0501` as the original over 2400 frames) |
+| A9 | smooth scrolling | done (`$E5F3` kept, `$E651` reported): 126 of 127 moving frames +0, margins 128 and 0 |
+| A10 | level select | done: Right/Left on the mode menu, the players' records `$06AB`/`$06B7` (`$E2C9`, `$E32F`); missions 2-4 started |
+| A11 | parity | done: margin 0 and margin 128 options off, RAM identical to no pack over 6000 frames |
+| A12 | builds | Japan (`6DCE4B23`): the USA pack by signatures, catalogue entry, decoder CRC, run into mission 1. Europe and Europe VC (PAL, `A1A0C13F`, `6F7649BD`): code moved everywhere (23453 PRG bytes, every hook shifted): not done yet, a PAL pack of its own. Japan Beta (`41462D21`): code different everywhere (83648 bytes, the fixed tables too): not done yet. PlayChoice-10 GoodSet dump: hooks found, not in the game database |
+| A13 | disasm, doc, probes | done (`doubledragonwide/disasm/zaxnes-local`, `probes/`, accessors patch) |
+
+## Not checked
+
+- The vertical sections (mission 1's end, mission 4): not reached by the probe's play.
+- A weapon thrown by Billy into a margin.
+- The tint's grey (the flags are written; the probe's picture shows no grey even when forced).
