@@ -4714,7 +4714,8 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         source_crc: 0xA86A_5318,
         // A hack pack (`dragonwarrior3wide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/dragonwarrior3.rs`: every map's cells from the game's map data).
+        // (`wide_decode/dragonwarrior3.rs`: every map's cells from the game's map data). The
+        // main loop waits for the NMI at $C344 (CMP $06D2 / BEQ): the overclock ends at that wait.
         bps: &[],
         pack_file: "dragonwarrior3-widescreen.zxpk",
         options: DRAGONWARRIOR3_USA_OPTIONS,
@@ -4724,7 +4725,7 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xC344, 0xC348)),
     },
     // DW3-ENTRY-END
 ];
@@ -5097,14 +5098,51 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 pub const DRAGONWARRIOR3_USA: &str = "Dragon Warrior III (USA) widescreen";
 
 const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
-    // The people of the towns and castles drawn in the margins, where they walk in the original
-    // too. Off: the original screen.
+    // The people of the towns and castles (the maps' only moving things: the fights are random)
+    // drawn in the margins, where they walk in the original too. Off: the original screen.
     HackOption {
         key: "margin_enemies",
         label: "People in the margins",
         label_fr: "Habitants dans les marges",
         bit: 0,
         default: true,
+    },
+    // A party member's hit points less the damage (bank 0 $9302, the one routine that takes hit
+    // points) take nothing.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no hit points lost)",
+        label_fr: "Invincible (aucun point de vie perdu)",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255, at the NMI's sound call $C981): no lag
+    // frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The map pixel at the screen's top left, across and down, reported at the main loop's wait
+    // for the next frame ($C341): the player's cell less 8 and 7, less the step's lag ($87).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Select in the field ($CD7D): the next of the Return spell's 20 places (Left + Select: the
+    // previous), set by the spell's own code (bank 6 $B59D), then the game's way out of a map to
+    // the overworld ($D18B).
+    HackOption {
+        key: "level_select",
+        label: "Level select (in the field, Select: the next town, Left + Select: the previous)",
+        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, Select : la ville suivante, Gauche + Select : la pr\u{e9}c\u{e9}dente)",
+        bit: 4,
+        default: false,
     },
 ];
 // DW3-OPTIONS-END
