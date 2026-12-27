@@ -3425,6 +3425,7 @@ impl NesCore {
         const WIDESCREEN_BITS: u16 = 1 | (0x3F << 5);
         let running = self.builtin_patch == Some(patch.name);
         let mut turned_off = false;
+        let mut margin_objects_off = false;
         for option in patch.options {
             let Some(component) = pack.component(option.key) else {
                 continue;
@@ -3435,7 +3436,13 @@ impl NesCore {
                 component.apply(cartridge.rom_mut().prg_rom_mut(), on);
                 self.aids_on ^= mask;
                 turned_off |= !on;
+                margin_objects_off |= !on && option.key == "margin_enemies";
             }
+        }
+        // The margin objects' component drew on the second sprite page; with its code gone the
+        // page would keep its last sprites.
+        if margin_objects_off {
+            self.bus.ppu_mut().wide_mut().clear_margin_sprites();
         }
         // An aid's code may have asked for the overclock, which nothing would clear once its
         // hooks are gone; a widescreen running sets it again every frame.
