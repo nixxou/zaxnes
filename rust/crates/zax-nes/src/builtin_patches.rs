@@ -5032,11 +5032,12 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The stores of a player's health after a hit ($04F1,X: bank 6 $A449 and $AA44, bank 7 $D214
-    // and $D861) skipped.
+    // and $D861) and its drains while held (bank 6 $AD0C, $B22E) skipped; a fall off the bottom of
+    // the playfield (bank 7 $D826) still kills.
     HackOption {
         key: "invincible",
-        label: "Invincible",
-        label_fr: "Invincible",
+        label: "Invincible (falls still kill)",
+        label_fr: "Invincible (les chutes tuent toujours)",
         bit: 1,
         default: false,
     },
