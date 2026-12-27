@@ -986,7 +986,9 @@ impl WideExtension {
             // Back in the game's code: the cycles the hooks owe first, then the overclock left,
             // if any.
             self.stall = self.held_stall.saturating_add(self.debt);
-            self.debt_run = self.debt;
+            // A debt still running when this hold began kept its rest in `debt_run`: the new
+            // debt adds to it, so neither runs the board's clocks.
+            self.debt_run = self.debt_run.saturating_add(self.debt);
             self.held_stall = 0;
             self.debt = 0;
             if self.stall == 0 {
