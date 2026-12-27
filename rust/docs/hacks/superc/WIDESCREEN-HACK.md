@@ -20,7 +20,7 @@ from the wide view's edges, the players' shots with the option `superc_attacks_4
 | Source ROM | *Super C (USA)*, MMC3 (mapper 4), 128 KiB PRG (16 banks of 8 KiB, PRG mode 0: banks 14 and 15 fixed at `$C000` and `$E000`), 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `305B4E62` |
 | Pack | `superc-usa-widescreen.zxpk` (`python -I tools/build.py <rom> --pack <out.zxpk>`, `ZAXNES_TOOLS` set to Zaxnes' `rust/tools`), format 2, NTSC, MMC3 |
-| Code | in the extension's execution zone at `$2000` (the zone fantôme, shown to instruction fetches only, from power-on), 3840 bytes of the 4096; its registers and RAM at `$3000`-`$3FFF` (widescreen MMC5); the ROM keeps its size |
+| Code | in the extension's execution zone at `$2000` (the zone fantôme, shown to instruction fetches only, from power-on), 4096 bytes of the 4096 (the zone full); its registers and RAM at `$3000`-`$3FFF` (widescreen MMC5); the ROM keeps its size |
 | Catalogue | `SUPERC_USA` in `rust/crates/zax-nes/src/builtin_patches.rs`, options `SUPERC_USA_OPTIONS`, idle loop `$FB5C`-`$FB66` |
 | Other builds | *Super C (World) (Contra Anniversary Collection)* (`6CA0B45C`, entry `SUPERC_WORLD`) and *Super C (World) (Konami Collector's Series)* (`69603DB7`, entry `SUPERC_WORLD_KCS`) by the USA pack's signatures: the same code, only bank 0's title graphics differ (38 and 111 bytes), nowhere the hack hooks, checks, or the decoder reads. *Probotector II: Return of the Evil Forces (Europe)* (`37A5EB52`, PAL) its own pack `probotector2-europe-widescreen.zxpk` (`-D PROBOTECTOR`, entry `PROBOTECTOR2_EUROPE`), which *(World) (Contra Anniversary Collection)* (`54BCF00C`, `PROBOTECTOR2_WORLD`, 19 bytes of bank 0's title differ) takes by its signatures; *Super Contra (Japan)* (`B1250D0C`) its own pack `supercontra-japan-widescreen.zxpk` (`-D JAPAN`, `SUPERCONTRA_JAPAN`). The decoder registered for every CRC, with each build's place of `level_graphic_bank_tbl` (section 9) |
 
@@ -126,9 +126,24 @@ always 0 and the original's code runs: every routine does what the code it repla
 first frame (its set up), then sleeps: drawn (in grey with `margin_freeze_tint`), not run, moved by
 the scroll only, removed past the wide view's edge, until it reaches the original screen
 (`PH = 0`); then it is awake for good. An enemy awake in a margin (one that walked off the screen, a
-soldier coming in, everything with `margin_freeze` off) runs its routine with its low byte: its
-moves and the background it looks at are right, what it decides from its distance to the players is
-the game's 8-bit view of it (section 7).
+soldier coming in, everything with `margin_freeze` off) runs its routine with its own true place
+(below): its moves, its removal, the background it looks at and what it decides from where the
+players are (its aim, its facing) are those of its 16-bit x.
+
+**A margin enemy's aim (D22).** The game's enemies decide from 8-bit screen x: the distance to the
+players (`player_enemy_x_dist`, bank 3 `$AB0B`), the facing tests inlined in their routines
+(`LDA PLAYER_SPRITE_X_POS,Y / CMP ENEMY_X_POS,X` and the reverse: some twenty, banks 2, 3, 4, 8 and
+10), the aim of their bullets (`get_quadrant_aim_dir`, from the source `$09` and the target `$0B`).
+A soldier at x -20 would see the player at 128 as 108 pixels to its left (236 - 128) and fire away
+from him. So for the frame of an awake enemy outside the original screen (`wide_shift_on`), the
+enemy and the players' x (`PLAYER_SPRITE_X_POS`, `$054C`/`$054D`) are moved by the same amount S
+(16-bit) that puts the enemy on the screen (x 16 on the left, 239 on the right): every distance and
+side the game works out is then the true one, whatever routine computes it (a player farther than
+the screen allows is put at its edge: the side stays right, the aim's angle is the nearest the
+8-bit x allows). The movers' removal (`wide_xcheck`) and the background lookups (`wide_bg_shifted`)
+take S back to test the true x; after the frame (`wide_shift_off`) the enemy, the players and what
+it made (its bullets, from the moved frame's `$09`) are moved back. Not for a part of another enemy
+nor an enemy with parts (other than its bullets): their positions are each other's.
 
 **A sleeper's picture.** Most of the game's enemies set their sprite in their second routine, not in
 their set up (a sniper's aim, `sniper_routine_01`): asleep after their first frame, they would show
@@ -194,9 +209,10 @@ matches the level's empty tiles but not their colours). A margin column the name
 across the one-screen levels' sides the margins are the empty screen 0, as the game's layout says.
 
 **CPU time.** With `margin_enemies` off, none: the overclock stays 0 and the game's frames run as
-the original's. With it on, 200 lines (`$5006`, written every frame by `wide_settings`: the
-component's own work, the margins' enemies and the game's own work for them; 160 left lag on level
-4, measured below); 255 with "No slowdown" (on by default, set at the logic's start so that a frame
+the original's. With it on, `$5006` is written every frame by `wide_settings`, the fewest lines that
+keep the pack at or just under the original's lag frames in each configuration (measured below): 120
+with no enemy in the margins (the climbing and overhead parts, margin 0: the hooks' own work on
+every sprite), 205 with the margins' enemies, 230 with the players' shots off 4:3 as well; 255 with "No slowdown" (on by default, set at the logic's start so that a frame
 running past line 240 has it). The idle loop `$FB5C`-`$FB66` ends it. A component turned off clears
 the overclock (Zaxnes).
 
@@ -309,8 +325,15 @@ their sides.
   (level 3, a sandbag sniper drawn in grey at frame 1335); soldiers of the generator born at x 375 to
   378 (`margin_edge_spawns`).
 * **The same enemies as 4:3** (REVIEW 2, `made.ps1`, the pack of this version): the unique list
-  entries made at margin 0 and 128 equal on levels 1 (6), 3 (21) and 4 (14); level 8 adds one entry
-  of the wide view (`34/2F`, a screen ahead the 4:3 run never reached). The top of level 5 (reached
+  entries made by the original (margin 0, only "Invincible" on: no other code of the pack runs) and
+  by the pack at margin 128 equal on levels 1 (6), 3 (21) and 4 (14). Level 8 adds one entry, `34/2F`
+  (a wadder at screen `$34`, column F): the game reads screen `N + 1`'s column `c` when its camera
+  is at `N:c8` (bank 4 `$91D5`), so this entry when the camera reaches `$3F8`; the scripted run's
+  player stops at `$38A` (the level turns down there, `level_8_x_tile_routine_00` at `3:80`), and
+  the read ahead reaches the column at `$378`. The original makes it too in a play that goes on to
+  the right: the exploration of the level with the original (`zz_climb.rs`, `OPTSX=2`, 1800 frames in
+  `probes/lv8path0.txt`) makes `34/2F` at frame 1735, the camera past `$3F8`. The margins only show
+  it earlier. The top of level 5 (reached
   by `probes/zz_climb.rs`, an exploration that climbs the level, then runs along the top, 1170 frames
   of found play in `probes/lv5path.txt`): no list entry made at either margin in that run (the
   generator's soldiers and the enemies the others make), the same set. A test build counting 9 slots fewer (`-D FEW_SLOTS`) on level 3: the
@@ -333,13 +356,25 @@ their sides.
   without the option the title goes to level 1.
 * **CPU time** (lag frames; `lag.ps1` 2400 frames from the levels' states, firing, Right held; the
   judge's 6000 frames from power-on). The original: levels 1, 3, 4, 8: 2, 1, 5, 1; from power-on
-  7. `margin_enemies` on, "No slowdown" off, 200 lines: every option (`7E3`) 0, 0, 1, 0 at margin
-  128 and 0, 0, 0, 0 at margin 0; the shots off 4:3 (`763`) 0, 0, 3, 0; from power-on 5 for `7E3`,
-  `763`, `765`, `1` and at margin 0. 160 lines left level 4 at 19 (`7E3`) and 41 (`763`); 240 gave 0.
+  7. `margin_enemies` on, "No slowdown" off, the lines kept (120 / 205 / 230): every option
+  (`7E3`) 0, 1, 0, 0; the shots off 4:3 (`763`) 0, 1, 0, 0; margin 0 (no enemy in the margins,
+  120) 0, 1, 0, 0; from power-on 6 (`7E3`, margin 0 and 128) and 5 (`763`, `7E7`); level 5's top
+  0. The sweep: margins' enemies at 180 / 190 / 200 / 210 lines: level 3 4 / 2 / 2 / 0 and level 4
+  6 / 2 / 1 / 0 (205 kept, level 3 1); shots off 4:3 at 190 / 200 / 210 / 230: level 3 24 / 11 / 7 / 1,
+  level 8 8 / 3 / 1 / 0 (230 kept); no enemy in the margins at 64 / 96 / 112 / 120 / 128: level 3
+  126 / 7 / 3 / 1 / 1 (120 kept). The aim's move (D22) costs a few lines with the margins' enemies
+  (205 against 200 before it).
   The shots off 4:3 cost little since the shots outside the screen are parked for the enemy loop and
   only an awake margin enemy with a live shot within 128 pixels runs the moved test (the first
   pack's moved touch of every enemy, all 16 slots each, gave 140 lag frames from power-on with
   `$765`).
+* **Margin shooters' aim** (`BULLETLOG`, `probes/aim.ps1`: each enemy bullet at its birth, its
+  16-bit x, the player's, its horizontal speed; levels 1, 3, 4, 8, 2400 frames, firing, Right then
+  Left then Right): with every option, 40 bullets from the left margin toward the player, 0 away (7
+  vertical); with `margin_freeze` off (awake in the right margin too), 11 from the left and 11 from
+  the right toward him, 0 away. A test build without the move (`-D NOSHIFT`): 45 and 7 away, 0
+  toward. Pictures: level 1 frame 250, a sniper at the left margin facing right, its bullet flying to
+  the player; frame 215 (`7C7`), one at the right margin firing left.
 * **Sleepers' pictures** (`SLEEPLOG`, levels 1, 3, 4, 8, 2400 frames, slotless on and off): every
   asleep slot or record whose own sprite is 0 has its kind's picture but the kinds that draw nothing
   in the original (types `$10`, `$27`, `$45`, `$6C`); level 3 frame 310, a hiding sniper drawn in the
@@ -358,8 +393,9 @@ their sides.
 
 * Margins of 248 pixels at most. The enemies live 128 pixels past the screen at most: one further
   out is removed (its sprite with it) though the background goes on.
-* An enemy awake in a margin decides from the game's 8-bit view of where it is (an aim or a turn
-  from its low byte); its moves, its removal and its look at the background are right.
+* A part of a multi-slot enemy awake in a margin still decides from its 8-bit x (its position is
+  its maker's); a player farther from an awake margin enemy than the screen's 256 pixels is seen at
+  the screen's edge (the right side, a flatter aim).
 * An enemy outside the original screen never touches the players (they never leave it); with the
   shots kept to 4:3 nothing touches it there.
 * With `margin_enemies` turned off during play, an overclock set by it is cleared by Zaxnes; the
@@ -484,8 +520,14 @@ MAX_ENEMIES     = 128           ; the most the enemies live in: the collision ma
                                 ; nametables, 512 pixels around the screen
 RESERVE_FREE    = 2             ; the slots a margin enemy leaves free for the game's own
 SLOTS           = 14
+.ifndef OVERCLOCK_NONE
+OVERCLOCK_NONE  = 120           ; the component on, no enemy in the margins
+.endif
 .ifndef OVERCLOCK_LINES
-OVERCLOCK_LINES = 200           ; the component's lines (measured: tools/doc_body.md)
+OVERCLOCK_LINES = 205           ; the margins' enemies
+.endif
+.ifndef OVERCLOCK_SHOTS
+OVERCLOCK_SHOTS = 230           ; and the players' shots off 4:3
 .endif
 LEAD_COLUMNS    = 2             ; the list's columns read a frame at most
 
@@ -548,6 +590,12 @@ WV_HORIZ        = EXT + $234    ; non-zero while the level scrolls across
 WV_LASTF        = EXT + $235    ; the frame counter at the last frame's settings
 WV_PREVMOBJ     = EXT + $236    ; the enemies' margin of the last frame
 WV_ANYSHOT      = EXT + $237    ; non-zero: a player's shot is live (enemy loop)
+WV_SHIFTED      = EXT + $238    ; non-zero during an enemy's frame moved by S
+WV_SL           = EXT + $239    ; S, 16-bit
+WV_SH           = EXT + $23A
+WV_SP           = EXT + $23B    ; + player: its x before the move (2)
+WV_SNEWN        = EXT + $23D    ; the slots made in the moved frame (WV_SNEW, 4)
+WV_SNEW         = EXT + $23E
 PARK            = EXT + $700    ; + shot: the collision code of a shot parked (outside the screen)
 BMOV            = EXT + $710    ; + shot: non-zero while it is moved for a margin enemy's touch
 
@@ -585,6 +633,7 @@ ENEMY_TYPE      = $06D8
 ENEMY_COLL      = $073A
 BULLET_X        = $0588
 BULLET_STATE    = $05A8
+PLAYER_X        = $054C         ; PLAYER_SPRITE_X_POS (p1, p2)
 BULLET_COLL     = $0638         ; PLAYER_BULLET_COLLISION_CODE: 0 no shot to test
 SLOT            = $10           ; ENEMY_CURRENT_SLOT
 GAME_ROUTINE    = $18           ; 4 in a game
@@ -760,7 +809,13 @@ wide_settings:
     STA     WV_SLOTLESS_ON
     LDA     #$26                        ; sprites free of the extents, second page, high bytes
     STA     WIDE_LAYOUT                 ; kept per page
-    LDA     #OVERCLOCK_LINES            ; the component's own work and the margins' objects
+    LDA     #OVERCLOCK_NONE             ; the component's lines: none in the margins (the climbing
+    LDX     WV_MOBJ                     ; and overhead parts, margin 0), the margins' enemies, and
+    BEQ     @clock                      ; with the shots off 4:3 (measured: tools/doc_body.md)
+    LDA     #OVERCLOCK_LINES
+    LDX     WV_MSHOT
+    BEQ     @clock
+    LDA     #OVERCLOCK_SHOTS
 @clock:
     STA     WIDE_OVERCLOCK
     LDX     WV_LASTF                    ; a frame missed (the component was off) or the enemies'
@@ -1028,6 +1083,26 @@ wide_xcheck:
     RTS
 @wide:
     JSR     wide_unwrap
+    LDA     WV_SHIFTED                  ; a moved frame: its true x tested
+    BEQ     @test
+    CPX     SLOT
+    BNE     @test
+    LDA     PL,x
+    PHA
+    LDA     PH,x
+    PHA
+    JSR     wide_unshift
+    JSR     wide_out
+    PLA
+    STA     PH,x
+    PLA
+    STA     PL,x
+    LDA     WV_A                        ; the game's x of the moved frame kept
+    STA     ENEMY_X,x
+    BCS     @remove
+    SEC
+    RTS
+@test:
     JSR     wide_out
     BCS     @remove
     LDA     WV_A
@@ -1163,6 +1238,7 @@ wide_enemy:
 @run:
     LDA     WV_MOBJ
     BEQ     @call
+    JSR     wide_shift_on
     LDA     #$01
 @call:
     STA     WV_CTX
@@ -1170,8 +1246,125 @@ wide_enemy:
     LDA     #$00
     STA     WV_CTX
     LDX     SLOT
+    JSR     wide_shift_off
     JSR     wide_seen_learn
     JMP     wide_unwrap
+
+; ---------------------------------------------------------------------------- ;
+; An awake enemy outside the original screen sees the players as from its true place (D22): for
+; its frame, it and the players are moved by the same amount S (16-bit) so that the enemy is on
+; the screen (x 16 on the left, 239 on the right) and every distance the game works out from
+; the 8-bit x (player_enemy_x_dist, the facing tests, get_quadrant_aim_dir's aim) is the true one
+; (a player farther than the screen allows is put at its edge: the side stays right). Its 16-bit
+; x follows the moved frame during its routine (the movers' removal and the background lookups
+; take S back); after it, it, the players and what it made (its bullets) are moved back. Not for
+; an asleep enemy (not run), nor for a part of another enemy or an enemy with parts (their
+; positions are each other's).
+wide_shift_on:
+    LDA     #$00
+    STA     WV_SHIFTED
+    STA     WV_SNEWN
+.ifdef NOSHIFT
+    RTS                                 ; a test build: the 8-bit view of the original
+.endif
+    LDA     PH,x
+    BEQ     @rts
+    LDA     FLAGS,x
+    AND     #FL_PART | FL_PARTS
+    BNE     @rts
+    LDY     #16                         ; the left margin: the enemy at 16
+    LDA     PH,x
+    BMI     @target
+    LDY     #239                        ; the right margin: at 239
+@target:
+    TYA                                 ; S = target - x16
+    SEC
+    SBC     PL,x
+    STA     WV_SL
+    LDA     #$00
+    SBC     PH,x
+    STA     WV_SH
+    TYA
+    STA     ENEMY_X,x
+    STA     PL,x
+    LDA     #$00
+    STA     PH,x
+    LDY     #$01                        ; the players, clamped to the screen
+@player:
+    LDA     PLAYER_X,y
+    STA     WV_SP,y
+    CLC
+    ADC     WV_SL
+    STA     WV_T0
+    LDA     #$00
+    ADC     WV_SH
+    BEQ     @store
+    BMI     @low
+    LDA     #$FF
+    BNE     @clamped
+@low:
+    LDA     #$00
+@clamped:
+    STA     WV_T0
+@store:
+    LDA     WV_T0
+    STA     PLAYER_X,y
+    DEY
+    BPL     @player
+    LDA     #$01
+    STA     WV_SHIFTED
+@rts:
+    RTS
+
+; Its frame done: everything moved back by S. X the enemy's slot (SLOT).
+wide_shift_off:
+    LDA     WV_SHIFTED
+    BEQ     @rts
+    LDA     #$00
+    STA     WV_SHIFTED
+    LDY     #$01
+@player:
+    LDA     WV_SP,y
+    STA     PLAYER_X,y
+    DEY
+    BPL     @player
+    LDA     ENEMY_ROUTINE,x
+    BEQ     @made
+    JSR     wide_unwrap                 ; its 16-bit x in the moved frame, then the true one
+    JSR     wide_unshift
+@made:
+    LDY     WV_SNEWN                    ; what it made, from the moved frame's x
+@new:
+    DEY
+    BMI     @done
+    STY     WV_Y
+    LDX     WV_SNEW,y
+    LDA     ENEMY_ROUTINE,x
+    BEQ     @next
+    LDA     ENEMY_X,x
+    STA     PL,x
+    LDA     #$00
+    STA     PH,x
+    JSR     wide_unshift
+@next:
+    LDY     WV_Y
+    JMP     @new
+@done:
+    LDX     SLOT
+@rts:
+    RTS
+
+; PH:PL,x (the moved frame) back to the true 16-bit x, the game's x its low byte.
+wide_unshift:
+    LDA     PL,x
+    SEC
+    SBC     WV_SL
+    STA     PL,x
+    STA     ENEMY_X,x
+    LDA     PH,x
+    SBC     WV_SH
+    STA     PH,x
+    RTS
 
 ; An enemy asleep in the right margin: not run, moved by the scroll only (across and down, as
 ; update_enemy_pos moves it), removed past the bottom or the wide view's left edge.
@@ -1216,11 +1409,26 @@ wide_new:
     STA     PL,x
     LDA     PH,y
     STA     PH,x
-    LDA     FLAGS,y                     ; a part (or a shot) of its maker: neither is a victim
-    ORA     #FL_PARTS                   ; of the slot search
+    LDA     ENEMY_TYPE,x                ; a part of its maker: neither is a victim of the slot
+    CMP     #$02                        ; search, nor moved for its aim; a bullet is a part
+    BEQ     @bullet                     ; but its maker stays alone
+    CMP     #$0E
+    BEQ     @bullet
+    LDA     FLAGS,y
+    ORA     #FL_PARTS
     STA     FLAGS,y
+@bullet:
     LDA     #FL_PART
     STA     FLAGS,x
+    LDA     WV_SHIFTED                  ; made in a moved frame: moved back after it
+    BEQ     @own
+    LDY     WV_SNEWN
+    CPY     #$04
+    BCS     @own
+    TXA
+    STA     WV_SNEW,y
+    INC     WV_SNEWN
+@own:
     LDY     WV_Y
     JMP     @done
 @plain:
@@ -1241,6 +1449,14 @@ wide_new:
 wide_bg:
     LDA     $00
     STA     WV_T0
+    LDA     WV_CTX                      ; an enemy's frame moved by S: the true test x
+    CMP     #$01
+    BNE     @plain
+    LDA     WV_SHIFTED
+    BEQ     @plain
+    JMP     wide_bg_shifted
+@plain:
+    LDA     WV_T0
     CLC
     ADC     $04
     STA     $00
@@ -1293,6 +1509,34 @@ wide_bg:
     TAY
 @back:
     LDX     WV_X
+@done:
+    LDA     $00
+    RTS
+
+; The look at the background of an enemy whose frame is moved by S: the test's true screen x
+; (16-bit), its low byte plus the scroll for the collision map, the ring's half from its high
+; byte and the carry. Y the nametable as the game set it before the sum; X kept, A = $00.
+wide_bg_shifted:
+    LDA     WV_T0
+    SEC
+    SBC     WV_SL
+    STA     WV_T0
+    LDA     #$00
+    SBC     WV_SH
+    STA     WV_T2
+    LDA     WV_T0
+    CLC
+    ADC     $04
+    STA     $00
+    BCC     @half
+    INY
+@half:
+    LDA     WV_T2
+    LSR     A
+    BCC     @done
+    TYA
+    EOR     #$01
+    TAY
 @done:
     LDA     $00
     RTS
