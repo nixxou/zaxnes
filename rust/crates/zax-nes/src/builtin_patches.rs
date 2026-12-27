@@ -4511,8 +4511,8 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         game: "Kid Icarus",
         rom_name: "Kid Icarus (USA, Europe)",
         source_crc: 0xD9F0_749F,
-        // A hack pack (`kidicaruswide`, `tools/build.py --pack`): the code in the zone fantome, the
-        // hooks checked and applied by the core. The margins are the margin decoder's
+        // A hack pack (`kidicaruswide`, `tools/build.py --pack`): the code in the zone fantome
+        // (8 KiB at $2000, its RAM at $5000, no zone data), the hooks checked and applied by the core. The margins are the margin decoder's
         // (`wide_decode/kidicarus.rs`: the vertical stages' rows around, the horizontal stages'
         // screens, the fortresses' rooms left and right). The game runs in its NMI; between two
         // NMIs each stage loop calls the stirring of the random number ($EB21-$EB2D): the idle
@@ -4525,7 +4525,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        zone_data: true,
+        zone_data: false,
         idle_loop: Some((0xEB21, 0xEB2D)),
     },
     BuiltinPatch {
@@ -4543,7 +4543,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        zone_data: true,
+        zone_data: false,
         idle_loop: Some((0xEB59, 0xEB65)),
     },
     BuiltinPatch {
@@ -4561,7 +4561,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        zone_data: true,
+        zone_data: false,
         idle_loop: Some((0xEB59, 0xEB65)),
     },
     BuiltinPatch {
@@ -4912,12 +4912,14 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
-    // A platform made ahead takes its slot only while one of the other three is busy, so that the
-    // game's wave of four ($9F54) is never held back; meanwhile a picture.
+    // World 2's platforms made ahead in the margins hold one of the slots $60-$90 only while the
+    // game keeps one of the other three busy, and give it back (a picture again) as soon as the
+    // other three free, so that the game's wave of four ($9F54) is never held back. Off, a margin
+    // platform keeps its slot until the game makes it.
     HackOption {
         key: "margin_reserve",
-        label: "Extra room for the margins' objects",
-        label_fr: "Place en plus pour les objets des marges",
+        label: "Margin platforms give their slots back to the game's waves",
+        label_fr: "Les plateformes des marges rendent leurs cases aux vagues du jeu",
         bit: 9,
         default: true,
     },
@@ -4930,10 +4932,14 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         bit: 10,
         default: true,
     },
-    // The sky world's waves born at the screen's edges (bank 3: kinds $30 and $40 on a timer,
-    // $A090; $38 by the scroll, $A455) come from the wide view's edges, reaching the screen's
-    // where and when the game makes them: pictures while margin_freeze is on, made at once in
-    // their wave's slots and awake otherwise. Off, born at the screen's edges as the game.
+    // The enemies born at the screen's edges come from the wide view's edges, reaching the
+    // screen's where and when the game makes them: in the sky world (bank 3: kinds $30 and $40 on
+    // a timer, $A090; $38 by the scroll, $A455) and in world 2 (bank 2 $A78A: the kind $48 born at
+    // x $F7 on the floor found by $E053, held until the camera brings its 16-bit x there, its
+    // floor read in the screen ahead the pack decodes as the game's $AE60 does). Pictures while
+    // margin_freeze is on, made at once and awake otherwise. Off, born at the screen's edges as
+    // the game. The vertical stages and the fortresses have none (their enemies are made in place
+    // by the rows and the rooms).
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemies born at the edges come from the wide edges",
@@ -4942,7 +4948,8 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // On, Pit's arrows end at the screen's edge as the game ends them ($D675); off, in the sky
-    // world they fly on into the margins and hit the enemies there, on 16-bit x's.
+    // world and in world 2 they fly on into the margins on 16-bit x's, hit the enemies there and,
+    // in world 2, stop on the margin's walls (the tile test $E035 read at the true position).
     HackOption {
         key: "pit_attacks_4_3",
         label: "Pit's arrows limited to 4:3",
@@ -4968,7 +4975,8 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The camera reported by each stage loop's stirring (banks 2, 3, 5): a vertical stage's y ($1A
-    // screen, $FD line), world 2's and the sky world's x ($1B - 1, $FE); none in a fortress.
+    // screen x 240 + $FD line, checked frame by frame in 1-1), world 2's and the sky world's x
+    // ($1B - 1, $FE); none in a fortress. The core smooths the motion across only today.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
