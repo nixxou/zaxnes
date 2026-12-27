@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 247] = [
+const CATALOGUE: [BuiltinPatch; 248] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6326,11 +6326,30 @@ const CATALOGUE: [BuiltinPatch; 247] = [
         source_crc: 0x23BF_0507,
         // The USA hack built for the Japanese code (`clashatdemonheadwide`, `tools/build.py
         // --pack`, -D JAPAN: the play loop, the route map and the new game moved; banks 4 and 5,
-        // the fixed bank's code the hack uses, the RAM and the map's tables as the USA's). Not done:
-        // Dengeki - Big Bang! (Japan) (Beta) (`0C462638`), a prototype whose eight banks all differ
-        // from this build (3758 to 15726 bytes each), its code to be found again by role.
+        // the fixed bank's code the hack uses, the RAM and the map's tables as the USA's).
         bps: &[],
         pack_file: "clashatdemonhead-japan-widescreen.zxpk",
+        options: CLASHATDEMONHEAD_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen fantome: more than 4 KiB of code shown, the extension at $5000-$5FFF.
+        zone_data: false,
+        idle_loop: Some((0xFF28, 0xFF2B)),
+    },
+    BuiltinPatch {
+        name: CLASHATDEMONHEAD_JAPAN_BETA,
+        game: "Clash at Demonhead",
+        rom_name: "Dengeki - Big Bang! (Japan) (Beta)",
+        source_crc: 0x0C46_2638,
+        // The USA hack built for the Japanese prototype (`clashatdemonheadwide`, `tools/build.py
+        // --pack`, -D BETA): the same code shifted in every bank, its RAM the same; the hooks'
+        // places found by their code (BETA_PLACES) and the decoder's bank 1 tables its own
+        // (`wide_decode/clashatdemonhead.rs`, CLASH_AT_DEMONHEAD_BETA).
+        bps: &[],
+        pack_file: "clashatdemonhead-japan-beta-widescreen.zxpk",
         options: CLASHATDEMONHEAD_USA_OPTIONS,
         after_other_way_state: None,
         advanced: false,
@@ -12541,12 +12560,16 @@ mod tests {
 pub const CLASHATDEMONHEAD_USA: &str = "Clash at Demonhead (USA) widescreen";
 /// Name of the Dengeki - Big Bang! (Japan) widescreen patch.
 pub const CLASHATDEMONHEAD_JAPAN: &str = "Dengeki - Big Bang! (Japan) widescreen";
+/// Name of the Dengeki - Big Bang! (Japan) (Beta) widescreen patch.
+pub const CLASHATDEMONHEAD_JAPAN_BETA: &str = "Dengeki - Big Bang! (Japan) (Beta) widescreen";
 
 const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
     // The objects of the margins drawn on the second sprite page from their world place: the game's
     // own hidden ones (b7 of $0350,X clear, $F6F9's off-screen bands) and the area list's entries
-    // whose column is in a margin (bank 4's list, scanned after the objects, $B9B5); the frame's
-    // settings at the NMI ($FF06). Off or margin 0: the original game.
+    // whose column is in a margin (bank 4's list, scanned after the sprite 0 split, bank 6 $B9B8);
+    // the frame's settings at the NMI ($FF06). The hack's code runs with the machine held, each
+    // hook giving back the game's cycles it stands in for: the frames end as the original's. Off
+    // or margin 0: the original game.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -12558,7 +12581,9 @@ const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
     // game makes them (pictures, or objects whose handler is skipped, bank 5 $8083). Off: the hack
     // makes them at once and every object of the margins acts as on the screen: its handler runs
     // after the split, shown at the screen's edge, its distance to the player, what it makes and
-    // its terrain from its true place (src/wide.s awake_pass).
+    // its terrain from its true place (src/wide.s awake_pass); the objects' loop is given the
+    // time the original spends on it there when the original keeps it hidden (a measured cost
+    // per kind).
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins (until their column reaches the screen)",
