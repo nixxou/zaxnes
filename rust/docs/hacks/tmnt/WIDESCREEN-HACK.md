@@ -6,7 +6,7 @@
 |---|---|
 | Source ROM | *Teenage Mutant Ninja Turtles (USA)*, MMC1, 128 KiB PRG (8 banks of 16 KiB, bank 7 fixed at `$C000`), 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `EE921D8E` |
-| Pack | `tmnt-widescreen.zxpk` (format 2, NTSC, MMC1) |
+| Pack | `tmnt-widescreen.zxpk` (format 2, NTSC, MMC1); `tmnt-widescreen-europe.zxpk` (PAL) and `tmnt-widescreen-japan.zxpk` for the other builds (section 6) |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank and in banks 3, 4, 5 and 6; nothing in the game's free space |
 | Margins | the margin decoder `wide_decode/tmnt.rs`: the game's own column routines run in a sandbox |
 | Disassembly | `tmntwide/disasm/zaxnes-local` (local, rebuilt byte for byte; its `HANDOFF.md` is wrong in places, see below) |
@@ -80,8 +80,10 @@ sandbox (a copy of the console RAM and the PRG-ROM, MMC1 serial writes followed)
 the column's x, and reads the two queues it fills: the tiles and attribute bytes the game would
 put in the nametables, with the RAM state the game reads. Groups are kept until the area or the
 camera's 8-pixel row changes. A row keeps its margins only when the decoded columns at the
-screen's two edges are the nametables' (title, map, information screen, status bar and
-transitions keep empty ones). Nothing past the area's first or last screen. The column 0 the game
+screen's two edges are the nametables', tile and palette both (title, map, information screen,
+status bar and transitions keep empty ones): 10 of the 12 edge columns and all but one of those
+whose tile is not the row's most common one (its blank: the sky, a wall's fill, a cleared
+nametable's tile), or all 12 for a row of that tile alone. Nothing past the area's first or last screen. The column 0 the game
 hides is redrawn; the 15 masking sprites at x 248 are dropped and their column redrawn.
 
 ### The structure: a reset hook and components
@@ -127,10 +129,21 @@ the margins are removed and all woken.
 - **Their ninth bit.** The hack follows each slot's x (`wide_track`): a step of less than 48
   pixels carries into its high byte `XHI` (`$3210`); a new object or a jump takes the high byte
   of the nearest object within 48 pixels (a shot from its thrower; the turtle and his own objects,
-  slots 0-1, on the screen, included), else 0. The camera's motion (`$801D`) and the spawn's x
+  slots 0-1, on the screen, included), else 0; the turtle's own objects (slots 1-4) always start
+  on the screen (`wide_guess`: an enemy of a margin near in 8 bits would otherwise lend its page
+  to a shuriken just thrown). A read of `XHI` after a motion of the game's own since the camera's
+  step (bank 6 `$BD58` after the walker's `$BD4F`-`$BD55`, the boxes' overlap, `|dx|`, the
+  handlers' compares) brings the slot's high byte up to date first (`wide_fresh`), so that an
+  object that has just crossed an edge is read in its new place. The camera's motion (`$801D`) and the spawn's x
   (`$8237`: `$AC`, the column across or a row entry's own x, on its list's screen) are on 16 bits;
   the overworld's area start places each entry at its own x (`$8634`), followed from there; a
-  slot cleared (`$EF48`) clears it.
+  slot cleared (`$EF48`) clears it. An object the wide pass made that goes out past the band
+  before the game's column has reached its entry (the camera going back), or whose slot the
+  game's own spawn takes without a picture to keep it, gives its entry's record back (`SLOT_REC`,
+  `wide_clear`): the entry is made again when a pass comes to it. A killed one keeps it (met
+  already); a record the game's pass drops at its column unlinks the slot or the kept picture
+  that named it (`rec_unlink`), so that a record taken again for another entry is never given
+  back by mistake.
 - **The band** (`$80B1`) is [4 - OM, 252 + OM) across; the turtle's objects (slots 2-4) keep the
   game's with `turtle_attacks_4_3`.
 - **The lists, the wide pass.** Before the game's own pass the hack runs the same pass with the
@@ -139,13 +152,18 @@ the margins are removed and all woken.
   pass is the game's `$8417` either way: scrolling across, the column out by OM; scrolling down or
   up (`$8509`, `$853E`), the row coming in looked up between its two corners out by OM (8 - OM and
   `$F8` + OM, `wide_edge`, one screen's list each, `$8570`), the row's entries of the margins'
-  columns made, those on the screen left to the game's pass (`wide_spx`).
+  columns made, those on the screen left to the game's pass (`wide_spx`). Each corner is looked
+  up on its own: one out of the area (the left one at an area's start) no longer stops the other.
   An entry the wide pass does not make (a column past the area's ends, an entry of a new group of
   enemies whose first spawn sets the group's kind and CHR bank, `wide_kind`/`wide_group`, a slot
   or record refused) is made by the game's own pass where the game makes it: nothing is lost. The
   boss fights (`$B0`) have no wide pass (D33).
 - **Drawn there.** `wide_sx` (`$C151`) gives each sprite its x on 16 bits from its slot's (`$0C`)
-  and puts it in a margin with its high byte (`$5007` bit 5, the page declared at `$C001`).
+  and puts it in a margin with its high byte (`$5007` bit 5, the page declared at `$C001`). The
+  game's sprite loop (`$C056`, slots 15 to 1, 64 sprites at most) leaves the objects of the
+  margins out; they are drawn after it (`wide_pics`, `WV_DEFER`), with the sprites left, then the
+  pictures: a sprite of a margin never takes the place of one on the screen, and the loop draws
+  the screen's objects as the original's would (it has no object in a margin).
 - **Their terrain.** The collision ring is the screen's 256 pixels. For an object whose x plus the
   offset is off the screen, `terrain_core` asks the extension's terrain port: the decoder draws
   that column the game's way in its sandbox and hands back the ring's nibbles, 26 rows of 16
@@ -199,7 +217,12 @@ the band too: they fly on into the margins, where the boxes' overlap hits the en
   health to 0 directly), so the label says "falls still kill".
 - **No slowdown** (component): overclock 255 at the NMI's call `$F481`, and the core's frame
   setting writes the same each frame. The overclock is armed at line 240: an NMI still running then
-  finishes before the next.
+  finishes before the next. The lag left came from the side views' sprite-0 split: play's work of
+  the frame (`$CC4A` to its calls of the split wait `$D042`, `$CC60`/`$CC6C`/`$CC8A`) ran past the
+  status bar's line, and the wait then ran across the vertical blank. That work is held now
+  (`wide_ns_on`, `$501F` the explicit hold), the hold ended just before the wait (`wide_ns_off`):
+  the machine stands still while the game works, and the split is met on time. The core drops an
+  explicit hold at each frame's start, and a savestate keeps a hold's state.
 - **Smooth scrolling** (component, `$C44C` in the scroll copy): the camera of the next picture is
   the scroll of the frame before (`$03DE`), its 16-bit value kept from frame to frame, reported
   with its fraction `$6C` and the world y `$52:$51` (status 7), in play only.
@@ -254,6 +277,26 @@ the band too: they fly on into the margins, where the boxes' overlap hits the en
   frames holding right from its start), lag frames (the frame counter `$1E` short of the frames):
   the original (the pack, enemies off) 4; enemies on at margin 0, 64 and 128: 4 each (before the
   timeless zone: 43 at 128, 39 at 8); `no_slowdown`: 1. Area 1's sewer, 2300 frames: 2, 2 and 2.
+  The judge's route (`lspress.txt`, frames 2450-2950 then 2950-6000): `no_slowdown` with the
+  margin 0 (options `$14`) 0 and 0 lag frames (5 before its hold), the defaults at margin 128
+  (`$6F5`) 0 and 0 (5 before), the defaults without it (`$6F1`) 1 and 1, the original (`$10`) 2
+  and 1; no hold left at a frame's end, and the states saved along it reload without divergence.
+- **Margin sprites last**: the Technodrome from power-on (level select, holding right, frames
+  2500-3500, the RAM's sprite page every 4 frames at margin 0 and 128): with the game's 64
+  sprites it uses 42 at most, nothing missing; with the game's budget cut to 36 (`$C007`, a busy
+  scene), every sprite of the screen at margin 0 is in the margin 128 page in the 102 frames of
+  the same camera; before this, 33 of them lost 63 sprites to the margins' objects.
+- **An edge in play**: the Technodrome's walker (bank 6 `$BD29`), put at x 4 walking left: it
+  crosses x 0 in its own motion at frame 446, reads its terrain from the port (no read of the
+  screen's column at x 255, the wall) and walks on into the left margin (`XHI` `$FF`, x -2, -4 ...
+  -16); before this, it read the wall's column and was removed (`$BD60`).
+- **Records**: a sewer walk right, back left and right again (`margin_freeze_slotless` off): the
+  records of the enemies that went out past the band, or whose slots the game took, are given
+  back (2 to 0 at frame 510) and their entries made again on the way back (frames 720 and 780);
+  before this, they stayed (2) and one of the two was never made again.
+- **Decoder rows**: the row check compares the attribute bits too and rests on the tiles that are
+  not the row's most common one (all but one of them must match; a row of that tile alone must
+  match in all twelve edge columns): 54 pictures of nine states drawn the same as before.
 - **Spawns (REVIEW 2)**: the Technodrome from power-on (level select), frames 2340-4000 holding
   right: enemies off at margin 0 and enemies on at margin 128 make the same 28 objects, `$4D` at
   2640, its 16 `$4E` at the same frames (2672, 2868, 2900, 2932, 3092 ... 3924), `$98` x3, `$99` x8.
@@ -271,7 +314,10 @@ the band too: they fly on into the margins, where the boxes' overlap hits the en
   frame 2838). Thrown right it flies on to x 265, the area's end wall.
 - **The overworld's vertical scrolling**: area 3, scrolling up (`$41` `$FE`, frame 1950): the wide
   pass runs `$8509` and both of its row lookups (`$8570`) held, then the game's; no entry of that
-  row lay in a margin's column on that route. Area 1's start: the area's entries placed at their own
+  row lay in a margin's column on that route. Area 1's start scrolling up, the entry of screen 1
+  (`$AD16`: x `$60`, type `$9B`) moved by the probe to the row `$B0`: the wide pass's right corner
+  makes it at frame 963 (screen x 336, `XHI` 1, asleep, record 15), a picture from frame 970 with
+  `margin_freeze_slotless`; before this, the left corner (out of the area) stopped the right one. Area 1's start: the area's entries placed at their own
   x (`$8634`) no longer jump into the left margin's page when they first move (they did: `XHI`
   `$FF` on screen x 227).
 
@@ -281,8 +327,8 @@ the band too: they fly on into the margins, where the boxes' overlap hits the en
 |---|---|---|
 | USA | `EE921D8E` | this pack |
 | Europe (*Teenage Mutant Hero Turtles*), Europe Virtual Console, Italy | `00AD1189`, `80107F84`, `6F27300B` | done: `tmnt-widescreen-europe.zxpk` (PAL), the USA's code with the fixed bank's code moved from `$C460` by 29 bytes and from `$E300` by 31 (`build.py`: `europe_place`, `EUROPE_BYTES`, `-D EUROPE`), the decoder's routines at `$D847`/`$DB3C`; the three take the same pack by its signatures (49 of 49 parts found each), each run into the sewer of area 1 with its margins and enemies; the Europe build's parity from a state without the pack, 4000 frames held: RAM equal but `$45` and the stack |
-| Japan (*Gekikame Ninja Den*), its Virtual Console | `64A02715`, `AAE9E72F` | not ported: its banks 0, 6 and 7 are laid out anew (14 900, 12 700 and 13 800 bytes differ), the fixed bank's code moved by 0, 1 and 31 bytes in turn and bank 5's object loop by -24; 22 of the pack's 67 hook and check places have no counterpart found by their context (`$C001`, `$C3F3`, `$EF03`, `$FD7B`, bank 5 `$8001`-`$8029`, bank 6 `$810B`/`$810E`/`$8417`/`$864A`/`$9AD8`, the terrain reads): a pack of its own needs a place map of every hook, of the decoder's column routines and of the code's equates, one build at a time |
-| USA prototype | `1FF251AE` | not ported: bank 4 (10 200 bytes) and the fixed bank (13 900) differ, bank 4's places moved by 24 and the fixed bank's by 0, 10 and 31; 16 places have no counterpart (the same kinds): the same place map as the Japan builds' |
+| Japan (*Gekikame Ninja Den*), its Virtual Console | `64A02715`, `AAE9E72F` | done: `tmnt-widescreen-japan.zxpk` (NTSC), the USA's code moved by pieces (`build.py` `JAPAN_SHIFTS`: fixed bank +1 from `$C6C0`, +31 from `$CA40`, +14 from `$F480`, +17 from `$FC80`; bank 5 -24 from `$B6E0`; bank 6 +4 from `$84C0`), `-D JAPAN` for the code's equates, the decoder's routines at `$D849`/`$DB3E`; every hook's bytes read from the build at its place, each byte that differs from the USA's checked to be an operand holding a moved address (110 places, checks and decoder routines included, the same for both builds); both take the pack by its signatures (every part found); parity from power-on with every option off at margin 128 byte for byte; the Technodrome by level select with margins and enemies in them (149 of 1716 samples), the judge's route without lag at margin 0 and 128 |
+| USA prototype | `1FF251AE` | not done yet: bank 4 (10 200 bytes) and the fixed bank (13 900) differ, bank 4's places moved by 24 and the fixed bank's by 0, 10 and 31; 16 places have no counterpart by their context: the same piecewise map as the Japan builds', not made here |
 | USA Virtual Console | `DC4DB09A` | no ROM here |
 
 ### A. `src/wide.s`
@@ -434,6 +480,7 @@ PIC_ID          = EXT + $360    ; $0400: its sprite
 PIC_FR          = EXT + $370    ; $0430: its frame
 PIC_FL          = EXT + $380    ; $0450: its flags
 PIC_XV          = EXT + $390    ; its XVAL
+PIC_SR          = EXT + $3A0    ; kind 2: its slot's SLOT_REC ($FF none)
 PIC_SAVE        = EXT + $400    ; kind 2: 48 bytes each, $0400-$05FF and $0600-$06FF by 16
 PIC_COUNT       = 16
 WV_P            = EXT + $2A0    ; the picture in hand
@@ -447,12 +494,30 @@ WV_SA           = EXT + $2B4    ; SKIP's saved A and X
 WV_SX           = EXT + $2B5
 WV_GB           = EXT + $2B6    ; wide_guess: the nearest distance found
 WV_GH           = EXT + $2B7    ; its high byte
+WV_FX           = EXT + $2B9    ; wide_fresh_y's, rec_unlink's saved X (wide_clear's Y)
+WV_RU           = EXT + $2BA    ; rec_unlink's record
+WV_DEFER        = EXT + $2C0    ; per slot: its sprites drawn after the game's own (an object of a margin)
 WV_TC           = EXT + $2B8    ; a terrain lookup's game cycles given back on the screen
 ; The game.
 SCROLL_COPY     = $C413         ; the NMI's last call
 SPRITE_ONE      = $C0C3         ; the sprite build of one object ($0C)
 SPRITE_REST     = $C1C6         ; the sprite build's last part
-.ifdef EUROPE
+.ifdef JAPAN
+; Gekikame Ninja Den (Japan, and its Virtual Console): the fixed bank's code from $C6C0 moved by
+; 1 byte, from $CA40 by 31, from $F480 by 14; bank 5's from $B6E0 by -24, bank 6's from $84C0
+; by 4 (tools/build.py, JAPAN_SHIFTS).
+CHR_BANK_PRG    = $CEC6
+TERRAIN_READ    = $C7C8
+OBJ_MOVE        = $EF22
+OBJ_CLEAR       = $EF67
+OBJ_CAMERA      = $F180
+NMI_CALL        = $F48F
+SPLIT_WAIT      = $D061
+B5_PROBES       = $BEA2
+B6_HIT_BOXES    = $9ADC
+B6_TERRAIN_END  = $BB73
+B6_LIST_ROW     = $864E
+.elseif .defined(EUROPE)
 ; The European builds (Europe, its Virtual Console, Italy): the fixed bank's code from $C460 moved
 ; by 29 bytes, from $E3xx by 31.
 CHR_BANK_PRG    = $CEC4
@@ -461,6 +526,11 @@ OBJ_MOVE        = $EF22
 OBJ_CLEAR       = $EF67
 OBJ_CAMERA      = $F180
 NMI_CALL        = $F4A0
+SPLIT_WAIT      = $D05F
+B5_PROBES       = $BEBA
+B6_HIT_BOXES    = $9AD8
+B6_TERRAIN_END  = $BB6F
+B6_LIST_ROW     = $864A
 .else
 CHR_BANK_PRG    = $CEA7         ; selects PRG bank A
 TERRAIN_READ    = $C7C7         ; the terrain at $00/$01 (screen), Y kept in $1A
@@ -468,6 +538,11 @@ OBJ_MOVE        = $EF03         ; an object's speed applied
 OBJ_CLEAR       = $EF48         ; a slot cleared
 OBJ_CAMERA      = $F161         ; the camera's motion taken off an object
 NMI_CALL        = $F481         ; the NMI's call the no_slowdown hook goes on to
+SPLIT_WAIT      = $D042         ; the play's sprite-0 wait under the status bar (bank 0 $8001)
+B5_PROBES       = $BEBA         ; bank 5: an enemy's terrain probes (x, y offsets)
+B6_HIT_BOXES    = $9AD8         ; bank 6: the overlap test of two objects' boxes
+B6_TERRAIN_END  = $BB6F         ; bank 6: the terrain change's routine, past its read
+B6_LIST_ROW     = $864A         ; bank 6: the side view's list pass
 .endif
 CAMERA_X        = $4F
 CAMERA_X_PAGE   = $50
@@ -745,14 +820,15 @@ sx_charge:
 @none:
     RTS
 
-; $C056 (in place of JSR $C0C3, one object's sprites): an object of a margin drawn held.
+; $C056 (in place of JSR $C0C3, one object's sprites): an object of a margin drawn after the
+; game's loop (wide_pics), so that its sprites never take the place of an object's on the screen
+; when the 64 run out (the original has no such object: its loop draws as it would).
 wide_one:
     LDX      $0C
     LDA      XHI,X
     BEQ      :+
-    HOLD_ON
-    JSR      SPRITE_ONE
-    HOLD_OFF
+    LDA      #$01
+    STA      WV_DEFER,X
     RTS
 :   JMP      SPRITE_ONE
 
@@ -804,6 +880,8 @@ wide_track:
 wide_guess:
     LDA      WV_OM
     BEQ      @none
+    CPX      #$05                   ; the turtle's own objects (slots 1-4): his, from him, on
+    BCC      @none                  ; the screen (an enemy in a margin near in 8 bits is not it)
     LDA      #48
     STA      WV_GB
     LDA      #$00
@@ -855,10 +933,57 @@ wide_guess:
     LDA      #$00
     RTS
 
+; Slot X's high byte brought up to date (wide_track) with the objects' margin, for a read of
+; XHI after a motion of the game's own made since the camera's step (a handler's 8-bit add to
+; $0480): slots 0 and 1 (the turtle's, always on the screen) left alone. A, X, Y and the flags
+; kept.
+wide_fresh:
+    PHP
+    PHA
+    LDA      WV_OM
+    BEQ      :+
+    CPX      #$02
+    BCC      :+
+    JSR      wide_track
+:   PLA
+    PLP
+    RTS
+
+; The same for slot Y.
+wide_fresh_y:
+    PHP
+    PHA
+    LDA      WV_OM
+    BEQ      :+
+    CPY      #$02
+    BCC      :+
+    STX      WV_FX
+    TYA
+    TAX
+    JSR      wide_track
+    LDX      WV_FX
+:   PLA
+    PLP
+    RTS
+
 ; An object's slot cleared ($EF48, in place of LDA #$00 / STA $0400,X).
 wide_clear:
     SKIP     2                      ; the game's LDA # / STA abs,X (7) for the JSR
     CHARGE   1
+    STY      WV_FX
+    LDA      XVAL,X                 ; one the wide pass made, out past the band before the
+    AND      #$06                   ; game's column reached its entry (the camera going back):
+    CMP      #$06                   ; its record given back, the wide pass or the game's pass
+    BNE      :+                     ; makes the entry again when it comes to it (a killed one
+    LDY      SLOT_REC,X             ; keeps it: met already)
+    CPY      #REC_COUNT
+    BCS      :+
+    LDA      REC_PIC,Y              ; not the one whose picture now stands for it (slotless)
+    BNE      :+
+    STA      REC_USED,Y
+:   LDY      WV_FX
+    LDA      #$FF
+    STA      SLOT_REC,X
     LDA      #$00
     STA      XHI,X
     STA      XVAL,X
@@ -1018,6 +1143,9 @@ wide_band:
     CMP      WV_T1
     BCC      @in
 @out:
+    LDA      XVAL,X                 ; out past the band: its entry's record given back as it
+    ORA      #$04                   ; goes (wide_clear)
+    STA      XVAL,X
     LDY      WV_Y
     SEC
     JMP      band_charge
@@ -1155,16 +1283,19 @@ terrain_core:
 ; The game's other terrain reads ($C7C7 at an object's x and y made by hand), the same way.
 ; Bank 5 $BEA5 (in place of its sums of $BEBA,Y / $BEBB,Y and JMP $C7C7): an enemy's probe.
 wide_terr5:
-    LDA      $BEBA,Y
+    LDA      B5_PROBES,Y
     STA      $00
-    LDA      $BEBB,Y
+    LDA      B5_PROBES + 1,Y
     STA      $01
     LDA      #26                    ; the game's 29 less the JMP
     JMP      terrain_core
 
-; Bank 6 $BD58 (in place of STA $00 / JSR $C7C7, after a walker's motion): its x, 8 above.
+; Bank 6 $BD58 (in place of STA $00 / JSR $C7C7, after a walker's motion): its x, 8 above. Its
+; motion ($BD4F-$BD55, 8 bits) has just moved it, maybe across the screen's edge: its high byte
+; brought up to date first, or the terrain would be read in the column it left.
 wide_terr6:
     SKIP     2
+    JSR      wide_fresh
     LDA      #$00
     STA      $00
     LDA      #$F8
@@ -1187,7 +1318,7 @@ wide_terrbb:
     LDA      $0400,X                ; $BB4B: its picture's bit 0, the routine's own end
     LSR      A
     BCS      @end
-    JMP      $BB6F
+    JMP      B6_TERRAIN_END
 @end:
     RTS
 :   LDA      OBJ_X,X
@@ -1219,6 +1350,7 @@ wide_terr4:
 ; before him, far (A kept by the compare; $FF or 1 for a difference, as 255 pixels).
 wide_cmp:
     DEBT     2                      ; JSR for an abs operand
+    JSR      wide_fresh
     STA      WV_T1
     LDA      XHI,X
     BEQ      @same
@@ -1241,6 +1373,7 @@ wide_cmp:
 
 wide_sbc:
     DEBT     2                      ; JSR for an abs operand
+    JSR      wide_fresh
     STA      WV_T1
     LDA      XHI,X
     BEQ      @same
@@ -1258,6 +1391,7 @@ wide_sbc:
     RTS
 ; |x - the player's x| (in place of $F046), on 16 bits: $FF when 256 or more apart.
 wide_dx:
+    JSR      wide_fresh
     LDA      XHI,X                  ; the game's $F046 less the JMP: 16, 19 behind the turtle
     BNE      :++
     LDA      OBJ_X,X
@@ -1297,6 +1431,8 @@ wide_dx:
 ; from 8-bit x) with both x moved by 128 for it (the seam then out of the way), held (the
 ; original game has no object in a margin), its answer C given to $9AD3's caller.
 wide_hit:
+    JSR      wide_fresh
+    JSR      wide_fresh_y
     LDA      XHI,X
     CMP      XHI,Y
     BNE      :+
@@ -1323,7 +1459,7 @@ wide_hit:
     RTS
 :   HOLD_ON
     JSR      hit_shift
-    JSR      $9AD8
+    JSR      B6_HIT_BOXES
     PHP
     JSR      hit_shift
     PLP
@@ -1451,6 +1587,17 @@ pic_save:
     LDY      WV_T2
     RTS
 
+; The record of picture Y of kind 2 (a slot's object) given back, unless a picture of kind 1
+; stands for its entry. X clobbered.
+pic_sr_free:
+    LDX      PIC_SR,Y
+    CPX      #REC_COUNT
+    BCS      :+
+    LDA      REC_PIC,X
+    BNE      :+
+    STA      REC_USED,X
+:   RTS
+
 ; Picture Y of kind 2 put back in its slot X.
 pic_restore:
     STX      WV_T1
@@ -1483,6 +1630,8 @@ pic_restore:
     AND      #$FE
     ORA      #$80
     STA      XVAL,X
+    LDA      PIC_SR,Y
+    STA      SLOT_REC,X
     LDA      #$00
     STA      PIC_KIND,Y
     RTS
@@ -1540,6 +1689,8 @@ wide_loop:
     LDA      #$00
     STA      REC_USED,X
     STA      REC_PIC,X
+    BEQ      :++
+:   JSR      pic_sr_free            ; kind 2, a slot's object: its entry's record too
 :   LDA      #$00
     STA      PIC_KIND,Y
     BEQ      @skip
@@ -1566,6 +1717,23 @@ wide_pics:
     LDA      WV_OM
     BNE      :+
     JMP      SPRITE_REST
+:   LDX      #$0F                   ; the objects of the margins, the game's order (15 to 1),
+@defer:                             ; held, while sprites are left
+    LDA      WV_DEFER,X
+    BEQ      @dnext
+    LDA      #$00
+    STA      WV_DEFER,X
+    LDA      $08
+    BEQ      @dnext
+    STX      $0C
+    HOLD_ON
+    JSR      SPRITE_ONE
+    HOLD_OFF
+    LDX      $0C
+@dnext:
+    DEX
+    BNE      @defer
+    STX      $0C                    ; 0, as the game's loop leaves it
 :   LDA      WV_MS                  ; the places the margins' sprites took: the game would have
     BEQ      :+                     ; filled them at $C076 (28 cycles each)
     DEC      WV_MS
@@ -1683,15 +1851,22 @@ wide_find:
 @take:
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_RESERVE
-    BEQ      @drop
+    BEQ      @release
     JSR      pic_free
-    BCS      @drop
+    BCS      @release
     JSR      pic_take
     JSR      pic_save
     TXA
     STA      PIC_SLOT,Y
+    LDA      SLOT_REC,X             ; its entry's record goes with it
+    STA      PIC_SR,Y
     LDA      #$02
     STA      PIC_KIND,Y
+    BNE      @drop
+@release:
+    LDA      XVAL,X                 ; removed, not met: its entry's record given back
+    ORA      #$04                   ; (wide_clear)
+    STA      XVAL,X
 @drop:
     HOLD_ON
     JSR      OBJ_CLEAR
@@ -1741,13 +1916,13 @@ wide_scan:
     LDA      #$01
     STA      WV_WIDE
     STA      WIDE_HOLD
-    JSR      $864A
+    JSR      B6_LIST_ROW
     JSR      $810E
     LDA      #$00
     STA      WV_WIDE
     STA      WIDE_HOLD
 @game:
-    JMP      $864A
+    JMP      B6_LIST_ROW
 
 ; Bank 6 $80FD (in place of JMP $8417): the overworld's lists. Scrolling across ($8423), the game
 ; looks at the screens of its read-ahead column's top and bottom; scrolling down or up ($8509,
@@ -1783,6 +1958,8 @@ wide_edge:
     STA      WV_EDGE_HI
     LDA      WV_WIDE
     BEQ      @set
+    LDA      #$01                   ; each corner of a row on its own: one out of the area
+    STA      WV_WIDE                ; (the left one at the area's start) stops only itself
     LDA      LIST_OFFSET
     BMI      @right
     LDA      WV_EDGE_LO
@@ -1875,6 +2052,7 @@ wide_spx:
     BEQ      @wide
     JSR      rec_find
     BCC      @make
+    JSR      rec_unlink
     LDA      #$00
     STA      REC_USED,Y
     LDA      REC_PIC,Y              ; an asleep picture (slotless): the game makes it now
@@ -1946,6 +2124,32 @@ wide_place:
     PHA
     LDA      #$00
     STA      XHI,X
+    PLA
+    RTS
+
+; Record Y dropped (the game's column at its entry): the slot made from it forgets it, so that
+; its going does not give back a record made again for another entry. A, X, Y kept.
+rec_unlink:
+    PHA
+    STX      WV_FX
+    STY      WV_RU
+    LDX      #$0F
+:   LDA      SLOT_REC,X
+    CMP      WV_RU
+    BNE      :+
+    LDA      #$FF
+    STA      SLOT_REC,X
+:   LDA      PIC_KIND,X             ; a kept slot's picture (kind 2) too
+    CMP      #$02
+    BNE      :+
+    LDA      PIC_SR,X
+    CMP      WV_RU
+    BNE      :+
+    LDA      #$FF
+    STA      PIC_SR,X
+:   DEX
+    BPL      :---
+    LDX      WV_FX
     PLA
     RTS
 
@@ -2024,6 +2228,22 @@ wide_clock:
     LDA      #$FF
     STA      WIDE_OVERCLOCK
     JMP      NMI_CALL
+
+; No slowdown, the play's work before the status bar's split: the play ($CC18) waits at $D042 for
+; the sprite-0 hit under the status bar; work that ends after that line misses it, and the
+; original then waits across the vertical blank (a lag frame, the overclock no help: the CPU is
+; waiting, not late). $CC4A (in place of LDA $1E / AND #$01, before its BEQ): the work from there
+; to the wait runs with the machine held; $CC60, $CC6C, $CC8A (the wait's calls) end the hold.
+wide_ns_on:
+    SKIP     1
+    LDA      $1E
+    AND      #$01
+    HOLD_ON
+    RTS
+
+wide_ns_off:
+    HOLD_OFF
+    JMP      SPLIT_WAIT
 
 ; Smooth scrolling (the component smooth_scroll): $C44C, in the NMI's scroll copy (in place of
 ; LDA $FC / STA $03DB). The game keeps its scroll one frame in hand ($03DB/$03DC, $C434): the
@@ -2162,8 +2382,56 @@ BUILDS = {
     0x00AD1189: ('Teenage Mutant Hero Turtles (Europe) widescreen', 'pal', True),
     0x80107F84: ('Teenage Mutant Hero Turtles (Europe) (Virtual Console) widescreen', 'pal', True),
     0x6F27300B: ('Teenage Mutant Ninja Turtles (Italy) widescreen', 'pal', True),
+    0x64A02715: ('Gekikame Ninja Den (Japan) widescreen', 'ntsc', 'japan'),
+    0xAAE9E72F: ('Gekikame Ninja Den (Japan) (Virtual Console) widescreen', 'ntsc', 'japan'),
 }
 EUROPE = False
+JAPAN = False
+
+# Gekikame Ninja Den (Japan, and its Virtual Console, 11 bytes apart, none of them a place of the
+# pack): the USA's code moved by pieces, per bank (start, shift) from the first byte moved. Its
+# places come from japan_place, the bytes a hook replaces read from the build itself at that place,
+# every byte that differs from the USA's checked to be an operand's that holds a moved address;
+# the pack is assembled with -D JAPAN.
+JAPAN_SHIFTS = {
+    7: [(0xC000, 0), (0xC6C0, 1), (0xCA40, 31), (0xF480, 14), (0xFC80, 17), (0xFEE0, 0)],
+    6: [(0x8000, 0), (0x84C0, 4)],
+    5: [(0x8000, 0), (0xB6E0, -24)],
+    4: [(0x8000, 0)],
+    3: [(0x8000, 0)],
+}
+
+
+def japan_address(bank, address):
+    shift = 0
+    for start, s in JAPAN_SHIFTS[bank]:
+        if address >= start:
+            shift = s
+    return address + shift
+
+
+def japan_place(place):
+    """A USA place in Gekikame Ninja Den."""
+    if isinstance(place, tuple):
+        return place[0], japan_address(*place)
+    return japan_address(7, place)
+
+
+def japan_same(usa, moved, place):
+    """Asserts that `moved` (Gekikame Ninja Den's bytes at `place`) is `usa` (the USA's), but for
+    the absolute operands that hold a moved address."""
+    hook_bank = place[0] if isinstance(place, tuple) else 7
+    for i, (u, j) in enumerate(zip(usa, moved)):
+        if u == j:
+            continue
+
+        def relocated(lo):
+            if lo < 0 or lo + 1 >= len(usa):
+                return False
+            ua, ja = usa[lo] | usa[lo + 1] << 8, moved[lo] | moved[lo + 1] << 8
+            return ua >= 0x8000 and japan_address(7 if ua >= 0xC000 else hook_bank, ua) == ja
+        # the byte of an absolute operand (its low or its high byte) that holds a moved address
+        assert relocated(i) or relocated(i - 1), f'{place}: byte {i}: {usa.hex()} / {moved.hex()}'
 
 
 def europe_place(place):
@@ -2178,6 +2446,9 @@ EUROPE_BYTES = {
     0xC3F3: '20 a0 f4',
     (5, 0x801D): '20 80 f1',
     (5, 0x8020): '20 32 80 20 49 80 20 22 ef',
+    0xCC60: '20 5f d0',
+    0xCC6C: '4c 5f d0',
+    0xCC8A: '20 5f d0',
     (5, 0xBEA5): '18 bd 80 04 79 ba be 85 00 18 bd 60 04 79 bb be 85 01 4c e4 c7',
     (6, 0xBD58): '85 00 20 e4 c7',
     (6, 0xBB3E): 'bd 80 04 85 00 bd 60 04 85 01 20 e4 c7',
@@ -2284,6 +2555,11 @@ AIDS = [
     # No slowdown: the NMI's call JSR $F481.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         (0xC3F3, '20 81 f4', lambda s: jsr(s['wide_clock'])),
+        # The play's work before its sprite-0 wait held ($CC4A), the wait's calls ending the hold.
+        (0xCC4A, 'a5 1e 29 01', lambda s: jsr(s['wide_ns_on'])),
+        (0xCC60, '20 42 d0', lambda s: jsr(s['wide_ns_off'])),
+        (0xCC6C, '4c 42 d0', lambda s: jmp(s['wide_ns_off'])),
+        (0xCC8A, '20 42 d0', lambda s: jsr(s['wide_ns_off'])),
     ]),
     # Smooth scrolling: the NMI's scroll copy (LDA $FC / STA $03DB).
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
@@ -2389,12 +2665,19 @@ def pack(data, out):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d] + (['EUROPE'] if EUROPE else [])
+    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d] + (['EUROPE'] if EUROPE else []) + (['JAPAN'] if JAPAN else [])
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     result = hackpack.Pack(NAME, code[:used], region=REGION, mappers=MAPPERS)
 
     def hook(group, address, original, new):
+        if JAPAN:
+            usa = bytes.fromhex(original)
+            address = japan_place(address)
+            at = offset_of(address)
+            moved = data[at:at + len(usa)]
+            japan_same(usa, moved, address)
+            original = moved.hex()
         if EUROPE:
             original = EUROPE_BYTES.get(address, original)
             address = europe_place(address)
@@ -2408,7 +2691,7 @@ def pack(data, out):
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for address, length in CHECKS:
-        core.check(*pack_place(europe_place(address) if EUROPE else address), length)
+        core.check(*pack_place(japan_place(address) if JAPAN else europe_place(address) if EUROPE else address), length)
     for address, original, new in HOOKS:
         hook(core, address, original, new)
     for component, label, label_fr, places in AIDS:
@@ -2428,10 +2711,12 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    global NAME, REGION, EUROPE
+    global NAME, REGION, EUROPE, JAPAN
     crc = zlib.crc32(data)
     assert crc in BUILDS, 'not a known build of TMNT'
     NAME, REGION, EUROPE = BUILDS[crc]
+    JAPAN = EUROPE == 'japan'
+    EUROPE = EUROPE is True
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return
