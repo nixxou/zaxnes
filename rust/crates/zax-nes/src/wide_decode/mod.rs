@@ -514,6 +514,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         clashatdemonhead::SOURCE_CRC | clashatdemonhead::SOURCE_CRC_JAPAN => {
             Some(&clashatdemonhead::CLASH_AT_DEMONHEAD)
         }
+        clashatdemonhead::SOURCE_CRC_JAPAN_BETA => Some(&clashatdemonhead::CLASH_AT_DEMONHEAD_BETA),
         zelda1::SOURCE_CRC
         | zelda1::SOURCE_CRC_REV1
         | zelda1::SOURCE_CRC_COLLECTORS
