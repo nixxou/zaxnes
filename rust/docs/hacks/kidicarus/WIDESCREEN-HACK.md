@@ -174,9 +174,11 @@ MMC1, not UNROM as `HANDOFF.md` says, and the sprite page is rotated, section 2)
   - world 2's `$48` (slot `$C0`, eight sprites, `$A78A`): the game makes it at x `$F7` the frame it
     finds a y there (`$E053`: a free tile with ground under it, `$04D3`-`$04D6`). With the edge
     option and a margin its making waits (in place of `JSR $A6DF`): the hack holds it at the wide
-    edge, world-anchored at x 16 = `$F7` + OM, and finds its y there each frame the game's way
-    (`$E053` on the tile read at the true position, so the screen ahead's `XMAP`); as the camera
-    brings it to `$F7` the game makes it there, on the y found. With `margin_freeze` on, a picture
+    edge, at x 16 = `$F7` + OM, moving with the camera and walking in at its own speed (a quarter
+    of a pixel a frame, so that it comes even with Pit standing still), its y found the game's
+    way at each tile column (`$E053` on the tile read at the true position, so the screen ahead's
+    `XMAP`); when it reaches `$F7` the game makes it there, on the y the rule finds at that place
+    (none: the game makes it as the original). With `margin_freeze` on, a picture
     meanwhile (the game's drawing `$A812`, greyed with the tint); off, made at once in its slot at
     the wide edge, awake: its handler (`$A6FC`) walks it on the tile reads at its true x, handed to
     the game at x `$E7` or wherever it walks in.
@@ -185,7 +187,9 @@ MMC1, not UNROM as `HANDOFF.md` says, and the sprite page is rotated, section 2)
   $0703,X / CMP #$FC`) the arrows `$38` and `$3C` fly on across 256 (a 9th bit of x, set from Pit's
   side when the arrow is new: its kind seen going from 0 to `$8x`, not its timer, which starts at
   `$0F`/`$10` in world 2, `$D3CF`), removed past the wide view; both their sprites drawn there; the
-  9th bit cleared at every removal (`$D69D`, where `$D67C`, `$D683` and `$D694` lead); in world 2
+  9th bit cleared at every removal (`$D69D`, where `$D67C`, `$D683` and `$D694` lead) and updated
+  after the frame's move (the edge test runs before it, at `$D675`; the move at `$D6AB`), so the
+  frame it crosses 256 it is drawn where it is; in world 2
   the arrow's tile test (`$D68F`, `JSR $E035`: x + 4, y + 6) reads at its true position (the
   screens around and `XMAP`), so it stops on a margin's wall; in its margin an arrow hits a margin
   object of the same side (`$D963`: the game's distances, y within 12 and x within 8, on the
@@ -280,9 +284,10 @@ original's objects on the screen only.
   nothing at the edges (the sky, screen 7: the only change against the defaults the picture at
   x 279-294). Rev 1: the sky world reached by the level select, its kind `$30` wave drawn at the
   left edge with the defaults, awake and handed at x 24 without `margin_freeze`.
-- **World 2's `$48`** (2-3, the four `$48`s of its waves written in): with the defaults the
-  hold at the wide edge, its y found `$B8` there, a grey picture at x 437 moving with the camera,
-  the game making it at x `$F7` 55 frames later, walking; `margin_freeze` off, made awake at x
+- **World 2's `$48`** (2-3, the four `$48`s of its waves written in): with the defaults and Pit
+  standing still, the picture at x 374 walking in a quarter of a pixel a frame, its y `$B8`,
+  `$C8` then `$B8` again with the ground, the game making it at x `$F7` 530 frames later and it
+  walking on at the same speed; with Pit walking right, made 160 frames after; `margin_freeze` off, made awake at x
   `$177`, walking in the margin (whole there at x 490), handed at `$E7`. The screen ahead's map
   (2-1, screen 2 decoded while screen 1 is the camera's): its 240 cells the same as the game's own
   build of screen 2 one screen later.
@@ -293,7 +298,8 @@ original's objects on the screen only.
   no re-making at y `$80`, the platform going on (y `$42`, `$42`, `$41`), its data byte `$C0`, x
   `$F8` to `$F7`.
 - **Pit's arrows** in world 2 (2-2, `pit_attacks_4_3` off, the arrows' timer written to `$E8`): an
-  arrow into the right margin (x 257-281, its sprite at x 392), removed by its timer; the next
+  arrow into the right margin (x 257-281, its sprite at x 392), its 9th bit set the very frame
+  its x goes from `$FE` to `$01` and drawn there (x 385), removed by its timer; the next
   arrow drawn at Pit, not at the old one's side; on, removed at `$FE` as in the original.
 - **Pit's arrows**: the sky world, Pit at x 245 shooting right at a `$40` coming in awake:
   `pit_attacks_4_3` on, the arrows removed at x 253 (`$FD`); off, both arrows (and their second
@@ -311,11 +317,13 @@ original's objects on the screen only.
   the ROM without the pack: at margin 0, the frame counter the same at every frame and the RAM and
   PRG-RAM the same at frames 1000, 2000, 3000 and 4000 but the random number `$26` (stirred
   between NMIs by the stage loop, a few cycles fewer each frame: REQUIREMENTS D11) and the
-  stack's bytes. With the final hooks (tile reads, the arrows', the footing, the maker, `$48`):
-  900 frames of 2-2, 2-3 and the sky world each (walking, jumping, shooting) against the ROM
+  stack's bytes. With the final hooks (tile reads, the arrows', the footing, the maker, `$48`),
+  from states of 2-2, 2-3 and the sky world saved without the pack (reached from power-on, the
+  stages cleared through `$AB`), 900 frames each (walking, jumping, shooting) against the ROM
   without the pack, at margin 0 and at margin 128 with every option off: the RAM the same but
-  `$26` and the stack, but in 2-3, where an enemy's x is taken from `$26` (`$A548`) and the
-  game then goes its own way from there.
+  `$26` and the stack until the game first takes something from `$26` (in world 2 an enemy's x,
+  `$A548`, its path), from where it goes its own way (D11), in every stage of world 2 alike; in
+  the sky world over the 900 frames. No difference came before such a use of `$26`.
 - **CPU time**: with an objects' margin and `no_slowdown` off, 48 lines; without, 4. Over 2400
   frames of 1-1 and of 2-3, against margin 0 with the same inputs: never a frame behind (the
   game's own lag frames are sometimes absorbed: a frame ahead). The stirring (`$EB21`-`$EB2D`) is
@@ -331,6 +339,9 @@ original's objects on the screen only.
 
 ## 6. Limits
 
+- World 2's `$48` held at the wide edge walks in at a quarter of a pixel a frame (its speed
+  `$0A` from `$BE96`, as the game moves it) whatever the terrain; its y is found again at each
+  tile column, the old one kept for the picture where there is no ground.
 - An awake wave member (`margin_freeze` off) comes in sooner than the original's (it starts at
   the wide edge at its first speed instead of waiting); world 2's `$38` woken so takes y `$78`
   without the game's test of a free tile. One killed in a margin by an arrow
@@ -437,6 +448,8 @@ W48_XH          = EXT + $2A1
 XMAP_OK         = EXT + $2A2    ; XMAP built for the screen XMAP_SCR of the stage XMAP_STG
 XMAP_SCR        = EXT + $2A3
 XMAP_STG        = EXT + $2A4
+W48_SUB         = EXT + $2A6    ; its walk's fraction of a pixel (a quarter a frame)
+W48_COL         = EXT + $2A7    ; the tile column ((x + 8) / 16) its y was found for
 WV_SAVE2        = EXT + $2C0    ; 8 bytes: the object bytes SCRATCH + $10 (the pictures' upper halves)
 WV_TMP          = EXT + $2C8    ; 4 bytes: the game's temporaries kept
 XMAP            = EXT + $700    ; 240 bytes: the tiles of world 2's screen $1B + 1 ($5700-$57EF)
@@ -1824,7 +1837,34 @@ arrows_hi:
     LDA      OBJ_KIND,X
     BMI      :+
     JMP      arrow_gone             ; none in the slot: the next one new
-:   LDA      WV_XHI,X
+:   TXA                             ; across 256 by this frame's move (the edge test at $D675
+    SEC                             ; runs before the move at $D6AB): its 9th bit now, so that
+    SBC      #$38                   ; the frame it crosses it is drawn where it is
+    LSR      A
+    LSR      A
+    TAY
+    LDA      WV_ARK,Y
+    BEQ      @ahi
+    LDA      WV_ARL,Y
+    CMP      #$C0
+    BCC      @alo
+    LDA      OBJ_X,X
+    CMP      #$40
+    BCS      @ast
+    INC      WV_XHI,X
+    JMP      @ast
+@alo:
+    CMP      #$40
+    BCS      @ast
+    LDA      OBJ_X,X
+    CMP      #$C0
+    BCC      @ast
+    DEC      WV_XHI,X
+@ast:
+    LDA      OBJ_X,X
+    STA      WV_ARL,Y
+@ahi:
+    LDA      WV_XHI,X
     BEQ      @none
     STA      WIDE_SPRHI,X
     STA      WV_HI
@@ -2723,10 +2763,11 @@ k78_make:
 ; is made (bank 2 $A78A: $A6DF its y the frame x 16 - 8, then $E053's reads: a free tile there,
 ; ground under it; $A6D7 its data and speeds), then it walks by its tile reads. With
 ; margin_edge_spawns its making is held ($A78A, w2_48_wait) and it is at the wide edge (x $F7 +
-; OM), moving with the camera; its y is the game's rule tried at its place (the rows from the
-; frame's, on XMAP or the game's map). With margin_freeze a picture there (its drawing $A812 in
-; its own slot, the sprites taken to the second page), made by the game's $A6D7 at its y when
-; the camera brings it to x $F7; without margin_freeze made at once there, awake (w2_handler_48:
+; OM), moving with the camera and walking in at its speed (a quarter of a pixel a frame); its y
+; is the game's rule tried at its place at each tile column (the rows from the frame's, on XMAP
+; or the game's map). With margin_freeze a picture there (its drawing $A812 in its own slot, the
+; sprites taken to the second page), made by the game's $A6D7 when it reaches x $F7, on the y
+; the rule finds there; without margin_freeze made at once there, awake (w2_handler_48:
 ; run at x $E7, its tile reads at its true place, handed to the game at $E7).
 
 ; The frame's part before the pictures: the hold, the y, the making.
@@ -2752,8 +2793,9 @@ w2_48_prep:
     BNE      @held
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_EDGE
-    BEQ      @out
-    LDA      #$01
+    BNE      :+
+    RTS
+:   LDA      #$01
     STA      W48_HOLD
     LDA      #$00
     STA      W48_Y
@@ -2764,7 +2806,12 @@ w2_48_prep:
     LDA      #$00
     ADC      #$00
     STA      W48_XH
-    JMP      @find
+    LDA      #$00
+    STA      W48_SUB
+    JSR      w48_find
+    JSR      w48_column
+    STA      W48_COL
+    JMP      @edge
 @held:
     LDA      W48_XL                 ; with the camera
     SEC
@@ -2773,18 +2820,46 @@ w2_48_prep:
     LDA      W48_XH
     SBC      #$00
     STA      W48_XH
-@find:
+    LDA      W48_SUB                ; and walking in at its speed ($BE96: $0A, a quarter of a
+    CLC                             ; pixel a frame as the game moves it), so that it comes in
+    ADC      #$40                   ; with the camera still too
+    STA      W48_SUB
+    BCC      @col
+    LDA      W48_XL
+    SEC
+    SBC      #$01
+    STA      W48_XL
+    LDA      W48_XH
+    SBC      #$00
+    STA      W48_XH
+@col:
+    JSR      w48_column             ; a new tile column: its y found again there (the old one
+    CMP      W48_COL                ; kept for the picture when there is no ground)
+    BEQ      @edge
+    STA      W48_COL
     LDA      W48_Y
-    BNE      :+
+    PHA
+    LDA      #$00
+    STA      W48_Y
     JSR      w48_find
-:   LDA      W48_XH                 ; at the screen's edge: made there
-    BNE      @ahead
+    PLA
+    LDX      W48_Y
+    BNE      :+
+    STA      W48_Y
+:   LDX      #$C0
+@edge:
+    LDA      W48_XH                 ; at the screen's edge: made there, on the y the game's rule
+    BNE      @ahead                 ; finds at that very place
     LDA      W48_XL
     CMP      #$F8
     BCS      @ahead
+    LDA      #$00
+    STA      W48_Y
+    JSR      w48_find
+    LDX      #$C0
     LDA      W48_Y
     BNE      :+
-    LDA      #$00                   ; no ground found: the game makes it as the original
+    LDA      #$00                   ; no ground there: the game makes it as the original
     STA      W48_HOLD
     RTS
 :   JSR      w48_make
@@ -2815,6 +2890,25 @@ w2_48_prep:
     LDA      #$00
     STA      WV_STN,Y
     STA      W48_HOLD
+    RTS
+
+; The tile column of its x + 8 (the column $E053 reads), its low byte in A.
+w48_column:
+    LDA      W48_XL
+    CLC
+    ADC      #$08
+    STA      WV_LO
+    LDA      W48_XH
+    ADC      #$00
+    LSR      A
+    ROR      WV_LO
+    LSR      A
+    ROR      WV_LO
+    LSR      A
+    ROR      WV_LO
+    LSR      A
+    ROR      WV_LO
+    LDA      WV_LO
     RTS
 
 ; Made by the game's routines at y W48_Y (its state 1): $A6D7's data and speeds.
