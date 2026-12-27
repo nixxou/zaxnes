@@ -34,6 +34,8 @@ pub static METALGEAR: MetalGear = MetalGear;
 
 /// CRC-32 of the USA build's data (PRG-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x8174_31EC;
+/// The European build: the same room data at the same places (its fixed bank's code moved).
+pub const SOURCE_CRC_EUROPE: u32 = 0x84C4_A12E;
 
 const ROOM: u16 = 0x0030;
 const BANK_SIZE: usize = 0x4000;

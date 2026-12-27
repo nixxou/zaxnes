@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 162] = [
+const CATALOGUE: [BuiltinPatch; 163] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4803,6 +4803,25 @@ const CATALOGUE: [BuiltinPatch; 162] = [
         boot_zone: true,
         zone_data: true,
         idle_loop: Some((0xC069, 0xC06C)),
+    },
+    BuiltinPatch {
+        name: METALGEAR_EUROPE,
+        game: "Metal Gear",
+        rom_name: "Metal Gear (Europe)",
+        source_crc: 0x84C4_A12E,
+        // The USA hack built for the European ROM (`metalgearwide`, `tools/build.py`, PAL): banks
+        // 0-6 at the USA's places, the fixed bank's places moved (`EUROPE_PLACES`, `-D EUROPE`).
+        // The room data is the USA's: the same decoder. The reset ends in `JMP $C044` to itself.
+        bps: &[],
+        pack_file: "metalgear-europe-widescreen.zxpk",
+        options: METALGEAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC044, 0xC047)),
     },
 ];
 
@@ -8820,6 +8839,8 @@ mod tests {
 
 /// Name of the Metal Gear (USA) widescreen patch.
 pub const METALGEAR_USA: &str = "Metal Gear (USA) widescreen";
+/// Name of the Metal Gear (Europe) widescreen patch.
+pub const METALGEAR_EUROPE: &str = "Metal Gear (Europe) widescreen";
 
 const METALGEAR_USA_OPTIONS: &[HackOption] = &[
     // The guards and objects of the rooms left and right drawn in the margins, still where the
