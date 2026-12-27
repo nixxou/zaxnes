@@ -131,7 +131,12 @@ the margins are removed and all woken.
   of the nearest object within 48 pixels (a shot from its thrower; the turtle and his own objects,
   slots 0-1, on the screen, included), else 0; the turtle's own objects (slots 1-4) always start
   on the screen (`wide_guess`: an enemy of a margin near in 8 bits would otherwise lend its page
-  to a shuriken just thrown). A read of `XHI` after a motion of the game's own since the camera's
+  to a shuriken just thrown). The page taken is the one that puts the new object within 48
+  pixels of that object's 16-bit x; the new object's own x is only known in 8 bits, so the choice
+  among the objects near it is by distance, the same in 8 and 16 bits under that placement. A
+  jump of a tracked object (48 or more) is guessed the same way rather than carried from its old
+  16-bit place: a slot the game frees without `$EF48` and fills again would otherwise give a
+  new object the old one's page. A read of `XHI` after a motion of the game's own since the camera's
   step (bank 6 `$BD58` after the walker's `$BD4F`-`$BD55`, the boxes' overlap, `|dx|`, the
   handlers' compares) brings the slot's high byte up to date first (`wide_fresh`), so that an
   object that has just crossed an edge is read in its new place. The camera's motion (`$801D`) and the spawn's x
@@ -201,7 +206,9 @@ the band too: they fly on into the margins, where the boxes' overlap hits the en
   list's entries, its spawners' objects), the slot of an object in a margin (one the original would
   not have) is taken: the object is kept as a picture in hack RAM, its slot's 48 bytes
   (`$0400`-`$06FF` by 16) saved, drawn still and moved with the camera, put back in its slot once
-  the slot is free again. Off: that object is removed.
+  the slot is free again, or, once it reaches the screen ([0, 256)), in any free slot of the
+  search that took it (removed when there is none): it is never drawn still on the screen. Off:
+  that object is removed.
 - `margin_freeze_slotless`: an asleep enemy of the wide pass gives its slot back once its picture is
   set: a picture (sprite, frame, flags, place) in hack RAM, drawn by the game's own sprite build
   (`$C0C3`) in a slot lent for the draw alone (`$C06D`, the slot's seven bytes put back after),
@@ -270,17 +277,42 @@ the band too: they fly on into the margins, where the boxes' overlap hits the en
   byte at margin 0 and at margin 128, USA and Europe.
 - **Parity, the enemies on at margin 0** (no object in a margin): the frame's timing is the
   original's to the cycle (`CYCPC` probe: the cycle each NMI stage is reached at) but where a DPCM
-  sample fetch lands in a hook's own cycles (its halt then falls one cycle off): the idle loop's
-  RNG `$45` may part from there (first at frame 677 of that run), and with it what the game picks
-  from it (`$55`). The RAM is otherwise the original's.
+  sample fetch lands in a hook's own cycles: the idle loop's RNG `$45` may part from there (the
+  judge's runs: frames 1154 and 1604; the seed 777 route then has 51 lag frames against the
+  original's 50), and with it what the game picks from it (`$55`). The RAM is otherwise the
+  original's. Why it is not made exact: a hook stands in for some of the game's instructions with
+  a charge (`$501E`), so many cycles of the machine run while the hook's code is held. The DMC's
+  halt may only land on a cycle the CPU reads on, and its steal lasts 3 or 4 cycles by its
+  alignment; the game's own instructions have write cycles (a `JSR`'s two pushes, the last cycle
+  of a `STA`, a read-modify-write's two writes) where the halt waits for the next read. A charge
+  has no bus pattern: Zaxnes lets the halt land on any charged cycle (`charge_zone_cycles_as`),
+  so when the fetch comes due on a cycle that was one of the original's writes, the steal starts
+  1 or 2 cycles early, and the following cycles (and the 3- or 4-cycle choice) shift with it.
+  Making it exact would need each charge to carry the read/write pattern of the very instructions
+  it stands for, on each path the hook takes (the hooks charge different counts by branch), plus
+  the hook's own `JSR` into the zone and `RTS` laid on the original's cycles: a charge format the
+  core does not have (one count, `$501E`). Until then margin 0 with the enemies on is the
+  original but for that DMC phase; with the enemies off (no code of the pack runs in a frame) it
+  is exact.
 - **CPU time against the original's lag**, from power-on: the Technodrome (level select, 500
   frames holding right from its start), lag frames (the frame counter `$1E` short of the frames):
   the original (the pack, enemies off) 4; enemies on at margin 0, 64 and 128: 4 each (before the
   timeless zone: 43 at 128, 39 at 8); `no_slowdown`: 1. Area 1's sewer, 2300 frames: 2, 2 and 2.
+  The hooks' own holds (the enemies' component) end back to no_slowdown's (`WV_NS`, set by
+  `wide_ns_on`, cleared by `wide_ns_off` and each NMI's `wide_nmi`) instead of 0: with the enemies
+  on they ended its hold early and the defaults lagged at frame 2906 in the Technodrome (USA and
+  Japan); now 0 lag frames from 2500 to 3500 on both.
   The judge's route (`lspress.txt`, frames 2450-2950 then 2950-6000): `no_slowdown` with the
   margin 0 (options `$14`) 0 and 0 lag frames (5 before its hold), the defaults at margin 128
   (`$6F5`) 0 and 0 (5 before), the defaults without it (`$6F1`) 1 and 1, the original (`$10`) 2
   and 1; no hold left at a frame's end, and the states saved along it reload without divergence.
+- **Kept pictures**: `side2.st` walking right, left, then right (800 frames): frames with a kept
+  picture standing inside the screen, the defaults (`$6E5`) 0 (146 before), `margin_freeze_slotless`
+  off (`$2E5`) 0; on the judge's route (`lspress.txt`, 6000 frames, `$6F5` and `$2F5`) 0.
+- **Savestates**: a state made with the pack is not offered without it (`to_off` false, as TMNT
+  II and III): its objects of the margins sit in the game's slots, and the game alone would draw
+  them at their 8-bit x on the screen and wake them there (`side1.st` + 400 frames: slot 5, `XHI`
+  1, drawn at x 116). States without the pack go on with it.
 - **Margin sprites last**: the Technodrome from power-on (level select, holding right, frames
   2500-3500, the RAM's sprite page every 4 frames at margin 0 and 128): with the game's 64
   sprites it uses 42 at most, nothing missing; with the game's budget cut to 36 (`$C007`, a busy
@@ -433,7 +465,7 @@ OM_MAX          = 128           ; the objects' margin at most
 .macro HOLD_OFF
     PHP
     PHA
-    LDA      #$00
+    LDA      WV_NS                  ; no_slowdown's hold, if on, goes on
     STA      WIDE_HOLD
     PLA
     PLP
@@ -481,6 +513,8 @@ PIC_FR          = EXT + $370    ; $0430: its frame
 PIC_FL          = EXT + $380    ; $0450: its flags
 PIC_XV          = EXT + $390    ; its XVAL
 PIC_SR          = EXT + $3A0    ; kind 2: its slot's SLOT_REC ($FF none)
+PIC_FR0         = EXT + $3B0    ; kind 2: the game's search it gave its slot to, from
+PIC_FR1         = EXT + $3C0    ; and to (excluded)
 PIC_SAVE        = EXT + $400    ; kind 2: 48 bytes each, $0400-$05FF and $0600-$06FF by 16
 PIC_COUNT       = 16
 WV_P            = EXT + $2A0    ; the picture in hand
@@ -497,6 +531,8 @@ WV_GH           = EXT + $2B7    ; its high byte
 WV_FX           = EXT + $2B9    ; wide_fresh_y's, rec_unlink's saved X (wide_clear's Y)
 WV_RU           = EXT + $2BA    ; rec_unlink's record
 WV_DEFER        = EXT + $2C0    ; per slot: its sprites drawn after the game's own (an object of a margin)
+WV_NS           = EXT + $2BB    ; 1 while no_slowdown holds play's work (wide_ns_on to wide_ns_off):
+                                ; the hooks' own holds end back to it, not to 0
 WV_TC           = EXT + $2B8    ; a terrain lookup's game cycles given back on the screen
 ; The game.
 SCROLL_COPY     = $C413         ; the NMI's last call
@@ -621,6 +657,7 @@ wide_nmi:
     LDA      #$FF
 :   STA      WIDE_OVERCLOCK
     LDA      #$00
+    STA      WV_NS
     STA      WIDE_HOLD
     LDA      PLAY_STATE
     CMP      #$06
@@ -669,8 +706,9 @@ rec_clear:
 wide_spr_start:
     LDA      #$60                   ; bit 6: the hack's code takes no frame time
     STA      WIDE_LAYOUT
-    LDA      #$00
+    LDA      WV_NS
     STA      WIDE_HOLD
+    LDA      #$00
     STA      WV_MS
     LDA      #$02
     STA      WIDE_PAGE
@@ -1101,7 +1139,7 @@ wide_act:
 ; margin ended.
 wide_tail:
     JSR      $8077
-    LDA      #$00
+    LDA      WV_NS
     STA      WIDE_HOLD
     RTS
 
@@ -1587,6 +1625,32 @@ pic_save:
     LDY      WV_T2
     RTS
 
+; Picture Y of kind 2 (a slot's object kept, margin_reserve) within the objects' band: back in its
+; own slot once that is free; once it is on the screen ([0, 256)) in any free slot of the search
+; it gave its slot to, or removed when there is none: a kept object is never drawn still on the
+; screen. In a margin it waits. Y kept, X clobbered.
+pic_back:
+    LDX      PIC_SLOT,Y
+    LDA      OBJ_TYPE,X
+    BEQ      @put
+    LDA      PIC_XH,Y
+    BNE      @wait
+    LDX      PIC_FR0,Y
+@find:
+    LDA      OBJ_TYPE,X
+    BEQ      @put
+    INX
+    TXA
+    CMP      PIC_FR1,Y
+    BCC      @find
+    JSR      pic_sr_free
+    LDA      #$00
+    STA      PIC_KIND,Y
+@wait:
+    RTS
+@put:
+    JMP      pic_restore
+
 ; The record of picture Y of kind 2 (a slot's object) given back, unless a picture of kind 1
 ; stands for its entry. X clobbered.
 pic_sr_free:
@@ -1642,7 +1706,7 @@ pic_restore:
 wide_loop:
     SKIP     1
     DEBT     1                      ; the JSR (6) for LDA zp / CMP # (5)
-    LDA      #$00
+    LDA      WV_NS
     STA      WIDE_HOLD
     LDA      WV_OM
     BEQ      @done
@@ -1698,10 +1762,7 @@ wide_loop:
     LDA      PIC_KIND,Y
     CMP      #$02
     BNE      @skip
-    LDX      PIC_SLOT,Y
-    LDA      OBJ_TYPE,X
-    BNE      @skip
-    JSR      pic_restore
+    JSR      pic_back
 @skip:
     DEY
     BPL      @next
@@ -1858,6 +1919,10 @@ wide_find:
     JSR      pic_save
     TXA
     STA      PIC_SLOT,Y
+    LDA      WV_T2                  ; the search's slots, for its way back
+    STA      PIC_FR0,Y
+    LDA      $00
+    STA      PIC_FR1,Y
     LDA      SLOT_REC,X             ; its entry's record goes with it
     STA      PIC_SR,Y
     LDA      #$02
@@ -1920,6 +1985,7 @@ wide_scan:
     JSR      $810E
     LDA      #$00
     STA      WV_WIDE
+    LDA      WV_NS
     STA      WIDE_HOLD
 @game:
     JMP      B6_LIST_ROW
@@ -1939,6 +2005,7 @@ wide_ow:
     JSR      $8417
     LDA      #$00
     STA      WV_WIDE
+    LDA      WV_NS
     STA      WIDE_HOLD
 @game:
     JMP      $8417
@@ -2236,12 +2303,20 @@ wide_clock:
 ; to the wait runs with the machine held; $CC60, $CC6C, $CC8A (the wait's calls) end the hold.
 wide_ns_on:
     SKIP     1
+    LDA      #$01
+    STA      WV_NS
     LDA      $1E
     AND      #$01
     HOLD_ON
     RTS
 
 wide_ns_off:
+    PHP
+    PHA
+    LDA      #$00
+    STA      WV_NS
+    PLA
+    PLP
     HOLD_OFF
     JMP      SPLIT_WAIT
 
@@ -2698,9 +2773,11 @@ def pack(data, out):
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for address, original, new in places:
             hook(group, address, original, new)
-    # Portable savestates: a state made with or without the hack goes on the same in the other
-    # mode (the hack keeps nothing of the game's state of its own).
-    result.states(to_off=True, to_on=True)
+    # Savestates: a state made without the hack goes on with it; one made with it is not offered
+    # without it: its objects of the margins sit in the game's slots (asleep ones too, with
+    # margin_freeze_slotless off), their high bytes in the extension's RAM, and the game alone
+    # would draw them at their 8-bit x on the screen and wake them there.
+    result.states(to_off=False, to_on=True)
     built = result.build(data, PRG_BANKS * 0x4000)
     open(out, 'wb').write(built)
     print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks)} hooks), '
