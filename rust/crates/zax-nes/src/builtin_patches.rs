@@ -4789,8 +4789,10 @@ const CATALOGUE: [BuiltinPatch; 164] = [
         game: "Metal Gear",
         rom_name: "Metal Gear (USA)",
         source_crc: 0x8174_31EC,
-        // A hack pack (`metalgearwide`, `tools/build.py --pack`): the code in the zone fantome, the
-        // hooks checked and applied by the core. The margins are the margin decoder's
+        // A hack pack (`metalgearwide`, `tools/build.py --pack`): the code in the zone fantome; the
+        // core is the reset vector (the margin asked for once, `margin_at_reset`) and the checks,
+        // every frame hook its option's component (none runs with every option off). The margins
+        // are the margin decoder's
         // (`wide_decode/metalgear.rs`: the rooms left and right, from the game's room data). The
         // game runs in its NMI; the reset ends in `JMP $C069` to itself: the overclock ends there.
         bps: &[],
@@ -8150,6 +8152,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         BLADESOFSTEEL_EUROPE_VC,
         SUPERDODGEBALL_USA,
         ADVENTUREISLAND2_USA,
+        METALGEAR_USA,
+        METALGEAR_EUROPE,
+        METALGEAR_JAPAN,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
@@ -8866,8 +8871,8 @@ pub const METALGEAR_JAPAN: &str = "Metal Gear (Japan) widescreen";
 const METALGEAR_USA_OPTIONS: &[HackOption] = &[
     // The guards and objects of the rooms left and right drawn in the margins, still where the
     // game makes them when Snake walks in (their room's list, bank 4 `$801C`): pictures on the
-    // extension's second sprite page, built by the core's hook at the NMI's call of the frame's
-    // logic (`$C0AA`) once a room; with the bit off nothing is drawn.
+    // extension's second sprite page, built by this option's hook at the NMI's call of the
+    // frame's logic (`$C0AA`) once a room; with the bit off the hook is not applied.
     HackOption {
         key: "margin_enemies",
         label: "Guards of the rooms beside in the margins (still until Snake walks in)",
@@ -8875,11 +8880,13 @@ const METALGEAR_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
-    // Snake's life `$6D` kept at every damage: touch, bullets, the hurting floors, the traps.
+    // Snake's life `$6D` kept at every damage: touch, bullets, the hurting floors, the gas rooms
+    // (bank 0 `$B487`) and floors with sound `$27` (`$BA5E`), the traps. The escape timer's end
+    // (bank 0 `$BF62`) still sets it to 0.
     HackOption {
         key: "invincible",
-        label: "Invincible (Snake loses no life)",
-        label_fr: "Invincible (Snake ne perd pas de vie)",
+        label: "Invincible (Snake loses no life; the escape timer still kills)",
+        label_fr: "Invincible (Snake ne perd pas de vie ; le compte \u{e0} rebours final tue toujours)",
         bit: 1,
         default: false,
     },
@@ -8909,8 +8916,9 @@ const METALGEAR_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The alarm's generator (bank 0 `$A765`): a soldier it makes at the room's left or right edge
-    // held by the core's hook at its last stores (`$A7BA`) and walked in from up to 64 pixels out
-    // (the margin), then handed to the game where it made him (`$D824`, the objects' call).
+    // held by this option's hook at its last stores (`$A7BA`) and walked in from up to 64 pixels
+    // out (the margin), then handed to the game where it made him (`$D824`, the objects' call);
+    // drawn after the frame's logic (`$C0AD`, which writes the frame's overclock).
     HackOption {
         key: "margin_edge_spawns",
         label: "Alarm soldiers come in from the widescreen edge",
