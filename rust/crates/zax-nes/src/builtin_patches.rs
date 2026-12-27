@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 214] = [
+const CATALOGUE: [BuiltinPatch; 216] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5705,6 +5705,44 @@ const CATALOGUE: [BuiltinPatch; 214] = [
         zone_data: true,
         idle_loop: Some((0xE701, 0xE704)),
     },
+    BuiltinPatch {
+        name: LITTLESAMSON_EUROPE,
+        game: "Little Samson",
+        rom_name: "Little Samson (Europe)",
+        source_crc: 0x5B5A_B1F8,
+        // The USA hack built for the European ROM (`littlesamsonwide`, `tools/build.py`, PAL, `-D
+        // EUROPE`): banks 0-$1D at the USA's places but for two damage places, the fixed bank's code
+        // moved (`EUROPE_FIXED`). The decoder is the USA's, its tables 20 bytes further.
+        bps: &[],
+        pack_file: "littlesamson-europe-widescreen.zxpk",
+        options: LITTLESAMSON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE715, 0xE718)),
+    },
+    BuiltinPatch {
+        name: LITTLESAMSON_JAPAN,
+        game: "Little Samson",
+        rom_name: "Seirei Densetsu Lickle (Japan)",
+        source_crc: 0x0D34_82D7,
+        // The USA hack built for the Japanese ROM (`littlesamsonwide`, `tools/build.py`, `-D JAPAN`):
+        // the object banks at the USA's places, the fixed bank's code moved (`JAPAN_FIXED`), three
+        // damage places moved. The decoder is the USA's, its tables 6 bytes further.
+        bps: &[],
+        pack_file: "littlesamson-japan-widescreen.zxpk",
+        options: LITTLESAMSON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE70A, 0xE70D)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7012,6 +7050,12 @@ const METALGEAR_USA_OPTIONS: &[HackOption] = &[
 ];
 /// Name of the Little Samson (USA) widescreen patch.
 pub const LITTLESAMSON_USA: &str = "Little Samson (USA) widescreen";
+
+/// Name of the Little Samson (Europe) widescreen patch.
+pub const LITTLESAMSON_EUROPE: &str = "Little Samson (Europe) widescreen";
+
+/// Name of the Seirei Densetsu Lickle (Japan) widescreen patch.
+pub const LITTLESAMSON_JAPAN: &str = "Seirei Densetsu Lickle (Japan) widescreen";
 
 const LITTLESAMSON_USA_OPTIONS: &[HackOption] = &[
     // The objects live across the screen's edge in the margins (up to 192 pixels): the scroll, the
@@ -10437,6 +10481,8 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         METALGEAR_EUROPE,
         METALGEAR_JAPAN,
         LITTLESAMSON_USA,
+        LITTLESAMSON_EUROPE,
+        LITTLESAMSON_JAPAN,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
