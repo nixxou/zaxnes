@@ -6203,10 +6203,10 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 pub const GOONIES2_USA: &str = "The Goonies II (USA) widescreen";
 
 const GOONIES2_USA_OPTIONS: &[HackOption] = &[
-    // The area's enemies made, moving and drawn in the margins (up to 88 pixels): list A's window
-    // and list B's read-ahead moved out, the removal band past the wide view, the sprites' high
-    // bytes. The pack's component of that name: every widescreen hook, so that off the game is the
-    // original.
+    // The area's enemies and things made, moving and drawn in the margins (up to 88 pixels): list
+    // A's window, list B's read-ahead and list C's window moved out, the removal band past the
+    // wide view, the sprites' high bytes. The pack's component of that name: every widescreen
+    // hook, so that off the game is the original.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -6214,8 +6214,9 @@ const GOONIES2_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
-    // An enemy the hack makes in a margin waits, its handler and animation not run, until it is on
-    // the screen's page, where the game makes its enemies (`wide_ai`).
+    // An enemy the hack makes in a margin runs its first frame, then waits (its handler and
+    // animation not run, touching nothing) until its list entry reaches the place the game makes
+    // it, or it is hit (`wide_ai`).
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
@@ -6223,12 +6224,50 @@ const GOONIES2_USA_OPTIONS: &[HackOption] = &[
         bit: 5,
         default: true,
     },
-    // The asleep enemies' sprites drawn grey.
+    // The asleep enemies (and their pictures) drawn in grey.
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
+        default: true,
+    },
+    // On: Mikey's slingshot stones and bombs removed at the screen's edges, an enemy off the
+    // screen untouchable, as in the original. Off: they fly on into the margins and hit the enemies
+    // there (16-bit distances, `wide_shot`, `wide_hitgate`, `wide_hitdx`).
+    HackOption {
+        key: "mikey_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The swooping enemy (type 7) waits past the wide view's right edge instead of 32 pixels past
+    // the screen's (`wide_edge7`).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Swooping enemies wait past the widescreen edge",
+        label_fr: "Ennemis plongeurs en attente au-del\u{e0} du bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's entry of list A waits while an entry of the game's window waits for its slot; an
+    // asleep margin's enemy gives its slot back to an entry the game makes; list B's entries
+    // refused for their slot at the wide edge are tried again up to the game's edge.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn by the game's own object draw in the
+    // spare sprites, made again where the game makes its entry.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
         default: true,
     },
     // Nearly a frame more of CPU time (overclock 255, the NMI's last call $C0BC): no lag frames.
@@ -6246,6 +6285,25 @@ const GOONIES2_USA_OPTIONS: &[HackOption] = &[
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+    // Enemies, their touch and the hurting places harmless, a bomb's blast too (bank 0 $B175, bank 6
+    // $9225: the energy's loss made 0); the hurt still knocks Mikey back, a fall into a pit still
+    // loses the life.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // In the side view, Right or Left held and Select pressed: the next or previous area of the
+    // world, entered at its first restart point the way the game restarts an area ($E3C0).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Right / Left, press Select: next / previous area)",
+        label_fr: "Choix du niveau (Droite / Gauche tenu, Select : zone suivante / pr\u{e9}c\u{e9}dente)",
+        bit: 4,
         default: false,
     },
 ];
