@@ -70,6 +70,7 @@ mod smb3;
 mod tecmosuperbowl;
 mod zelda1;
 mod zelda2;
+mod rcproam;
 
 /// What a decoder may read once the frame has run.
 #[derive(Clone, Copy)]
@@ -491,6 +492,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&jackiechan::JackieChan)
         }
         contra::SOURCE_CRC | contra::SOURCE_CRC_EUROPE => Some(&contra::Contra),
+        rcproam::SOURCE_CRC => Some(&rcproam::RcProAm),
         ghostsngoblins::SOURCE_CRC
         | ghostsngoblins::SOURCE_CRC_EUROPE
         | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),

@@ -1,0 +1,135 @@
+//! R.C. Pro-Am (USA): the margins of a race, from the track's own map.
+//!
+//! The track drawers of bank 0, `$9A4E` (a row) and `$9BD6` (a column), read for a plane point
+//! (px, py), px the camera across `$33:$32` plus an offset and py the camera down `$37:$36`
+//! (the PPU scroll is `$32` across and `$0401` = `$37:$36` modulo 240 down, `$AFFE`):
+//!
+//! - its cell of 256 x 128 pixels: the byte of the track's map in RAM at `$064C` +
+//!   `$9BC8[py >> 7]` + (px >> 8), 13 cells to a row, 14 rows;
+//! - the cell's two halves of 128 pixels: the word `$E6FA[cell]` (high byte `$E729`), then the
+//!   byte at + ((px >> 7) & 1);
+//! - that half's 4 x 4 blocks of 32 pixels: the word `$E7B6[half]` (high byte `$E7F8`), then the
+//!   byte at + ((py >> 5) & 3) x 4 + ((px >> 5) & 3);
+//! - the tile: the word at `$9B1D` + ((py >> 3) & 3) x 8 + ((px >> 3) & 3) x 2 points to a table
+//!   that the block's byte indexes.
+//!
+//! The track is in the first of the cartridge's two nametable pages (AxROM, one screen at a
+//! time), its rows modulo 240; the status bar under the sprite 0 split is in the other page. The
+//! track's attribute bytes are all 0: one sub-palette. The decoder places each row from the
+//! PPU's own scroll (the row's address and fine scroll, resolved against the camera in RAM) and
+//! keeps it only when its visible columns are the track's (the self-check: the title, the menus,
+//! the status bar and the results keep empty margins).
+
+use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
+
+/// The decoder.
+pub struct RcProAm;
+
+/// CRC-32 of the USA build's data (iNES header excluded).
+pub const SOURCE_CRC: u32 = 0xDD06_2F9C;
+
+const CAMERA_X: u16 = 0x0032;
+const CAMERA_Y: u16 = 0x0036;
+const MAP: u16 = 0x064C;
+const MAP_ROWS: u16 = 0x9BC8;
+const HALVES_LOW: u16 = 0xE6FA;
+const HALVES_HIGH: u16 = 0xE729;
+const BLOCKS_LOW: u16 = 0xE7B6;
+const BLOCKS_HIGH: u16 = 0xE7F8;
+const TILE_TABLES: u16 = 0x9B1D;
+/// Cells across and down.
+const CELLS_ACROSS: i32 = 13;
+const CELLS_DOWN: i32 = 14;
+/// How many of a row's 32 visible columns must show the track.
+const CENTRE_MATCHES: usize = 28;
+
+impl MarginDecoder for RcProAm {
+    fn decode_row(
+        &self,
+        memory: &DecoderMemory<'_>,
+        row: &BackgroundRow,
+        columns: &mut dyn Iterator<Item = i32>,
+        out: &mut Vec<DecodedTile>,
+    ) -> bool {
+        if row.coarse_y() >= 30 {
+            return true;
+        }
+        let Some(py) = row_line(memory, row) else {
+            return true;
+        };
+        let camera_x = word(memory, CAMERA_X);
+        let left = resolve_ring(i32::from(row.coarse_x()), 32, camera_x >> 3);
+        let matching = (0..32)
+            .filter(|&column| {
+                tile(memory, (left + column) * 8, py)
+                    .is_some_and(|tile| (memory.nametable)(nametable_address(*row, column)) == tile)
+            })
+            .count();
+        if matching < CENTRE_MATCHES {
+            return true;
+        }
+        for column in columns {
+            if let Some(tile) = tile(memory, (left + column) * 8, py) {
+                out.push(DecodedTile {
+                    column,
+                    tile,
+                    palette: 0,
+                });
+            }
+        }
+        true
+    }
+
+    /// The game hides the leftmost 8 pixels and draws the column coming in there.
+    fn decodes_masked_column(&self) -> bool {
+        true
+    }
+}
+
+fn word(memory: &DecoderMemory<'_>, low: u16) -> i32 {
+    i32::from(memory.ram(low)) | (i32::from(memory.ram(low + 1)) << 8)
+}
+
+/// The world line of the top of `row`: its line on the 240-line ring (the PPU's address and fine
+/// scroll), resolved against the camera down.
+fn row_line(memory: &DecoderMemory<'_>, row: &BackgroundRow) -> Option<i32> {
+    let fine = i32::from((row.v >> 12) & 7);
+    let ring = i32::from(row.coarse_y()) * 8 + fine;
+    let camera_y = word(memory, CAMERA_Y);
+    let at_line = resolve_ring(ring, 240, camera_y + row.line);
+    Some(at_line - fine)
+}
+
+/// A byte of bank 0 (`$8000`-`$FFFF`), the one the game maps while it draws the track.
+fn rom(memory: &DecoderMemory<'_>, address: u16) -> Option<u8> {
+    memory.prg_rom.get(usize::from(address.checked_sub(0x8000)?)).copied()
+}
+
+fn rom_word(memory: &DecoderMemory<'_>, low: u16, high: u16) -> Option<u16> {
+    Some(u16::from(rom(memory, low)?) | (u16::from(rom(memory, high)?) << 8))
+}
+
+/// The tile at plane point (`px`, `py`), as the drawers read it.
+fn tile(memory: &DecoderMemory<'_>, px: i32, py: i32) -> Option<u8> {
+    if px < 0 || py < 0 || (px >> 8) >= CELLS_ACROSS || (py >> 7) >= CELLS_DOWN {
+        return None;
+    }
+    let row_start = rom(memory, MAP_ROWS + u16::try_from(py >> 7).ok()?)?;
+    let cell = row_start.wrapping_add(u8::try_from(px >> 8).ok()?);
+    let cell = memory.ram(MAP + u16::from(cell));
+    let halves = rom_word(memory, HALVES_LOW + u16::from(cell), HALVES_HIGH + u16::from(cell))?;
+    let half = rom(memory, halves.wrapping_add(u16::try_from((px >> 7) & 1).ok()?))?;
+    let blocks = rom_word(memory, BLOCKS_LOW + u16::from(half), BLOCKS_HIGH + u16::from(half))?;
+    let within = u16::try_from(((py >> 5) & 3) * 4 + ((px >> 5) & 3)).ok()?;
+    let block = rom(memory, blocks.wrapping_add(within))?;
+    let table_at = TILE_TABLES + u16::try_from(((py >> 3) & 3) * 8 + ((px >> 3) & 3) * 2).ok()?;
+    let table = rom_word(memory, table_at, table_at + 1)?;
+    rom(memory, table.wrapping_add(u16::from(block)))
+}
+
+/// The nametable address of screen column `column` (0 = the left edge) of `row` (one screen).
+fn nametable_address(row: BackgroundRow, column: i32) -> u16 {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..32.
+    let plane = (i32::from(row.coarse_x()) + column).rem_euclid(32) as u16;
+    0x2000 | (u16::from(row.coarse_y()) << 5) | plane
+}
