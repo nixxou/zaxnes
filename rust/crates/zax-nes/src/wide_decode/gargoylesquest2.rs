@@ -265,10 +265,7 @@ fn fixed(memory: &DecoderMemory<'_>, address: u16) -> Option<u8> {
 fn palette_of(memory: &DecoderMemory<'_>, address: u16) -> u8 {
     let (row, column) = ((address >> 5) & 31, address & 31);
     let attribute = (memory.nametable)((address & 0x2C00) | 0x03C0 | ((row >> 2) << 3) | (column >> 2));
-    #[allow(clippy::cast_possible_truncation)] // 2 bits
-    {
-        ((attribute >> (((row & 2) << 1) | (column & 2))) & 3) as u8
-    }
+    (attribute >> (((row & 2) << 1) | (column & 2))) & 3
 }
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row`.
