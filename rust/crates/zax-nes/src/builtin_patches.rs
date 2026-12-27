@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 170] = [
+const CATALOGUE: [BuiltinPatch; 173] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4539,8 +4539,9 @@ const CATALOGUE: [BuiltinPatch; 170] = [
         source_crc: 0xA921_7EA2,
         // A hack pack (`tmnt2wide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/tmnt2.rs`: every stage from the game's screen layouts). No idle loop: the
-        // game runs whole in its NMI and the main loop stirs the random number ($FDE7).
+        // (`wide_decode/tmnt2.rs`: every stage from the game's screen layouts). The game runs
+        // whole in its NMI; its main loop only stirs the random number $22 ($FDE7-$FDF2): the
+        // idle loop, where the overclock ends (it then serves only an NMI still running there).
         bps: &[],
         pack_file: "tmnt2-widescreen.zxpk",
         options: TMNT2_USA_OPTIONS,
@@ -4550,7 +4551,63 @@ const CATALOGUE: [BuiltinPatch; 170] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xFDE7, 0xFDF2)),
+    },
+    BuiltinPatch {
+        name: TMNT2_EUROPE,
+        game: "Teenage Mutant Ninja Turtles II - The Arcade Game",
+        rom_name: "Teenage Mutant Hero Turtles II - The Arcade Game (Europe)",
+        source_crc: 0xC565_7C12,
+        // Its own pack (PAL) of the USA's code: the switchable banks' at the same places, the fixed
+        // banks' 4 to 7 bytes on (`tmnt2wide`, `tools/build.py`); the decoder's tables 7 bytes on
+        // (`wide_decode::tmnt2::EUROPE`).
+        bps: &[],
+        pack_file: "tmnt2-europe-widescreen.zxpk",
+        options: TMNT2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFDEE, 0xFDF9)),
+    },
+    BuiltinPatch {
+        name: TMNT2_AUSTRALIA,
+        game: "Teenage Mutant Ninja Turtles II - The Arcade Game",
+        rom_name: "Teenage Mutant Ninja Turtles II - The Arcade Game (Australia)",
+        source_crc: 0x7BCC_AFBB,
+        // The European code but for its text: the European places and decoder tables
+        // (`wide_decode::tmnt2::EUROPE`), a pack of its own (PAL).
+        bps: &[],
+        pack_file: "tmnt2-australia-widescreen.zxpk",
+        options: TMNT2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFDEE, 0xFDF9)),
+    },
+    BuiltinPatch {
+        name: TMNT2_JAPAN,
+        game: "Teenage Mutant Ninja Turtles II - The Arcade Game",
+        rom_name: "Teenage Mutant Ninja Turtles (Japan)",
+        source_crc: 0x4A60_1A2C,
+        // The Japanese original (VRC4): the USA hack built for its moved code, its bank pair
+        // mapping and its players' sprite tables (`tmnt2wide`, `tools/build.py`); the decoder's
+        // tables at their own places (`wide_decode::tmnt2::JAPAN`).
+        bps: &[],
+        pack_file: "tmnt2-japan-widescreen.zxpk",
+        options: TMNT2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFE0D, 0xFE18)),
     },
     BuiltinPatch {
         name: KI_USA,
@@ -5250,7 +5307,79 @@ pub const BC_JAPAN: &str = "Hitler no Fukkatsu - Top Secret (Japan) widescreen";
 /// Name of the TMNT II: The Arcade Game (USA) widescreen patch.
 pub const TMNT2_USA: &str = "TMNT II: The Arcade Game (USA) widescreen";
 
+/// Name of the TMNT II: The Arcade Game (Europe) widescreen patch.
+pub const TMNT2_EUROPE: &str = "TMNT II: The Arcade Game (Europe) widescreen";
+
+/// Name of the TMNT II: The Arcade Game (Australia) widescreen patch.
+pub const TMNT2_AUSTRALIA: &str = "TMNT II: The Arcade Game (Australia) widescreen";
+
+/// Name of the Teenage Mutant Ninja Turtles (Japan) widescreen patch, the TMNT II hack.
+pub const TMNT2_JAPAN: &str = "Teenage Mutant Ninja Turtles (Japan) widescreen";
+
 const TMNT2_USA_OPTIONS: &[HackOption] = &[
+    // The objects past an edge (the game's flag $0556) drawn in the margins (up to 200 pixels),
+    // their removal band moved out ($F3DD/$F3E6), the stage list's foot soldiers made past the
+    // wide view's edge (bank 9 $A9C6) and its world objects past the right edge made ahead, as
+    // soon as their place is in the margin ($D2F5); their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A world object made ahead sleeps ($F0F1: its script not run, moved by the scroll) until
+    // its trigger, where the game makes it, or until it reaches the screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Objects made ahead asleep in the margins",
+        label_fr: "Objets cr\u{e9}\u{e9}s en avance endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep objects in grey",
+        label_fr: "Objets endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the objects that hurt the enemies (slots 4-6, $E827) removed at the original's band,
+    // unseen past the edge. Off: drawn in the margins, hitting nothing past an edge.
+    HackOption {
+        key: "turtle_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The generators' foot soldiers (kind $23, bank 10 $815A) sent from the wide view's edge,
+    // within the stage's ends.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A soldier sent from the wide edge leaves an enemy slot pair free for the game's own (its
+    // shots, items, the next soldiers); when it cannot, it comes from the game's own edge.
+    HackOption {
+        key: "margin_reserve",
+        label: "Margin enemies keep a slot free (else they come from the screen's edge)",
+        label_fr: "Les ennemis des marges laissent une place libre (sinon ils arrivent du bord de l'\u{e9}cran)",
+        bit: 9,
+        default: true,
+    },
+    // An object made ahead and asleep is a picture instead (frame, palette, place kept, drawn
+    // in a lent slot), its slot free; the game makes it itself at its trigger.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep objects take no slot (pictures until they wake)",
+        label_fr: "Objets endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
     // The players' health ($0568, $056A) refilled at each NMI ($FE6C).
     HackOption {
         key: "invincible",
@@ -8497,6 +8626,9 @@ pub fn patch_for(image: &[u8]) -> Option<&'static BuiltinPatch> {
 pub fn margin_at_reset(name: &str) -> Option<u8> {
     const ASKED_AT_RESET: &[&str] = &[
         TMNT2_USA,
+        TMNT2_EUROPE,
+        TMNT2_AUSTRALIA,
+        TMNT2_JAPAN,
         KI_USA,
         KI_REV1,
         KI_REV1_VC,
