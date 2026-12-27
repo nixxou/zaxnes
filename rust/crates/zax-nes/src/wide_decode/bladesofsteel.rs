@@ -10,7 +10,9 @@
 //! the block (`$842D`, `$84B6`). Nametable row `r` (0-29) holds the in-screen row `r` of the
 //! vertical half `v = h` for `r` below `$47 & 31` and `h ^ 1` from there, `h` being bit 5 of
 //! `$47` inverted (`$8366`, `$83C5`); an attribute half (two rows) takes the half of its first
-//! row (`$84E1`: the low nibble kept from the row above the split).
+//! row (`$84E1`: the low nibble kept from the row above the split). The split row itself holds
+//! one half or the other by the way the camera came down or up (the row routine `$846E` draws
+//! the row it reaches): the decoder takes the one the centre shows.
 //!
 //! Only in play (`$18` = 5), and each row checked against what the nametable shows of it at the
 //! screen: a row that does not match (the intro's panel, the menus over the rink, a row the game
@@ -62,29 +64,34 @@ fn word(memory: &DecoderMemory<'_>, address: u16) -> u16 {
 }
 
 /// The block of world column `column` (0-127) at nametable row `row`, its vertical half picked
-/// by `half_row`.
+/// by `half_row`; the split row itself of the first half with `boundary`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Columns masked to a few bits.
-fn block(memory: &DecoderMemory<'_>, column: i32, row: u8, half_row: u8) -> u8 {
+fn block(memory: &DecoderMemory<'_>, column: i32, row: u8, half_row: u8, boundary: bool) -> u8 {
     let split = memory.ram(SPLIT);
     let first = ((split >> 5) & 1) ^ 1;
-    let half = if half_row < split & 31 { first } else { first ^ 1 };
+    let half = if half_row < split & 31 || (boundary && half_row == split & 31) {
+        first
+    } else {
+        first ^ 1
+    };
     let screens = word(memory, SCREENS_OPERAND);
     let screen = word(memory, screens + 2 * (((column >> 5) & 3) as u16 + 4 * u16::from(half)));
     let index = ((column >> 2) & 7) as u16 + 8 * u16::from((row >> 2) & 7);
     rom(memory, screen.wrapping_add(index))
 }
 
-/// The tile and the sub-palette of world column `column` at nametable row `row`.
+/// The tile and the sub-palette of world column `column` at nametable row `row` (`boundary`: as
+/// for [`block`]).
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Columns masked to a few bits.
-fn tile(memory: &DecoderMemory<'_>, column: i32, row: u8) -> (u8, u8) {
-    let id = block(memory, column, row, row);
+fn tile(memory: &DecoderMemory<'_>, column: i32, row: u8, boundary: bool) -> (u8, u8) {
+    let id = block(memory, column, row, row, boundary);
     let tiles = word(memory, word(memory, BLOCKS_OPERAND));
     let at = tiles
         .wrapping_add(u16::from(id) * 16)
         .wrapping_add(u16::from(row & 3) * 4)
         .wrapping_add((column & 3) as u16);
     let attributes = word(memory, ATTRIBUTES_OPERAND);
-    let attribute = rom(memory, attributes.wrapping_add(u16::from(block(memory, column, row, row & !1))));
+    let attribute = rom(memory, attributes.wrapping_add(u16::from(block(memory, column, row, row & !1, boundary))));
     let shift = ((row >> 1) & 1) * 4 + (((column >> 1) & 1) as u8) * 2;
     (rom(memory, at), (attribute >> shift) & 3)
 }
@@ -104,13 +111,28 @@ impl MarginDecoder for BladesOfSteel {
         let first = (resolve_ring(row.ring_x(), 512, camera) - i32::from(row.fine_x)) >> 3;
         let nametable_row = row.coarse_y();
         // The row checked against the centre (the screen's 32 columns, inside the map).
-        let mismatches = (0..32)
-            .filter(|&column| (0..MAP_COLUMNS).contains(&(first + column)))
-            .filter(|&column| {
-                nametable_tile(memory, *row, column).0 != tile(memory, first + column, nametable_row).0
-            })
-            .count();
-        if mismatches > MISMATCHES {
+        let mismatches = |boundary: bool| {
+            (0..32)
+                .filter(|&column| (0..MAP_COLUMNS).contains(&(first + column)))
+                .filter(|&column| {
+                    nametable_tile(memory, *row, column).0
+                        != tile(memory, first + column, nametable_row, boundary).0
+                })
+                .count()
+        };
+        // The split row holds the first half's row or the other's, by the way the camera came
+        // (scrolling up the row routine draws it from the first half, `$47` 0 at the top: row 0
+        // of the lower half): the one the centre shows.
+        let mut boundary = false;
+        let mut count = mismatches(false);
+        if nametable_row == memory.ram(SPLIT) & 31 && count > 0 {
+            let other = mismatches(true);
+            if other < count {
+                boundary = true;
+                count = other;
+            }
+        }
+        if count > MISMATCHES {
             return true;
         }
         for column in columns {
@@ -118,7 +140,7 @@ impl MarginDecoder for BladesOfSteel {
             if !(0..MAP_COLUMNS).contains(&x) {
                 continue;
             }
-            let (tile, palette) = tile(memory, x, nametable_row);
+            let (tile, palette) = tile(memory, x, nametable_row, boundary);
             out.push(DecodedTile { column, tile, palette });
         }
         true
