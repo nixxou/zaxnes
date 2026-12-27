@@ -14,7 +14,7 @@ Branch `feat/wag-destinyofanemperor` (Zaxnes), `wag-destinyofanemperor` (pack so
 | A5 edge spawns | waived: no generators |
 | A6 reserve, slotless | waived: every person has its slot from the map's start; the margins' people take no game sprite |
 | A7 invincible | done: battle damage (bank 14 `$9916`), effect `$1A` (`$BA8D`), the halving event (bank 13 `$AB2F`), the field's loss (`$E5B1`); all checked, the class 7 floor walked, the halving and the effect run by a probe stub |
-| A8 no slowdown | done: `$EEFF`, 255; idle loop `$C016`-`$C018` |
+| A8 no slowdown | done: `$EEFF`, 255; idle loop `$C016`-`$C018`; off, the original's late frames frame for frame (the hack runs in the zone's hold, each hook's site given back by a debt) |
 | A9 smooth scrolling | done: `$F70A`, x and y, offset 0 against the playfield |
 | A10 level select | done: B held + Select in the field, the next visited place through its door on the world map |
 | A11 parity | done: 9000 frames from power-on, RAM and PRG-RAM equal at margins 0 and 128 |
@@ -30,8 +30,10 @@ Branch `feat/wag-destinyofanemperor` (Zaxnes), `wag-destinyofanemperor` (pack so
   door is in).
 - No slowdown's hook at `$EEFF`: the first place (`$EEE4`) covered the target of the NMI's task
   loop (`$EEE6`) and broke the picture.
-- The people's overclock (56 lines) only after a frame they were drawn in, so a battle runs as
-  the original.
+- The hack's code runs in the zone's hold (`$5007` bit 6, from the reset and each NMI): no frame
+  time, no overclock with no_slowdown off; each hook site's JSR and NOP over the instructions it
+  replaces given back as a debt (`$5020`), as the Dragon Warrior II pack does (a first version
+  counting the hack's cycles into overclock lines was replaced by it).
 - The copy of the disassembly first put in `ext-disasm` was removed: `ext-disasm` is read-only;
   the disassembly lives in `destinyofanemperorwide/disasm` only.
 - REVIEW point 3: the changed screen checked against the game's drawing; the opened chest seen
