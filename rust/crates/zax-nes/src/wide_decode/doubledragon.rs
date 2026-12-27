@@ -32,6 +32,10 @@ pub const SOURCE_CRC: u32 = 0x0F1C_C048;
 /// CRC-32 of the Japanese build's data (Double Dragon - Sou Setsu Ryuu): the same code and tables
 /// (its title screen's row table and CHR differ, which the decoder reads from the ROM as it is).
 pub const SOURCE_CRC_JAPAN: u32 = 0x6DCE_4B23;
+/// CRC-32 of the European build's data (PAL) and of its Virtual Console release: the same stage and
+/// screen tables (the code that reads them moved).
+pub const SOURCE_CRC_EUROPE: u32 = 0xA1A0_C13F;
+pub const SOURCE_CRC_EUROPE_VC: u32 = 0x6F76_49BD;
 
 const MISSION: u16 = 0x003D;
 const AREA: u16 = 0x003E;
