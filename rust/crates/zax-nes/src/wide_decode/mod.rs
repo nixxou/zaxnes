@@ -56,6 +56,7 @@ mod shadow_of_the_ninja;
 mod smb1;
 mod smb2;
 mod smb3;
+mod tecmosuperbowl;
 mod zelda1;
 mod zelda2;
 
@@ -413,6 +414,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | zelda1::SOURCE_CRC_EUROPE_REV1
         | zelda1::SOURCE_CRC_JAPAN => Some(&zelda1::ZELDA1),
         excitebike::SOURCE_CRC | excitebike::SOURCE_CRC_EUROPE => Some(&excitebike::Excitebike),
+        tecmosuperbowl::SOURCE_CRC => Some(&tecmosuperbowl::TecmoSuperBowl),
         ff1::SOURCE_CRC | ff1::SOURCE_CRC_JAPAN | ff1::SOURCE_CRC_JAPAN_REV1 => {
             Some(&ff1::FinalFantasy)
         }
