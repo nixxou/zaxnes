@@ -7204,7 +7204,26 @@ const DESTINYEMPEROR_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
-    // Nearly a frame more of CPU time (overclock 255, the NMI's $EEE4): no lag frames.
+    // The game starts a step for every person wherever it is ($F91B); on, a person in the
+    // margins (out of the game's window around the leader, $F79F bit 0, in the wide view) starts
+    // none and keeps its place ($F926, the walk's timer test), and walks again once in the window;
+    // off, the people walk in the margins as the game moves them.
+    HackOption {
+        key: "margin_freeze",
+        label: "People of the margins still (they walk again near the party)",
+        label_fr: "Habitants des marges immobiles (ils remarchent pr\u{e8}s du groupe)",
+        bit: 5,
+        default: true,
+    },
+    // The still people of the margins drawn grey (the second page's asleep flag).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Still people in grey",
+        label_fr: "Habitants immobiles en gris",
+        bit: 6,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's $EEFF): no lag frames.
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
