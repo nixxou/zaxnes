@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 225] = [
+const CATALOGUE: [BuiltinPatch; 226] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5916,6 +5916,26 @@ const CATALOGUE: [BuiltinPatch; 225] = [
         zone_data: true,
         idle_loop: Some((0xF1FF, 0xF209)),
     },
+    BuiltinPatch {
+        name: POWERBLADE_EUROPE,
+        game: "Power Blade",
+        rom_name: "Power Blade (Europe)",
+        source_crc: 0xD0DF_525E,
+        // The European build (PAL): the USA's code at every place the hack uses but in the NMI,
+        // rewritten from $F245 on (its places 9 bytes on): its own PAL pack of the same sources
+        // (`powerbladewide`, `tools/build.py`, `EUROPE_PLACES`, `-D EUROPE`); the decoder's tables
+        // are the USA's. The main loop at $F1FF, as the USA's.
+        bps: &[],
+        pack_file: "powerblade-europe-widescreen.zxpk",
+        options: POWERBLADE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF1FF, 0xF209)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7156,10 +7176,12 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 ];
 /// Name of the Power Blade (USA) widescreen patch.
 pub const POWERBLADE_USA: &str = "Power Blade (USA) widescreen";
+/// Name of the Power Blade (Europe) widescreen patch.
+pub const POWERBLADE_EUROPE: &str = "Power Blade (Europe) widescreen";
 
 const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
     // The sector's list makes its enemies at the wide view's edges and they live, move and are
-    // drawn in the margins (up to 64 pixels: the game's 8-bit x and page bit, its collision map),
+    // drawn in the margins (up to 56 pixels: the game's 8-bit x and page bit, its collision map),
     // their distances to Nova on 16 bits: the pack's `margin_enemies` component.
     HackOption {
         key: "margin_enemies",
