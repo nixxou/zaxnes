@@ -7145,8 +7145,8 @@ const GIJOE_USA_OPTIONS: &[HackOption] = &[
     // wide view's right edge instead.
     HackOption {
         key: "margin_edge_spawns",
-        label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        label: "Fliers come in at the widescreen edge",
+        label_fr: "Les volants arrivent au bord du widescreen",
         bit: 8,
         default: true,
     },
@@ -7188,8 +7188,8 @@ const GIJOE_USA_OPTIONS: &[HackOption] = &[
     // deaths at the screen's edge ($ABE2) off; pits still kill.
     HackOption {
         key: "invincible",
-        label: "Invincible (pits still kill)",
-        label_fr: "Invincible (les trous tuent toujours)",
+        label: "Invincible (pits and the clock still kill)",
+        label_fr: "Invincible (les trous et le chrono tuent toujours)",
         bit: 1,
         default: false,
     },
