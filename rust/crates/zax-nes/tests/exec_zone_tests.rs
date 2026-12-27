@@ -8,7 +8,7 @@
 
 mod common;
 
-use common::{loaded_core, TestBus};
+use common::{bus_with, loaded_core, minimal_rom, TestBus};
 use zax_nes::cpu::CpuBus;
 
 #[test]
@@ -527,7 +527,10 @@ fn a_write_cycle_charge_at_5023_runs_the_machine_that_many_cycles_from_the_5000_
             bus.cycle_count(),
             "${register:04X}: the write's own cycle held, the five charged ones the game's"
         );
-        assert!(bus.ppu().wide().holding(), "${register:04X}: the hold back on");
+        assert!(
+            bus.ppu().wide().holding(),
+            "${register:04X}: the hold back on"
+        );
     }
 }
 
@@ -574,9 +577,72 @@ fn an_interrupt_entry_from_the_timeless_zone_is_the_games_time() {
 fn an_interrupt_entry_dummy_read_in_the_zone_runs_the_machine() {
     let mut bus = held_zone_machine();
     let before = bus.cycle_count();
-    assert_eq!(0xEA, bus.read_interrupt_dummy(0x2001), "the zone's code byte");
+    assert_eq!(
+        0xEA,
+        bus.read_interrupt_dummy(0x2001),
+        "the zone's code byte"
+    );
     assert_eq!(before + 1, bus.cycle_count(), "the game's cycle");
     assert!(!bus.ppu().wide().holding(), "the hold over");
     bus.read_code(0x2001);
     assert_eq!(before + 1, bus.cycle_count(), "a fetch: held again");
+}
+
+/// An FME-7 cartridge (mapper 69) with the extension unlocked, the zone on and `$5007` bit 6,
+/// its IRQ counter at `counter` and counting, the APU's frame IRQ off.
+fn fme7_zone_machine(counter: u16) -> zax_nes::NesBus {
+    let mut image = minimal_rom(0x50, None, None);
+    image[7] = 0x40; // Mapper 0x45.
+    let mut bus = bus_with(&image, "FME-7.nes");
+    bus.write(0x4017, 0x40);
+    for byte in *b"WIDE" {
+        bus.write(0x5000, byte);
+    }
+    bus.ppu_mut().wide_mut().set_code(&[0xEA; 64]);
+    bus.write(0x500B, 0x80);
+    bus.write(0x5007, 0x40);
+    let [low, high] = counter.to_le_bytes();
+    for (command, parameter) in [(0x0E, low), (0x0F, high), (0x0D, 0x81)] {
+        bus.write(0x8000, command);
+        bus.write(0xA000, parameter);
+    }
+    bus
+}
+
+/// CPU cycles of the game's code until the FME-7 raises its IRQ.
+fn cycles_to_the_irq(bus: &mut zax_nes::NesBus) -> u32 {
+    for cycles in 0..10_000 {
+        if bus.irq_asserted() {
+            return cycles;
+        }
+        bus.read(0x0000);
+    }
+    panic!("no IRQ");
+}
+
+/// Lot WAG-GREMLINS2 (the Japanese FME-7 build): a zone hold and the debt it leaves are no time
+/// for the board either, its IRQ counter of CPU cycles stands still through them; the overclock
+/// would count on it.
+#[test]
+fn an_fme7_irq_counter_stands_still_through_a_zone_hold_and_its_debt() {
+    let mut control = fme7_zone_machine(0x0100);
+    control.read_code(0x8000);
+    let expected = cycles_to_the_irq(&mut control);
+
+    let mut held = fme7_zone_machine(0x0100);
+    for _ in 0..100 {
+        held.read_code(0x2000);
+    }
+    held.read_code(0x8000);
+    assert_eq!(expected, cycles_to_the_irq(&mut held), "the hold");
+
+    let mut owed = fme7_zone_machine(0x0100);
+    owed.read_code(0x2000);
+    owed.write(0x5020, 50);
+    owed.read_code(0x8000);
+    assert_eq!(
+        expected + 50,
+        cycles_to_the_irq(&mut owed),
+        "the debt's 50 cycles"
+    );
 }
