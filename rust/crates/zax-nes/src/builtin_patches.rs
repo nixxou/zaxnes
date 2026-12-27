@@ -5285,8 +5285,9 @@ const SUPERC_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // A margin's enemy leaves two of the 14 slots free for the game's own: when the slots run
-    // short it waits as a picture in the hack's records, put back in a slot when two stay free or
-    // when it reaches the original screen (off: the list's entry waits at its column).
+    // short it waits as a picture in the hack's records, made again by the game's spawn when three
+    // slots are free or when it reaches the original screen (off: the list's entry waits at its
+    // column).
     HackOption {
         key: "margin_reserve",
         label: "Extra room for the margins' enemies",
@@ -5294,8 +5295,8 @@ const SUPERC_USA_OPTIONS: &[HackOption] = &[
         bit: 9,
         default: true,
     },
-    // An asleep enemy gives its slot back once its first frame ran: a picture kept with every byte
-    // of its slot in the hack's records, put back in a slot where it wakes.
+    // An asleep enemy gives its slot back once its first frame ran: its picture and its list entry
+    // kept in the hack's records, made again by the game's spawn where it wakes.
     HackOption {
         key: "margin_freeze_slotless",
         label: "Asleep enemies take no slot (pictures until they wake)",
