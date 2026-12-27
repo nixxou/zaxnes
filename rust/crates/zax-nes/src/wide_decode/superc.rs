@@ -56,6 +56,9 @@ const SCREENS: u16 = 0x0032;
 const SUPER_TILES: u16 = 0x0034;
 const PALETTES: u16 = 0x0036;
 const LEVEL: u16 = 0x0050;
+/// `$18`: 4 in a game; `$38`: 3 in play.
+const GAME_ROUTINE: u16 = 0x0018;
+const LEVEL_ROUTINE: u16 = 0x0038;
 const X_SCREEN: u16 = 0x0063;
 const Y_SCREEN: u16 = 0x0082;
 const HEIGHT: u16 = 0x0088;
@@ -122,6 +125,11 @@ impl MarginDecoder for SuperC {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
+        // Out of play (the title, the demo, the continue screen, between levels) the margins are
+        // empty: the row decoded with nothing in it, the nametables' columns not shown.
+        if memory.ram(GAME_ROUTINE) != 4 || memory.ram(LEVEL_ROUTINE) != 3 {
+            return true;
+        }
         let level = memory.ram(LEVEL);
         if level >= LEVELS {
             return false;
@@ -162,8 +170,10 @@ impl MarginDecoder for SuperC {
                 .filter(|&column| {
                     level
                         .tile_at(first_column + column, screen_y, tile_row)
-                        .is_some_and(|(tile, _)| {
-                            (memory.nametable)(megaman::nametable_address(*row, column)) == tile
+                        // The tile and its colours: a blank row of another screen (the continue
+                        // screen's) matches the level's empty tiles, not their palette.
+                        .is_some_and(|level_tile| {
+                            megaman::nametable_tile(memory, *row, column) == level_tile
                         })
                 })
                 .count()
