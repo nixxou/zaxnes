@@ -161,14 +161,18 @@ Not here, for this game:
   is entered and the 6 dungeon slots when the room is: nothing waits for a slot, nothing is
   made ahead.
 
-Not done yet: **the doors of the rooms beside.** A room's doors are not in its layout: the
-layout has a wall there, and the room objects (bank 21 scripts, run by `BossMain`, bank 28)
-draw the closed door and poke its tile class `$A8`/`$A9` into the room tile map (`$0620`, its
-row r showing layout row r + 3). On entry `RoomScroll_03/04` (bank 27) redraw a door whose flag
-is set (`RoomFlagsTable` `$0740` bits 0 and 1) with tile record 8 + (exit & 3) at its exit
-(`ExitTileLo/Hi/Vram/Attr`, bank 28). Which exit holds `$A8` or `$A9` in a room not in play
-is only known by running its room objects' scripts, which the decoder does not do yet: the rooms
-beside show a wall where they have a door, open or not.
+- **The doors of the rooms beside.** A room's doors are not in its layout (it has the closed
+  door's picture there, of a wall's class): the room's feature record (bank `$0134`, 19 or 20,
+  table at `$C002`) pokes their tile classes `$A8` and `$A9` into the room tile map at the exits
+  (`RoomFeatures_Done`, bank 27: the record's byte 0 or 1, for the right half or the left or
+  only one, gives the offset of its (address, value) pairs). On entry `RoomScroll_03/04` redraw a
+  door whose flag is set (`RoomFlagsTable` `$0740`, bit 0 for `$A8`, bit 1 for `$A9`): tile
+  record 8 + (exit & 3) (bank 20, the table of `RoomTileSet` `$0139`) at the exit's VRAM address
+  (`ExitTileVram/Attr`, bank 28), the exits of the half (3-6 for a room of one screen or a wide
+  room's left half, 0-2 for its right half). The decoder does the same for each room screen
+  (`Dungeon::door_tile`): its record in the lists gives its flag slot and feature, the pokes the
+  exits' classes, the flags which are open. A closed door is the layout's picture, as the game
+  draws it.
 
 Known limits: the top rowthe top row of the margins can stay empty for a
 frame at a room change; the vertical room transitions report the camera's x on the ring's other
@@ -224,6 +228,14 @@ them).
   `$1B`: removed at x 7 with `mike_attacks_4_3` on, as without the pack; off, it flies on into the
   left margin (high byte `$FF`, to -65) where it reaches an enemy (consumed: that enemy is immune
   to it); with `margin_freeze` on, that enemy is woken (bit 7 set).
+- The doors of the rooms beside: room `$49` at margin 128, room `$48` beside it (its right door,
+  exit 6, class `$A9`): the margin shows its closed door, and the open doorway once its flag is
+  set (`$0744` bit 1). The tile record decoding against the game's own drawing: room `$49`'s door
+  (exit 3, record 11) redrawn by the game (request `$85`): the decoder's 29 tiles equal the
+  nametable's.
+- An awake margin enemy aiming at Mike was not seen: in the rooms at hand the enemies that use the
+  aimed shot (`$E0`, room `$31` slot 4) put themselves back at their tile each cycle, so none
+  stays in a margin; the others' scripts do not aim.
 - Level select: Select alone at power-on goes to the title (the debug ROM starts chapter 8);
   a game from the file select has `CopyDestSlot` 0.
 - People: chapter 1's village, people drawn in the margins with their 16-bit x; with
