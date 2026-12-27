@@ -33,6 +33,9 @@ pub struct IronSword;
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x2328_046E;
 
+/// CRC-32 of the European (PAL) build's data: banks 2-6, the map, and the RAM the same.
+pub const SOURCE_CRC_EUROPE: u32 = 0x694C_801F;
+
 /// The decoder of every build with the USA's map and RAM.
 pub static IRONSWORD: IronSword = IronSword;
 

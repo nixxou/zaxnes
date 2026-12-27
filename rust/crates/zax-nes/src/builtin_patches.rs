@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 234] = [
+const CATALOGUE: [BuiltinPatch; 235] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6094,6 +6094,25 @@ const CATALOGUE: [BuiltinPatch; 234] = [
         zone_data: true,
         idle_loop: Some((0x87F1, 0x87F3)),
     },
+    BuiltinPatch {
+        name: IRONSWORD_EUROPE,
+        game: "IronSword - Wizards & Warriors II",
+        rom_name: "IronSword - Wizards & Warriors II (Europe)",
+        source_crc: 0x694C_801F,
+        // The USA pack built for the European build (PAL; `BUILDS` of `ironswordwide/tools/build.py`):
+        // banks 2-6 and the RAM the same, so the same decoder; bank 0's places 11, 22 or 56 bytes
+        // on, bank 1's sprite tables 39 bytes back. The game waits at bank 0 $87FC.
+        bps: &[],
+        pack_file: "ironsword-europe-widescreen.zxpk",
+        options: IRONSWORD_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x87FC, 0x87FE)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -8697,6 +8716,9 @@ const KIRBY_OPTIONS: &[HackOption] = &[
 
 /// Name of the IronSword: Wizards & Warriors II (USA) widescreen patch.
 pub const IRONSWORD_USA: &str = "IronSword: Wizards & Warriors II (USA) widescreen";
+
+/// Name of the IronSword: Wizards & Warriors II (Europe) widescreen patch.
+pub const IRONSWORD_EUROPE: &str = "IronSword: Wizards & Warriors II (Europe) widescreen";
 
 const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
     // IRONSWORD_OPTIONS_BEGIN

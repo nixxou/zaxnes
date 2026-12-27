@@ -1,7 +1,7 @@
 # IronSword: Wizards & Warriors II (USA): the widescreen hack
 
 This document describes completely the modification of *IronSword: Wizards & Warriors II* that
-Zaxnes ships as a built-in hack pack, for the USA build. The appendices hold the new code and the
+Zaxnes ships as a built-in hack pack, for the USA build and the European (PAL) one. The appendices hold the new code and the
 build script, which writes every hook after checking the bytes it replaces.
 
 Studied from the local disassembly in `ironswordwide/disasm/zaxnes-local` (`SOURCE.txt`: rebuilt
@@ -14,9 +14,9 @@ are the ones checked at run time with the probe and the code coverage of a playe
 
 | | |
 |---|---|
-| Source ROM | *IronSword - Wizards & Warriors II (USA)*, AxROM (mapper 7), 256 KiB PRG in eight 32 KiB banks, CHR-RAM |
-| Source data (iNES header excluded) | CRC-32 `2328046E` |
-| Pack | `ironsword-widescreen.zxpk`, format 2, mapper 7, NTSC |
+| Source ROMs | *IronSword - Wizards & Warriors II (USA)* and *(Europe)*, AxROM (mapper 7), 256 KiB PRG in eight 32 KiB banks, CHR-RAM |
+| Source data (iNES header excluded) | CRC-32 `2328046E` (USA), `694C801F` (Europe) |
+| Packs | `ironsword-widescreen.zxpk` (NTSC), `ironsword-europe-widescreen.zxpk` (PAL), format 2, mapper 7 |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in banks 0, 1 (none), 4 and 7; nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
@@ -167,13 +167,8 @@ are the ones checked at run time with the probe and the code coverage of a playe
   the doors' way (`$9D61`, `$9D82`, `$9CDA`): `$00` by door `$62`, `$0F` by `$2F`, `$1C` by `$20`,
   `$28` by `$26`, `$39` by `$47`, then back to the first. The story's flags are not changed.
 
-Not here, for this game:
-
-- the other builds (A12): the European build (`694C801F`, PAL) differs in 58 733 bytes: banks 2-6
-  the same (so the same map and decoder), bank 7 16 bytes, but banks 0 and 1 rebuilt (its places
-  22 and 56 bytes on in bank 0, its frame's start and the status bar's split rewritten, bank 1's
-  sprite tables moved): a port of its own, not done yet. The other files of the Hackset set are a
-  Spanish translation (a hack) and an overdump.
+Not here, for this game: nothing of the options; the other files of the Hackset set are a Spanish
+translation (a hack) and an overdump, not builds.
 
 ## 4. Options and aids
 
@@ -237,6 +232,18 @@ read in the code only); an enemy born at a spawn point registered from a margin 
 400 frames of room `$28`'s main door); the bosses' rooms; the ending; a long play of the later
 domains.
 
+## 6. Other builds (A12)
+
+- **Europe** (`694C801F`, PAL): 58 733 bytes differ, but banks 2-6 are the same (the map, its
+  tables and bank 4's generators: the same decoder) and bank 7 differs only in its table at
+  `$8024`; the RAM is the same. Banks 0 and 1 are rebuilt: bank 0's code 11-12 bytes on at the
+  frame's start and the pause (`$87C0`, `$84BF`), 22 bytes on from `$8E2A` to `$9DD2`, 56 from
+  `$CA8E` on; bank 1's code in place but its sprite tables 39 bytes back (`$B0EC`, `$AEC6`,
+  `$AB14`, `$ACCC`, `$A916` ...). Every place was found by its bytes (`probes/eumap.py`, then
+  checked by hand), the routines and tables the code uses given by their places (`G_xxxx` in
+  `src/wide.s`, `EUROPE_GAME` in `tools/build.py`); each moved hook carries the game's bytes at
+  its place, checked by the build. The game waits at `$87FC`.
+
 ### A. `src/wide.s`
 
 ```asm
@@ -268,6 +275,41 @@ WIDE_PAGE       = EXT + $00C    ; W: the sprite page built (its high bytes clear
 WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
 WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n, its flags at +4n+1
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
+
+; The game's routines and tables the hack uses, at their USA places; a build whose code is laid
+; out otherwise (Europe) gives their places (tools/build.py, its BUILDS).
+.macro game_at name, value
+.ifndef name
+name = value
+.endif
+.endmacro
+game_at G_801C, $801C
+game_at G_EB38, $EB38
+game_at G_EB5F, $EB5F
+game_at G_EB87, $EB87
+game_at G_EBA9, $EBA9
+game_at G_EB01, $EB01
+game_at G_EB06, $EB06
+game_at G_EB7B, $EB7B
+game_at G_EBE2, $EBE2
+game_at G_EC16, $EC16
+game_at G_ECB7, $ECB7
+game_at G_CA8E, $CA8E
+game_at G_EEEF, $EEEF
+game_at G_8E2A, $8E2A
+game_at G_9D61, $9D61
+game_at G_9D82, $9D82
+game_at G_9CDA, $9CDA
+game_at G_B113, $B113
+game_at G_B142, $B142
+game_at G_AEED, $AEED
+game_at G_AFBF, $AFBF
+game_at G_ACF3, $ACF3
+game_at G_ADF0, $ADF0
+game_at G_AB3B, $AB3B
+game_at G_AC17, $AC17
+game_at G_A93D, $A93D
+game_at G_AA3C, $AA3C
 
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
@@ -304,7 +346,7 @@ wide_boot:
     STA      WIDE_REQ
     NOP
     BIT      $00
-    JMP      $801C
+    JMP      G_801C
 
 ; ---------------------------------------------------------------------------------------------
 ; The hack's RAM (EXT + $200 up).
@@ -471,9 +513,9 @@ wide_listx:
     INC      WV_ORIG
 @keep:
     LDA      WV_HI
-    JMP      $EB38
+    JMP      G_EB38
 @far:
-    JMP      $EB5F
+    JMP      G_EB5F
 
 ; A spawn point's registration (bank 0 $EB7B, in place of LDA $06 / ORA $05 / BNE / LDA $07 /
 ; CMP #$C0 / BCS: on the screen, across and down): down as the game's, across within
@@ -502,9 +544,9 @@ wide_rec:
     CMP      WV_OM
     BCC      @yes
 @no:
-    JMP      $EBA9
+    JMP      G_EBA9
 @yes:
-    JMP      $EB87
+    JMP      G_EB87
 
 ; A spawn point registered (bank 0 $EBB7, in place of STA $034F,Y): its margin's mark.
 wide_recset:
@@ -548,9 +590,9 @@ wide_recdrop:
     BNE      @drop
     CPY      #$C0
     BCS      @drop
-    JMP      $EB06
+    JMP      G_EB06
 @drop:
-    JMP      $EB01
+    JMP      G_EB01
 
 ; An entry of the list taken (bank 0 $EB75, in place of LDA $058F,X / PHA / BPL $EBE2, X the
 ; entry): its kind pushed as the game's; a spawn point goes on to the game's registration
@@ -562,7 +604,7 @@ wide_kind:
     LDA      LIST_KIND,X
     PHA
     BPL      :+
-    JMP      $EB7B
+    JMP      G_EB7B
 :   LDA      WV_ORIG
     BNE      @go
     LDY      #ITEM_FIRST            ; already made (the game's own test, $EBE4): the game's way
@@ -603,9 +645,9 @@ wide_kind:
     CMP      #KEEP_FREE + 1
     BCS      @go
 @wait:
-    JMP      $EC16
+    JMP      G_EC16
 @go:
-    JMP      $EBE2
+    JMP      G_EBE2
 
 ; X the entry: the carry set when it is a picture (taken now or held), clear when none is free.
 ; The sprite is the game's for the kind (bank 0 $ECB7, the make's).
@@ -626,7 +668,7 @@ pic_take:
     LDA      LIST_KIND,X
     STY      WV_LO
     TAY
-    LDA      $ECB7,Y
+    LDA      G_ECB7,Y
     LDY      WV_LO
     STA      WV_PICS,Y
     INC      WV_NPIC
@@ -960,37 +1002,37 @@ sprite_table:
     TAX
     CPY      #$03
     BCS      :+
-    LDA      $B113,X
+    LDA      G_B113,X
     STA      $13
-    LDA      $B142,X
+    LDA      G_B142,X
     STA      $14
     RTS
 :   CPY      #$0B
     BCS      :+
-    LDA      $AEED,X
+    LDA      G_AEED,X
     STA      $13
-    LDA      $AFBF,X
+    LDA      G_AFBF,X
     STA      $14
     RTS
 :   LDY      ROOM
     LDA      $8A8C,Y
     BEQ      @a93d
     BPL      @ab3b
-    LDA      $ACF3,X
+    LDA      G_ACF3,X
     STA      $13
-    LDA      $ADF0,X
+    LDA      G_ADF0,X
     STA      $14
     RTS
 @ab3b:
-    LDA      $AB3B,X
+    LDA      G_AB3B,X
     STA      $13
-    LDA      $AC17,X
+    LDA      G_AC17,X
     STA      $14
     RTS
 @a93d:
-    LDA      $A93D,X
+    LDA      G_A93D,X
     STA      $13
-    LDA      $AA3C,X
+    LDA      G_AA3C,X
     STA      $14
     RTS
 
@@ -1137,9 +1179,9 @@ pass_pictures:
     INC      WV_TINT
 :   LDA      WV_PICS,X
     TAX
-    LDA      $AEED,X
+    LDA      G_AEED,X
     STA      $13
-    LDA      $AFBF,X
+    LDA      G_AFBF,X
     STA      $14
     JSR      emit
     BCS      @full
@@ -1201,14 +1243,14 @@ wide_genr:
 wide_clock:
     LDA      #$FF
     STA      WIDE_OVERCLOCK
-    JMP      $CA8E
+    JMP      G_CA8E
 
 ; Smooth scrolling (component smooth_scroll; bank 0 $87C8, in place of JSR $EEEF, the camera's
 ; move): the camera the next picture is scrolled to ($02/$03 the NMI writes, from $54:$53 and
 ; $56:$55 moved together), across and down, and the playfield's bottom (line 176, the status
 ; bar's split under it).
 wide_smooth:
-    JSR      $EEEF
+    JSR      G_EEEF
     LDA      CAMERA_X
     STA      REPORT + 1
     LDA      CAMERA_XH
@@ -1342,13 +1384,13 @@ wide_warp:
     PHA
     LDA      ROOM                   ; as a door (bank 0 $9A43): the room left
     STA      $43
-    JSR      $9D61                  ; ($05) the door's record
-    JSR      $9D82                  ; Kuros at its place
+    JSR      G_9D61                  ; ($05) the door's record
+    JSR      G_9D82                  ; Kuros at its place
     PLA
     LDY      #$03
-    JSR      $9CDA                  ; the room, its way in, the change started
+    JSR      G_9CDA                  ; the room, its way in, the change started
 @none:
-    JMP      $8E2A
+    JMP      G_8E2A
 
 wide_end:
 ```
@@ -1377,8 +1419,33 @@ decoder's (Zaxnes, wide_decode/ironsword.rs).
 NAME = 'IronSword: Wizards & Warriors II (USA) widescreen'
 SOURCE_CRC = 0x2328046E         # IronSword - Wizards & Warriors II (USA), data without the header
 # The builds: (name, region, places moved from the USA's, the assembler's defines, routines moved).
+# Europe (PAL, 694C801F): banks 2-6 the same (the map, the generators of bank 4), bank 7 but its
+# table at $8024; banks 0 and 1 rebuilt: bank 0's code 11-12 bytes on at the frame's start and
+# the pause, 22 bytes on from $8E2A to $9DD2, 56 from $CA8E on; bank 1's code the same but its
+# sprite tables 39 bytes back. Each place was found by its bytes (probes/eumap.py), the same RAM.
+EUROPE_GAME = {0x8E2A: 0x8E40, 0x9D61: 0x9D77, 0x9D82: 0x9D98, 0x9CDA: 0x9CF0,
+               0xCA8E: 0xCAC6, 0xEEEF: 0xEF27, 0xEB38: 0xEB70, 0xEB5F: 0xEB97, 0xEB87: 0xEBBF,
+               0xEBA9: 0xEBE1, 0xEB01: 0xEB39, 0xEB06: 0xEB3E, 0xEB7B: 0xEBB3, 0xEBE2: 0xEC1A,
+               0xEC16: 0xEC4E, 0xECB7: 0xECEF, 0xF3FB: 0xF433, 0xF40C: 0xF444, 0x87F1: 0x87FC,
+               0xB113: 0xB0EC, 0xB142: 0xB11B, 0xAEED: 0xAEC6, 0xAFBF: 0xAF98, 0xACF3: 0xACCC,
+               0xADF0: 0xADC9, 0xAB3B: 0xAB14, 0xAC17: 0xABF0, 0xA93D: 0xA916, 0xAA3C: 0xAA15}
+EUROPE_MOVED = {
+    (0, 0x87EA): (0, 0x87F5), (0, 0x87B5): (0, 0x87C0),
+    (0, 0x87BE): ((0, 0x87C9), '20 c6 ca'), (0, 0x87C8): ((0, 0x87D3), '20 27 ef'),
+    (0, 0x87DC): ((0, 0x87E7), '20 40 8e'), (0, 0x84B3): (0, 0x84BF), (0, 0x8E3F): (0, 0x8E55),
+    (0, 0x9119): (0, 0x912F), (0, 0x915B): (0, 0x9171), (0, 0x917F): (0, 0x9195),
+    (0, 0x91BE): (0, 0x91D4), (0, 0x9247): (0, 0x925D), (0, 0x92B6): (0, 0x92CC),
+    (0, 0x930B): (0, 0x9321), (0, 0x9332): (0, 0x9348), (0, 0x94C6): (0, 0x94DC),
+    (0, 0x98AD): (0, 0x98C3), (0, 0xD002): (0, 0xD03A),
+    (0, 0xEB19): (0, 0xEB51), (0, 0xEB7B): (0, 0xEBB3), (0, 0xEBB7): (0, 0xEBEF),
+    (0, 0xEAE2): (0, 0xEB1A), (0, 0xEB75): (0, 0xEBAD), (0, 0xEC39): (0, 0xEC71),
+    (0, 0xF3EF): (0, 0xF427), (0, 0xF400): (0, 0xF438),
+}
+EUROPE_MOVED.update({(0, usa): (0, eu) for usa, eu in EUROPE_GAME.items() if usa >= 0xC000 or usa < 0xA000})
 BUILDS = {
     0x2328046E: (NAME, 'ntsc', {}, (), {}),
+    0x694C801F: ('IronSword: Wizards & Warriors II (Europe) widescreen', 'pal', EUROPE_MOVED,
+                 tuple(f'G_{usa:04X}={eu}' for usa, eu in EUROPE_GAME.items()), EUROPE_GAME),
 }
 
 
@@ -1435,8 +1502,8 @@ OPTIONS = [
     # bank 4 $F9DD).
     ('margin_edge_spawns', 'Edge enemies come in at the widescreen edge',
      'Ennemis des bords nés au bord du widescreen', [
-        ((0, 0xF3EF), 'a5 53 38 e9 20 9d 13 02 a5 54 e9 00', lambda s: jsr(s['wide_genl']) + jmp(0xF3FB)),
-        ((0, 0xF400), 'a5 53 18 69 20 9d 13 02 a5 54 69 01', lambda s: jsr(s['wide_genr']) + jmp(0xF40C)),
+        ((0, 0xF3EF), 'a5 53 38 e9 20 9d 13 02 a5 54 e9 00', lambda s: jsr(s['wide_genl']) + jmp(game(0xF3FB))),
+        ((0, 0xF400), 'a5 53 18 69 20 9d 13 02 a5 54 69 01', lambda s: jsr(s['wide_genr']) + jmp(game(0xF40C))),
         ((4, 0xF9EB), 'a5 53 38 e9 20 9d 13 02 a5 54 e9 00', lambda s: jsr(s['wide_genl']) + jmp(0xF9F7)),
         ((4, 0xF9FC), 'a5 53 18 69 20 9d 13 02 a5 54 69 01', lambda s: jsr(s['wide_genr']) + jmp(0xFA08)),
     ]),

@@ -5,7 +5,7 @@ Branch `feat/wag-ironsword` (Zaxnes, worktree `G:/3DSen/wt-ag-ironsword`), packs
 
 ## State (2026-12-27)
 
-USA build (`2328046E`) done: every option of the Options window, no waiver.
+USA (2328046E) and Europe (694C801F, PAL) done: every option of the Options window, no waiver.
 
 | | Requirement | State |
 |---|---|---|
@@ -20,11 +20,13 @@ USA build (`2328046E`) done: every option of the Options window, no waiver.
 | A9 | `smooth_scroll`: camera at the camera's move `$87C8` | done |
 | A10 | `level_select`: pause, then Select: the next domain's main room through the doors' way | done |
 | A11 | parity: margin 0 and every option off, 6000 frames from power-on, RAM equal byte for byte | done |
-| A12 | Europe (`694C801F`, PAL): banks 0-1 rebuilt (places 22/56 bytes on, its frame's start and split rewritten, bank 1 tables moved): its own port, **not done yet** | not done |
+| A12 | Europe (`694C801F`, PAL): banks 2-6 the same, bank 0's places 11/22/56 bytes on, bank 1's sprite tables 39 back: the same pack built by `BUILDS`, parity exact, margins and level select checked | done |
 | A13 | disassembly (`disasm/zaxnes-local`, copied from the local project), doc, probes | done |
 
 Lag (2000 frames, first room): original 10; pack margin 0 options off 10; margin 128 margins'
-options on, no_slowdown off, 9 (second pass cut on 1 frame); with no_slowdown 6.
+options on, no_slowdown off, 9 (second pass cut on 1 frame); with no_slowdown 6. Europe: original 10,
+margin 128 no_slowdown off 9; the split's wait at line 154 at most (original), 165 (pack), before the
+split at 176.
 
 ## Choices made without asking
 
