@@ -8,8 +8,8 @@ Studied from the local disassembly in `dragonwarrior3wide/disasm/zaxnes-local` a
 own bytes, read with a 6502 disassembler at the addresses this document gives: the map format is
 not in the disassembly's notes, it was decoded from the fixed bank's map routines.
 
-**The USA build only.** Every option of the list is here; the Japanese *Dragon Quest III* (two
-revisions) is another program and is not adapted (section 3, "Other builds").
+Every option of the list is here, in the USA build and in the two Japanese *Dragon Quest III*
+(section 3.9: the same map, people and field code at other places, their own NMI hooks).
 
 ---
 
@@ -20,6 +20,7 @@ revisions) is another program and is not adapted (section 3, "Other builds").
 | Source ROM | *Dragon Warrior III (USA)*, MMC1 (SUROM), 512 KiB PRG, 8 KiB CHR-RAM, 8 KiB battery PRG-RAM |
 | Source data (iNES header excluded) | CRC-32 `A86A5318` |
 | Pack | `dragonwarrior3-widescreen.zxpk` (format 2, NTSC, MMC1) |
+| Other builds | *Dragon Quest III - Soshite Densetsu e... (Japan)*, data CRC-32 `A49B48B8`, `dragonquest3-japan-widescreen.zxpk`; its Rev 1, `869501CA`, `dragonquest3-japan-rev1-widescreen.zxpk` (256 KiB SNROM, bank 15 fixed) |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed banks (15 and 31, both below `$EC99`) and in banks 0 and 13; nothing in the game's free space |
 | Margin decoder | `rust/crates/zax-nes/src/wide_decode/dragonwarrior3.rs` |
 
@@ -94,8 +95,21 @@ wait at `$CD7A` and the step at `$CD7D` (`JSR $D5AB`). Buttons at `$CB53`: `$14`
 frame, `$16` held, bits A 1, B 2, Select 4, Start 8, up `$10`, down `$20`, left `$40`, right `$80`.
 `$32` is `$FD` in a fight.
 
-The party's hit points are at `$071C` + 2 n (their maximum at `$0724`); the only routine that
-takes hit points is bank 0 `$9302` (`SBC $CF` / `SBC $D0`).
+The party's hit points are at `$071C` + 2 n (their maximum at `$0724`), its status at `$073C` +
+2 n (`$80` alive) and `$073D` + 2 n (`$20` poisoned). The only routine that takes hit points is
+bank 0 `$9302` (`SBC $CF` / `SBC $D0`), entry 5 of bank 0's table at `$8000`, reached through the
+PRG-RAM call `$6B3E` (`JSR $C4A0`, index `$25`) or `BRK $25`. Every loss goes through it:
+
+- the fights' blows and spells, and the instant deaths (bank 4 `$8F8F`: a damage of `$FFFF`,
+  `JMP $6B3E`); the death itself (bank 4 `$926A`: the status 0, the body) follows a zero only;
+- the field (bank 14 `$B288`: the damage `$64`, `JSR $6B3E`): the poison's step (`$B118`, one
+  hit point per member whose `$073D` has `$20`) and the floors' and swamps' (`$B1EE`: the cell's
+  kind `$93` of each member, 7 on the overworld, or by its properties `$6DE0` in a dungeon, two
+  hit points or the barrier's).
+
+The other stores to `$071C` raise or set them (bank 0 `$92C6` the heal, capped; `$A2A5` the
+revival, to the maximum; bank 1 `$8A06` and `$8D80`, the story and the change of class, which
+halves the maximum and sets the points to it, a rule of the game, not a loss).
 
 The Return spell: bank 6 `$B59D` sets the place `$05` (0-14 the upper world, 15-19 Alefgard; its
 table at `$B60C`: x, y, the ship's x and y), and its tail `$B561` loads the map, shows the party,
@@ -149,8 +163,11 @@ view's), and a person without OAM sprites steps without the update of its sprite
 
 ### 3.4 Invincible (A7, `invincible`)
 
-Bank 0 `$930A` and `$9311`: `SBC $CF` / `SBC $D0` (the hit points less the damage) read as
-`SBC #$00`. Bytes only.
+Bank 0 `$930A` and `$9311` (Japan `$92EB`, `$92F2`): `SBC $CF` / `SBC $D0` (the hit points less
+the damage) read as `SBC #$00`. Bytes only. As every loss of hit points goes through that routine
+(section 2.4), the fights' blows, the spells, the instant deaths, the poison and the damage floors
+take nothing; the party can still be put to sleep or paralysed (no hit points lost), and the game's
+own rules that set hit points (the change of class) stay.
 
 ### 3.5 No slowdown (A8, `no_slowdown`)
 
@@ -186,20 +203,46 @@ early is as the game has it then.
 
 ### 3.9 Other builds (A12)
 
-| Build | Data CRC-32 | State |
+| Build | Data CRC-32 | Pack |
 |---|---|---|
-| *Dragon Warrior III (USA)* | `A86A5318` | this pack (the only USA dump of No-Intro) |
-| *Dragon Quest III - Soshite Densetsu e... (Japan)* | `A49B48B8` | not adapted |
-| *Dragon Quest III - Soshite Densetsu e... (Japan) (Rev 1)* | `869501CA` | not adapted |
+| *Dragon Warrior III (USA)* | `A86A5318` | `dragonwarrior3-widescreen.zxpk` (the only USA dump of No-Intro) |
+| *Dragon Quest III - Soshite Densetsu e... (Japan)* | `A49B48B8` | `dragonquest3-japan-widescreen.zxpk` (`-D JAPAN`) |
+| *Dragon Quest III - Soshite Densetsu e... (Japan) (Rev 1)* | `869501CA` | `dragonquest3-japan-rev1-widescreen.zxpk` (`-D JAPAN -D REV1`) |
 
-The Japanese builds are another program: 256 KiB of PRG (SNROM-like, no outer bank), 13 of their
-16 banks less than a quarter the same bytes as the USA's, the overworld's rows not at bank 5
-`$8018` (the decoder's tables would have to be found again), and an NMI (`$C955`) with one bank
-restore only (`$C972`), so the hook of section 3.2 has no twin. Some places were found again (a
-start for their own pack): the frame counter `INC $06D2` at `$C978`, the wait `LDA $06D2` at
-`$C341`, the damage `SBC $CF` / `SBC $D0` at bank 0 `$92EB` / `$92F2`, the Return spell near bank 6
-`$B56B` / `$B5A7`, the step's sprite group test at bank 13 `$9731`. They need their own decoder
-tables, hooks and checks: a pack of their own, not done here.
+The Japanese builds are a 256 KiB SNROM (16 banks, bank 15 fixed), with most banks moved (13 of
+16 less than a quarter the same bytes as the USA's). Their map code is the USA's to the
+instruction at other places (`$ECB9`-`$F20B` is their `$E200`, Rev 1 `$E20F`; `$DB72` their
+`$DAF0`, Rev 1 `$DAFF`), with the same RAM and PRG-RAM, the overworld in bank 5 too, its row
+tables 4 bytes on (`$801C`, `$811C`, `$9A99`): the decoder takes them with that shift. The places
+by role:
+
+| Role | USA | Japan | Rev 1 |
+|---|---|---|---|
+| a person on the screen (`ON_SCREEN`) | `$F7C2` | `$ED09` | `$ED18` |
+| the people's draw (`$F619`) | `$F619` | `$EB60` | `$EB6F` |
+| the steps (bank 13): begun, its frames, the sprites' test | `$96F0`, `$9B95`, `$9736` | `$96EB`, `$9BA1`, `$9731` | the same |
+| their step made, none (bank 13) | `$9741`, `$9722` | `$973C`, `$971D` | the same |
+| the field loop's step call | `$CD7D` (`JSR $D5AB`) | `$CD26` (`JSR $D542`) | `$CD2D` (`JSR $D551`) |
+| the wait for the frame | `$C341` | `$C341` | `$C341` |
+| the Return spell (bank 6) | `$B59D`, `$B561`, table `$B60C` | `$B5A7`, `$B56B`, `$B616` | the same |
+| the bank set and kept, set | `$FF91`, `$FF94` | `$FFBD`, `$FFC2` | the same |
+| the damage (bank 0) | `$930A`, `$9311` | `$92EB`, `$92F2` | the same |
+
+Their NMI (`$C955`) has one bank restore only (`$C972`), the sound in bank 1 (`$C96A`), and calls
+`$C9B6` (the MMC1 reset `INC $FFDF`, the CHR banks `$06C7` and `$06C8` again, the mirroring 0)
+through subroutines. The cycles the hack's routine takes are taken from those calls:
+
+- `wide_pre` (`$C967`, in place of `JSR $C9B6` / `LDA #$01` / `JSR $FFC2`, then `JMP $C96F`) makes
+  the same writes in the same order, without the calls and returns and the stores of A back to
+  `$06C7` and `$06C8` (the same values), and zeroes the frame's settings: 161 cycles for the game's
+  193;
+- `wide_nmi` (`$C972`, in place of `LDA $06D5` / `JSR $FFC2`, then `JMP $C978`) asks for the
+  margin, chooses (a margin, `margin_enemies`, a town; branch-free but one), restores the bank:
+  80 cycles for the game's 48.
+
+241 cycles both ways with nothing to draw. The fight's test is in the drawing (a fight in a
+dungeon with the people on draws nothing but is not timed to the cycle). `no_slowdown`'s hook is
+the NMI's sound call (`$C96F`, `JSR $8000`): `wide_pre` zeroes the overclock before it.
 
 ## 4. Options and aids
 
@@ -249,6 +292,19 @@ cycle.
     timers and the stack differ, the map, the party and the people the same;
   - `no_slowdown` and `margin_freeze` off change the game on purpose (no lag frames; people walking
     in the margins).
+- Invincible, by pokes on the overworld by Aliahan (the USA and both Japanese builds): the poison
+  (`$073D` = `$A0`): 17 to 15 in 400 frames without the option, 17 kept with it; a damage floor
+  (the member's cell kind `$93` = 7 each frame): 17 to 5 without, 17 kept with it.
+- The Japanese builds, each from power-on (new game, the house, Aliahan led by the mother, the
+  overworld by the cell poked as for the USA): the margins against the game's own picture after
+  the camera moved (a town: 4 cells across and 7 down; the overworld: 3 cells across): the left and
+  right margins the same pixels as the centre then shows (1.000, with the offset the centre takes);
+  the people drawn (grey with the tint), awake they walk in the margins in Reeve (a record's x 16 to
+  8 where still it stays); invincible as above; the level select: Reeve, then Romaly, Reeve entered;
+  smooth scrolling: the camera one pixel a frame with the playfield; parity (1200 frames, the
+  town's led walk and a played overworld run) at margin 0, margin 128 options off, each aid alone:
+  the same but one byte under the stack pointer in Rev 1 (the hook's return address); with the
+  still people in a town, the stack and the OAM page's order (the rotation's phase, `$0079`).
 - Not checked in play: the story's changes of the overworld (`$60B6`, `$60C5`: snow, bridge,
   shrine, water) in the margins, the decoder following `$EFDF`-`$F0D0` but no save that far;
   Alefgard walked in the margins (decoded from its table, its frame at `$F01E`).
@@ -342,14 +398,32 @@ JOY_NEW         = $14           ; the buttons pressed this frame ($CB53: A 1, B 
 JOY_HELD        = $16           ; Start 8, up $10, down $20, left $40, right $80) and held since
 IN_SELECT       = $04
 IN_LEFT         = $40
+.ifdef JAPAN
+; Dragon Quest III (Japan), its two revisions: the same map, people and field code moved, a
+; 256 KiB SNROM with its fixed bank 15 alone.
+SET_BANK        = $FFBD         ; A: the bank at $8000
+SET_BANK_KEEP   = $FFC2         ; the same without keeping it at $06D5
+RETURN_PLACE    = $B5A7
+RETURN_GO       = $B56B
+.ifdef REV1
+FIELD_TILE      = $D551
+.else
+FIELD_TILE      = $D542
+.endif
+BANK            = $06D5         ; the bank at $8000
+CHR_LOW         = $06C7         ; the CHR banks the NMI writes again ($C9B6)
+CHR_HIGH        = $06C8
+SOUND_BANK      = $01           ; the NMI's sound bank ($C96A)
+.else
 SET_BANK        = $FF91         ; A: the bank at $8000 (and the half of the 512 KiB)
 SET_BANK_KEEP   = $FF94         ; the same without keeping it at $06D5
-RETURN_BANK     = $06
 RETURN_PLACE    = $B59D         ; the Return spell's place $05 (0-14 the upper world, 15-19 Alefgard)
-RETURN_PLACES   = 20
 RETURN_GO       = $B561         ; the spell's way there after its $B59D: the map loaded, the
                                 ; party shown, its RTS ending the field loop's call
 FIELD_TILE      = $D5AB         ; the field loop's call the level select's hook replaces
+.endif
+RETURN_BANK     = $06
+RETURN_PLACES   = 20
 WAIT_FRAME      = $C341         ; the main loop's wait for the next frame
 NMI_STATE       = $32           ; $FD in a fight
 BATTLE          = $FD
@@ -360,13 +434,141 @@ AREA            = $8C           ; the player's area (the cells' top 3 bits)
 TOWN_MAP        = $7400         ; the town's map in PRG-RAM, a byte per cell
 PEOPLE_SPRITES  = $6E00         ; the people's sprite sets in PRG-RAM, 64 bytes each
 WALK_FRAME      = $0645         ; bit 7: the frame of the walk
+.ifdef JAPAN
+.ifdef REV1
+ON_SCREEN       = $ED18
+.else
+ON_SCREEN       = $ED09
+.endif
+STEP_GO         = $973C
+STEP_NONE       = $971D
+.else
 ON_SCREEN       = $F7C2         ; carry set: the town's cell X, Y on the screen
 STEP_GO         = $9741         ; bank 13: a person's step made, after its sprites' update
 STEP_NONE       = $9722         ; bank 13: no step
+.endif
 
 .segment "CODE"
 .org $2000
 
+.ifdef JAPAN
+; Dragon Quest III (Japan): the NMI has one bank restore only ($C972), so the time of the routine
+; is taken from the NMI's own bank writes, made here without their calls and returns, to the same
+; registers in the same order with the same values:
+;
+; - wide_pre ($C967, in place of JSR $C9B6 / LDA #$01 / JSR $FFC2, then JMP $C96F to the sound
+;   call): the MMC1 reset ($C9B6's INC $FFDF), the CHR banks $06C7 and $06C8 ($C637, $C64E,
+;   whose stores of A back to $06C7 and $06C8 are left out: the same values), the mirroring 0
+;   ($C665), the sound bank 1 ($FFC2): the game's 193 cycles, 161 here with the JSR and the JMP;
+; - wide_nmi ($C972, in place of LDA $06D5 / JSR $FFC2, then JMP $C978 to the frame counter): the
+;   choice and the bank restore: the game's 48 cycles, 80 here with nothing to draw.
+;
+; 241 cycles both ways: the main loop has the CPU time it had to the cycle. Their branches are
+; all in this page ($2000-$20FF, no page crossed); wide_nmi's test is branch-free but one.
+wide_pre:
+    INC      $FFDF                  ; 6  the MMC1's shift register reset ($FFDF holds $80)
+    LDA      CHR_LOW                ; 4
+    STA      $9FFF                  ; 4  CHR bank 0, 5 writes
+    LSR                             ; 2
+    STA      $9FFF                  ; 4
+    LSR                             ; 2
+    STA      $9FFF                  ; 4
+    LSR                             ; 2
+    STA      $9FFF                  ; 4
+    LSR                             ; 2
+    STA      $9FFF                  ; 4
+    LDA      CHR_HIGH               ; 4
+    STA      $BFFF                  ; 4  CHR bank 1
+    LSR                             ; 2
+    STA      $BFFF                  ; 4
+    LSR                             ; 2
+    STA      $BFFF                  ; 4
+    LSR                             ; 2
+    STA      $BFFF                  ; 4
+    LSR                             ; 2
+    STA      $BFFF                  ; 4
+    LDA      #$00                   ; 2
+    STA      WIDE_OVERCLOCK         ; 4  the frame's settings: nothing drawn (wide_nmi and the
+    STA      WIDE_LAYOUT            ; 4  no_slowdown component's sound call set them again)
+    STA      WV_MO                  ; 4
+    STA      WV_AWAKE               ; 4
+    STA      $DFFF                  ; 4  the control (mirroring) 0
+    LSR                             ; 2
+    STA      $DFFF                  ; 4
+    LSR                             ; 2
+    STA      $DFFF                  ; 4
+    LSR                             ; 2
+    STA      $DFFF                  ; 4
+    LSR                             ; 2
+    STA      $DFFF                  ; 4
+    LDA      #SOUND_BANK            ; 2
+    STA      $FFFF                  ; 4  the sound's bank at $8000
+    LSR                             ; 2
+    STA      $FFFF                  ; 4
+    LSR                             ; 2
+    STA      $FFFF                  ; 4
+    LSR                             ; 2
+    STA      $FFFF                  ; 4
+    LSR                             ; 2
+    STA      $FFFF                  ; 4
+    RTS                             ; 6  152 with the 6 of the RTS
+
+wide_nmi:
+    LDA      WIDE_HOST              ; 4
+    AND      #$F8                   ; 2
+    STA      WIDE_REQ               ; 4
+    CMP      #$01                   ; 2  carry: a margin
+    LDA      #$00                   ; 2
+    ROL                             ; 2
+    AND      WIDE_OPTIONS           ; 4  bit 0: margin_enemies
+    AND      MAP_KIND               ; 3  bit 0: a town (castle, dungeon)
+    BNE      @draw                  ; 2
+    LDA      BANK                   ; 4  the game's bank restore
+    STA      $FFFF                  ; 4
+    LSR                             ; 2
+    STA      $FFFF                  ; 4
+    LSR                             ; 2
+    STA      $FFFF                  ; 4
+    LSR                             ; 2
+    STA      $FFFF                  ; 4
+    LSR                             ; 2
+    STA      $FFFF                  ; 4
+    NOP                             ; 2
+    NOP                             ; 2
+    NOP                             ; 2
+    NOP                             ; 2  65 cycles to here
+    RTS
+@draw:
+    LDA      BANK
+    JSR      SET_BANK_KEEP
+    LDA      WIDE_HOST
+    AND      #$F8
+    STA      WV_M
+    STA      WV_MO
+    EOR      #$FF                   ; 256 - M
+    CLC
+    ADC      #$01
+    STA      WV_LOL
+    JSR      wide_people            ; nothing with a fight
+    ; The CPU time the drawing needs, unless no_slowdown asked for more.
+    LDA      NMI_STATE
+    CMP      #BATTLE
+    BEQ      @clocked
+    LDA      WIDE_OPTIONS
+    AND      #OPT_NO_SLOWDOWN
+    BNE      @clocked
+    LDA      #HACK_LINES
+    STA      WIDE_OVERCLOCK
+@clocked:
+    RTS
+
+; No slowdown (the component no_slowdown): the NMI's sound call ($C96F, in place of JSR $8000):
+; nearly a frame more of CPU time.
+wide_clock:
+    LDA      #$FF
+    STA      WIDE_OVERCLOCK
+    JMP      $8000
+.else
 ; The NMI's second restore of the bank ($C999, in place of LDA $06D5 / JSR $FF94, followed by a
 ; JMP $C99F): the settings of the frame, after the sprites' DMA. That restore is the same as the
 ; one before it ($C993, the same $06D5, nothing between them), so it is left out.
@@ -447,6 +649,7 @@ wide_clock:
 @off:
     LDA      #$1E
     JMP      SET_BANK_KEEP
+.endif
 
 ; Smooth scrolling (the component smooth_scroll): the main loop's wait for the next frame ($C341,
 ; in place of LDA $06D2), the frame's work done: the map pixel at the top left of the picture the
@@ -1164,9 +1367,10 @@ wide_end:
 ### B. `tools/build.py`
 
 ```python
-"""Builds the Dragon Warrior III (USA) widescreen hack pack.
+"""Builds the Dragon Warrior III widescreen hack packs: the USA's and the two Japanese Dragon
+Quest III's (the same map, people and field code, moved; a 256 KiB SNROM, bank 15 fixed).
 
-Usage: python -I tools/build.py <Dragon Warrior III (USA).nes> --pack <out.zxpk>
+Usage: python -I tools/build.py <the ROM> --pack <out.zxpk>
 
 A Zaxnes hack pack, format 2, written by Zaxnes' shared builder (tools/hackpack.py of Zaxnes, its
 folder in the environment variable ZAXNES_TOOLS): NTSC, MMC1 (SUROM: 512 KiB of PRG in 32 banks
@@ -1181,16 +1385,23 @@ the decoder's (Zaxnes, wide_decode/dragonwarrior3.rs), from the game's map data.
 """
 
 NAME = 'Dragon Warrior III (USA) widescreen'
+NAME_JAPAN = 'Dragon Quest III (Japan) widescreen'
+NAME_JAPAN_REV1 = 'Dragon Quest III (Japan) (Rev 1) widescreen'
 SOURCE_CRC = 0xA86A5318         # Dragon Warrior III (USA), data without the header
-# The builds: (name, region, places moved from the USA's).
+JAPAN_CRC = 0xA49B48B8          # Dragon Quest III - Soshite Densetsu e... (Japan)
+JAPAN_REV1_CRC = 0x869501CA     # the same, Rev 1
+# The builds: (name, region, places moved from the USA's, wide.s defines, PRG banks, the fixed
+# banks). The Japanese builds have their own hooks (japan_patches below): their NMI differs.
 BUILDS = {
-    0xA86A5318: (NAME, 'ntsc', {}),
+    SOURCE_CRC: (NAME, 'ntsc', {}, (), 32, (15, 31)),
+    JAPAN_CRC: (NAME_JAPAN, 'ntsc', {}, ('JAPAN',), 16, (15,)),
+    JAPAN_REV1_CRC: (NAME_JAPAN_REV1, 'ntsc', {}, ('JAPAN', 'REV1'), 16, (15,)),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (1,)
 PRG_BANKS = 32
 FIXED = 15                      # the fixed bank of the first half (the maps' code)
-FIXED_HIGH = 31                 # the fixed bank of the second half
+FIXED_HIGH = 31                 # the fixed bank of the second half (None: none)
 SHARED_END = 0xEC99             # the two fixed banks are the same bytes below this
 
 # The widescreen's patches: (place, the game's bytes, the new bytes); a place is a CPU address of
@@ -1242,6 +1453,49 @@ AIDS = [
      ]),
 ]
 
+
+
+def japan_patches(rev1):
+    """The Japanese builds' hooks, checks and aids, by role from the USA's (the same code moved;
+    Rev 1's fixed bank moved again from $D000 up)."""
+    on_screen = '20 18 ed' if rev1 else '20 09 ed'         # JSR $F7C2's place: $ED18 / $ED09
+    field = 0xCD2D if rev1 else 0xCD26                       # the field loop's JSR $D5AB's
+    field_call = '20 51 d5' if rev1 else '20 42 d5'
+    tile = 0xD551 if rev1 else 0xD542
+    hooks = [
+        # The NMI's MMC1 reset and CHR and mirroring writes ($C9B6) and its sound bank switch
+        # (LDA #$01 / JSR $FFC2): wide_pre makes the same writes without their calls, then
+        # JMP $C96F to the sound call.
+        (0xC967, '20 b6 c9 a9 01 20 c2 ff', lambda s: jsr(s['wide_pre']) + jmp(0xC96F)),
+        # The NMI's bank restore (LDA $06D5 / JSR $FFC2), then JMP $C978 to the frame counter:
+        # the margin, the people; with nothing to draw the two hooks take the game's 241 cycles.
+        (0xC972, 'ad d5 06 20 c2 ff', lambda s: jsr(s['wide_nmi']) + jmp(0xC978)),
+        ((13, 0x96EB), on_screen, lambda s: jsr(s['wide_walk_screen'])),
+        ((13, 0x9BA1), on_screen, lambda s: jsr(s['wide_walk_screen'])),
+        ((13, 0x9731), '29 3c f0 e8 a8', lambda s: jsr(s['wide_walk_group'])),
+    ]
+    checks = [(0xC955, 0x12), (0xC978, 0x0D), (0xC9B6, 0x14), (0xC637, 0x42),
+              (0xFFBD, 0x1B), (0xC344, 0x08), (field + 3, 0x09), (tile, 0x08),
+              ((6, 0xB56B), 0x3C), ((6, 0xB5A7), 0x6F), ((13, 0x96EE), 0x04), ((13, 0x9736), 0x08),
+              ((13, 0x971D), 0x02), ((13, 0x9BA4), 0x02)]
+    aids = [
+        ('invincible', AIDS[0][1], AIDS[0][2], [
+            ((0, 0x92EB), 'e5 cf', 'e9 00'),
+            ((0, 0x92F2), 'e5 d0', 'e9 00'),
+        ]),
+        # No slowdown: the NMI's sound call (JSR $8000), the overclock first.
+        ('no_slowdown', AIDS[1][1], AIDS[1][2], [
+            (0xC96F, '20 00 80', lambda s: jsr(s['wide_clock'])),
+        ]),
+        ('smooth_scroll', AIDS[2][1], AIDS[2][2], [
+            (0xC341, 'ad d2 06', lambda s: jsr(s['wide_smooth'])),
+        ]),
+        ('level_select', AIDS[3][1], AIDS[3][2], [
+            (field, field_call, lambda s: jsr(s['wide_level'])),
+        ]),
+    ]
+    return hooks, checks, aids
+
 # ---------------------------------------------------------------------------------------------
 # The builder (16 KiB banks, the last of each half fixed at $C000).
 
@@ -1278,7 +1532,7 @@ def pack_places(place):
     if isinstance(place, tuple):
         return [place]
     assert place >= 0xC000, hex(place)
-    if place < SHARED_END:
+    if place < SHARED_END and FIXED_HIGH is not None:
         return [(FIXED, place), (FIXED_HIGH, place)]
     return [(FIXED, place)]
 
@@ -1336,11 +1590,15 @@ def pack(data, out):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    name, region, moved, defines, banks, fixed = BUILD
+    extra = list(defines) + [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     assert used <= PACK_SIZE, hex(used)
-    name, region, moved = BUILD
+    if 'JAPAN' in defines:
+        hooks, checks, aids = japan_patches('REV1' in defines)
+    else:
+        hooks, checks, aids = HOOKS, CHECKS, AIDS
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
@@ -1355,19 +1613,19 @@ def pack(data, out):
             group.hook(bank, address, original, new)
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
-    for place, length in CHECKS:
+    for place, length in checks:
         for bank, address in pack_places(moved.get(place, place)):
             core.check(bank, address, length)
-    for place, original, new in HOOKS:
+    for place, original, new in hooks:
         hook(core, place, original, new)
-    for component, label, label_fr, places in AIDS:
+    for component, label, label_fr, places in aids:
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for place, original, new in places:
             hook(group, place, original, new)
     # Portable savestates: a state made with or without the hack goes on the same in the other
     # mode (the hack keeps nothing of the game's state of its own).
     result.states(to_off=True, to_on=True)
-    built = result.build(data, PRG_BANKS * 0x4000)
+    built = result.build(data, banks * 0x4000)
     open(out, 'wb').write(built)
     print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks)} hooks), '
           f'pack CRC {zlib.crc32(built):08X}')
@@ -1377,10 +1635,12 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    global BUILD
+    global BUILD, PRG_BANKS, FIXED_HIGH
     crc = zlib.crc32(data)
     assert crc in BUILDS, f'not a known build of {NAME[:-11]}'
     BUILD = BUILDS[crc]
+    PRG_BANKS = BUILD[4]
+    FIXED_HIGH = BUILD[5][1] if len(BUILD[5]) > 1 else None
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return
