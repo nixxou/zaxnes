@@ -170,7 +170,8 @@ impl<B: CpuBus> CpuBus for Recorder<'_, B> {
 
     fn read_interrupt_dummy(&mut self, pc: u16) -> u8 {
         let value = self.bus.read_interrupt_dummy(pc);
-        self.lines.push((self.bus.cycle_count() - 1, pc, true, value));
+        self.lines
+            .push((self.bus.cycle_count() - 1, pc, true, value));
         value
     }
 
