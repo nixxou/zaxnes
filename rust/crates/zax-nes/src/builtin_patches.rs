@@ -8866,4 +8866,14 @@ const METALGEAR_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
+    // The alarm's generator (bank 0 `$A765`): a soldier it makes at the room's left or right edge
+    // held by the core's hook at its last stores (`$A7BA`) and walked in from up to 64 pixels out
+    // (the margin), then handed to the game where it made him (`$D824`, the objects' call).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Alarm soldiers come in from the widescreen edge",
+        label_fr: "Les soldats de l'alerte arrivent du bord de l'\u{e9}cran large",
+        bit: 8,
+        default: true,
+    },
 ];
