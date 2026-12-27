@@ -57,6 +57,10 @@ pub struct StarTropics;
 /// CRC-32 of the ROM's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x8891_29CB;
 
+/// The USA Virtual Console release: the same code (29 bytes of banks 3 and 5 differ); the
+/// decoder reads the maps from the ROM in play.
+pub const SOURCE_CRC_VC: u32 = 0xE7B3_4C02;
+
 const GAME_MODE: u16 = 0x0000;
 const PLAYER_X: u16 = 0x0032;
 const PLAYER_X_SCREEN: u16 = 0x0033;
