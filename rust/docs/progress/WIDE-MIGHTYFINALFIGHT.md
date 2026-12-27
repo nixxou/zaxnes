@@ -14,18 +14,22 @@ Night lot of 2026-12-27 (`widescreen-nuit/PROMPT.md`). The hack's document:
 | A4 attacks 4:3 | done (bit 7): bit 7 of `$0560` kept clear off the 4:3 screen; off: an awake margin enemy within 256 px is hit and hits |
 | A5 edge spawns | done (bit 8): the generator's gangs at 256 + OM + 16 / -(OM + 16); stage 4 section 2's generator drops from above (left as it is) |
 | A6 reserve, slotless | done (bits 9, 10): two enemy slots left to the game, asleep ones given back; slotless pictures drawn by the game's DrawObject in a lent slot |
-| no_slowdown | done (bit 2): overclock 255 |
+| no_slowdown | done (bit 2): overclock 255; no lag in play in the three builds |
 | smooth_scroll | done (bit 3): reported from the play loop after the camera's move; none on lag frames |
 | invincible | done (bit 1): the hit's and the special move's health losses subtract 0 (every loss of `$3A` in the game) |
 | level_select | done (bit 4): Select in play ends the section the game's own way (action `$0E`), through the stages to the ending |
-| parity | core = reset vector + checks only; options off, margin 0: all RAM equal at 24 points of 6000 frames in the three builds; margins on, no_slowdown off: 96 lines (16 at margin 0) give the original's lag (USA no real lag in both; Europe 56/55; Japan 53/51, the extra frames in fights the margins changed; margin 0 frame for frame) |
+| parity | core = reset vector (the zone made timeless, its cycles given back) + checks only; options off, margin 0: all RAM equal at 24 points of 6000 frames in the three builds; margins on, no_slowdown off: the whole hack in the timeless zone, each hook giving back the original's cycles by charges and debts, the game's work the margins add under the explicit hold: at margin 0 the PPU's position at the idle scan and the sprite build equal to the original's at every frame (USA, Europe, Japan, 6000 frames), RAM equal but the dead stack; at margin 128 too while the play is the original's (Japan, 5600 frames); lag frames the original's where the play is (Europe 6 of 6, Japan 3831 and 7354 kept) |
 | judge round 1 | fixed: margin sprites hidden when the page is given up (pause, game over, continue); beaten only on the game's defeat, other removals drop the made-ahead mark; no slots ahead in stage 4 section 2 nor with a stage-bank object; awake made-ahead foes counted on screen; screen-coordinate sprites and far pages keep the game's tests; grey flag read from the right bit; French label |
+| judge round 2 | done: the pause, the game over and the $B7 path keep the margins' sprites with their high bytes (frozen enemies), cleared when the game rewrites the page or leaves play; lag by the timeless zone (AGENT-BRIEF item 23) instead of lines; NMI/IRQ taken in the zone charged back (item 25) |
 | A12 | done: Europe (PAL, same places), Japan (play loop and object drawer 29 bytes lower, `-D JAPAN`) |
 
 ## Lessons
 
-- The game's frame is nearly full: the hack's work without extra lines lags 1717 frames of 4612;
-  the lines must be measured per margin state (16 at margin 0: 8 lagged one frame more).
+- The game's frame is nearly full: lines of overclock never matched the original frame for frame;
+  the timeless zone did, once the zone was made timeless at the reset (the first DMA's hook ran
+  timed and shifted every later frame by 6 cycles) and the charges reached the core (78bb161d).
+- The probe's CYCLOG loop steps the CPU by hand: it does not answer the decoder, so its pictures
+  show the raw nametables; take pictures from the normal loop.
 - Level select at the player's action needs a latch: Select works only when the player is free
   (action 0), and fighting inputs keep him busy.
 - Smooth scrolling from the NMI was one picture late: the play loop's camera after its move is
