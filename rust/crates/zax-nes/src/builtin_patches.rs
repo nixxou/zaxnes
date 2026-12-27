@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 236] = [
+const CATALOGUE: [BuiltinPatch; 248] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6073,6 +6073,232 @@ const CATALOGUE: [BuiltinPatch; 236] = [
         idle_loop: Some((0xFB83, 0xFB85)),
     },
     BuiltinPatch {
+        name: SUPERC_USA,
+        game: "Super C",
+        rom_name: "Super C (USA)",
+        source_crc: 0x305B_4E62,
+        // A hack pack (`supercwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core, in two groups (the frame and the sprites, the
+        // enemies in the margins); the aids components of their own. The margins' background from
+        // the level's screens through its layout grid (`wide_decode/superc.rs`), the enemies of
+        // the horizontal levels 128 pixels past the screen at most.
+        bps: &[],
+        pack_file: "superc-usa-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // The main loop (the game runs in its NMI): INC $23 / LDA $23 / ADC $1B / STA $23 / JMP.
+        idle_loop: Some((0xFB5C, 0xFB66)),
+    },
+    BuiltinPatch {
+        name: SUPERC_WORLD,
+        game: "Super C",
+        rom_name: "Super C (World) (Contra Anniversary Collection)",
+        source_crc: 0x6CA0_B45C,
+        // The USA pack by its signatures: the same code; 38 bytes of bank 0's
+        // title graphics differ, nowhere the hack or the decoder reads.
+        bps: &[],
+        pack_file: "superc-usa-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB5C, 0xFB66)),
+    },
+    BuiltinPatch {
+        name: SUPERC_WORLD_KCS,
+        game: "Super C",
+        rom_name: "Super C (World) (Konami Collector's Series) (Unl)",
+        source_crc: 0x6960_3DB7,
+        // The USA pack by its signatures: the same code; 111 bytes of bank 0's
+        // title graphics differ, nowhere the hack or the decoder reads.
+        bps: &[],
+        pack_file: "superc-usa-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB5C, 0xFB66)),
+    },
+    BuiltinPatch {
+        name: PROBOTECTOR2_EUROPE,
+        game: "Super C",
+        rom_name: "Probotector II - Return of the Evil Forces (Europe)",
+        source_crc: 0x37A5_EB52,
+        // The Super C pack ported (`supercwide`, `tools/build.py`, `-D PROBOTECTOR`), PAL: the
+        // same code, its fixed bank's routines and bank 4's list moved, each place found by its code.
+        bps: &[],
+        pack_file: "probotector2-europe-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB9F, 0xFBA9)),
+    },
+    BuiltinPatch {
+        name: PROBOTECTOR2_WORLD,
+        game: "Super C",
+        rom_name: "Probotector II - Return of the Evil Forces (World) (Contra Anniversary Collection)",
+        source_crc: 0x54BC_F00C,
+        // The Europe build's pack by its signatures: 19 bytes of bank 0's title differ.
+        bps: &[],
+        pack_file: "probotector2-europe-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB9F, 0xFBA9)),
+    },
+    BuiltinPatch {
+        name: SUPERCONTRA_JAPAN,
+        game: "Super C",
+        rom_name: "Super Contra (Japan)",
+        source_crc: 0xB125_0D0C,
+        // The Super C pack ported (`-D JAPAN`): its fixed bank's routines moved, bank 3's
+        // background lookup too; each place found by its code.
+        bps: &[],
+        pack_file: "supercontra-japan-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB20, 0xFB2A)),
+    },
+    BuiltinPatch {
+        name: TMNT_USA,
+        game: "Teenage Mutant Ninja Turtles",
+        rom_name: "Teenage Mutant Ninja Turtles (USA)",
+        source_crc: 0xEE92_1D8E,
+        // A hack pack (`tmntwide`, `tools/build.py --pack`): the code in the zone fantome, the hooks
+        // checked and applied by the core. The margins are the margin decoder's (`wide_decode/tmnt.rs`:
+        // the game's own column routines run in a sandbox). The game's logic runs in its NMI; the main
+        // loop is an RNG loop at $C395-$C3A2: the overclock ends there.
+        bps: &[],
+        pack_file: "tmnt-widescreen.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
+    BuiltinPatch {
+        name: TMNT_EUROPE,
+        game: "Teenage Mutant Hero Turtles",
+        rom_name: "Teenage Mutant Hero Turtles (Europe)",
+        source_crc: 0x00AD_1189,
+        // The USA pack's code, built for the European builds (PAL; their fixed bank's code from
+        // $C460 moved by 29 bytes, from $E300 by 31: `tmntwide/tools/build.py`, `-D EUROPE`); the
+        // three take the same pack by its signatures.
+        bps: &[],
+        pack_file: "tmnt-widescreen-europe.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
+    BuiltinPatch {
+        name: TMNT_EUROPE_VC,
+        game: "Teenage Mutant Hero Turtles",
+        rom_name: "Teenage Mutant Hero Turtles (Europe) (Virtual Console)",
+        source_crc: 0x8010_7F84,
+        // The USA pack's code, built for the European builds (PAL; their fixed bank's code from
+        // $C460 moved by 29 bytes, from $E300 by 31: `tmntwide/tools/build.py`, `-D EUROPE`); the
+        // three take the same pack by its signatures.
+        bps: &[],
+        pack_file: "tmnt-widescreen-europe.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
+    BuiltinPatch {
+        name: TMNT_ITALY,
+        game: "Teenage Mutant Ninja Turtles",
+        rom_name: "Teenage Mutant Ninja Turtles (Italy)",
+        source_crc: 0x6F27_300B,
+        // The USA pack's code, built for the European builds (PAL; their fixed bank's code from
+        // $C460 moved by 29 bytes, from $E300 by 31: `tmntwide/tools/build.py`, `-D EUROPE`); the
+        // three take the same pack by its signatures.
+        bps: &[],
+        pack_file: "tmnt-widescreen-europe.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
+    BuiltinPatch {
+        name: TMNT_JAPAN,
+        game: "Teenage Mutant Ninja Turtles",
+        rom_name: "Gekikame Ninja Den (Japan)",
+        source_crc: 0x64A0_2715,
+        // The USA pack's code, built for the Japanese build (NTSC; its code moved by pieces per
+        // bank, `tmntwide/tools/build.py` `JAPAN_SHIFTS`, `-D JAPAN`); the Virtual Console build,
+        // 11 bytes apart, none of them a place of the pack, takes the same pack by its signatures.
+        bps: &[],
+        pack_file: "tmnt-widescreen-japan.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
+    BuiltinPatch {
+        name: TMNT_JAPAN_VC,
+        game: "Teenage Mutant Ninja Turtles",
+        rom_name: "Gekikame Ninja Den (Japan) (Virtual Console)",
+        source_crc: 0xAAE9_E72F,
+        // The USA pack's code, built for the Japanese build (NTSC; its code moved by pieces per
+        // bank, `tmntwide/tools/build.py` `JAPAN_SHIFTS`, `-D JAPAN`); the Virtual Console build,
+        // 11 bytes apart, none of them a place of the pack, takes the same pack by its signatures.
+        bps: &[],
+        pack_file: "tmnt-widescreen-japan.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
+    BuiltinPatch {
         name: GARGOYLESQUEST2_USA,
         game: "Gargoyle's Quest II",
         rom_name: "Gargoyle's Quest II (USA)",
@@ -7470,6 +7696,125 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Super C (USA) widescreen patch.
+pub const SUPERC_USA: &str = "Super C (USA) widescreen";
+
+/// Name of the Super C (World) (Contra Anniversary Collection) widescreen patch.
+pub const SUPERC_WORLD: &str = "Super C (World) (Contra Anniversary Collection) widescreen";
+
+/// Name of the Super C (World) (Konami Collector's Series) widescreen patch.
+pub const SUPERC_WORLD_KCS: &str = "Super C (World) (Konami Collector's Series) widescreen";
+
+/// Name of the Probotector II (Europe) widescreen patch.
+pub const PROBOTECTOR2_EUROPE: &str = "Probotector II (Europe) widescreen";
+
+/// Name of the Probotector II (World) widescreen patch.
+pub const PROBOTECTOR2_WORLD: &str = "Probotector II (World) widescreen";
+
+/// Name of the Super Contra (Japan) widescreen patch.
+pub const SUPERCONTRA_JAPAN: &str = "Super Contra (Japan) widescreen";
+
+const SUPERC_USA_OPTIONS: &[HackOption] = &[
+    // The horizontal levels' enemies (1, 3, 4, 8) made, moving and drawn in the margins, up to 128
+    // pixels: the level's list read ahead by the margin (bank 4 $9150), the 16-bit x, the removal
+    // past the wide view (bank 3 $A6C0, $A702). Its bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the list makes in the right margin runs its first frame, then waits, moved by the
+    // scroll only and out of every touch, until it reaches the original screen (wide_enemy).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the players' shots removed at the original's edges (bank 0 $9227). Off: they fly on into
+    // the margins and hit the enemies there, the touch tested with 16-bit distances.
+    HackOption {
+        key: "superc_attacks_4_3",
+        label: "The players' shots limited to 4:3",
+        label_fr: "Tirs des joueurs limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The soldier generator (bank 0 enemy_gen_routine) sends its soldiers from the wide view's
+    // edges, the ground found there (bank 0 $95BF, $958E, $9517).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's enemy leaves two of the 14 slots free for the game's own: when the slots run
+    // short it waits as a picture in the hack's records, made again by the game's spawn when three
+    // slots are free or when it reaches the original screen (off: the list's entry waits at its
+    // column).
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back once its first frame ran: its picture and its list entry
+    // kept in the hack's records, made again by the game's spawn where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($63:$FD across, $82 x 240 + $FC down) reported after the NMI's logic ($FBBF).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // kill_player_x ($F6AC) returns at once: an enemy's touch and its bullets kill no more, as the
+    // Probotector build's own testing flag does. Pits and crushing walls still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits and crushing walls still kill)",
+        label_fr: "Invincible (les trous et les murs qui \u{e9}crasent tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // The game's own hidden AREA menu (game_routine_02's @level_select, the Japanese build's)
+    // after the title: Up or Down picks the level, Start plays it.
+    HackOption {
+        key: "level_select",
+        label: "Level select (the game's hidden AREA menu after the title: Up/Down, then Start)",
+        label_fr: "Choix du niveau (le menu AREA cach\u{e9} du jeu apr\u{e8}s le titre : Haut/Bas, puis Start)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// Name of the Bucky O'Hare (USA) widescreen patch.
 pub const BUCKYOHARE_USA: &str = "Bucky O'Hare (USA) widescreen";
 /// Name of the Bucky O'Hare (Europe) widescreen patch.
@@ -8742,6 +9087,116 @@ const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
         label_fr: "Choix du niveau (Bas / Haut tenu, Select : quartier suivant / pr\u{e9}c\u{e9}dent)",
         bit: 4,
         default: false,
+    },
+];
+
+/// Name of the Teenage Mutant Ninja Turtles (USA) widescreen patch.
+pub const TMNT_USA: &str = "Teenage Mutant Ninja Turtles (USA) widescreen";
+
+/// Name of the Teenage Mutant Ninja Turtles (Europe) widescreen patch.
+pub const TMNT_EUROPE: &str = "Teenage Mutant Hero Turtles (Europe) widescreen";
+/// Name of the Teenage Mutant Ninja Turtles (Europe (Virtual Console)) widescreen patch.
+pub const TMNT_EUROPE_VC: &str = "Teenage Mutant Hero Turtles (Europe) (Virtual Console) widescreen";
+/// Name of the Teenage Mutant Ninja Turtles (Italy) widescreen patch.
+pub const TMNT_ITALY: &str = "Teenage Mutant Ninja Turtles (Italy) widescreen";
+/// Name of the Gekikame Ninja Den (Japan) widescreen patch.
+pub const TMNT_JAPAN: &str = "Gekikame Ninja Den (Japan) widescreen";
+/// Name of the Gekikame Ninja Den (Japan) (Virtual Console) widescreen patch.
+pub const TMNT_JAPAN_VC: &str = "Gekikame Ninja Den (Japan) (Virtual Console) widescreen";
+
+const TMNT_USA_OPTIONS: &[HackOption] = &[
+    // The enemies made, moving and drawn in the margins (up to 128 pixels): the enemy lists read
+    // ahead out by the margin (a wide pass before the game's), the objects' x given a ninth bit,
+    // their band moved out, their sprites drawn there. A component: its hooks are applied only with
+    // the option on, and its code takes none of the game's frame time (the timeless zone).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy made in a margin is not run (no handler, no motion) until it is on the screen past
+    // the place the game makes its enemies at (x 7 to 248).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the turtle's own objects (slots 1-4: his weapon's hit box, his thrown weapons) keep
+    // the game's band, removed at the 4:3 edge as the original's. Off: the thrown weapons fly on
+    // into the margins and hit the enemies there.
+    HackOption {
+        key: "turtle_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera of the next picture ($03DE, one frame behind $50:$4F; x, its fraction $6C, y
+    // $52:$51) reported in the NMI's scroll copy ($C44C), in play only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The turtle's health never lowered by enemies, their shots, the hurting tiles, the river's
+    // weeds or the overworld's hazards; falls and time limits still end a turtle.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (falls still kill)",
+        label_fr: "Invincible (les chutes tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // On the information screen (Start), Select starts the next area (1-6) the way the game's
+    // continue does.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Start, then Select: next area)",
+        label_fr: "Choix du niveau (Start, puis Select : zone suivante)",
+        bit: 4,
+        default: false,
+    },
+    // A spawn of the game's own (its list's pass, its generators) finding every slot taken takes
+    // the slot of an object in a margin (one the original would not have); that object waits in
+    // hack RAM, its slot's bytes kept and drawn still in its margin, and is put back once its slot
+    // is free, or in any free slot of that search once it reaches the screen (removed if none).
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy of a margin gives its slot back once its picture is set: a picture drawn by
+    // the game's own sprite build in a slot lent for the draw alone, made again by the game's own
+    // list pass where it would have made it.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
     },
 ];
 
@@ -11479,6 +11934,12 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         BUCKYOHARE_USA,
         BUCKYOHARE_EUROPE,
         BUCKYOHARE_JAPAN,
+        TMNT_USA,
+        TMNT_EUROPE,
+        TMNT_EUROPE_VC,
+        TMNT_ITALY,
+        TMNT_JAPAN,
+        TMNT_JAPAN_VC,
         GARGOYLESQUEST2_USA,
         GARGOYLESQUEST2_EUROPE,
         REDARREMER2_JAPAN,
