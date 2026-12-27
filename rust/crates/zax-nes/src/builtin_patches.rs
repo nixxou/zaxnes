@@ -9303,6 +9303,8 @@ pub fn patch_for(image: &[u8]) -> Option<&'static BuiltinPatch> {
 /// the next reset. `None` for the hacks that ask every frame.
 #[must_use]
 pub fn margin_at_reset(name: &str) -> Option<u8> {
+    // The Goonies II asks for 88 (its `MAX_MARGIN`: the objects' band on the other page).
+    const ASKED_88_AT_RESET: &[&str] = &[GOONIES2_USA, GOONIES2_EUROPE, GOONIES2_JAPAN];
     const ASKED_AT_RESET: &[&str] = &[
         TMNT2_USA,
         TMNT2_EUROPE,
@@ -9324,6 +9326,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         SUPERDODGEBALL_JAPAN_VC,
         ADVENTUREISLAND2_USA,
     ];
+    if ASKED_88_AT_RESET.contains(&name) {
+        return Some(88);
+    }
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
 }
@@ -9703,6 +9708,10 @@ mod tests {
         }
         for name in [SUPERDODGEBALL_USA, ADVENTUREISLAND2_USA, KI_REV1, KI_REV1_VC] {
             assert_eq!(margin_at_reset(name), Some(248), "{name}");
+        }
+        for name in [GOONIES2_USA, GOONIES2_EUROPE, GOONIES2_JAPAN] {
+            assert!(by_name(name).is_some(), "{name} is in the catalogue");
+            assert_eq!(margin_at_reset(name), Some(88), "{name}");
         }
         // Ice Hockey asks every frame, from its NMI.
         assert_eq!(margin_at_reset(ICEHOCKEY_USA), None);
