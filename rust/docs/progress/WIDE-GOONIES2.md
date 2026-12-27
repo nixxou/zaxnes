@@ -12,9 +12,9 @@ Branch `feat/wag-goonies2` (Zaxnes), `wag-goonies2` (packs, `goonies2wide/`). Th
 | A3 asleep + tint | done: `margin_freeze`, `margin_freeze_tint` (wake at the entry's own place) |
 | A4 attacks | done: `mikey_attacks_4_3` (stones and bombs into the margins, 16-bit hits), checked in play (slingshot and bombs given by RAM, an enemy held in the left margin: killed with the option off, untouched with it on, no hit on the far side) in the three builds |
 | A5 edge spawns | done: `margin_edge_spawns` (type 7's waiting place) |
-| A6 reserve, slotless | done: `margin_reserve` (slot priority, give-back, list B records), `margin_freeze_slotless` (8 picture records); list C needs no record (the margins cannot fill its 3 slots, below) |
+| A6 reserve, slotless | done: `margin_reserve` (slot priority, give-back, list B records), `margin_freeze_slotless` (8 picture records); list C records (`wide_c_slot`, `listc_retry`) |
 | A7 invincible | done (pits still kill) |
-| A8 no slowdown | done; 16 / 32 lines measured without it (Europe, PAL: 4 / 16) |
+| A8 no slowdown | done; without it 64 / 16 lines (USA, Japan), 47 / 14 (Europe), measured in busy scenes unpinned |
 | A9 smooth | done, 627/627 moving frames offset 0 at margins 128 and 0 |
 | A10 level select | done: Right / Left + Select, next / previous area of the world |
 | A11 parity | done: every option off at margin 0, 6000 frames, RAM equal to the unpatched game's (stack included); options on at margin 0: only the idle-loop random number `$0F` |
@@ -56,3 +56,21 @@ Branch `feat/wag-goonies2` (Zaxnes), `wag-goonies2` (packs, `goonies2wide/`). Th
   parity exact (RAM with the stack, PRG-RAM, nametables) over 6000 frames at margins 0 and 128 vs
   `PATCH=0 OPTS=0`; margins and margin enemies drawn; invincible, level select, smooth, CPU lines.
 - The pack's French smooth label had broken accents (mojibake), fixed (the catalogue's was right).
+
+## Judge round 1 (CHANGES) and the fixes
+
+1. Lag with no_slowdown off: lines measured from saved states in busy scenes, nothing pinned
+   (`mylag.ps1`, `trylines.ps1` in the scratch): USA / Japan 64 and 16 (original 0 / 0, now 0 / 0
+   in a3, w2a2, u1500np, jp1000), Europe 47 and 14 (eu4450: original 10, now 8 at 128 and 10 at 0).
+2. List A's margin entry waits for its slot's respawn timer ($049E,X negative).
+3. Types 8 and $1F (mirror at $9784) are recorded and made at the game's own edge (`deferred_b`).
+4. The list C argument was wrong ($39 and $3A walk): records added (`wide_c_slot` at $B776,
+   `listc_retry` from list C's start); $39's turn back off the screen moved with the band
+   ($8276, $828A).
+5. A slot held past the original's 64-pixel band is given back at the game's own reads, the
+   records' last try and the reserve's scan (`past_band`).
+6. Margin objects drawn by a second pass after the screen's, while $6F leaves room, from a slot
+   turned each frame.
+7. $94AF and $97D8 distances to Mikey 16-bit for a margin object (`wide_mdx`).
+- `margin_at_reset` gives 88 for the three Goonies II entries (a state made without the pack).
+- Parity still exact in the three builds (6000 frames, margins 0 and 128). Not re-run by a judge.
