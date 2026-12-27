@@ -87,8 +87,9 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   (`rust/crates/zax-nes/src/wide_decode/doubledragon.rs`): every tile of the margins from the
   stage's screens as the game builds its columns (`$C805`, `$CA03`: the grid, the screen's rows
   and attribute bytes). A row is placed by its nametable row against the camera, and checked
-  against the centre: a row of which fewer than 6 of its 32 columns show the stage (the status
-  bar, the title, the "Mission" cards, the menu) keeps empty margins. Past the stage's grid the
+  against the centre: a row of which fewer than 6 of its 32 columns show the stage, the blank
+  tile `$00` not counted (it is the status bar's, the cards' and the stages' alike), keeps empty
+  margins (the status bar, the title, the "Mission" cards, the menu). Past the stage's grid the
   margins are empty. The game hides the leftmost 8 pixels and draws the next column there: the
   decoder draws that column too.
 - **The animated places** (doors that open, the belts): the game keeps a record a place, `$0446`
@@ -106,19 +107,30 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   drew frame 2 into the nametable, 24 of 24 tiles as the decoder reads them. When the camera
   streams a stage's columns, the game redraws one place per stage open (`$BDC6`, `$BD49`): its
   record says so, which the decoder follows.
-- **The frame's settings** (`wide_nmi`, `$E136` and `$E147` in place of `JSR $EC6D`): the margin
-  asked for (248), the objects' margin OM (the host's margin, at most 248, whole tiles; 0 with
-  `margin_enemies` off), the CPU time, the sprites' high bytes kept per page (`$5007` bit 5); then
-  the game's scroll write. A only: the NMI's X and Y are the game's.
-- **The objects in the margins** (`margin_enemies`). The game keeps its objects on 16-bit x's and
-  off the screen. The hack:
-  - `wide_spr_start` (`$E608`, in place of `JSR $FAB1`): the sprite page declared at `$500C` (its
-    high bytes and tints cleared), then the game's build;
+- **The core: the reset only** (`wide_boot`, the reset's `JMP $FF3D` at `$FFEE`, after its MMC1
+  reset): the margin asked for (248) once, then the game's reset. The reset's wait for the PPU
+  (`$FF4F`) polls `$2002` every 7 cycles; the path takes 14 cycles more (two polls exactly), so the
+  wait ends on the game's own cycle. Every other hook belongs to a component: with
+  `margin_enemies` and the aids off the game runs the original's code, cycle for cycle (see 4).
+- **The frame's settings** (component `margin_enemies`; `wide_nmi`, `$E107` in place of
+  `LDA $2002`, the read after the sprites' DMA in every NMI of play, a nested one too, `$E110`):
+  the margin asked for again (a state made without the hack), the objects' margin OM (the host's
+  margin, at most 248, whole tiles), the CPU time, the second sprite page on (`$5007` bit 2); then
+  the game's read. A only: the NMI's X and Y are the game's.
+- **The objects in the margins** (component `margin_enemies`, every hook below in it). The game
+  keeps its objects on 16-bit x's and off the screen. The hack:
+  - `wide_spr_start` (`$E608`, in place of `JSR $FAB1`): the second page's sprites of the last
+    build hidden (all 64 the first time), then the game's build;
   - `wide_hidden` (`$FA31`, the build's "left out", in place of `LDA #$F8 / STA $0200,X / BNE`):
-    a sprite the game leaves out is placed (`$FA38`) when its x falls in a margin (high byte `$FF`
-    from 256 - OM, or 1 below OM; its y passing the game's tests), its high byte written at
-    `$3100` + its OAM offset; the others left out as the game's. The sprites the game places cost
-    nothing more;
+    a sprite the game leaves out goes to the extension's second sprite page (`$5300`, its high
+    byte and tint at `$5400`) when its x falls in a margin (high byte `$FF` from 256 - OM, or 1
+    below OM; its y passing the game's tests), at the place and with the tile and attributes the
+    game gives it (`$FA38`, its OAM slot's `$0201`/`$0202`); its OAM slot is left out as the
+    game's. So a margin's sprites take none of the game's 64 slots: the build stops at 4 slots
+    left (`$FA56`) and an object waits for 8 (`$F8A9`), in the objects' depth order (`$051F`), and
+    an object of a margin could otherwise take the slots of one on the screen. Checked: mission 3
+    at margin 248, the waiting enemy's 9 sprites on the second page, `$0503` after the build `$A8`
+    as at margin 0 and without the pack;
   - `wide_band` (bank 6 `$8C1D`, in place of `BNE / LDA $25 / CMP #$C0 / BCS`): the removal band
     is 192 + OM pixels from the screen's middle; an object within 192 pixels is in it whatever OM,
     at the game's cost. The removal is told from the triggers by its call's return address on the
@@ -137,9 +149,10 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   margin here. With `margin_freeze` on, the triggers stay the game's: the enemy is asleep in the
   margin until the original wakes it (the band test's 192, `wide_band`; the screen x threshold,
   `wide_trigger`, bank 6 `$8863`), and its sprites are greyed with the tint (`sprite_tint`: an
-  enemy, action 3, its sprite in a margin; `$3101` + its offset, bit 0; checked through Zaxnes'
-  `sprite_tinted`: mission 3 at margin 248, the waiting enemy at x `$12A`, its 9 sprites tinted
-  with both options on, none with the tint off or `margin_freeze` off). With it off, both
+  enemy, action 3, its sprite in a margin; bit 0 of its flags at `$5401` + its offset on the
+  second page; checked through Zaxnes' `extra_sprite_tinted`: mission 3 at margin 248, the
+  waiting enemy at x `$12A`, its 9 sprites tinted with both options on, none with the tint off).
+  With it off, both
   triggers move out by OM and the enemy wakes as soon as the wide view reaches it. Checked in
   mission 3 at margin 248: the forest's first waiting enemy (x 400, frame 2) stays asleep there with
   the option on until the camera brings it within the game's band; with it off it walks in at
@@ -155,13 +168,22 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   off: it flies to `$123` (the high byte carried, no 8-bit wrap) and hits that enemy (life `$0A`
   to 0). To the left in mission 1 at camera `$76`, from x `$9C`: on, removed at `$74`; off, on
   to `$59`, hitting the enemy kept at `$50`. A weapon an enemy throws uses OM either way.
-- **CPU time.** With `no_slowdown` off the hack asks for no overclock: measured 2400 frames from
-  power-on with the same inputs (the menu, mission 1 fought), the frame counter `$0501` is `$F0`
-  as the original's at margin 0 and at margin 128 with the enemies; with 1 line it is ahead (fewer
-  lag frames than the original: 2 lines `$F2`, 4 `$F5`, 8 `$FB`). Zaxnes ends the overclock at the
-  main loop's wait (`$E656`). The hooks were written so that at margin 0 they cost no lag frame:
-  the sprites at the build's "left out" path only, the band's test taking the game's path for any
-  object within 192 pixels.
+- **The next enemies on time** (`margin_reserve`, bit 9, on). A section's list makes its next
+  entry when a slot frees (`$91EC`: entries left at `$041E`, then the slot's `$0427` bit 7 clear).
+  The game removes an active enemy of a list 192 pixels from the screen's middle (bank 6 `$8BD2`:
+  not a waiting one, action 3, which keeps its slot as in the original). With the option on, while
+  the list has entries left, `removal_margin` gives the removal the game's band (no OM): the enemy
+  leaves where the original removes it and the next entry comes at the original's moment. With
+  the list empty, or the option off, it lives on in the margins until beaten or past the wide band.
+  Checked (mission 1 at camera `$76`, margin 248, an active enemy put at x `$1CA` with an entry
+  left): on, it is removed and the list's next entry made in its slot on the same frame as without
+  the pack; off, it walks on in the margin and the entry waits.
+- **CPU time.** With `no_slowdown` off the hack asks for no overclock. Measured with the judge's
+  fighting inputs (the menu, mission 1 fought, 6000 frames, `margin_enemies` on with its options):
+  929 lag frames without the pack; with it 928 at margin 0, 128 and 248; at margin 128 and 248 the
+  game is never a frame behind the original, at margin 0 one lag frame comes 88 frames early
+  (frame 2132, the original's at 2220). With 1 or 2 lines the game runs ahead (925, 923 lag
+  frames). Zaxnes ends the overclock at the main loop's wait (`$E656`).
 - **No slowdown** (component `no_slowdown`, on): the play NMI's sprite copy (`$E104`,
   `JSR $FE14`) becomes `JSR wide_clock`: overclock 255 first; `wide_nmi` then leaves it.
 - **Smooth scrolling** (component `smooth_scroll`): the main loop's scroll of the next picture
@@ -185,11 +207,11 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   section's list (bank 6 `$91EC`), at the list's world x, and waits for its trigger (`$86A4`); no
   code makes an enemy at the screen's edge. The triggers are the lists' read-ahead of this game:
   `margin_enemies` and `margin_freeze` cover them.
-- *The reserve* (`margin_reserve`) and *slotless sleepers* (`margin_freeze_slotless`): the number
-  of enemies is the game's. A section's entries are made one by one as an enemy slot frees, not
-  when the view reaches them (`$91EC`: the entries left, `$041E`, and a free slot, `$0427` bit 7),
-  so the wide view makes no entry earlier and none ever waits for a slot because of the margins;
-  an asleep enemy holds the slot the original gives it at the same moment.
+- *Slotless sleepers* (`margin_freeze_slotless`): a section's entries are made one by one as an
+  enemy slot frees, not when the view reaches them (`$91EC`), and a waiting enemy (action 3) is
+  never removed by the game's band (`$8BD2`), so an asleep enemy in a margin holds the slot the
+  original gives it, made at the same moment and kept as long: there is no slot to give back.
+  The active enemies that would hold a slot longer are `margin_reserve`'s.
 
 ## 4. Options and aids
 
@@ -203,11 +225,12 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
 | `margin_freeze` | 5 | on | the waiting enemies keep the game's triggers: asleep in the margins until the original wakes them |
 | `margin_freeze_tint` | 6 | on | those asleep enemies in grey |
 | `billy_attacks_4_3` | 7 | on | the knives Billy throws removed at the 4:3 edge (not in the Beta: see 6) |
+| `margin_reserve` | 9 | on | while the list has enemies to come, an enemy leaves at the game's band: the next comes on time |
 
-With a margin of 0, or `margin_enemies` off, the game is the original: from power-on with the
-same inputs (the menu, mission 1 fought and walked, 6000 frames), RAM identical to the ROM without
-the pack at margin 0 and at margin 128 with the options off, not one byte apart (the stack
-included).
+With `margin_enemies` and the aids off, the game is the original: only the reset hook is applied.
+From power-on with the judge's fighting inputs (`press1.txt`: the menu, mission 1 fought, 6000
+frames), RAM identical to the ROM without the pack on every frame, the stack included, at margin 0
+and at margin 248, in the USA, Japanese, European, European VC and Japanese prototype builds.
 
 ## 5. Checks
 
@@ -238,13 +261,15 @@ included).
   and check; it has no catalogue entry.
 
 Every enemy the original makes is still made: the lists' entries are made by free slots, not by
-the view, so the margins move no spawn. An enemy the original removes 64 pixels past the edge lives
-on in a margin until it is beaten or leaves the wide band; the list's next entry, made when a slot
-frees, comes then (later, never lost).
+the view. With `margin_reserve` on, an active enemy the original removes 64 pixels past the edge
+leaves there while the list has entries to come, so the next comes at the original's moment; with
+it off it lives on in a margin and the next entry comes later (never lost).
 
-Not checked in the probe: the vertical sections (mission 1's end, mission 4's climbs: the
-decoder places rows by the camera's y, the report gives y); the grey itself (the probe's picture
-draws no tint; the flags are checked through `sprite_tinted`, see 3).
+Not checked in the probe: the vertical sections (mission 2's and mission 4's upper screens: the
+decoder places rows by the camera's y, the report gives y). Their sections open once their enemies
+are beaten, which the probe's scripted fights did not reach (mission 4 at camera x `$200`, its box
+`y` up to `$F0`, stayed shut; a box widened by hand led to a fall). The grey itself is not drawn
+by the probe's picture; the flags are checked (see 3).
 
 ## 6. The Japanese prototype (Beta)
 
@@ -297,7 +322,8 @@ WIDE_LAYOUT     = EXT + $007    ; bit 5: the sprites' high bytes kept per sprite
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 WIDE_PAGE       = EXT + $00C    ; W: the sprite page built (its high bytes cleared)
 WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
-WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n
+EXTRA_OAM       = EXT + $300    ; with WIDE_LAYOUT bit 2: the second sprite page, OAM format
+EXTRA_HI        = EXT + $400    ; its sprite n's high byte of x at +4n, flags at +4n+1 (bit 0 grey)
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
@@ -305,6 +331,7 @@ OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 OPT_ATTACKS_4_3 = $80           ; bit 7: billy_attacks_4_3
 OPT_FREEZE      = $20           ; bit 5: margin_freeze
 OPT_TINT        = $40           ; bit 6: margin_freeze_tint
+OPT_HI_RESERVE  = $02           ; bit 9: margin_reserve (the options' high byte)
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
@@ -330,6 +357,10 @@ WV_CAM          = EXT + $206    ; smooth scrolling: the camera of the next pictu
 WV_CAMOK        = EXT + $20A    ; 1 once kept
 WV_OMLEFT       = EXT + $20B    ; 256 - OM: the left margin's first sprite x
 WV_X            = EXT + $20D    ; the band test's object, kept
+WV_EXN          = EXT + $20E    ; the second sprite page: the next sprite's offset (4 n)
+WV_EXFULL       = EXT + $20F    ; 1 once its 64 sprites are taken
+WV_Y            = EXT + $210    ; the build's Y, kept
+WV_EXINIT       = EXT + $211    ; $A5 once the second page is cleared
 
 ; The game.
 ; The game's code the hack goes on to: the USA's (and the Japanese build's), or with -D EUROPE the
@@ -344,6 +375,7 @@ WEAPON_REMOVE   = $DDF6
 SPRITE_DMA      = $FE2E
 BAND_TEST       = $8C04
 REMOVAL_RETURN  = $8BFD         ; the removal's JSR of the band test at $8BFB pushes $8BFD
+RESET_START     = $FF57
 .elseif .defined(BETA)
 ; The Japanese prototype (Sou Setsu Ryuu, Beta): the same routines at other places.
 SCROLL_TASK     = $EBFD
@@ -355,6 +387,7 @@ WEAPON_REMOVE   = $DE10         ; (not hooked: its knives have no removal at the
 SPRITE_DMA      = $FE14
 BAND_TEST       = $8CBC
 REMOVAL_RETURN  = $8CB5         ; the removal's JSR of the band test at $8CB3 pushes $8CB5
+RESET_START     = $FF3D
 .else
 SCROLL_TASK     = $EC6D         ; the NMI's scroll write
 SPRITE_BUILD    = $FAB1         ; the sprites' build of the frame (the objects' list by depth)
@@ -365,6 +398,7 @@ WEAPON_REMOVE   = $DDFB         ; a weapon's removal
 SPRITE_DMA      = $FE14         ; the sprites' DMA
 BAND_TEST       = $8BEE         ; bank 6: the band test
 REMOVAL_RETURN  = $8BE7         ; the removal's JSR of the band test at $8BE5 pushes $8BE7
+RESET_START     = $FF3D         ; the game's reset after its MMC1 reset ($FFE8)
 .endif
 SPRITE_PAGE     = $02
 CAMERA_X        = $DB           ; the camera: x low, high; y low, high (y counts up)
@@ -386,14 +420,28 @@ PAD_PRESSED     = $F5
 MISSION         = $3D
 AREA            = $3E
 VERSUS          = $32           ; the two players' game (B)
+LIST_LEFT       = $041E         ; the section's list: entries left (bit 7: it loops)
 
 .segment "CODE"
 .org $2000
 
 ; ---------------------------------------------------------------------------------------------
-; The frame's settings ($E136 and $E147, in place of JSR $EC6D): the margin asked for, the
-; objects' margin OM (the host's, at most OM_MAX; 0 with margin_enemies off), the CPU time, the
-; sprites' high bytes kept per page; then the game's scroll write.
+; The reset (its vector, in place of $FFE8, the game's MMC1 reset then JMP $FF3D): the margin
+; asked for once, the only code of the widescreen with every option off; then the game's reset.
+; Its wait for the PPU ($FF4F) polls $2002 every 7 cycles (LDA 4, BPL 3); this path takes 14
+; cycles more than the game's (the store 6 with its load, the JMPs 3, NOP 2, BIT 3): two polls
+; exactly, so the wait ends on the game's own cycle and the game runs as without the hack.
+wide_boot:
+    LDA      #MAX_MARGIN
+    STA      WIDE_REQ
+    NOP
+    BIT      $00
+    JMP      RESET_START
+
+; The frame's settings (margin_enemies; $E107, in place of LDA $2002, in every NMI of play, a
+; nested one too): the margin asked for (again: a state made without the hack), the objects'
+; margin OM (the host's, at most OM_MAX), the CPU time, the second sprite page on; then the
+; game's read of $2002.
 wide_nmi:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
@@ -420,9 +468,10 @@ wide_nmi:
 :   LDA      #HACK_LINES_0
 :   STA      WIDE_OVERCLOCK
 @clocked:
-    LDA      #$20
+    LDA      #$04
     STA      WIDE_LAYOUT
-    JMP      SCROLL_TASK
+    LDA      $2002
+    RTS
 
 ; ---------------------------------------------------------------------------------------------
 ; Enemies in the margins (margin_enemies).
@@ -436,18 +485,45 @@ wide_nmi:
 ; that fall in a margin, moves the removal band out by OM, and gives the weapons in flight the
 ; margins too (their removal at the screen's edges, $DE00).
 
-; The sprites' build starts ($E608, in place of JSR $FAB1): the sprite page declared (its high
-; bytes cleared), then the game's build.
+; The sprites' build starts ($E608, in place of JSR $FAB1): the second page's sprites of the
+; last build hidden, then the game's build.
 wide_spr_start:
-    LDA      #SPRITE_PAGE
-    STA      WIDE_PAGE
+    LDA      WV_EXINIT              ; the page's first use (its RAM 0: 64 sprites at 0, 0): all of it
+    CMP      #$A5
+    BEQ      :+
+    LDA      #$A5
+    STA      WV_EXINIT
+    STA      WV_EXFULL
+    LDA      #$00
+    STA      WV_EXN
+:   LDY      WV_EXN
+    LDA      WV_EXFULL
+    BNE      :+
+    CPY      #$00
+    BEQ      @done
+:   LDY      #$00
+    LDA      #$F8
+@clear:
+    STA      EXTRA_OAM,Y
+    INY
+    INY
+    INY
+    INY
+    CPY      WV_EXN
+    BNE      @clear
+@done:
+    LDA      #$00
+    STA      WV_EXN
+    STA      WV_EXFULL
     JMP      SPRITE_BUILD
 
 ; A sprite the game leaves out ($FA31, in place of LDA #$F8 / STA $0200,X / BNE $FA5A; reached
-; from the tests of $FA1F: x below 4, y below $2B, a high byte not 0): placed at $FA38 when it
-; falls in a margin, its high byte and tint written (X: its OAM offset, the game's $0503; the
-; page's high bytes and tints are cleared at the build's start, so the sprites the game places
-; on the screen cost nothing more). With OM 0, the game's left out.
+; from the tests of $FA1F: x below 4, y below $2B, a high byte not 0): when it falls in a margin
+; (or at x 252-255, its high byte 0), it goes to the extension's second sprite page ($5300,
+; $5400 its high byte and tint) at the place the game would give it ($FA38: x less 4, y), its
+; tile and attributes as the game wrote them in its OAM slot; that slot is left out as the
+; game's, so the sprites of the screen keep every slot and the order of the original (the build
+; stops at 4 slots left, $FA56, and an object waits for 8, $F8A9). With OM 0, the game's left out.
 wide_hidden:
     LDA      WV_OM
     BEQ      @out
@@ -462,7 +538,7 @@ wide_hidden:
     STA      WV_LO
     LDA      $05
     SBC      #$00
-    BEQ      @place                 ; on the screen (x 252-255): high byte 0
+    BEQ      @margin                ; on the screen (x 252-255): high byte 0
     CMP      #$01
     BEQ      @right
     CMP      #$FF
@@ -478,10 +554,36 @@ wide_hidden:
     BCS      @out
     LDA      #$01
 @margin:
-    STA      WIDE_SPRHI,X
-    JSR      sprite_tint
-@place:
-    JMP      SPRITE_PLACE
+    STA      WV_HI
+    LDA      WV_EXFULL              ; the second page full: left out
+    BNE      @out
+    STY      WV_Y
+    JSR      sprite_tint            ; A: the flags
+    LDY      WV_EXN
+    STA      EXTRA_HI + 1,Y
+    LDA      WV_HI
+    STA      EXTRA_HI,Y
+    LDA      WV_LO
+    STA      EXTRA_OAM + 3,Y
+    LDA      $0201,X
+    STA      EXTRA_OAM + 1,Y
+    LDA      $0202,X
+    STA      EXTRA_OAM + 2,Y
+    LDA      $06                    ; the game's y ($FA40)
+    CLC
+    ADC      #$03
+    EOR      #$FF
+    SEC
+    SBC      #$10
+    STA      EXTRA_OAM,Y
+    INY
+    INY
+    INY
+    INY
+    STY      WV_EXN
+    BNE      :+
+    INC      WV_EXFULL
+:   LDY      WV_Y
 @out:
     LDA      #$F8
     STA      $0200,X
@@ -515,7 +617,8 @@ wide_band:
     LDA      $0103,X
     CMP      #<REMOVAL_RETURN
     BNE      @trigger
-    LDA      WV_OM                  ; the removal
+    LDX      WV_X                   ; the removal
+    JSR      removal_margin
     JMP      :+
 @trigger:
     JSR      trigger_margin
@@ -548,6 +651,26 @@ wide_band:
 ; in the original, in the margins here. With margin_freeze on, they keep the game's triggers:
 ; asleep in the margins until the original wakes them (greyed with the tint); off, the triggers
 ; move out by OM and they wake as soon as the wide view reaches them.
+
+; B of the removal of object X: OM; 0 (the game's band) for an enemy while its section's list has
+; entries left ($041E not 0) and margin_reserve is on. The list makes its next entry when a slot
+; frees ($91EC: $041E, then the slot's $0427 bit 7): an enemy the original removes 64 pixels past
+; the screen leaves its slot then, so the next one comes at the original's moment.
+removal_margin:
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_HI_RESERVE
+    BEQ      @om
+    LDA      LIST_LEFT
+    BEQ      @om
+    LDA      OBJ_STATE,X
+    AND      #$60
+    CMP      #$20
+    BNE      @om
+    LDA      #$00
+    RTS
+@om:
+    LDA      WV_OM
+    RTS
 
 ; B of the triggers: 0 with margin_freeze on, OM off.
 trigger_margin:
@@ -593,10 +716,9 @@ sprite_tint:
     CMP      #$03
     BNE      @none
     LDA      #$01
-    BNE      :+
+    RTS
 @none:
     LDA      #$00
-:   STA      WIDE_SPRHI + 1,X
     RTS
 
 ; A weapon in flight's removal at the screen's edges ($DE00, in place of LDA $62,X / BMI): the
@@ -822,7 +944,7 @@ SOURCE_CRC = 0x0F1CC048         # Double Dragon (USA), data without the header
 # main loop rewritten around the sprites' build; its Virtual Console release is the same code with
 # an NTSC header (an NTSC pack of it).
 EUROPE_PLACES = {
-    0xE136: 0xE12A, 0xE147: 0xE13B, 0xE608: 0xE611, 0xFA31: 0xFA4E, (6, 0x8C1D): (6, 0x8C33),
+    0xFFEE: 0xFFEE, 0xE107: 0xE0FB, 0xE608: 0xE611, 0xFA31: 0xFA4E, (6, 0x8C1D): (6, 0x8C33),
     0xDE00: 0xDDFB,(6, 0x8863): (6, 0x8879), (6, 0xB5B1): (6, 0xB5B3),
     0xE104: 0xE0F8, 0xE5F3: 0xE5FC, 0xE651: 0xE66A, 0xE2C9: 0xE2BD, 0xE32F: 0xE323,
     0xEC6D: 0xEC8A, 0xFAB1: 0xFACE, 0xFA1F: 0xFA3C, 0xFA38: 0xFA55, 0xFA5A: 0xFA77,
@@ -835,7 +957,7 @@ EUROPE_PLACES = {
 # $0A) have none (their branch at $DDD4 / $DDD8 goes to an RTS), so they already fly off the
 # picture and billy_attacks_4_3 has nothing to keep there.
 BETA_PLACES = {
-    0xE136: 0xE146, 0xE147: 0xE157, 0xE608: 0xE5EE, 0xFA31: 0xFA12, (6, 0x8C1D): (6, 0x8CEB),
+    0xE107: 0xE117, 0xE608: 0xE5EE, 0xFA31: 0xFA12, (6, 0x8C1D): (6, 0x8CEB),
     0xDE00: None, (6, 0x8863): (6, 0x8918), (4, 0xAA6F): (4, 0xAA71), (6, 0xB5B1): (6, 0xB51A),
     0xE104: 0xE114, 0xE5F3: 0xE5D0, 0xE651: 0xE5FC, 0xE2C9: 0xE2DF, 0xE32F: 0xE345,
     0xEC6D: 0xEBFD, 0xFAB1: 0xFA92, 0xFA1F: 0xFA00, 0xFA38: 0xFA19, 0xFA5A: 0xFA3B,
@@ -855,13 +977,19 @@ BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (1,)
 PRG_BANKS = 8                   # of 16 KiB
 
-# The widescreen's patches: (place, the game's bytes, the new bytes). The play NMI's scroll
-# write (JSR $EC6D), on a finished frame and on a late one: the frame's settings.
+# The widescreen's core: the reset's jump after its MMC1 reset ($FFEE, JMP $FF3D): the margin
+# asked for once, the path ending on the game's own cycle (src/wide.s wide_boot). With every
+# option off the pack costs the game no other cycle.
+CORE_HOOKS = [
+    (0xFFEE, '4c 3d ff', lambda s: jmp(s['wide_boot'])),
+]
+# The widescreen's patches of the margin_enemies component: (place, the game's bytes, the new
+# bytes). Every NMI's read of $2002 after the sprites' DMA ($E107, a nested NMI's too): the
+# frame's settings.
 HOOKS = [
-    (0xE136, '20 6d ec', lambda s: jsr(s['wide_nmi'])),
-    (0xE147, '20 6d ec', lambda s: jsr(s['wide_nmi'])),
-    # The objects in the margins (margin_enemies, its bit read by the code; 0 or no margin: the
-    # game's results): the sprites' build's start (the page declared) and a sprite it leaves out,
+    (0xE107, 'ad 02 20', lambda s: jsr(s['wide_nmi'])),
+    # The objects in the margins (their bit read by the code; a margin of 0: the game's
+    # results): the sprites' build's start (the second page cleared) and a sprite it leaves out,
     # the enemies' removal band (bank 6), the weapons in flight's removal at the edges.
     (0xE608, '20 b1 fa', lambda s: jsr(s['wide_spr_start'])),
     (0xFA31, 'a9 f8 9d 00 02 d0 22', lambda s: jmp(s['wide_hidden'])),
@@ -1034,8 +1162,12 @@ def pack(data, out):
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for place, length in CHECKS:
         core.check(*pack_place(moved.get(place, place)), length)
-    for place, original, new in HOOKS:
+    for place, original, new in CORE_HOOKS:
         hook(core, place, original, new)
+    margin = result.component('margin_enemies').group(
+        'margin_enemies', label='Enemies in the margins', label_fr='Ennemis dans les marges')
+    for place, original, new in HOOKS:
+        hook(margin, place, original, new)
     for component, label, label_fr, places in AIDS:
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for place, original, new in places:
