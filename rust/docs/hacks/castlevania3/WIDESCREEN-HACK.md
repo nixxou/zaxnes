@@ -130,6 +130,24 @@ bat (`$51`). With `margin_enemies` those three get the band instead (bank 9 `$B7
 `LDA tbl_B806,Y`: `wide_kind_band` answers 2), so they are pushed out and kept in the margins as
 the others are; `$40`-`$47` and the candles stay the game's, at its edges.
 
+The ground: the game keeps the room's ground in RAM (`$06E0`, 12 columns of 32 pixels by 12 rows
+of 16 lines, from 64 + (camera & 31) left of the screen, so 288 is always in it) and finds it
+for an object by adding its 8-bit x to the camera (fixed bank `sub_FCED`, `$FD02`): an object on
+the other page found the ground 256 pixels off, and a zombie pushed 72 pixels out, past the
+ground the game keeps, fell (the player's movie, room 1-3). With `margin_enemies`:
+
+- `wide_terrain` (at `$FD02`, in place of `LDA $56` / `CLC` / `ADC $10` / `STA $13` / `LDA $57`
+  / `ADC #$00`) takes the x on 9 bits for an object on the other page (the one being run, `$6C`,
+  or during the spawners' turn the one just made), up to 288 on the right and from -32 on the
+  left; past that, the ground at that limit;
+- a zombie (`$48`) is pushed at most 40 pixels (to 288 or -32), then back 8 pixels at a time
+  until `wide_ground` finds ground under it (`$B0`, or the step at `$A4` its spawner tests), at
+  the game's edge if none.
+
+Checked on the player's movie of room 1-3 (`$030F`): no zombie falls in the margins any more (two
+fell at x 289 before); the ones that fall on the screen fall there with every option off too
+(the movie's inputs, frames 820-840).
+
 An object on the other page faced away from the player: the AI's turn to the player (bank `$16`
 `sub_8230`) compares the 8-bit x's, and the game turns it round after only in `sub_8243`; the
 other handlers calling `sub_8230` (the Medusa head's among them) do not. With
@@ -167,6 +185,18 @@ Checked (USA, the player's movie of room 1-3, options `$030F`): the flea man mad
 Made in 1500 frames walking right, `margin_freeze` off against every option off: the same in
 rooms 0-0-0, 3-1-0, 6-0-1, 4-0-0, 5-0-0; 2-1-0 8 owls for 6 and 8-1-0 12 of kind `$4A` for 8
 (spawners that make again once theirs is gone start earlier); `margin_freeze` on: unchanged.
+
+The 6 spawners hold 384 pixels of the room around the screen; a margin of 128 shows 512. A
+spawner whose column is loaded while its place is already in the margin (from 320 - k on, the
+column's own x past that) still makes its enemy there, in the margin: the flea man at 288, a bone
+pillar at 263 (the player's second movie). Loading the columns 64 pixels further the way the
+camera goes was tried and left out: the column behind is then dropped early, and the spawners
+that make their enemies behind the player made fewer (room 8-1-0: kind `$40` once for 4). A still
+enemy, the bone pillar (`$56`), is shown ahead from the room's columns not loaded yet whatever
+`margin_freeze` (as the candles are), as the game draws it: from x 383 on, it is made at its
+place when its column loads (the movie: shown at 305 down to 272, made at 264). Its look is the
+game's (picture `$3E`, sprite set `$08`, palette 0) before the game drew one in the stage, facing
+the screen.
 
 ### The asleep enemies (previews) and the slot kept
 
@@ -357,6 +387,17 @@ WV_PVE          = EXT + $249    ; margin_freeze on: the spawners' previews too (
 WV_SMOOTH       = EXT + $24A    ; the smooth scrolling's own (NMI time): 16 x the camera's screen
 WV_SPMARGIN     = EXT + $24B    ; the spawner (index + 1) told it is on the screen's page from a margin
 WV_FREE         = EXT + $24C    ; enemy slots free (margin_reserve's count)
+WV_INSPAWN      = EXT + $24F    ; non-zero during the spawners' turn
+WV_LASTPAGE     = EXT + $250    ; the side of the object just made on the other page (1 right, $FF left, 0)
+WV_GX           = EXT + $251    ; wide_ground's screen x, low
+WV_GXH          = EXT + $252    ;   and high
+WV_GLO          = EXT + $253    ; its room x, low
+WV_GROW         = EXT + $254    ; its row
+WV_GCOL         = EXT + $255    ; (4 x the column)
+WV_GT           = EXT + $256    ; (scratch)
+WV_PUSH         = EXT + $257    ; the edge push of this spawn
+ZOMBIE_PUSH     = 40            ; the ground the game keeps: 288 at most, -32 at least
+LEVEL_DATA      = $06E0         ; the ground the game keeps, 12 columns of 12 rows
 PV_MAX          = 16            ; six spawners, five columns' spawner and candle (one list's worth)
 PV_KIND         = EXT + $260    ; the previews: the kind each spawner or candle makes,
 PV_X            = EXT + $270    ;   its x's low byte on the other page,
@@ -421,9 +462,9 @@ SP_Y            = $07D4         ;   their y,
 SP_X            = $07DA         ;   their x,
 SP_PAGE         = $07E0         ;   bit 0 their x's other page
 .ifdef JAPAN
-SPAWNER_INDEX   = $69           ; the spawner being run (Akumajou Densetsu)
+SPAWNER_INDEX   = $69           ; the spawner or object being run (Akumajou Densetsu)
 .else
-SPAWNER_INDEX   = $6C           ; the spawner being run (bank $14 LDX $6C)
+SPAWNER_INDEX   = $6C           ; the spawner or object being run (bank $14 LDX $6C)
 .endif
 QUEST           = $07F6         ; 0 the first quest
 .ifdef JAPAN
@@ -449,6 +490,9 @@ KIND_SHIFT      = 0
 .endif
 ENEMY_KINDS     = $40 - KIND_SHIFT  ; the enemies' kinds [ENEMY_KINDS, CANDLE_KINDS)
 CANDLE_KINDS    = $90 - KIND_SHIFT  ; the candles' from there (bank $14 $81D7)
+STILL_KIND      = $56 - KIND_SHIFT  ; the bone pillar: still, shown ahead without margin_freeze too
+STILL_ANIM      = $3E           ;   its picture, sprite set (as the game sets them), palette 0
+STILL_TYPE      = $08
 CANDLES_BROKEN  = $F0           ; a bit a column: its candle broken (bank $14 sub_843C)
 SPRITES_LEFT    = $07           ; the sprites' build's count of sprites left
 OAM_AT          = $04           ; its OAM offset
@@ -1009,8 +1053,17 @@ wide_edge_891d:
 ; The object's making (sub_8DFF $8E05, in place of LDA $00 / STA $0438,X): its x, pushed out
 ; for an edge spawn.
 wide_spawn:
+    TYA                             ; (Y the caller's)
+    PHA
+    JSR      wide_spawn_x
+    PLA
+    TAY
+    RTS
+wide_spawn_x:
     LDA      SPAWN_X
     STA      OBJ_X,X
+    LDA      #$00
+    STA      WV_LASTPAGE
     ; Made by a spawner wide_page let run from a margin: on the other page, as the spawner, when
     ; its x is on the spawner's side.
     LDY      SPAWNER_INDEX
@@ -1026,39 +1079,244 @@ wide_spawn:
     LDA      OBJ_FLAGS,X
     ORA      #$01
     STA      OBJ_FLAGS,X
+    JSR      wide_note_page
 @edge:
     LDA      WV_EDGEP
-    BEQ      @done
+    BNE      @edge_spawn
+    RTS
+@edge_spawn:
     LDA      #$00
     STA      WV_EDGEP
     LDA      WV_EDGE
-    BEQ      @done
+    BEQ      @far_done
     LDA      SPAWN_X
     CMP      WV_EDGEX
-    BNE      @done
+    BNE      @far_done
     LDA      SPAWN_ID               ; the kinds the game removes at once on the other page
     CMP      #CANDLE_KINDS
-    BCS      @done
+    BCS      @far_done
     CMP      #ENEMY_KINDS
     BCC      @push
     CMP      #$48 - KIND_SHIFT
-    BCC      @done
+    BCS      @push
+@far_done:
+    RTS
 @push:
+    LDA      WV_EDGE
+    STA      WV_PUSH
+    LDA      SPAWN_ID
+    CMP      #$48 - KIND_SHIFT
+    BNE      @place
+    ; A zombie walks: pushed no farther than the ground the game keeps (40 pixels past the
+    ; edge), and back 8 pixels at a time until there is ground under it ($B0, or the step it
+    ; climbs onto at $A4, as its spawner tests).
+    LDA      WV_PUSH
+    CMP      #ZOMBIE_PUSH
+    BCC      @ground
+    LDA      #ZOMBIE_PUSH
+    STA      WV_PUSH
+@ground:
+    LDA      WV_PUSH
+    BEQ      @done                  ; no ground out there: the game's edge
+    JSR      wide_push_rel
+    LDA      #$B0
+    JSR      wide_ground
+    BNE      @place
+    JSR      wide_push_rel
+    LDA      #$A4
+    JSR      wide_ground
+    BNE      @place
+    LDA      WV_PUSH
+    SEC
+    SBC      #$08
+    BCS      @less
+    LDA      #$00
+@less:
+    STA      WV_PUSH
+    JMP      @ground
+@place:
     LDA      SPAWN_X
     BMI      @right
     SEC                             ; the left edge: x 8 - E, on the other page
-    SBC      WV_EDGE
+    SBC      WV_PUSH
     JMP      @page
 @right:
     CLC                             ; the right edge: x 248 + E, past the page
-    ADC      WV_EDGE
+    ADC      WV_PUSH
 @page:
     STA      OBJ_X,X
     LDA      OBJ_FLAGS,X
     ORA      #$01
     STA      OBJ_FLAGS,X
+    JSR      wide_note_page
     INC      WV_PUSHES
 @done:
+    RTS
+; The made object's side noted for the spawner's own tests of the ground under it (wide_terrain).
+wide_note_page:
+    LDA      OBJ_X,X
+    BMI      @left
+    LDA      #$01
+    STA      WV_LASTPAGE
+    RTS
+@left:
+    LDA      #$FF
+    STA      WV_LASTPAGE
+    RTS
+; The pushed place from the screen's left, on 16 bits (WV_GX/WV_GXH): 248 + E or 8 - E.
+wide_push_rel:
+    LDA      SPAWN_X
+    BMI      @right
+    SEC
+    SBC      WV_PUSH
+    STA      WV_GX
+    LDA      #$00
+    SBC      #$00
+    STA      WV_GXH
+    RTS
+@right:
+    CLC
+    ADC      WV_PUSH
+    STA      WV_GX
+    LDA      #$00
+    ADC      #$00
+    STA      WV_GXH
+    RTS
+; The ground the game keeps at the screen's x WV_GXH:WV_GX and the line A, as sub_FCED reads it:
+; $06E0 + 12 x the column of 32 pixels (mod 12) + the row of 16 lines from $20, its high nibble
+; for the column's left 16 pixels, the low one for the right. A and Z: none 0.
+wide_ground:
+    SEC
+    SBC      #$20
+    BCC      @none
+    CMP      #$C0
+    BCS      @none
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    STA      WV_GROW
+    LDA      CAMERA_LOW
+    CLC
+    ADC      WV_GX
+    STA      WV_GLO
+    LDA      CAMERA_HIGH
+    ADC      WV_GXH
+    BMI      @none                  ; before the room
+    AND      #$03
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_GT
+    LDA      WV_GLO
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    ORA      WV_GT
+@mod:
+    CMP      #$0C
+    BCC      @column
+    SBC      #$0C
+    JMP      @mod
+@column:
+    STA      WV_GT                  ; 12 x the column: 8 x + 4 x
+    ASL      A
+    ASL      A
+    STA      WV_GCOL
+    ASL      A
+    CLC
+    ADC      WV_GCOL
+    ADC      WV_GROW
+    TAY
+    LDA      LEVEL_DATA,Y
+    PHA
+    LDA      WV_GLO
+    AND      #$10
+    BNE      @low
+    PLA
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    RTS
+@low:
+    PLA
+    AND      #$0F
+    RTS
+@none:
+    LDA      #$00
+    RTS
+
+; The ground under an object (fixed bank $FD02, in place of LDA $56 / CLC / ADC $10 / STA $13 /
+; LDA $57 / ADC #$00 in sub_FCED: the room x of the screen's x $10, the high byte in A). The game
+; adds the 8-bit x to the camera, so an object on the other page (a margin) finds the ground 256
+; pixels off. With margin_enemies the x is 9 bits for such an object (the object being run, $6C,
+; or during the spawners' turn the one just made), up to 288 on the right and from -32 on the
+; left: the ground the game keeps ($06E0, 12 columns of 32 pixels from 64 + (camera & 31) left of
+; the screen: it always holds 288); past it, the ground at that edge.
+wide_terrain:
+    LDA      WV_MO
+    BEQ      @plain
+    LDA      WV_INSPAWN
+    BEQ      @object
+    LDA      WV_LASTPAGE
+    BEQ      @plain
+    BNE      @side
+@object:
+    LDY      SPAWNER_INDEX
+    CPY      #$1C
+    BCS      @plain
+    LDA      OBJ_FLAGS,Y
+    AND      #$01
+    BEQ      @plain
+    LDA      OBJ_X,Y
+    BMI      @left_side
+    LDA      #$01
+    BNE      @side
+@left_side:
+    LDA      #$FF
+@side:
+    BMI      @left
+    LDA      $10                    ; right: 256 + x, unless back on the screen
+    CMP      #$C0
+    BCS      @plain
+    CMP      #$21
+    BCC      @right
+    LDA      #$20
+@right:
+    CLC
+    ADC      CAMERA_LOW
+    STA      $13
+    LDA      CAMERA_HIGH
+    ADC      #$01
+    RTS
+@left:
+    LDA      $10                    ; left: x - 256, unless back on the screen
+    CMP      #$40
+    BCC      @plain
+    CMP      #$E0
+    BCS      @left_x
+    LDA      #$E0
+@left_x:
+    CLC
+    ADC      CAMERA_LOW
+    STA      $13
+    LDA      CAMERA_HIGH
+    ADC      #$FF
+    BPL      @in_room
+    LDA      #$00                   ; before the room: its start
+    STA      $13
+@in_room:
+    RTS
+@plain:
+    LDA      CAMERA_LOW
+    CLC
+    ADC      $10
+    STA      $13
+    LDA      CAMERA_HIGH
+    ADC      #$00
     RTS
 
 ; The previews (margin_freeze). The game makes its enemies from 6 spawners, one a column of 64
@@ -1073,8 +1331,11 @@ wide_spawn:
 ; Scripts that send their enemy in from a screen's edge (01, 03, 04, 0C, 12, 2B, 3A, 3B) have
 ; no place of their own: no preview (margin_edge_spawns has them).
 wide_spawners:
+    LDA      #$01
+    STA      WV_INSPAWN
     JSR      $84EA                  ; the game's spawners
     LDA      #$00
+    STA      WV_INSPAWN
     STA      WV_SPMARGIN            ; (wide_page's note, for this turn only)
     STA      WV_PVN
     LDA      WV_MO
@@ -1201,8 +1462,6 @@ wide_pv_column:
     LDA      PV_PBH
     SBC      #$00
     STA      PV_PBH
-    LDA      WV_PVE
-    BEQ      @candle                ; the candles only
     LDY      PV_DIDX
     LDA      (SP_DATA),Y
     ASL      A
@@ -1314,7 +1573,8 @@ wide_pv_place:
     EOR      #$80
     AND      #$80
 @out:
-    RTS; A spawner slot loaded with a column of the room (bank $14 sub_80FC, in place of LDY $76 /
+    RTS
+; A spawner slot loaded with a column of the room (bank $14 sub_80FC, in place of LDY $76 /
 ; LDX tbl_840C,Y): the column noted for that slot.
 wide_load:
     LDY      LOAD_COLUMN
@@ -1350,6 +1610,11 @@ wide_pv_add:
     BCC      @out
     CMP      #CANDLE_KINDS
     BCS      @out
+    LDX      WV_PVE
+    BNE      @store
+    CMP      #STILL_KIND            ; margin_freeze off: a still enemy only
+    BNE      @out
+@store:
     JMP      wide_pv_store
 @out:
     RTS
@@ -1397,7 +1662,8 @@ wide_pv_store:
     STA      PV_Y,X
     INC      WV_PVN
 @out:
-    RTS; The sprites' build's end (bank $1A $8041, in place of LDX $04 / LDY $07, before the unused
+    RTS
+; The sprites' build's end (bank $1A $8041, in place of LDX $04 / LDY $07, before the unused
 ; sprites are hidden): each preview drawn through the game's picture routine (sub_8079), its
 ; kind's picture from the cache (none until the game drew one of that kind in this stage), on
 ; an empty slot lent for the call (no picture: the build drew nothing of it) and given back.
@@ -1417,8 +1683,20 @@ wide_previews:
 @left:                   ; keep room: the routine pulls out at 0
     LDY      PV_KIND,X
     LDA      CACHE_ANIM,Y
-    BEQ      @skip
-    ; An empty slot to draw through.
+    BNE      @cached
+    CPY      #STILL_KIND            ; the bone pillar before the game drew one: its own look
+    BEQ      @still
+    JMP      @skip
+@still:
+    LDA      #STILL_ANIM
+    STA      CACHE_ANIM,Y
+    LDA      #STILL_TYPE
+    STA      CACHE_TYPE,Y
+    LDA      #$00
+    STA      CACHE_PAL,Y
+    LDA      #$01
+    STA      CACHE_FACE,Y
+@cached:    ; An empty slot to draw through.
     LDX      #$01
 @empty:
     LDA      OBJ_ANIM,X
@@ -1429,7 +1707,7 @@ wide_previews:
     INX
     CPX      #$1C
     BCC      @empty
-    BCS      @end
+    JMP      @end
 @lend:
     STX      WV_SLOT
     LDA      OBJ_TYPE,X
@@ -1441,7 +1719,25 @@ wide_previews:
     LDA      CACHE_TYPE,Y
     STA      OBJ_TYPE,X
     LDA      CACHE_FACE,Y
+    CPY      #STILL_KIND            ; a still enemy faces the screen: left in the right margin
+    BNE      @face
+    LDA      #$00
+    STX      WV_SLOT
+    LDX      WV_PVI
+    LDY      PV_H,X
+    LDX      WV_SLOT
+    CPY      #$01
+    BNE      @face_y
+    LDA      #$01
+@face_y:
     STA      OBJ_FACE,X
+    LDX      WV_PVI                 ; Y the kind again
+    LDY      PV_KIND,X
+    LDX      WV_SLOT
+    JMP      @faced
+@face:
+    STA      OBJ_FACE,X
+@faced:
     LDA      CACHE_PAL,Y
     STA      $00
     LDY      WV_PVI
@@ -1456,6 +1752,8 @@ wide_previews:
     LDA      PV_KIND,Y
     CMP      #CANDLE_KINDS
     BCS      @draw                  ; a candle: as the game draws it (it sleeps anyway)
+    LDA      WV_PVE
+    BEQ      @draw                  ; margin_freeze off: a still enemy, as the game draws it
     LDA      WIDE_OPTIONS
     AND      #OPT_TINT
     BEQ      @draw
@@ -1516,7 +1814,7 @@ EUROPE = 0x671F23A8             # Castlevania III - Dracula's Curse (Europe), PA
 EUROPE_PLACES = {
     (0x1F, 0xE0A0): (0x1F, 0xE0B1), (0x1F, 0xE098): (0x1F, 0xE0A9), (0x1F, 0xE0B1): (0x1F, 0xE0D6),
     (0x1F, 0xE24E): (0x1F, 0xE273), (0x1F, 0xE3BE): (0x1F, 0xE3E3),
-    (0x09, 0xB7EE): (0x09, 0xB7F6), (0x09, 0xB7F7): (0x09, 0xB7FF), (0x09, 0xB7B9): (0x09, 0xB7C1), (0x12, 0x9C6D): (0x12, 0x9C6D),
+    (0x09, 0xB7EE): (0x09, 0xB7F6), (0x09, 0xB7F7): (0x09, 0xB7FF), (0x09, 0xB7B9): (0x09, 0xB7C1), (0x12, 0x9C6D): (0x12, 0x9C6D), (0x1F, 0xFD02): (0x1F, 0xFD20),
     (0x1F, 0xFE8B): (0x1F, 0xFEA9),
 }
 # The European bytes where they are not the USA's: the NMI's call of its moved sound.
@@ -1539,7 +1837,8 @@ JAPAN_PLACES = {
        (0x8AF5, 0x8AA6), (0x8B1C, 0x8ACD), (0x8B32, 0x8AE3), (0x8B53, 0x8B04), (0x8B67, 0x8B18),
        (0x8BB1, 0x8B2C), (0x8C02, 0x8B7D), (0x8C18, 0x8B93), (0x8C57, 0x8BD2), (0x8C84, 0x8BFF),
        (0x8CBB, 0x8C36), (0x8D6A, 0x8CE1), (0x8D73, 0x8CEA), (0x8D7B, 0x8CF2), (0x8D83, 0x8CFA),
-       (0x8D8B, 0x8D02), (0x8D99, 0x8D10), (0x8DCB, 0x8D42), (0x8E1A, 0x8D91))}, (0x16, 0x8246): (0x16, 0x83B2), (0x12, 0x9C6D): (0x12, 0x9B80),
+       (0x8D8B, 0x8D02), (0x8D99, 0x8D10), (0x8DCB, 0x8D42), (0x8E1A, 0x8D91))},
+    (0x1F, 0xFD02): (0x1F, 0xFD03), (0x16, 0x8246): (0x16, 0x83B2), (0x12, 0x9C6D): (0x12, 0x9B80),
     (0x1C, 0x8263): (0x1C, 0x8259),
     **{(0x1A, a): (0x1A, a - 9) for a in (0x800A, 0x8026, 0x802B, 0x80CE, 0x80DA, 0x812A, 0x8139,
                                           0x8041, 0x8045, 0x8079)},
@@ -1561,7 +1860,8 @@ JAPAN_ORIGINAL = {0xE0A0: '20 38 e2', 0xE098: 'a5 53 85 6c', 0xE0B1: 'a9 00 20 7
                   # the removal's kinds table moved
                   (0x09, 0xB7B9): 'b9 1b 82',
                   # the fixed bank's aim moved
-                  (0x12, 0x9C6D): '20 7a ff'}
+                  (0x12, 0x9C6D): '20 7a ff',
+                  (0x1F, 0xFD02): 'a5 53 18 65 10 85 13 a5 54 69 00'}
 JAPAN_ON = False                # set by main() for Akumajou Densetsu
 JAPAN_NONE = {(0x14, 0x8AC5)}   # USA places Akumajou Densetsu has no counterpart of
 
@@ -1595,6 +1895,8 @@ HOOKS = [
         0x86C9, 0x8A63, 0x8AB5, 0x8AC5, 0x8AF5, 0x8B1C, 0x8B32, 0x8B53, 0x8B67, 0x8BB1, 0x8C02,
         0x8C18, 0x8C57, 0x8C84, 0x8CBB, 0x8D6A, 0x8D73, 0x8D7B, 0x8D83, 0x8D8B, 0x8D99, 0x8DCB)],
     ((0x14, 0x8E1A), '38 bd da 07', lambda s: jmp(s['wide_spawner_distance'])),
+    # The ground under an object (fixed bank sub_FCED, the room x of its 8-bit x).
+    ((0x1F, 0xFD02), 'a5 56 18 65 10 85 13 a5 57 69 00', lambda s: jsr(s['wide_terrain'])),
     # The AI's aim at the player (bank $12, handler 41: JSR $FF30, an angle from the 8-bit x's):
     # an object on the other page aims from the screen's edge.
     ((0x12, 0x9C6D), '20 30 ff', lambda s: jsr(s['wide_aim'])),
