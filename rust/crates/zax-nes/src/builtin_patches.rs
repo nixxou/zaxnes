@@ -5196,6 +5196,16 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 pub const RYGAR_USA: &str = "Rygar (USA) widescreen";
 
 const RYGAR_USA_OPTIONS: &[HackOption] = &[
+    // The objects kept, moving and drawn in the margins (up to 88 pixels): their bands across
+    // (bank 5 $B107) widened, their sprites placed there (bank 3 $80B4, $80F8), kept out of the
+    // touches past the original's band ($AD98, $AD0A); their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255) and every task of the frame run (the tasks'
     // budget $C163 CMP #$68 made $FF): no frame skips a task.
     HackOption {
