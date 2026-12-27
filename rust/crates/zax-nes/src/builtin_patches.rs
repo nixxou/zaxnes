@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 163] = [
+const CATALOGUE: [BuiltinPatch; 164] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4827,6 +4827,24 @@ const CATALOGUE: [BuiltinPatch; 163] = [
         zone_data: true,
         idle_loop: Some((0xD42B, 0xD42E)),
     },
+    BuiltinPatch {
+        name: BATTLEOFOLYMPUS_EUROPE,
+        game: "The Battle of Olympus",
+        rom_name: "Battle of Olympus, The (Europe)",
+        source_crc: 0xA975_67A4,
+        // The USA pack's code for the European build (PAL), its fixed bank moved (`-D EUROPE`, the
+        // places in `tools/build.py`); the same margin decoder. Its wait for the NMI is at $D43F.
+        bps: &[],
+        pack_file: "battleofolympus-widescreen-europe.zxpk",
+        options: BATTLEOFOLYMPUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xD43F, 0xD442)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5518,6 +5536,9 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Battle of Olympus (USA) widescreen patch.
 pub const BATTLEOFOLYMPUS_USA: &str = "The Battle of Olympus (USA) widescreen";
+
+/// Name of the Battle of Olympus (Europe) widescreen patch.
+pub const BATTLEOFOLYMPUS_EUROPE: &str = "The Battle of Olympus (Europe) widescreen";
 
 const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
     // The room's enemies drawn in the margins (up to 248 pixels): the sprite helpers' column tests
