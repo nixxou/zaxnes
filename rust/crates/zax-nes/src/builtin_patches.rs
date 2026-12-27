@@ -8790,6 +8790,15 @@ const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
         bit: 1,
         default: false,
     },
+    // A testing aid: Select while paused (bank 0 $84B3) ends the pause and takes Kuros to the next
+    // domain's main room the doors' way (bank 0 $87DC, $9CDA).
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next domain)",
+        label_fr: "Choix du niveau (pause, puis Select : domaine suivant)",
+        bit: 4,
+        default: false,
+    },
     // IRONSWORD_OPTIONS_END
 ];
 
