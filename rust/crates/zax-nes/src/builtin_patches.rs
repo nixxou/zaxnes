@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 162] = [
+const CATALOGUE: [BuiltinPatch; 164] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4805,6 +4805,50 @@ const CATALOGUE: [BuiltinPatch; 162] = [
         zone_data: true,
         idle_loop: Some((0xC131, 0xC134)),
     },
+    BuiltinPatch {
+        name: WILLOW_EUROPE,
+        game: "Willow",
+        rom_name: "Willow (Europe)",
+        source_crc: 0xD932_3EE6,
+        // The USA pack's code at the same places, built for PAL.
+        // A hack pack (`willowwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/willow.rs`: the screens left and right of the one in play, from the game's
+        // map data). The main loop waits for the NMI at $C131 (LDA $22 / BNE): the overclock ends
+        // at that wait.
+        bps: &[],
+        pack_file: "willow-europe-widescreen.zxpk",
+        options: WILLOW_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC131, 0xC134)),
+    },
+    BuiltinPatch {
+        name: WILLOW_JAPAN,
+        game: "Willow",
+        rom_name: "Willow (Japan)",
+        source_crc: 0x7527_43EC,
+        // The USA pack's code, its fixed bank shifted (the continue's tail at $DF4D).
+        // A hack pack (`willowwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/willow.rs`: the screens left and right of the one in play, from the game's
+        // map data). The main loop waits for the NMI at $C131 (LDA $22 / BNE): the overclock ends
+        // at that wait.
+        bps: &[],
+        pack_file: "willow-japan-widescreen.zxpk",
+        options: WILLOW_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC131, 0xC134)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5418,6 +5462,12 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Willow (USA) widescreen patch.
 pub const WILLOW_USA: &str = "Willow (USA) widescreen";
+
+/// Name of the Willow (Europe) widescreen patch.
+pub const WILLOW_EUROPE: &str = "Willow (Europe) widescreen";
+
+/// Name of the Willow (Japan) widescreen patch.
+pub const WILLOW_JAPAN: &str = "Willow (Japan) widescreen";
 
 const WILLOW_USA_OPTIONS: &[HackOption] = &[
     // The five additions to the life taken ($79: an enemy's touch and shots $D470 with the area's
