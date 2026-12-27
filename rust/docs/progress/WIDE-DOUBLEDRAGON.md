@@ -9,7 +9,7 @@ The title screen reacts to **Select**, not Start: the logo's loop (`$E212`) only
 NMI (`$E0C5`) goes to the mode menu on `$F7 & $F5 & $20` (Select). The probe's inputs were right;
 `300-305:sel,500-505:st` from power-on starts mission 1 (play from about frame 1250).
 
-## State: done for the USA and Japan builds; Europe not done yet
+## State: done for the USA, Japan and Europe builds (Japan Beta not done yet)
 
 | | Point | State |
 |---|---|---|
@@ -24,7 +24,7 @@ NMI (`$E0C5`) goes to the mode menu on `$F7 & $F5 & $20` (Select). The probe's i
 | A9 | smooth scrolling | done (`$E5F3` kept, `$E651` reported): 126 of 127 moving frames +0, margins 128 and 0 |
 | A10 | level select | done: Right/Left on the mode menu, the players' records `$06AB`/`$06B7` (`$E2C9`, `$E32F`); missions 2-4 started |
 | A11 | parity | done: margin 0 and margin 128 options off, RAM identical to no pack over 6000 frames |
-| A12 | builds | Japan (`6DCE4B23`): the USA pack by signatures, catalogue entry, decoder CRC, run into mission 1. Europe and Europe VC (PAL, `A1A0C13F`, `6F7649BD`): code moved everywhere (23453 PRG bytes, every hook shifted): not done yet, a PAL pack of its own. Japan Beta (`41462D21`): code different everywhere (83648 bytes, the fixed tables too): not done yet. PlayChoice-10 GoodSet dump: hooks found, not in the game database |
+| A12 | builds | Japan (`6DCE4B23`): the USA pack by signatures, run into mission 1. Europe (`A1A0C13F`, PAL) and Europe VC (`6F7649BD`, NTSC header): the USA code moved, `-D EUROPE` + `EUROPE_PLACES`, packs `doubledragon-europe(-vc)-widescreen.zxpk`; Europe checked (margins, objects, level select, invincible, smooth, parity 6000 frames), VC into mission 1. Japan Beta (`41462D21`): code different everywhere (83648 bytes, the stage tables too): not done yet, a port of its own. PlayChoice-10 GoodSet dump: hooks found, not in the game database |
 | A13 | disasm, doc, probes | done (`doubledragonwide/disasm/zaxnes-local`, `probes/`, accessors patch) |
 
 ## Not checked

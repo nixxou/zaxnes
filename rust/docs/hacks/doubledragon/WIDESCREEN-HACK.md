@@ -17,8 +17,8 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
 |---|---|
 | Source ROM | *Double Dragon (USA)*, MMC1, 128 KiB PRG, 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `0F1CC048` |
-| Pack | `doubledragon-widescreen.zxpk` (format 2, NTSC, MMC1) |
-| Other build | *Double Dragon - Sou Setsu Ryuu (Japan)* (`6DCE4B23`): the same pack by its signatures (4 bytes of the PRG differ, none where the hack hooks or checks) |
+| Packs | `doubledragon-widescreen.zxpk` (format 2, NTSC, MMC1); `doubledragon-europe-widescreen.zxpk` (PAL) and `doubledragon-europe-vc-widescreen.zxpk` (NTSC) for the European build and its Virtual Console release |
+| Other builds | *Double Dragon - Sou Setsu Ryuu (Japan)* (`6DCE4B23`): the USA pack by its signatures (4 bytes of the PRG differ, the title's; none where the hack hooks or checks). *Double Dragon (Europe)* (`A1A0C13F`, PAL) and its *Virtual Console* release (`6F7649BD`, the same code with an NTSC header): the USA's code moved, built with `-D EUROPE` and the places of `EUROPE_PLACES` (`tools/build.py`). Not done yet: *Sou Setsu Ryuu (Japan) (Beta)* (`41462D21`), its code different everywhere (83648 bytes of 131072, the stage tables too), which needs a port of its own |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank and in banks 4 and 6; nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
@@ -202,6 +202,15 @@ included).
   127 moving frames, the reported camera equal to the PPU's playfield scroll on 126 (the other a
   whole nametable apart: a constant offset), at margin 128 and at margin 0.
 - Parity: see 4.
+- The other builds: the Japanese build started from power-on into mission 1 with the USA pack (every
+  part found), the margins drawn. The European build (PAL pack): every part found; mission 1's
+  margins drawn, two enemies put at x -60 and 300 drawn there, the level select (two Rights:
+  mission 3), invincible (the life `$40` kept over 4000 frames, `$3A` and a life lost without),
+  smooth scrolling (126 of 127 moving frames +0), parity (margin 0 and margin 128 with the options
+  off: RAM identical to the ROM without the pack over 6000 frames). Its Virtual Console release:
+  every part found, into mission 1 with the margins.
+- A PlayChoice-10 dump of the USA build (a GoodSet file, not in the game database) has every hook
+  and check; it has no catalogue entry.
 
 Not checked in the probe: the vertical sections (mission 1's end, mission 4's climbs: the
 decoder places rows by the camera's y, the report gives y), a weapon thrown by Billy, the grey of
@@ -271,9 +280,29 @@ WV_X            = EXT + $20D    ; the band test's object, kept
 WV_PLAYERW      = EXT + $210    ; per object (8): 1 for a weapon a player held last
 
 ; The game.
+; The game's code the hack goes on to: the USA's (and the Japanese build's), or with -D EUROPE the
+; European build's (the same code, moved).
+.ifdef EUROPE
+SCROLL_TASK     = $EC8A
+SPRITE_BUILD    = $FACE
+SCROLL_SET      = $EC25
+SPRITE_PLACE    = $FA55
+SPRITE_NEXT     = $FA77
+WEAPON_REMOVE   = $DDF6
+SPRITE_DMA      = $FE2E
+BAND_TEST       = $8C04
+REMOVAL_RETURN  = $8BFD         ; the removal's JSR of the band test at $8BFB pushes $8BFD
+.else
 SCROLL_TASK     = $EC6D         ; the NMI's scroll write
 SPRITE_BUILD    = $FAB1         ; the sprites' build of the frame (the objects' list by depth)
 SCROLL_SET      = $EC08         ; the main loop's scroll of the next picture from the camera
+SPRITE_PLACE    = $FA38         ; the sprites' build: a sprite placed at its x
+SPRITE_NEXT     = $FA5A         ; the sprites' build: the next sprite
+WEAPON_REMOVE   = $DDFB         ; a weapon's removal
+SPRITE_DMA      = $FE14         ; the sprites' DMA
+BAND_TEST       = $8BEE         ; bank 6: the band test
+REMOVAL_RETURN  = $8BE7         ; the removal's JSR of the band test at $8BE5 pushes $8BE7
+.endif
 SPRITE_PAGE     = $02
 CAMERA_X        = $DB           ; the camera: x low, high; y low, high (y counts up)
 CAMERA_X_HIGH   = $DC
@@ -389,11 +418,11 @@ wide_hidden:
     STA      WIDE_SPRHI,X
     JSR      sprite_tint
 @place:
-    JMP      $FA38
+    JMP      SPRITE_PLACE
 @out:
     LDA      #$F8
     STA      $0200,X
-    JMP      $FA5A
+    JMP      SPRITE_NEXT
 
 ; The band test (bank 6 $8C1D, in place of BNE / LDA $25 / CMP #$C0 / BCS, its flags those of
 ; the high byte): the object's distance to the screen's middle is A:$25 (high, low); out of the
@@ -418,10 +447,10 @@ wide_band:
     STX      WV_X
     TSX
     LDA      $0104,X                ; the band test's caller
-    CMP      #$8B
+    CMP      #>REMOVAL_RETURN
     BNE      @trigger
     LDA      $0103,X
-    CMP      #$E7
+    CMP      #<REMOVAL_RETURN
     BNE      @trigger
     LDA      WV_OM                  ; the removal
     JMP      :+
@@ -551,7 +580,7 @@ wide_fly:
 @keep:
     RTS
 @remove:
-    JMP      $DDFB
+    JMP      WEAPON_REMOVE
 
 ; A weapon's holder kept ($D9B7, in place of LDY $039E,X / CPY #$FF, its BEQ kept): while it is
 ; held (the holder at $039E,X; $FF once let go or thrown, $D9E9), whether that holder is a player
@@ -592,7 +621,7 @@ weapon_margin:
 wide_clock:
     LDA      #$FF
     STA      WIDE_OVERCLOCK
-    JMP      $FE14
+    JMP      SPRITE_DMA
 
 ; Invincible: a hit's damage (bank 4 $AA6F, LDA $03B4,X / BEQ / SEC / SBC $03D0,X / BCS /
 ; LDA #0, then the game's STA $03B4,X) is none for a player (class 0): the life stays.
@@ -728,9 +757,26 @@ wide_decode/doubledragon.rs), from the game's screen data.
 
 NAME = 'Double Dragon (USA) widescreen'
 SOURCE_CRC = 0x0F1CC048         # Double Dragon (USA), data without the header
-# The builds: (name, region, places moved from the USA's).
+# The builds: (name, region, places moved from the USA's, ca65 defines). The Japanese build has
+# the USA's code where the hack hooks and checks (the same pack, by its signatures). The European
+# build (PAL) has the same code moved: its fixed bank by -$0C (before $E3xx), +$19 (the main
+# loop's end), +$1D (from $EC00), bank 6 by +$16 (around $8C00) and +$02 (around $B500), the
+# main loop rewritten around the sprites' build; its Virtual Console release is the same code with
+# an NTSC header (an NTSC pack of it).
+EUROPE_PLACES = {
+    0xE136: 0xE12A, 0xE147: 0xE13B, 0xE608: 0xE611, 0xFA31: 0xFA4E, (6, 0x8C1D): (6, 0x8C33),
+    0xDE00: 0xDDFB, 0xD9B7: 0xD9B0, (6, 0x8863): (6, 0x8879), (6, 0xB5B1): (6, 0xB5B3),
+    0xE104: 0xE0F8, 0xE5F3: 0xE5FC, 0xE651: 0xE66A, 0xE2C9: 0xE2BD, 0xE32F: 0xE323,
+    0xEC6D: 0xEC8A, 0xFAB1: 0xFACE, 0xFA1F: 0xFA3C, 0xFA38: 0xFA55, 0xFA5A: 0xFA77,
+    (6, 0x8C25): (6, 0x8C3B), (6, 0x8C41): (6, 0x8C57), 0xDDFB: 0xDDF6, (6, 0x886C): (6, 0x8882),
+    (6, 0x8BE5): (6, 0x8BFB), 0xE656: 0xE66F, (6, 0xB5BD): (6, 0xB5BF),
+}
 BUILDS = {
-    0x0F1CC048: (NAME, 'ntsc', {}),
+    0x0F1CC048: (NAME, 'ntsc', {}, ()),
+    0x6DCE4B23: (NAME, 'ntsc', {}, ()),
+    0xA1A0C13F: ('Double Dragon (Europe) widescreen', 'pal', EUROPE_PLACES, ('EUROPE',)),
+    0x6F7649BD: ('Double Dragon (Europe) (Virtual Console) widescreen', 'ntsc', EUROPE_PLACES,
+                 ('EUROPE',)),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (1,)
@@ -770,7 +816,7 @@ AIDS = [
         ((4, 0xAA6F), 'bd b4 03 f0 0b 38 fd d0 03 b0 02 a9 00',
          lambda s: jsr(s['wide_hit']) + jmp(0xAA7C)),
         ((6, 0xB5B1), 'b9 b4 03 f0 0a 38 e5 2d b0 02 a9 00',
-         lambda s: jsr(s['wide_hit_y']) + jmp(0xB5BD)),
+         lambda s: jsr(s['wide_hit_y']) + jmp(address((6, 0xB5BD)))),
     ]),
     # No slowdown: the play NMI's sprites' DMA (JSR $FE14): the overclock first.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
@@ -813,6 +859,12 @@ def jsr(target):
 
 def jmp(target):
     return bytes([0x4C, target & 0xFF, target >> 8])
+
+
+def address(place):
+    """The CPU address of a USA place in the build being made."""
+    place = BUILD[2].get(place, place)
+    return place[1] if isinstance(place, tuple) else place
 
 
 def pack_place(place):
@@ -878,9 +930,9 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
-    code, sym = assemble(extra)
+    code, sym = assemble(extra + list(BUILD[3]))
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    name, region, moved = BUILD
+    name, region, moved, _ = BUILD
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
@@ -888,7 +940,19 @@ def pack(data, out):
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place
-        place = moved.get(place, place)
+        if place in moved:
+            # A moved place: the build's bytes are the USA's but the targets of its JSRs and
+            # JMPs, which moved with the code; those are taken as the build has them.
+            place = moved[place]
+            at = offset_of(place)
+            found = data[at:at + len(original)]
+            operands = {j for j in range(len(original))
+                        if (j >= 1 and original[j - 1] in (0x20, 0x4C))
+                        or (j >= 2 and original[j - 2] in (0x20, 0x4C))}
+            assert len(found) == len(original) and all(
+                found[j] == original[j] for j in range(len(original)) if j not in operands), \
+                f'{place}: not the expected bytes'
+            original = found
         at = offset_of(place)
         assert data[at:at + len(original)] == original, f'{place}: not the expected bytes'
         group.hook(*pack_place(place), original, new)
