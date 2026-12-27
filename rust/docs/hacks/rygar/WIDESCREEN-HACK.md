@@ -224,12 +224,14 @@ and an NMI that runs past the frame takes the next one (the frame counter `$32`,
 frame is in the `margin_enemies` component, applied only with that option on: with it off no code
 of the pack runs in a frame. Checked: margin 0, options 0, the judge's 6000 frames of inputs
 (`par.sh`): the RAM equal to the ROM without the pack at every sampled frame (the stack page
-aside). The pack asks for no extra CPU time but with no_slowdown (overclock 255): with the margins'
-options and no_slowdown off, the hooks' work counts in the game's own lag frames as any of the
-game's (a frame that takes a sleeper's picture lags). Measured, the player standing in the first
-area (life pinned), missed NMIs over frames 300-2400 sampled every 10 frames: the original 76,
-with no_slowdown 63.
-
+aside). With margin_enemies on and no_slowdown off, the pack asks for the lines that pay for its hooks, so
+that the game lags as the original: 52 without an objects' margin, 68 with one, 192 a frame that
+takes a sleeper's picture. Measured with the judge's `lagj.sh` scenario (area `$0E`, the player
+standing, life pinned, missed NMIs over frames 300-2400 from `$32` every 10 frames): the original
+76. Margin 0, options `7E1`: 148 with 40 lines, 134 with 44, 91 with 48, 74 with 52; options `001`:
+77 with 44, 65 with 52. Margin 128, options `7E1`: 84 with 64 lines, 68 with 68, 66 with 72;
+options `001`: 65 with 68. No_slowdown (overclock 255): 63. With margin_enemies off no code runs
+and no line is asked: the parity above.
 ### Judge round 1 (fixes)
 
 - Parity: above.
@@ -249,8 +251,11 @@ with no_slowdown 63.
   scenario, area `$0E`): at most 4 alive with the reserve, as without it and as at margin 0.
 - A sleeper's picture puts back also `$0300`-`$030F`, `$0607`-`$061F` and `$0740`-`$077F` (the
   sound's requests of `$CD00`).
-- Level select: not while a state of the game's flow runs (`$0301`: a pit's death 8, a door 6).
-  Checked: Up and Select during a pit's death leave it as it is.
+- Level select: not while a state of the game's flow runs (`$0301`: a pit's death 8, a door 6),
+  nor while Rygar dies of a hit (bit 4 of `$0492` set by bank 5 `$AEB6`, or `$CB` below 0, until
+  `$A343`). Checked: Up and Select during a pit's death, and at frame 750 of a death by a hit (area
+  `$0E` standing, `$CB` `$FE`), leave the run as it is without them; in play it still warps.
+- The overclock without no_slowdown: the measured lines again (CPU time section).
 - The decoder's self-check compares the edge columns' colours as well as their tiles (a screen of
   blank tiles, the status screen, no longer passes). The status screen at margin 128: margins
   empty. Its leftmost 8 pixels show the area's tiles in the probe's picture: the game masks them
@@ -376,6 +381,16 @@ WIDE_LAYOUT_PAGES = $20
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_ATTACKS     = $80           ; bit 7: rygar_attacks_4_3
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
+.ifndef HACK_LINES
+HACK_LINES      = 68            ; with an objects' margin (measured, see the doc)
+.endif
+.ifndef HACK_LINES_0
+HACK_LINES_0    = 52            ; without one
+.endif
+.ifndef HACK_LINES_PIC
+HACK_LINES_PIC  = 192           ; a frame that takes a sleeper's picture
+.endif
+WV_BIG          = EXT + $2E3    ; a picture taken this frame
 OM_MAX          = 88           ; the widest band, $A0 + OM / 2 x 2, stays below 256 halves
 WV_OM           = EXT + $203    ; the objects' margin of this frame
 WV_OMH          = EXT + $204    ; its half
@@ -433,11 +448,19 @@ wide_spr_start:
     STA      WIDE_LAYOUT
     LDA      #$02
     STA      WIDE_PAGE
-    LDA      WIDE_OPTIONS           ; without no_slowdown (its own 255): no extra CPU time (the
-    AND      #OPT_NO_SLOWDOWN       ; game's lag frames are its own, the hack's work counted in
-    BNE      :+                     ; them as any of the game's)
-    STA      WIDE_OVERCLOCK
-:
+    LDA      WIDE_OPTIONS           ; without no_slowdown (its own 255): the lines that pay for
+    AND      #OPT_NO_SLOWDOWN       ; the hack's work, measured so that the game lags as the
+    BNE      :+++                   ; original (Zaxnes ends them at the idle loop)
+    LDA      #HACK_LINES_0
+    LDY      WV_OM
+    BEQ      :+
+    LDA      #HACK_LINES
+:   LDY      WV_BIG                 ; a sleeper's picture taken this frame
+    BEQ      :+
+    LDA      #HACK_LINES_PIC
+:   STA      WIDE_OVERCLOCK
+:   LDA      #$00
+    STA      WV_BIG
     LDA      #$1C
     STA      $08
     RTS
@@ -1103,6 +1126,7 @@ take_picture:
     STA      WV_SFRAME,X
     LDA      #$01
     STA      WV_PIC,X
+    STA      WV_BIG
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -2364,6 +2388,11 @@ wide_level:
     BNE      @select                ; paused: Select unpauses
     LDA      STATE                  ; a state of the game's flow running (a pit's death 8, a
     BNE      @select                ; door 6): the game's
+    LDA      OBJ_FLAGS              ; Rygar hit to death (bank 5 $AEB6: bit 4 of his flags, the
+    AND      #$10                   ; life $CB below 0, until $A343 ends it): the game's
+    BNE      @select
+    LDA      $CB
+    BMI      @select
     LDA      PAD_HELD
     AND      #PAD_UP
     BEQ      :+
