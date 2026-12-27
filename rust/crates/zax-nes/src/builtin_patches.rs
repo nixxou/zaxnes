@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 158] = [
+const CATALOGUE: [BuiltinPatch; 160] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4726,6 +4726,42 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         zone_data: true,
         idle_loop: Some((0x9BD9, 0x9BDC)),
     },
+    BuiltinPatch {
+        name: NINJAGAIDEN2_VC,
+        game: "Ninja Gaiden II",
+        rom_name: "Ninja Gaiden II - The Dark Sword of Chaos (USA) (Virtual Console)",
+        source_crc: 0x75CE_6EE2,
+        // The USA pack built from the Virtual Console's ROM: its code is the USA's but for an IRQ
+        // latch and a call in bank 5 (the flashes toned down), none of the hack's places.
+        bps: &[],
+        pack_file: "ninjagaiden2-vc-widescreen.zxpk",
+        options: NINJAGAIDEN2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x9BD9, 0x9BDC)),
+    },
+    BuiltinPatch {
+        name: NINJAGAIDEN2_SAMPLE,
+        game: "Ninja Gaiden II",
+        rom_name: "Ninja Gaiden - Episode II - The Dark Sword of Chaos (USA) (Sample) (1990-01-18)",
+        source_crc: 0x7D5F_149B,
+        // The USA pack built from the January 1990 sample: its fixed banks, its layouts and the
+        // hack's bank 4 places are the USA's (the differences are in other banks' code and data).
+        bps: &[],
+        pack_file: "ninjagaiden2-sample-widescreen.zxpk",
+        options: NINJAGAIDEN2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x9BD9, 0x9BDC)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5194,6 +5230,12 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Ninja Gaiden II (USA) widescreen patch.
 pub const NINJAGAIDEN2_USA: &str = "Ninja Gaiden II (USA) widescreen";
+
+/// Name of the Ninja Gaiden II (USA, Virtual Console) widescreen patch.
+pub const NINJAGAIDEN2_VC: &str = "Ninja Gaiden II (USA, Virtual Console) widescreen";
+
+/// Name of the Ninja Gaiden Episode II (USA, Sample) widescreen patch.
+pub const NINJAGAIDEN2_SAMPLE: &str = "Ninja Gaiden Episode II (USA, Sample) widescreen";
 
 const NINJAGAIDEN2_USA_OPTIONS: &[HackOption] = &[
     // The area's enemies and orbs made, living and drawn in the margins: the enemy list ($C56F) and
