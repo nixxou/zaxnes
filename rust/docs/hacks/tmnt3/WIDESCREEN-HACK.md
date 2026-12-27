@@ -54,13 +54,15 @@ done (section 3).
   as the original from there. Each aid's code runs only while its option is on.
 - **No slowdown** (component `no_slowdown`, on): the NMI's call at `$F822` (`JSR $F8D1`) becomes
   `JSR wide_clock`: overclock 255 first.
-- **Invincible** (component `invincible`): a player's health is `$04F1,X` (X 0 and 1); a hit
-  takes it down at two places, `LDA $04F1,X / SEC / SBC $04EF,X / STA $04F1,X` (bank 6 `$A442`)
-  and `... SBC #$08 ... STA $04F1,X` (bank 7 `$D208`). Both stores become `JSR wide_hit`, which
-  stores for the other objects and skips the players, the subtraction's flags kept.
+- **Invincible** (component `invincible`): a player's health is `$04F1,X` (X 0 and 1). The
+  file writes it at six places: four subtract, `SBC $04EF,X` (bank 6 `$A442` and `$AA3B`),
+  `SBC #$08` (bank 7 `$D208`) and `SBC #$10` (bank 7 `$D85B`); the other two set it (bank 6
+  `$B8B0`, bank 7 `$C31B`). The four subtractions' stores become `JSR wide_hit`, which stores
+  for the other objects and skips the players, the subtraction's flags kept.
 - **Smooth scrolling** (component `smooth_scroll`): the NMI's last call (`$F856`, `JSR $9300`),
   the frame's logic done: the camera `$7B` reported, with the nametable bit the game gives the PPU
-  (`$FF` bit 0) as its high byte.
+  (`$FF` bit 0, 0 in the horizontal stages) as its high byte: the report wraps every 256 pixels
+  as the PPU's scroll does (reporting `$7C` put it 256 pixels off the playfield).
 
 Not here, for this game:
 - the enemies in the margins (A2) and with them A3, A4, A5 and A6: not studied yet;
@@ -155,7 +157,9 @@ wide_clock:
 
 ; Smooth scrolling (the component smooth_scroll): the NMI's last call ($F856, in place of
 ; JSR $9300), the frame's logic done: the camera the next frame is scrolled to, its high bit
-; the one the game gives the PPU (the nametables are stacked: across, a ring of 256 pixels).
+; the one the game gives the PPU, $FF bit 0 (0 in the horizontal stages: the nametables are
+; stacked, across a ring of 256 pixels; the report wraps there as the PPU's scroll does, which
+; is what Zaxnes compares it with: reporting $7C put it 256 pixels off the playfield).
 wide_smooth:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
@@ -169,7 +173,7 @@ wide_smooth:
     JMP      NMI_LAST
 
 ; Invincible (the component invincible): the stores of a player's health after a hit (bank 6
-; $A449, bank 7 $D214, in place of STA $04F1,X): kept for the other objects, skipped for the
+; $A449 and $AA44, bank 7 $D214 and $D861, in place of STA $04F1,X): kept for the other objects, skipped for the
 ; players (X 0 and 1). The flags of the game's subtraction are kept for the code after.
 wide_hit:
     PHP
@@ -235,11 +239,15 @@ AIDS = [
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         ((FIXED, 0xF822), '20 d1 f8', lambda s: jsr(s['wide_clock'])),
     ]),
-    # Invincible: the two stores of a player's health after a hit (LDA/SEC/SBC $04EF,X at bank 6
-    # $A442, the other hit's SBC #$08 at bank 7 $D208): skipped for the players (X 0 and 1).
+    # Invincible: the four stores of a player's health after a hit (the file's every subtraction
+    # from $04F1,X: SBC $04EF,X at bank 6 $A442 and $AA3B, SBC #$08 at bank 7 $D208, SBC #$10 at
+    # bank 7 $D85B; the two other stores, bank 6 $B8B0 and bank 7 $C31B, set it): skipped for the
+    # players (X 0 and 1).
     ('invincible', 'Invincible', 'Invincible', [
         ((0x06, 0xA449), '9d f1 04', lambda s: jsr(s['wide_hit'])),
+        ((0x06, 0xAA44), '9d f1 04', lambda s: jsr(s['wide_hit'])),
         ((0x07, 0xD214), '9d f1 04', lambda s: jsr(s['wide_hit'])),
+        ((0x07, 0xD861), '9d f1 04', lambda s: jsr(s['wide_hit'])),
     ]),
     # Smooth scrolling: the NMI's last call (JSR $9300), its logic done.
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [

@@ -55,7 +55,9 @@ rebuilt byte for byte; its `HANDOFF.md` and `ram.inc` are static notes, checked 
 Not here, for this game:
 - the players and the ball in the margins (A2): their x is on 16 bits (object `+$30/$31`), the
   game hides an object 160 pixels from the screen's centre (`$E3F7`); not done yet;
-- A3-A7 and A10 do not apply (a sport; the game's own menus choose the mode).
+- A3-A6 do not apply as such (a sport: the teams are fixed by the mode);
+- invincible (A7: the players have hit points) and a match select (A10: World Cup is a chain of
+  matches): not studied yet.
 
 ## 4. Options and aids
 

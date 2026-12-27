@@ -40,8 +40,11 @@ and the enemies, the invincibility and a level select are not done (section 3).
   (`rust/crates/zax-nes/src/wide_decode/lifeforce.rs`), Gradius's design: the right margin is the
   columns the game has drawn ahead in the nametables, the left one what the screen showed of the
   stage (`wide_decode/history.rs`, by world column and nametable row, emptied at a new stage). The
-  vertical stages and the score lines keep empty margins; outside play (`$18` not 5) the
-  nametables are left as they are.
+  vertical stages and the score lines keep empty margins; outside play (`$18` not 5: the
+  title, the intros) the margins are empty. The right margin is the nametables' columns, which
+  the game draws about 144 pixels ahead: at a margin wider than that, its far columns can still
+  hold older ones (checked at M = 128 only). The vertical stages are told by `$30` being odd; the
+  game's own orientation flag (`$40`, `HANDOFF.md`) is not used yet.
 - **No CPU code of the widescreen runs each frame.** Every cycle the NMI takes is a turn less of
   the main loop that stirs `$2D`, and an interrupt is taken at the end of the instruction it lands
   in: code run in the NMI would move the random numbers. The widescreen runs code once, at the

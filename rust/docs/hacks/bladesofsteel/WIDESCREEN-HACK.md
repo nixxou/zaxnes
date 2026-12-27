@@ -36,10 +36,13 @@ rebuilt byte for byte; its `HANDOFF.md` and `ram.inc` are static notes, checked 
 
 - **The margins** are Zaxnes' margin decoder for this game
   (`rust/crates/zax-nes/src/wide_decode/bladesofsteel.rs`): each frame it records the tiles the
-  screen shows by world column and nametable row; a margin column is drawn from that record, else
-  from the ring's 16 columns beside the screen, and nothing past the rink. Only in play (`$18` =
+  screen shows by world column and nametable row; a margin column is drawn from that record, and
+  nothing past the rink. Only in play (`$18` =
   5), and only on the rows that scroll with the camera: the score bar and the menus keep empty
-  margins. At a game's start the margins fill as the camera moves.
+  margins. The record is emptied out of play. At a game's start the margins fill as the camera
+  moves: the rink's own drawing data is not read yet (to do), so a part of the rink the camera has
+  not shown since the game began (or since a state was loaded) stays empty: the ring's columns
+  beside the screen can hold columns from elsewhere on the rink.
 - **No CPU code of the widescreen runs each frame.** Every cycle the NMI takes is a turn less of
   the main loop that stirs `$24`, and an interrupt is taken at the end of the instruction it lands
   in: code run in the NMI would move the random numbers. The widescreen runs code once, at the
@@ -51,20 +54,21 @@ rebuilt byte for byte; its `HANDOFF.md` and `ram.inc` are static notes, checked 
 - **No slowdown** (component `no_slowdown`, on): the NMI's call at `$C225` (`JSR $C022`) becomes
   `JSR wide_clock`: overclock 255 first.
 - **Smooth scrolling** (component `smooth_scroll`): the NMI's last call (`$C25A`, `JSR $C956`),
-  the frame's logic done: the scroll the next frame is given (`$FD`, `$FF` bit 0) reported.
+  the frame's logic done: the camera `$41:$40` reported (the whole rink, 16 to 568).
 
 Not here, for this game:
 - the players and the puck in the margins (A2): their x is on 16 bits (`$0596/$0598`), not done
   yet;
-- A3-A7 and A10 do not apply (a sport: the teams and the game's length are chosen in the game's
-  menus; no level, no damage).
+- A3-A6 and A10 do not apply as such (a sport: no level to pick, the teams and the game's length
+  are chosen in the game's menus);
+- invincible (A7): the fights between players do damage; not studied yet.
 
 ## 4. Options and aids
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
-| `smooth_scroll` | 3 | off | the scroll reported to Zaxnes |
+| `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 
 With a margin of 0, or every option off, the game is the original: the RAM the same as the ROM's
 without the pack after a played run (section 5).
@@ -112,8 +116,8 @@ MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 RESET_WAIT      = $C1C7         ; the reset's first wait for the vertical blank
 NMI_UPLOAD      = $C022         ; the NMI's call the no_slowdown hook goes on to
 NMI_LAST        = $C956         ; the NMI's last call (its logic done)
-SCROLL_X        = $FD           ; the scroll the NMI gives the PPU: pixels
-PPU_CTRL        = $FF           ; the game's copy of $2000: its bit 0 the nametable across
+CAMERA_X        = $40           ; the camera across (16 to 568): pixels, high byte
+CAMERA_X_HIGH   = $41
 
 .segment "CODE"
 .org $2000
@@ -142,14 +146,14 @@ wide_clock:
     JMP      NMI_UPLOAD
 
 ; Smooth scrolling (the component smooth_scroll): the NMI's last call ($C25A, in place of
-; JSR $C956), the frame's logic done: the scroll the next frame is given ($FD, $FF bit 0).
+; JSR $C956), the frame's logic done: the camera the next frame is scrolled to ($41:$40, the
+; whole rink: the PPU's $FD and $FF bit 0 wrap at 512).
 wide_smooth:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
-    LDA      SCROLL_X
+    LDA      CAMERA_X
     STA      REPORT + 1
-    LDA      PPU_CTRL
-    AND      #$01
+    LDA      CAMERA_X_HIGH
     STA      REPORT + 2
     LDA      #$01                   ; x
     STA      REPORT

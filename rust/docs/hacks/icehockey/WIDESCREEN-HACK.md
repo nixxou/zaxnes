@@ -71,6 +71,9 @@ what an NMI pushed when it interrupted the wait at another of its instructions).
 
 ## 5. Checks
 
+All the checks below ran in the attract game: the probe did not start a real game from the
+menus. A played game is still to be checked in the app.
+
 - The margins in the attract game: past the left boards nothing, right of the screen the rink's
   other half as the game drew it; the title and the menus keep empty margins.
 - Smooth scrolling (`SMOOTHLOG`, the attract game, M = 128): 171 moving frames, the reported camera
