@@ -90,6 +90,10 @@ here, and why, is in section 3, "Not here, for this game".
 - **The reset**: the reset vector (`$FFFC`) points to `wide_boot`, which does the game's `CLD` and
   `SEI`, asks for a margin of 248 and jumps to the game's wait for the PPU (`$E70C`); the wait
   ends on the same cycle as the original.
+- **The components**: the pack's core is the reset vector alone; every other hook of the margins
+  (the sprite build, the enemies, the list, the shots, the missiles) is the `margin_enemies`
+  component's, each aid its own component's. With every option off the game runs the original's
+  code and cycles; Zaxnes' decoder still draws the margins' background.
 - **The margin used**, `OM`, is the host's margin (at most 240), rounded down to 8, when
   `margin_enemies` is on and the game is in play; 0 otherwise. With `OM` = 0 every hook does the
   game's own work and nothing more.
@@ -175,7 +179,7 @@ Not here, for this game:
 | `margin_freeze_slotless` | 10 | on | asleep enemies take no slot |
 
 Zaxnes idles the game in its main loop (`$E761`-`$E76A`; Salamander `$E66E`-`$E677`). With a
-margin of 0, or every option off, the game is the original (section 5).
+margin of 0 and margin_enemies off, or every option off, the game is the original, cycle for cycle (section 5).
 
 ## 5. Checks
 
@@ -212,10 +216,11 @@ All in Zaxnes' headless probe (`probes/zz_new.rs`), from savestates of the stage
 - **Lag** (no_slowdown off, 2400 frames from power-on, fire and moves): Life Force `$4C` the
   original, `$4C` at M = 0, `$4E` at M = 128 with 48 lines (32: `$41`, 64: `$4F`); Salamander
   `$48` the original, `$48` at M = 0, `$4A` at M = 128 with 80 lines (72: `$44`, 96: `$4C`).
-- **Parity** (options off or M = 0, against the ROM without the pack, 1200 and 2400 frames, `$2D`
-  pinned): the RAM the same but `$2D` and the stack's bytes, in Life Force and in Salamander.
-  Without the pin, `$2D` drifts: the main loop's turns change with the cycles the hooks take in
-  the NMI (the game's random numbers come from it; D11).
+- **Parity** (every option off, against the ROM without the pack and its options at 0, 6000 frames
+  from power-on with fire and moves, nothing pinned): the RAM (stack included) and the PRG-RAM
+  the same byte for byte at frames 3000 and 6000, at a margin of 0 and of 128, in Life Force
+  (USA), Life Force (Europe) and Salamander: off, the pack applies only the reset vector, whose
+  path ends on the game's own cycle.
 - **Other builds**: Rev 1, Europe and Europe (Virtual Console): each hooked and checked place
   found (`tools/build.py`'s `BUILDS`), the pack built, stage 1 played with margin enemies at
   M = 128 and its margins at 248; Salamander: its own places (`SAL_HOOKS`, `SAL_CHECKS`, no hook
@@ -2960,11 +2965,16 @@ def pack(data, out):
         assert data[at:at + len(original)] == original, f'{address}: not the expected bytes'
         group.hook(*pack_place(address), original, new)
 
+    # The core: the reset vector alone (its path ends on the game's own cycle) and the checks.
+    # Every other hook is the margin enemies' component's: with it off (and every aid off) the
+    # pack costs the game no cycle, its RAM the original's byte for byte.
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for address, length in CHECKS:
         core.check(*pack_place(place(address)), length)
+    margin = result.component('margin_enemies').group(
+        'margin_enemies', label='Enemies in the margins', label_fr='Ennemis dans les marges')
     for address, original, new in HOOKS:
-        hook(core, address, original, new)
+        hook(core if address == 0xFFFC else margin, address, original, new)
     for component, label, label_fr, places in AIDS:
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for address, original, new in places:
@@ -2974,7 +2984,7 @@ def pack(data, out):
     result.states(to_off=True, to_on=True)
     built = result.build(data, PRG_BANKS * 0x4000)
     open(out, 'wb').write(built)
-    print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks)} hooks), '
+    print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks) + len(margin.hooks)} hooks), '
           f'pack CRC {zlib.crc32(built):08X}')
 
 
