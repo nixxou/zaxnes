@@ -4467,7 +4467,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: Some((0xC123, 0xC129)),
+        idle_loop: Some((0xC123, 0xC128)),
     },
     BuiltinPatch {
         name: BC_EUROPE,
@@ -4484,7 +4484,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: Some((0xC123, 0xC129)),
+        idle_loop: Some((0xC123, 0xC128)),
     },
     BuiltinPatch {
         name: TMNT2_USA,
@@ -4818,7 +4818,61 @@ const NG_USA_OPTIONS: &[HackOption] = &[
 pub const BC_USA: &str = "Bionic Commando (USA) widescreen";
 
 const BC_USA_OPTIONS: &[HackOption] = &[
-    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    // The area's objects act, collide and are drawn in the margins: the "on the screen" band
+    // ($DF87) widened by the objects' margin, the removal ($DC80) moved out, the sprites placed on
+    // 16 bits ($DA0B, $EA33), the collisions' and the aim's x distances on 16 bits.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An object of the area's list in a margin stays as the game keeps one off the screen (its
+    // handler not run, out of the collisions) until it reaches the game's band [8, 248).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the player's shots and arm (slots 1-5) keep the game's band and removal, unseen past the
+    // screen's edge. Off: they fly into the margins and hit the enemies there.
+    HackOption {
+        key: "rad_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The area generators (bank 3 $AD2C) make their enemies at the screen's edge (x 16, 24, 232,
+    // 240): made at the wide view's edge instead; the flyer of type $89 (bank 10 $BF4F) too.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // An enemy in a margin takes a slot only while two of its pool are free; the screen's own
+    // objects and the area generators are given a slot kept in a margin past the game's removal.
+    HackOption {
+        key: "margin_reserve",
+        label: "Slots kept for the screen's enemies",
+        label_fr: "Cases gard\u{e9}es pour les ennemis de l'\u{e9}cran",
+        bit: 9,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the main loop's frame start $C129): no lag
+    // frames.
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
@@ -4826,12 +4880,32 @@ const BC_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera ($B6:$B7 across, $B9:$BA down) reported at the main loop's end ($C145).
+    // The camera ($B6:$B7 across, $B9:$BA down) reported at the main loop's end ($C145), in an
+    // area's play only.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+    // Each loss of life ($0779) made a read: an enemy's touch or shot ($E7D7), the hurt costing
+    // two more (bank 13 $AE72), the map's top-down fights (bank 13 $9138), the touch that kills
+    // at once ($F03C). Falling off the area's bottom still kills.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (falls still kill)",
+        label_fr: "Invincible (les chutes tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select on the map (bank 13 $A493, the helicopter at a node) takes it to the next area,
+    // Left + Select to the previous one; the game's own arrival and descent follow.
+    HackOption {
+        key: "level_select",
+        label: "Level select (map: Select next area, Left+Select previous)",
+        label_fr: "Choix du niveau (carte : Select zone suivante, Gauche+Select pr\u{e9}c\u{e9}dente)",
+        bit: 4,
         default: false,
     },
 ];
