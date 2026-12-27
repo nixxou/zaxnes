@@ -1,33 +1,33 @@
 # WIDE: R.C. Pro-Am (USA)
 
-Night lot of 2026-12-27, game 7 of the list (`widescreen-nuit/PROMPT.md`).
+Night lot of 2026-12-27, game 7 of the list (`widescreen-nuit/PROMPT.md`). The hack's document:
+`docs/hacks/rcproam/WIDESCREEN-HACK.md`; sources in `zaxnes_zxpksources/rcproamwide`.
 
-## State: blocked on A1 (the margin decoder)
+## State: done for the USA build; A12 not done (no other ROM on the disk)
 
-Done: the disassembly (`rcproamwide/disasm/zaxnes-local`, rebuilt byte for byte, SHA-1
-`31367A6C...`), the probe wrapper (`rcp.sh`), a race reached (B held is the gas; Start pauses).
+| Item | State |
+|---|---|
+| A1 decoder | done: `wide_decode/rcproam.rs`, the track from its own map (CIRAM page 0, rows modulo 240; the status bar is CIRAM page 1 after the sprite 0 split at line 167), 941/960 tiles of a race frame, first row and masked column too |
+| A2 cars and objects in the margins | done (`margin_enemies`, bit 0): records past the screen to the hack's own list, drawn on the second sprite page at the game's wait for the NMI; the other segments' objects run for their picture |
+| A3 asleep, tint | done (bits 5, 6): the other segments' objects' 7 bytes put back after their handler; grey flag, the game's own records never grey |
+| A4 attacks 4:3 | not applicable: the weapons are removed by a timer and hit by world distance, past the screen in the original |
+| A5 edge spawns | not applicable: no generator, every object placed at the race's start |
+| A6 reserve, slotless | not applicable: fixed slots from the race's start; the margins never take a slot (records only, in the hack's list) |
+| no_slowdown | done (bit 2): overclock 255 at `$A3DF` |
+| smooth_scroll | done (bit 3): camera x and y with fractions at `$A3BE`, 783 moving frames offset 0 |
+| invincible | done (bit 1): no puddle/oil touch, no spin from bumps, no crash from barriers or explosions (oil and puddle checked in play, the rest by code) |
+| level_select | done (bit 4): Select in a race wins it, the next track follows (checked) |
+| parity | every option off: the original's RAM in 5994 of 6000 demo frames (6 cut frames differ in OAM scratch); with the overclock the cut frames end, the demo leaves the original from frame 2747 |
+| A12 | not done: USA Rev 1 (`AAED295C`) and Europe Rev 1 (`46931EA0`, PAL) not on the disk |
 
-## What is known
+## Lessons
 
-- AxROM: two 32 KiB banks, the game's code in bank 0 at `$8000`-`$FFFF`; **one-screen
-  mirroring**: a single nametable holds the track and the status bar (bottom of the screen).
-- The camera is `$33:$32` across (also the PPU's x scroll) and `$37:$36` down; `$0401` the y
-  scroll; the projection is tilted (camX = X - Y, camY = (X + Y) / 2, `$AE56`).
-- The row drawer `$9A4E` (and the column drawer `$9BD6`) reads, for a plane point (px, py)
-  (px = camX + 7, py = camY or camY + `$E0`):
-  - a map cell of 256 x 128 pixels: `$064C` (RAM) + `$9BC8[py >> 7]` + (px >> 8) (13 cells a row);
-  - its block: the word `$E6FA[m]` / `$E729[m]` (high), then the byte at + (px >> 7) & 1;
-  - its 4 x 4 cells of 32 pixels: the word `$E7B6[u]` / `$E7F8[u]`, then the byte at
-    + ((py >> 5) & 3) x 4 + ((px >> 5) & 3);
-  - the tile: the pointer at `$9B1D + ((py >> 3) & 3) x 8 + ((px >> 3) & 3) x 2`, + the cell's byte.
-  The row is pushed to a 32-byte stack buffer (`$0100`-`$011F`, column n at `$011F - n`).
-- What is not resolved: how a nametable row maps to py. The status bar shares the one nametable
-  (rows 2-6 of the dump hold it), so the track's ring is not the 30 rows the formula above was
-  first fitted with: the fit against a race's nametable gave 23 of 960 tiles. The next step is to
-  read the copy of the row buffer to the PPU (after `$9B81`) for the nametable row a py goes to,
-  and the scroll split under the status bar.
-
-## Not started
-
-The pack (A2-A11), the doc. The CPU cars have 16-bit positions (`$049C`/`$04EC`, `$04C4`/`$0514`),
-so A2 should be possible once A1 is.
+- The margin work cannot run before the split (line 167): it made the split late and lost
+  frames. It runs at the game's wait for the NMI (`$A3E8`), the NMI held off, in overclock time
+  asked at the frame's start (`$A247`); the idle loop is the pack's own spin at `$2000`.
+- `$5007` needs bit 1 with the decoder: without it the second page's sprites are clipped to the
+  nametable extents (nothing far in the margins was drawn).
+- The game sets bit 3 of some records' attributes: the grey flag comes from the hack's own list
+  only.
+- Probes in `rcproamwide/probes` (`run.ps1` wraps the local `zz_new.rs`; the accessors are in
+  `tools/zaxnes-probe-accessors.patch`).
