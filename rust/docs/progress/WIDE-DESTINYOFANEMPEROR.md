@@ -9,7 +9,7 @@ Branch `feat/wag-destinyofanemperor` (Zaxnes), `wag-destinyofanemperor` (pack so
 |---|---|
 | A1 margins | done: decoder `wide_decode/destinyemperor.rs` (the world's grid, bank 9), self-checked against the centre |
 | A2 people | done (`margin_enemies`, "People in the margins"): the second sprite page from each person's block and 8-bit x |
-| A3 asleep, tint | done (`margin_freeze`, `margin_freeze_tint`, both on): a person out of the game's window (`$F79F` bit 0) in the wide view keeps its place (`$F926`, the step skipped) and is drawn grey; back in the window it walks with the game's moves |
+| A3 asleep, tint | done (`margin_freeze`, `margin_freeze_tint`, both on), the drawing alone: a person out of the game's window (`$F79F` bit 0) is drawn still, grey, where it left the window (a copy in the hack's RAM); the game's person moves on as in the original (RNG and encounters untouched); back in the window it shows where it is |
 | A4 attacks 4:3 | waived: no attack on the map, the fights on their own screen |
 | A5 edge spawns | waived: no generators |
 | A6 reserve, slotless | waived: every person has its slot from the map's start; the margins' people take no game sprite |
@@ -38,3 +38,7 @@ Branch `feat/wag-destinyofanemperor` (Zaxnes), `wag-destinyofanemperor` (pack so
   the disassembly lives in `destinyofanemperorwide/disasm` only.
 - REVIEW point 3: the changed screen checked against the game's drawing; the opened chest seen
   in the margin only (no state near a chest with a fresh screen).
+- margin_freeze first skipped the person's step (`$F926`); the step draws the shared random
+  numbers (`$F938`-`$F942`, the encounters and battles too), so the 4:3 game changed: replaced by the
+  still copy drawn in the margins, the game untouched.
+- The decoder's chests: eight places of five bytes (`$D97C`, `CPY #$28`), not ten of four.
