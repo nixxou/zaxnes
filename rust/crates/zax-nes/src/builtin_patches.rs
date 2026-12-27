@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 227] = [
+const CATALOGUE: [BuiltinPatch; 228] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5952,6 +5952,26 @@ const CATALOGUE: [BuiltinPatch; 227] = [
         boot_zone: true,
         zone_data: true,
         idle_loop: Some((0xFC35, 0xFC38)),
+    },
+    BuiltinPatch {
+        name: CLASHATDEMONHEAD_USA,
+        game: "Clash at Demonhead",
+        rom_name: "Clash at Demonhead (USA)",
+        source_crc: 0x82AF_A828,
+        // A hack pack (`clashatdemonheadwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/clashatdemonhead.rs`: the area's screens from the game's own map). The
+        // main loop waits for the NMI at $FF28 (CMP $20 / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "clashatdemonhead-widescreen.zxpk",
+        options: CLASHATDEMONHEAD_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF28, 0xFF2B)),
     },
 ];
 
@@ -11683,3 +11703,18 @@ mod tests {
         }
     }
 }
+
+/// Name of the Clash at Demonhead (USA) widescreen patch.
+pub const CLASHATDEMONHEAD_USA: &str = "Clash at Demonhead (USA) widescreen";
+
+const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
+    // The game's objects drawn and alive in the margins: their bands moved out (the margin_enemies
+    // component's hooks).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+];
