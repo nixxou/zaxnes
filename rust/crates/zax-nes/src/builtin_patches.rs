@@ -5493,8 +5493,8 @@ const CATALOGUE: [BuiltinPatch; 208] = [
         // A hack pack (`wizardsandwarriorswide`, `tools/build.py --pack`): the code in the zone
         // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
         // (`wide_decode/wizardsandwarriors.rs`: the level's map as the game's drawers read it).
-        // The game's logic runs in its NMI, then waits for the status bar's sprite-0 split at
-        // bank 0 $8048 (BIT $2002 / BEQ): the overclock ends at that wait.
+        // The game's logic runs in its NMI (the status bar's split included); the main loop
+        // waits for the next one at bank 0 $82F5 (JMP $82F5): the overclock ends there.
         bps: &[],
         pack_file: "wizardsandwarriors-widescreen.zxpk",
         options: WIZARDSANDWARRIORS_USA_OPTIONS,
@@ -5504,7 +5504,7 @@ const CATALOGUE: [BuiltinPatch; 208] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: Some((0x8048, 0x804B)),
+        idle_loop: Some((0x82F5, 0x82F7)),
     },
     BuiltinPatch {
         name: WIZARDSANDWARRIORS_USA,
@@ -5512,7 +5512,7 @@ const CATALOGUE: [BuiltinPatch; 208] = [
         rom_name: "Wizards & Warriors (USA) (Rev 1)",
         source_crc: 0x2653_5EF5,
         // The same pack built for Rev 1 (`tools/build.py`, its BUILDS): bank 3's sprite builder
-        // 12 bytes on, banks 0-2 and the map the same, so the same margin decoder and wait.
+        // 12 bytes on, banks 0-2 and the map the same, so the same margin decoder and wait ($82F5).
         bps: &[],
         pack_file: "wizardsandwarriors-rev1-widescreen.zxpk",
         options: WIZARDSANDWARRIORS_USA_OPTIONS,
@@ -5522,7 +5522,7 @@ const CATALOGUE: [BuiltinPatch; 208] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: Some((0x8048, 0x804B)),
+        idle_loop: Some((0x82F5, 0x82F7)),
     },
     BuiltinPatch {
         name: WIZARDSANDWARRIORS_USA,
@@ -5531,7 +5531,7 @@ const CATALOGUE: [BuiltinPatch; 208] = [
         source_crc: 0x5E6D_9975,
         // The same pack built for the PAL release (`tools/build.py`, its BUILDS): bank 2 (the
         // map) the same, so the same margin decoder; bank 0 and bank 3 moved, the frame's
-        // sprite-0 wait at bank 0 $802F.
+        // main loop's wait at bank 0 $82CF.
         bps: &[],
         pack_file: "wizardsandwarriors-europe-widescreen.zxpk",
         options: WIZARDSANDWARRIORS_USA_OPTIONS,
@@ -5541,7 +5541,7 @@ const CATALOGUE: [BuiltinPatch; 208] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: Some((0x802F, 0x8032)),
+        idle_loop: Some((0x82CF, 0x82D1)),
     },
     BuiltinPatch {
         name: WIZARDSANDWARRIORS_USA,
@@ -5550,7 +5550,7 @@ const CATALOGUE: [BuiltinPatch; 208] = [
         source_crc: 0xA72F_DE03,
         // The same pack ported to the Japanese release (`tools/build.py`, its BUILDS): the same
         // engine with its RAM and every routine moved, found by aligning the instruction
-        // sequences; its own layout in the margin decoder; the sprite-0 wait at bank 0 $8068.
+        // sequences; its own layout in the margin decoder; the main loop's wait at bank 0 $8319.
         bps: &[],
         pack_file: "wizardsandwarriors-japan-widescreen.zxpk",
         options: WIZARDSANDWARRIORS_USA_OPTIONS,
@@ -5560,7 +5560,7 @@ const CATALOGUE: [BuiltinPatch; 208] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: Some((0x8068, 0x806B)),
+        idle_loop: Some((0x8319, 0x831B)),
     },
     BuiltinPatch {
         name: WIZARDSANDWARRIORS_USA,
@@ -5568,7 +5568,7 @@ const CATALOGUE: [BuiltinPatch; 208] = [
         rom_name: "Tale-EnE (Japan) (Beta)",
         source_crc: 0xA8B1_D1D1,
         // The same pack ported to the beta (`tools/build.py`, its BUILDS): the USA build's RAM,
-        // its routines moved; its own tables in the margin decoder; the wait at bank 0 $8048.
+        // its routines moved; its own tables in the margin decoder; the main loop's wait at $82F8.
         bps: &[],
         pack_file: "wizardsandwarriors-beta-widescreen.zxpk",
         options: WIZARDSANDWARRIORS_USA_OPTIONS,
@@ -5578,7 +5578,7 @@ const CATALOGUE: [BuiltinPatch; 208] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: Some((0x8048, 0x804B)),
+        idle_loop: Some((0x82F8, 0x82FA)),
     },
 ];
 
@@ -7209,7 +7209,7 @@ const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
 pub const WIZARDSANDWARRIORS_USA: &str = "Wizards & Warriors (USA) widescreen";
 
 const WIZARDSANDWARRIORS_USA_OPTIONS: &[HackOption] = &[
-    // The enemies made, moving and drawn in the margins (up to 128 pixels): the enemy list's
+    // The enemies made, moving and drawn in the margins (up to 96 pixels): the enemy list's
     // spawner (bank 2 $EDC6/$EDCD) run for the margins first, the sprite builder's band (bank 3
     // $FA87) and its emitters, the band of the objects the game makes itself (bank 0 $CFFF).
     HackOption {
@@ -7271,7 +7271,8 @@ const WIZARDSANDWARRIORS_USA_OPTIONS: &[HackOption] = &[
         bit: 10,
         default: true,
     },
-    // Extra CPU time each frame (overclock 255, bank 0 $8852): no lag frames.
+    // Extra CPU time each frame after the NMI's work (overclock 255, bank 0 $8852), ended at the
+    // main loop's wait.
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
