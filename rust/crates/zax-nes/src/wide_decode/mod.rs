@@ -492,7 +492,8 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&jackiechan::JackieChan)
         }
         contra::SOURCE_CRC | contra::SOURCE_CRC_EUROPE => Some(&contra::Contra),
-        rcproam::SOURCE_CRC => Some(&rcproam::RcProAm),
+        rcproam::SOURCE_CRC => Some(&rcproam::USA),
+        rcproam::EUROPE_CRC => Some(&rcproam::EUROPE),
         ghostsngoblins::SOURCE_CRC
         | ghostsngoblins::SOURCE_CRC_EUROPE
         | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
