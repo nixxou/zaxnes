@@ -5101,9 +5101,12 @@ pub const RCPROAM_USA: &str = "R.C. Pro-Am (USA) widescreen";
 
 const RCPROAM_USA_OPTIONS: &[HackOption] = &[
     // The rival cars, the weapons and the track's objects drawn in the margins (up to 224
-    // pixels): the drawing records' test across widened ($AF5A), their sprites past the screen on
-    // the extension's second sprite page (bank 1, $8065); the objects of the track's farther
-    // segments in a margin drawn by their own handlers (after $C23F). Their bit read by the code.
+    // pixels): the drawing records' test across widened ($AF5A, the margins' records kept in the
+    // hack's own list), the game's records counted at the sprite builder's entry (bank 1 $8009),
+    // their sprites past the screen drawn on the extension's second sprite page at the race
+    // frame's wait for the NMI ($A3E8), in overclock lines asked there; the objects of the
+    // track's farther segments in a margin run there by their own handlers. Their bit read by
+    // the code.
     HackOption {
         key: "margin_enemies",
         label: "Cars and track objects in the margins",
