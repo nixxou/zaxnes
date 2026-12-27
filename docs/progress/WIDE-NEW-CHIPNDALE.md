@@ -103,3 +103,12 @@ the packs (zone A, margin 128):
   blank rows from an old clear matched the wall, the rule (4 matching rows, differences newer)
   took them. Now 24 of 30 rows must match (Chip's column drawer writes a column in two halves,
   frames 2261-2262 in the movie; a taken crate changes 2 rows).
+- mv6 (the diner, zone 2, after a roll back; reproduced from the owner's own .ssauto turned into a
+  movie's start state, `--load-state` does not run the decoder): row 6 had lost five crates (10 of
+  32 columns differ) and was refused, black bars. The nametables' write times are 0 after a state
+  load (not in the savestate), so no column of it could be current either. Now the map's takeable
+  things (metatile terrain types 1 crate, $E flower box, $F lab crate: the high nibble of `$BEE0+m`)
+  count as the map's in the row check and in `column_is_current`; with unknown times a column is
+  current only if nothing else differs (a count alone let a wall column of another place through,
+  a gap in the counter). This also likely explains live-only defects (mv3): a roll back clears
+  the write times.
