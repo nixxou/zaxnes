@@ -15,6 +15,13 @@ pub trait CpuBus {
         self.read(address)
     }
 
+    /// `RTS`'s last cycle, its dummy read of the return address: [`CpuBus::read_code`], but part
+    /// of the `RTS` itself, not of the instruction it returns to (the widescreen extension's zone
+    /// holds the machine for its own instructions whole, `$5007` bit 6).
+    fn read_return_address(&mut self, address: u16) -> u8 {
+        self.read_code(address)
+    }
+
     /// The opcode the CPU decodes from the byte `opcode` it fetched: the byte itself, unless
     /// the cartridge's famiclone CPU scrambles its opcode fetches (NES20DB step 7). No cycle.
     #[allow(clippy::inline_always)]
