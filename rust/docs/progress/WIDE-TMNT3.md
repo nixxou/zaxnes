@@ -46,6 +46,26 @@ Japanese build).
   margins draw the tiles there (a host matter, not the decoder's).
 - The Japanese build is a different mapper (VRC4) with the same banks 0-29.
 
+## Judge round (2026-12-27)
+
+- Invincible: `wide_hit` put back the subtraction's flags, so the game's death test after the
+  store (`BPL $A454`/`$AA4F`, `BMI $D89E`) still killed; now the flags of the kept health
+  (`LDA $04F1,X`). Health poked to 3, the bot fighting 3000 frames: no death with the option, a
+  death at once without it.
+- An asleep object always gives its slot back when the game finds none (the list lost an entry
+  otherwise: cursor moved at `$A08E`, `BCS` at `$A0A9`); the reserve option only keeps the last
+  slot. Checked with every slot poked full, reserve off: the `$D3` made at its entry.
+- Pictures drawn last (`$94A2`, `wide_last`), after the effects' slots.
+- Empty slots cleared of their asleep mark each frame.
+- States: `to_off` false (asleep objects in the game's slots would run without the hack).
+- Japan doc: 20 of banks 0-29 differ in operands; the hooked, checked and called places are the
+  USA's.
+- Lock releases with held props: the game's release (`$D965`) ignores the list's objects; stage
+  0's `$0080` lock released at M = 128; stage 7's `$00C0` stays on for the bot at M = 0 as well
+  (a wave enemy it does not beat).
+- Not done from the judges' checklist: margin enemies take sprites in the game's draw order, so
+  in a full page they can push on-screen sprites out (point 8; the pictures, drawn last, cannot).
+
 ## Not checked
 
 - The judge (REVIEW.md) not run.

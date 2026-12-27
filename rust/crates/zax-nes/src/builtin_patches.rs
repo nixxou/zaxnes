@@ -5063,8 +5063,8 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
-    // Asleep objects (margin_freeze_slotless off) made only with two enemy slots free, and given
-    // back when the game finds none (the waves $A32A, the list $A0A6, the enemies' own $D35E).
+    // Asleep objects (margin_freeze_slotless off) made only with two enemy slots free (an asleep
+    // object always gives its slot back when the game finds none: $A32A, $A0A6, $D35E).
     HackOption {
         key: "margin_reserve",
         label: "The margins' enemies never take the last free slot",
@@ -5093,8 +5093,9 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The stores of a player's health after a hit ($04F1,X: bank 6 $A449 and $AA44, bank 7 $D214
-    // and $D861) and its drains while held (bank 6 $AD0C, $B22E) skipped; a fall off the bottom of
-    // the playfield (bank 7 $D826) still kills.
+    // and $D861, the game's death test after them reading the kept health) and its drains while
+    // held (bank 6 $AD0C, $B22E) skipped; a fall off the bottom of the playfield (bank 7 $D826)
+    // still kills.
     HackOption {
         key: "invincible",
         label: "Invincible (falls still kill)",

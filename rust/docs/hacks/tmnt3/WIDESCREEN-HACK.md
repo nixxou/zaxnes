@@ -138,8 +138,11 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
   placed on the 4:3 screen (x below 256: they would show in the 4:3 before their camera) and the
   ones placed past the left edge (x -257: behind a camera that moves right).
   - As pictures (`margin_freeze_slotless`, on): no slot is taken; each entry is drawn where it
-    waits, still, through the game's own drawing of an object (bank 30 `$95B9`, called after the
-    objects at `$9412`), as the picture last drawn of its kind in this stage (`LOOK_POSE`, noted at
+    waits, still, through the game's own drawing of an object (bank 30 `$95B9`), drawn last: at
+    the build's end (`$94A2`, in place of `LDX $1B / LDA #$F4`; `wide_last`), after the objects and
+    the effects' slots 10-29, in the sprites the game left free (when they fill the page the game's
+    hiding of the unused sprites is skipped, as the game skips it when its own fill it), as the
+    picture last drawn of its kind in this stage (`LOOK_POSE`, noted at
     the enemies' drawing, `wide_obj`), facing the screen. A stage's first pictures are seeded with
     the kind's first picture the game draws in it, measured from the original (`tools/kinds.txt`:
     stage 3's Foot soldiers `$20` and `$43` and its `$D3`, stages 12 and 13's `$35` and `$FC`); a
@@ -158,12 +161,20 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
     away: the game's lock fights count the enemies (bank 11 `$C4C6`).
   - Grey (`margin_freeze_tint`, on): the asleep objects' and the pictures' sprites take the
     extension's asleep tint (`WIDE_SPRHI + 1 + 4n` bit 0, `wide_sx`).
+  - A slot given back: whenever the game finds no free slot (the waves `$A32A`, the list `$A0A6`,
+    the enemies' own `$D35E`, its `LDX $0760` at `$D368`) an asleep object gives its slot back
+    (`evict_one`), its entry made later by the game at its camera: the asleep objects are the
+    hack's own, and the list would lose an entry otherwise (its cursor already moved at `$A08E`,
+    the `BCS` at `$A0A9` to `$A22C`). A slot the game empties (bank 4 `$A5D0`, bank 3 `$DEF0`,
+    bank 6 `$A2BF`, bank 30 `$9AA8` and others) holds no asleep object any more: `wide_ahead`
+    clears the mark of every empty slot each frame.
   - The reserve (`margin_reserve`, on; C7 way 2): an asleep object is made only with two enemy
-    slots free, so that the margins never take the last one; and when the game finds no free slot
-    (the waves `$A32A`, the list `$A0A6`, the enemies' own `$D35E`, its `LDX $0760` at `$D368`) an
-    asleep object gives its slot back (`evict_one`), its entry made later by the game at its
-    camera. A true reserve of records (C7 way 1) is not used: an enemy's state spans the 30-slot
+    slots free, so that the margins never take the last one. A true reserve of records (C7 way 1) is not used: an enemy's state spans the 30-slot
     tables and about forty tables of its own, too many to save and put back.
+- **Savestates**: a state made without the hack goes on with it (the hack's RAM starts empty, its
+  hooks give the game's own result until its scan runs); one made with it is not loaded without it
+  (the pack's states, `to_off` false): the asleep objects of the read ahead are in the game's slots,
+  and without the hack their routine would run at once, ahead of their camera.
 - **The turtles' attacks** (`turtle_attacks_4_3`, on: the original's). A turtle fights with its
   hands and stays in the screen; what flies is an enemy it knocked or threw, a missile against the
   other enemies while its `$05C9,e` bit 7 is set. On, the game ends that bit as the enemy leaves
@@ -179,8 +190,10 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
   (bank 7 `$D208`) and `SBC #$10` (bank 7 `$D85B`), and decrements it at two, the drains while a
   turtle is held (bank 6 `$AD0C`, `$B22E`, every 16 frames); its other stores set or refill it
   (bank 6 `$B8B0`, bank 7 `$C31B`, bank 8 `$AC94`, bank 11 `$C540`, bank 21 `$CF14`). The four
-  subtractions' stores become `JSR wide_hit` (stored for the other objects, skipped for the
-  players, the subtraction's flags kept), the two decrements `JSR wide_drain` (the same, the
+  subtractions' stores become `JSR wide_hit` (stored for the other objects with the
+  subtraction's flags; skipped for the players, whose test after the store, `BPL $A454` and
+  `$AA4F`, `BMI $D89E` to the death, then reads the flags of the health kept, `LDA $04F1,X`, not
+  below 0), the two decrements `JSR wide_drain` (the same, the
   game's `BPL` then finding the health not below 0). The deaths of the code go through a health
   below 0: the 21 jumps to bank 6 `$A487` (those looked at, `$A640`, `$AAC3`, bank 7 `$D89E`,
   follow the health's test) and `$A44C`, `$AD12`, `$B231`. A fall off the bottom of the playfield
@@ -205,8 +218,10 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
 
 The Japanese build (*Teenage Mutant Ninja Turtles 2: The Manhattan Project*, Konami VRC4,
 mapper 25) has its own pack, from the same source with the defines of its build (`JAPAN` in
-`wide.s`, `JP_MOVED` in `tools/build.py`). Its banks 0-29 keep the USA's code at the same places
-(each hook's bytes checked by the builder), its RAM is the USA's, and its fixed banks are its own,
+`wide.s`, `JP_MOVED` in `tools/build.py`). Its banks 0-29 keep the USA's code at the same places,
+20 of them with some operands changed (their calls into the moved fixed banks); every place the
+hack hooks or checks there and every routine it calls (`$A001`, `$A386`, `$A5F2`, `$DADF`, `$D36D`)
+is byte for byte the USA's (the builder checks each hook's bytes). Its RAM is the USA's, and its fixed banks are its own,
 found by role in its code: the bank switch writes the VRC4's registers (`$8705`: `STA $AFFF` for
 `$A000`, `STA $8FFF` for `$C000` in its swap mode, `$9004` = 2 at the reset), the same pairs at
 `$A000`/`$C000` (the decoder is the USA's); the reset at `$F88B` (vector `$FFFC`, its waits as
@@ -264,7 +279,22 @@ All runs from power-on with the same scripted inputs (title, one turtle, Leo), p
   original's).
 - **Invincible** (stage 1, M = 128, the turtle standing in the first wave for 3400 frames): the
   health stays `$7F`; without the option it goes down to `$14` and the turtle dies (`$6A` `$C3`)
-  in the same run.
+  in the same run. With the health poked to 3 at frame 5 of `s1start.st` and the bot fighting
+  (3000 frames): with the option the health stays 3 and `$6A` 3 (no death; the first version, which
+  put back the subtraction's flags, still let a hit kill); without it the turtle dies at once
+  (`$6A` 2, a life lost, the health refilled `$7F`).
+- **The list's lost entry** (`margin_freeze_slotless` and `margin_reserve` off, stage 3, every
+  other slot poked full while the `$D3` slept): the `$D3` made by the game at its entry (the
+  cursor from `$0F` to `$12`, kind `$D3` awake in its slot); with a poked wave asking then, the
+  sleeper's slot went to the wave (frame 10786) and the `$D3` slept again when slots were free,
+  then was made at its entry (frame 10879).
+- **The lock releases** with the stage's objects held in the wide view by `wide_band`: the game's
+  release (bank 1 `$D965`) waits only for the enemies of a lock (`$05E1` bit 5) and for those not of
+  the list (bit 6 clear); the held objects are the list's (bit 6, bit 5 clear) and do not hold it.
+  Stage 0's `$E9` (world x 0) is held at x -128 at the `$0080` lock: the lock released at M = 128
+  as at M = 0, the stage played on to `$0380`. Stage 7's `$F6` was held in the left margin (its x high byte `$FF`) at the `$00C0`
+  lock with `$05E1 = $40`; that lock stayed on for the probe's bot at M = 128 and at M = 0 alike:
+  a wave enemy (kind `$07`, `$05E1 = 0`) it does not beat holds it, not the object.
 - **Level select**: paused at frame 1700 in stage 1, Select at 1730: the state `$0F` at 1740, the
   clear at 2200, stage 2 (`$58` 1) played at 2900; then the stages in a row up to stage 11 (`$58`
   10) in one run of 20000 frames. The game's own OPTION menu: the code entered on the title's menu
@@ -501,17 +531,16 @@ wide_smooth:
 
 ; Invincible (the component invincible): the stores of a player's health after a hit (bank 6
 ; $A449 and $AA44, bank 7 $D214 and $D861, in place of STA $04F1,X): kept for the other objects,
-; skipped for the players (X 0 and 1). The flags of the game's subtraction are kept for the code
-; after.
+; skipped for the players (X 0 and 1). The game tests the result's flags after the store (its
+; BPL $A454 and $AA4F, BMI $D89E to the death): kept for the others; for a player those of the
+; health it keeps (LDA $04F1,X: not below 0), so that no hit kills.
 wide_hit:
-    PHP
     CPX      #$02
     BCC      @player
-    PLP
     STA      HEALTH,X
     RTS
 @player:
-    PLP
+    LDA      HEALTH,X
     RTS
 
 ; The drains of a player's health while held (bank 6 $AD0C, every 16 frames of $050B,X, and
@@ -685,9 +714,8 @@ wide_obj0b:
     LDA      OBJ_Y,Y
     RTS
 
-; After the objects (the effects' slots then): the asleep pictures drawn (margin_freeze_slotless).
+; After the objects (the effects' slots then): back to x's high byte 0.
 wide_obj_end:
-    JSR      draw_pictures
     LDA      #$00
     STA      WV_OHI
     STA      WV_GREY
@@ -1055,8 +1083,9 @@ wide_edge_page:
 ; - as asleep objects (off): made in a slot of the game's eight, the list's own way, their routine
 ;   not run (bank 1 $D9B9), out of the collisions; at their entry the game makes them again in
 ;   that slot ($A0A6): born at the original camera, at the original x; woken also at the screen's
-;   edge. With margin_reserve the margins never take the last free slot, and give a slot back
-;   when the game finds none (the waves $A32A, the list $A0A6, the enemies' own $D35E).
+;   edge. An asleep object gives its slot back whenever the game finds none free (the waves
+;   $A32A, the list $A0A6, the enemies' own $D35E: the list would otherwise lose its entry, its
+;   cursor already moved at $A08E); with margin_reserve the margins never take the last free slot.
 ; The scan stops at a lock (bit 3: the camera stops there until its fight ends) and at the
 ; vertical entries (bit 7, the camera down); the waves (bit 5) the game starts at the screen's
 ; edge stay as they are (margin_edge_spawns). The game's entries due this frame stay the game's.
@@ -1219,7 +1248,13 @@ wide_ahead:
     DEX
     BPL      :-
     JSR      seed_pictures
-:   JSR      ahead_mode
+:   LDX      #$07                   ; a slot the game emptied holds no asleep object
+:   LDA      ENEMY_KIND,X
+    BNE      :+
+    STA      WV_SLEEP,X
+:   DEX
+    BPL      :--
+    JSR      ahead_mode
     STA      WV_MODE
     BEQ      @go
     CMP      #$02
@@ -1525,15 +1560,9 @@ evict_all:
     BPL      :--
     RTS
 
-; A slot given back to the game (margin_reserve, asleep objects): X the freed slot, carry clear;
-; carry set when none.
+; A slot given back to the game when it finds none free (always: the asleep objects are the
+; hack's own, never the game's): X the freed slot, carry clear; carry set when none.
 evict_one:
-    LDA      WV_MODE
-    CMP      #$02
-    BNE      @none
-    LDA      WIDE_OPTIONS_HI
-    AND      #OPT2_RESERVE
-    BEQ      @none
     LDX      #$07
 :   LDA      WV_SLEEP,X
     BEQ      :+
@@ -1544,7 +1573,6 @@ evict_one:
     RTS
 :   DEX
     BPL      :--
-@none:
     SEC
     RTS
 
@@ -1626,9 +1654,27 @@ wide_sleep:
     LDA      ENEMY_BUSY,X
     RTS
 
-; The pictures (from wide_obj_end, the objects drawn): each still where its entry waits, the
-; picture last drawn of its kind in this stage facing the screen, through the game's own
-; drawing ($95B9; it ends the build when the sprites run out, back to wide_obj_end).
+; The sprite build's end (bank 30 $94A2, in place of LDX $1B / LDA #$F4, the unused sprites
+; hidden next): the asleep pictures last, after the objects and the effects' slots, so that they
+; only take sprites the game left free; when they fill the page the game's hiding is skipped, as
+; the game skips it when its own sprites fill it ($96C5).
+wide_last:
+    JSR      draw_pictures
+    LDA      #$00
+    STA      WV_OHI
+    STA      WV_GREY
+    LDA      $0C
+    BPL      :+
+    PLA                             ; the page full: the build's end
+    PLA
+    RTS
+:   LDX      $1B
+    LDA      #$F4
+    RTS
+
+; The pictures (from wide_last): each still where its entry waits, the picture last drawn of its
+; kind in this stage facing the screen, through the game's own drawing ($95B9; it ends its call
+; when the sprites run out, back to wide_last).
 draw_pictures:
     LDA      WV_PVN
     BEQ      @done
@@ -1637,6 +1683,8 @@ draw_pictures:
     LDA      #$00
     STA      WV_PI
 @entry:
+    LDA      $0C                    ; no sprite left
+    BMI      @done
     LDX      WV_PI
     LDY      WV_PVK,X
     LDA      LOOK_POSE,Y
@@ -1714,7 +1762,8 @@ LOW = 0x1E                      # the bank fixed at $8000 (PRG mode 1)
 # $F95A, the sprite build JSR $928D at $F95D), the pause's Start at $FF21, the list's camera
 # copy at $FF7A. Each place is (moved place, the game's bytes when they differ).
 JP_LOW = [0x9300, 0x92F8, 0x9731, 0x973A, 0x9369, 0x9374, 0x93B4, 0x93CF, 0x93E1, 0x940A,
-          0x937E, 0x93DC, 0x9412, 0x96A7, 0x96B3, 0x96BE, 0x970B, 0x9717, 0x9722, 0x95B9]
+          0x937E, 0x93DC, 0x9412, 0x96A7, 0x96B3, 0x96BE, 0x970B, 0x9717, 0x9722, 0x95B9,
+          0x94A2]
 JP_MOVED = {(LOW, a): (LOW, a - 115) for a in JP_LOW}
 JP_MOVED.update({
     (FIXED, 0xFFFC): ((FIXED, 0xFFFC), '8b f8'),
@@ -1769,6 +1818,9 @@ HOOKS = [
     ((LOW, 0x937E), '85 0a 29 40 c5 1a', lambda s: jsr(s['wide_obj0'])),
     ((LOW, 0x93DC), '85 0a b9 96 04', lambda s: jsr(s['wide_obj0b'])),
     ((LOW, 0x9412), 'a5 23 29 01', lambda s: jsr(s['wide_obj_end'])),
+    # The build's end (LDX $1B / LDA #$F4, the unused sprites hidden next): the asleep pictures
+    # last, in the sprites the game left free.
+    ((LOW, 0x94A2), 'a6 1b a9 f4', lambda s: jsr(s['wide_last'])),
     # A sprite's x, the objects' two sprite loops (BPL / ADC $0A / BCx / ADC $0A / BCS): on 16
     # bits, then the game's store or skip.
     ((LOW, 0x96A7), '10 06 65 0a 90 11 b0 04 65 0a b0 0b',
@@ -1964,9 +2016,11 @@ def pack(data, out):
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for place, original, new in places:
             hook(group, place, original, new)
-    # Portable savestates: a state made with or without the hack goes on the same in the other
-    # mode (the hack keeps nothing of the game's state of its own).
-    result.states(to_off=True, to_on=True)
+    # Savestates: a state made without the hack goes on with it (the hack's RAM starts empty, its
+    # hooks fall back to the game's own path). One made with it is not taken without it: the
+    # asleep objects of the list read ahead (margin_freeze_slotless off) are in the game's slots,
+    # and without the hack their routine would run at once, ahead of their camera.
+    result.states(to_off=False, to_on=True)
     built = result.build(data, PRG_BANKS * 0x4000)
     open(out, 'wb').write(built)
     print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks)} hooks), '
