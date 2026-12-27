@@ -14,34 +14,34 @@
 //! | Zelda II - The Adventure of Link (Europe), its Rev 1 and its Rev 2 | widescreen, the USA hack built for each European build's code | hack packs of the PAL builds (`crate::hack_pack`), from the same source with the game's moved addresses (`z2pack`, `tools/build.py`); one for Europe and its Rev 1, one for the Rev 2 |
 //! | Mega Man 2 (USA) | widescreen objects (the margin decoder draws the background) | a hack pack (`crate::hack_pack`): the code in the extension's memory, the hooks checked and applied by the core, the ROM keeping its size; "Invincible" a component of its own, with or without the widescreen (`mm2wide`, `tools/build.py --pack`) |
 //! | Mega Man 2 (Europe), Rockman 2 (Japan) | the same | the USA hack's pack built from the European ROM (PAL) and for the Japanese code (`mm2wide`, `tools/build.py --pack`), in the execution zone |
-//! | Super Mario Bros. (World), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in three groups (the sprites, the enemies in the margins, the level select), the ROM keeping its size; the European one PAL with an NTSC twin; "Invincible" a component of its own, with or without the advanced mode (`smb1wide`, `tools/build.py --pack`) |
-//! | Ninja Gaiden III - The Ancient Ship of Doom (USA), and Ninja Ryuuken Den III (Japan) | widescreen objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the objects in the margins; the enemy list's, with the second list's objects shown before they are made), the ROM keeping its size (`ng3wide`, `tools/build.py --pack`) |
-//! | Batman - The Video Game (USA), (Europe), and Batman (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the European one the same for PAL, the Japanese one (Sunsoft FME-7) built for its main loop; the aids (invincible, level select, smooth scrolling) components of their own (`batmanwide`, `tools/build.py --pack`) |
-//! | Shadow of the Ninja (USA), Yami no Shigotonin Kage (Japan) and Blue Shadow (Europe) | widescreen enemies and objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies and the objects in the margins, the ninjas' attacks), "Invincible" and the smooth scrolling components of their own, the ROM keeping its size; the Japanese and European ones built for their code, the European one PAL (`shadowoftheninjawide`, `tools/build.py --pack`) |
-//! | Super Mario Bros. 3 (USA) (Rev 1), (Japan), its Rev 1, and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in three groups (the objects' sprites, the enemies in the margins, Mario in the margins), the ROM keeping its size; a pack per build whose code moved, the European one PAL with an NTSC twin; the level select and "Invincible" components of their own, without code (`smb3wide`, `tools/build.py --pack`) |
+//! | Super Mario Bros. (World), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in three groups (the sprites, the enemies in the margins, the level select), the ROM keeping its size; the European one PAL with an NTSC twin; "Invincible" a component of its own, with or without the advanced mode (`smb1wide`, `tools/build.py --pack`) |
+//! | Ninja Gaiden III - The Ancient Ship of Doom (USA), and Ninja Ryuuken Den III (Japan) | widescreen objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the objects in the margins; the enemy list's, with the second list's objects shown before they are made), the ROM keeping its size (`ng3wide`, `tools/build.py --pack`) |
+//! | Batman - The Video Game (USA), (Europe), and Batman (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the European one the same for PAL, the Japanese one (Sunsoft FME-7) built for its main loop; the aids (invincible, level select, smooth scrolling) components of their own (`batmanwide`, `tools/build.py --pack`) |
+//! | Shadow of the Ninja (USA), Yami no Shigotonin Kage (Japan) and Blue Shadow (Europe) | widescreen enemies and objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies and the objects in the margins, the ninjas' attacks), "Invincible" and the smooth scrolling components of their own, the ROM keeping its size; the Japanese and European ones built for their code, the European one PAL (`shadowoftheninjawide`, `tools/build.py --pack`) |
+//! | Super Mario Bros. 3 (USA) (Rev 1), (Japan), its Rev 1, and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in three groups (the objects' sprites, the enemies in the margins, Mario in the margins), the ROM keeping its size; a pack per build whose code moved, the European one PAL with an NTSC twin; the level select and "Invincible" components of their own, without code (`smb3wide`, `tools/build.py --pack`) |
 //! | Castlevania (USA), and its Rev 1 | widescreen objects and enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the extension's execution zone at `$2000` (`boot_zone`), the hooks checked and applied by the core, the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode; one source for both builds (`cvwide`, `tools/build.py --pack`) |
 //! | Castlevania (Europe) | the same, PAL | the USA hack's pack built for the European code (`cvwide`, `tools/build.py --pack`), in the execution zone |
 //! | Akumajou Dracula (Japan) | the same | the USA hack's pack built for the Japanese code (`cvwide`, `tools/build.py --pack`), in the execution zone |
-//! | Adventure Island (USA), Classic (Europe), Takahashi Meijin no Bouken-jima (Japan) and Kiddy Sun in Fantasia (Asia) | widescreen sprites and objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the ghosts and the objects alive in the margins, the previews, the three aids: level select, invincible, smooth scrolling), the ROM keeping its size; the European one the same for PAL, the Japanese one built for its code, the Asian one the Japanese one but for its NMI's place, without the level selector (`aiwide`, `tools/build.py --pack`) |
-//! | Excitebike (Japan, USA), and (Europe) | widescreen riders, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the settings; the riders in the margins, made and removed at the wide edges, asleep past the game's places), the smooth scrolling a component of its own, the ROM keeping its size; the European one the same for PAL (`excitebikewide`, `tools/build.py --pack`) |
-//! | Final Fantasy (USA), and (Japan) | widescreen people and vehicles, advanced mode (the margin decoder alone draws the background); the smooth scrolling's camera report (aid) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the people and vehicles), the ROM keeping its size; the Japanese one for its code, which its Rev 1 takes (`ff1wide`, `tools/build.py --pack`) |
-//! | Metal Force (Korea) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies), the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode (`metalforcewide`, `tools/build.py --pack`) |
-//! | Blaster Master (USA), (Europe) and Chou-Wakusei Senki MetaFight (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the two aids), the ROM keeping its size; the Japanese and European ones built for their code, without the level selector, the European one PAL with an NTSC twin (`blastermasterwide`, `tools/build.py --pack`) |
-//! | DuckTales 2 (USA), (Europe), (France), (Germany) and (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background, read from the level's layout in PRG-ROM) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies in the margins, the edge flyers), the ROM keeping its size; "Smooth scrolling" and "Invincible" components of their own; the earlier builds (10 object slots) their own packs, the European ones PAL (`ducktales2wide`, `tools/build.py --pack`) |
-//! | Journey to Silius (USA) | widescreen enemies, shots and spawns, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), the hooks checked and applied by the core (the objects' places and sprites, the enemies of the margins, the spawn lists, the collisions in 16 bits), "Invincible" and the smooth scrolling components of their own, the ROM keeping its size (`journeytosiliuswide`, `tools/build.py --pack`) |
+//! | Adventure Island (USA), Classic (Europe), Takahashi Meijin no Bouken-jima (Japan) and Kiddy Sun in Fantasia (Asia) | widescreen sprites and objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the ghosts and the objects alive in the margins, the previews, the three aids: level select, invincible, smooth scrolling), the ROM keeping its size; the European one the same for PAL, the Japanese one built for its code, the Asian one the Japanese one but for its NMI's place, without the level selector (`aiwide`, `tools/build.py --pack`) |
+//! | Excitebike (Japan, USA), and (Europe) | widescreen riders, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the settings; the riders in the margins, made and removed at the wide edges, asleep past the game's places), the smooth scrolling a component of its own, the ROM keeping its size; the European one the same for PAL (`excitebikewide`, `tools/build.py --pack`) |
+//! | Final Fantasy (USA), and (Japan) | widescreen people and vehicles, advanced mode (the margin decoder alone draws the background); the smooth scrolling's camera report (aid) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the people and vehicles), the ROM keeping its size; the Japanese one for its code, which its Rev 1 takes (`ff1wide`, `tools/build.py --pack`) |
+//! | Metal Force (Korea) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies), the ROM keeping its size; "Invincible" a component of its own, with or without the advanced mode (`metalforcewide`, `tools/build.py --pack`) |
+//! | Blaster Master (USA), (Europe) and Chou-Wakusei Senki MetaFight (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the two aids), the ROM keeping its size; the Japanese and European ones built for their code, without the level selector, the European one PAL with an NTSC twin (`blastermasterwide`, `tools/build.py --pack`) |
+//! | DuckTales 2 (USA), (Europe), (France), (Germany) and (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background, read from the level's layout in PRG-ROM) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies in the margins, the edge flyers), the ROM keeping its size; "Smooth scrolling" and "Invincible" components of their own; the earlier builds (10 object slots) their own packs, the European ones PAL (`ducktales2wide`, `tools/build.py --pack`) |
+//! | Journey to Silius (USA) | widescreen enemies, shots and spawns, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), the hooks checked and applied by the core (the objects' places and sprites, the enemies of the margins, the spawn lists, the collisions in 16 bits), "Invincible" and the smooth scrolling components of their own, the ROM keeping its size (`journeytosiliuswide`, `tools/build.py --pack`) |
 //! | Journey to Silius (Europe), and Raf World (Japan) | the same | the USA hack's pack built for the European code (`-D EUROPE`, PAL) and from the Japanese ROM (the USA's code at the USA's places) (`journeytosiliuswide`, `tools/build.py --pack`) |
-//! | Metroid (USA), and (Europe) | widescreen enemies, doors and items, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the doors and items, the previews, the two aids), the ROM keeping its size; the European one the same for PAL (`metroidwide`, `tools/build.py --pack`) |
-//! | Mega Man 4 (USA), its Rev 1, and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; one pack for both USA builds and Rockman 4 (Japan), the same built from the European ROM, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm4wide`, `tools/build.py --pack`) |
-//! | Mega Man 5 (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman 5 (Japan) by its signatures, the European build's own pack, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm5wide`, `tools/build.py --pack`) |
-//! | Mega Man 6 (USA), and Rockman 6 (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the Japanese build's own pack; "Invincible" a component of its own, with or without the advanced mode (`mm6wide`, `tools/build.py --pack`) |
-//! | Mega Man 3 (USA), Rockman 3 (Japan), (Europe) and its Rev 1 | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; a pack per build, the European ones PAL with NTSC twins; "Invincible" a component of its own, with or without the advanced mode (`mm3wide`, `tools/build.py --pack`) |
-//! | Chip 'n Dale Rescue Rangers (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; "Invincible" and "Smooth scrolling" components of their own, with or without the advanced mode; Chip to Dale no Daisakusen (Japan) and the Disney Afternoon Collection's ROM by its signatures, the European build's own pack, PAL (`chipndalewide`, `tools/build.py --pack`) |
-//! | Mega Man (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman (Japan) and the conversions by its signatures; the European build's pack, PAL, and the same as NTSC; "Invincible" a component of its own, with or without the advanced mode (`mm1wide`, `tools/build.py --pack`) |
-//! | DuckTales (USA), (Europe), and Wanpaku Duck Yume Bouken (Japan) | widescreen objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the objects in the margins), the ROM keeping its size; the European build's pack, PAL, and the same as NTSC; the Japanese build's own; the USA translations and The Disney Afternoon Collection's build by the USA pack's signatures; "Invincible" and the smooth scrolling components of their own, with or without the advanced mode (`ducktaleswide`, `tools/build.py --pack`) |
-//! | Ghosts'n Goblins (USA), Ghost'n Goblins (Europe) and Makaimura (Japan) | widescreen objects and enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the European and Japanese builds' own packs (their places found by the bytes around them), the European one PAL with an NTSC twin; "Invincible" and "Smooth scrolling" components of their own (`ghostsngoblinswide`, `tools/build.py --pack`) |
-//! | Faxanadu (USA), (Europe) and (Japan) | testing aids only (the margin decoder alone widens the game) | a hack pack (`crate::hack_pack`) of three components: "Invincible" (the routine taking the HP returns at once), the level select (a new game starts at the temple the buttons held at START pick, with a rank and an outfit made for that town) and "Infinite money" (the shops always find gold enough, the purse full); (USA) two more, "Smooth scrolling" (the camera reported at the frame's wait) and "No slowdown" (255 lines of overclock); their code in the zone fantÃ´me, the ROM keeping its size; (USA) Rev 1 and the translations by the (USA) pack's signatures, the European and Japanese builds' own packs, the European one PAL with an NTSC twin (`faxanaduwide`, `tools/build_pack.py`) |
+//! | Metroid (USA), and (Europe) | widescreen enemies, doors and items, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in groups (the sprites, the enemies, the doors and items, the previews, the two aids), the ROM keeping its size; the European one the same for PAL (`metroidwide`, `tools/build.py --pack`) |
+//! | Mega Man 4 (USA), its Rev 1, and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; one pack for both USA builds and Rockman 4 (Japan), the same built from the European ROM, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm4wide`, `tools/build.py --pack`) |
+//! | Mega Man 5 (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman 5 (Japan) by its signatures, the European build's own pack, PAL; "Invincible" a component of its own, with or without the advanced mode (`mm5wide`, `tools/build.py --pack`) |
+//! | Mega Man 6 (USA), and Rockman 6 (Japan) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the Japanese build's own pack; "Invincible" a component of its own, with or without the advanced mode (`mm6wide`, `tools/build.py --pack`) |
+//! | Mega Man 3 (USA), Rockman 3 (Japan), (Europe) and its Rev 1 | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; a pack per build, the European ones PAL with NTSC twins; "Invincible" a component of its own, with or without the advanced mode (`mm3wide`, `tools/build.py --pack`) |
+//! | Chip 'n Dale Rescue Rangers (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; "Invincible" and "Smooth scrolling" components of their own, with or without the advanced mode; Chip to Dale no Daisakusen (Japan) and the Disney Afternoon Collection's ROM by its signatures, the European build's own pack, PAL (`chipndalewide`, `tools/build.py --pack`) |
+//! | Mega Man (USA), and (Europe) | widescreen enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; Rockman (Japan) and the conversions by its signatures; the European build's pack, PAL, and the same as NTSC; "Invincible" a component of its own, with or without the advanced mode (`mm1wide`, `tools/build.py --pack`) |
+//! | DuckTales (USA), (Europe), and Wanpaku Duck Yume Bouken (Japan) | widescreen objects, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the objects in the margins), the ROM keeping its size; the European build's pack, PAL, and the same as NTSC; the Japanese build's own; the USA translations and The Disney Afternoon Collection's build by the USA pack's signatures; "Invincible" and the smooth scrolling components of their own, with or without the advanced mode (`ducktaleswide`, `tools/build.py --pack`) |
+//! | Ghosts'n Goblins (USA), Ghost'n Goblins (Europe) and Makaimura (Japan) | widescreen objects and enemies, advanced mode (the margin decoder alone draws the background) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins), the ROM keeping its size; the European and Japanese builds' own packs (their places found by the bytes around them), the European one PAL with an NTSC twin; "Invincible" and "Smooth scrolling" components of their own (`ghostsngoblinswide`, `tools/build.py --pack`) |
+//! | Faxanadu (USA), (Europe) and (Japan) | testing aids only (the margin decoder alone widens the game) | a hack pack (`crate::hack_pack`) of three components: "Invincible" (the routine taking the HP returns at once), the level select (a new game starts at the temple the buttons held at START pick, with a rank and an outfit made for that town) and "Infinite money" (the shops always find gold enough, the purse full); (USA) two more, "Smooth scrolling" (the camera reported at the frame's wait) and "No slowdown" (255 lines of overclock); their code in the zone fantôme, the ROM keeping its size; (USA) Rev 1 and the translations by the (USA) pack's signatures, the European and Japanese builds' own packs, the European one PAL with an NTSC twin (`faxanaduwide`, `tools/build_pack.py`) |
 //! | JRA-PAT (Japan) | English translation (Famicom Network System) | a hack pack (`crate::hack_pack`) of one component, "English translation" (on by default): the PRG-ROM bytes the translation changes, checked and applied by the core, taken off when the option is off; no code; the cartridge packaged with the kanji ROM by its signatures (`jrapaten`, `tools/build.py --pack`) |
-//! | Contra (USA), and Probotector (Europe) | widescreen enemies and shots, the margins' background decoded from the level's screens (`wide_decode/contra.rs`) | a hack pack (`crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins: their 16-bit x, the level's list read ahead, the soldiers at the wide edges, the players' shots), the ROM keeping its size; the World re-releases by its signatures; the European build's own pack, PAL, with an NTSC twin; "Invincible" and "Smooth scrolling" components of their own (`contrawide`, `tools/build.py --pack`) |
+//! | Contra (USA), and Probotector (Europe) | widescreen enemies and shots, the margins' background decoded from the level's screens (`wide_decode/contra.rs`) | a hack pack (`crate::hack_pack`): the code in the zone fantôme (widescreen MMC5), hooks checked and applied by the core in two groups (the sprites, the enemies in the margins: their 16-bit x, the level's list read ahead, the soldiers at the wide edges, the players' shots), the ROM keeping its size; the World re-releases by its signatures; the European build's own pack, PAL, with an NTSC twin; "Invincible" and "Smooth scrolling" components of their own (`contrawide`, `tools/build.py --pack`) |
 //! | Super Mario Club (Japan) | English translation (Famicom Network System) | a hack pack of two components, "English translation" and "Fast connection" (both on by default): the PRG-ROM bytes the translation changes, the kanji ROM's button glyphs written as text; two bytes of the "Connecting" animation's script; no code; the cartridge packaged with the kanji ROM by its signatures (`smcen`, `tools/build.py --pack`) |
 
 /// One built-in patch.
@@ -342,7 +342,7 @@ const FELIX_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select: next stage)",
-        label_fr: "SÃ©lecteur de niveau (Select : niveau suivant)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
         default: false,
     },
@@ -359,7 +359,7 @@ const FELIX_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -370,7 +370,7 @@ const FELIX_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -378,7 +378,7 @@ const FELIX_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -433,7 +433,7 @@ const KUNGFU_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -442,7 +442,7 @@ const KUNGFU_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select: next floor)",
-        label_fr: "SÃ©lecteur de niveau (Select : Ã©tage suivant)",
+        label_fr: "Sélecteur de niveau (Select : étage suivant)",
         bit: 4,
         default: false,
     },
@@ -451,7 +451,7 @@ const KUNGFU_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -501,7 +501,7 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -510,7 +510,7 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select: next stage)",
-        label_fr: "SÃ©lecteur de niveau (Select : niveau suivant)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
         default: false,
     },
@@ -519,7 +519,7 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "clarice_attacks_4_3",
         label: "Oil cans limited to 4:3",
-        label_fr: "Bidons d'huile limitÃ©s au 4:3",
+        label_fr: "Bidons d'huile limités au 4:3",
         bit: 7,
         default: true,
     },
@@ -560,7 +560,7 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -569,7 +569,7 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select: next stage)",
-        label_fr: "SÃ©lecteur de niveau (Select : niveau suivant)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
         default: false,
     },
@@ -593,7 +593,7 @@ const LEGEND_OF_KAGE_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -617,7 +617,7 @@ const LEGEND_OF_KAGE_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -626,7 +626,7 @@ const LEGEND_OF_KAGE_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select: next stage)",
-        label_fr: "SÃ©lecteur de niveau (Select : niveau suivant)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
         default: false,
     },
@@ -665,7 +665,7 @@ const GOONIES_JAPAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -674,7 +674,7 @@ const GOONIES_JAPAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select: next stage)",
-        label_fr: "SÃ©lecteur de niveau (Select : niveau suivant)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
         default: false,
     },
@@ -713,7 +713,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -723,7 +723,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins (made ahead, woken at the screen's edge)",
-        label_fr: "Ennemis figÃ©s dans les marges (crÃ©Ã©s en avance, rÃ©veillÃ©s au bord de l'Ã©cran)",
+        label_fr: "Ennemis figés dans les marges (créés en avance, réveillés au bord de l'écran)",
         bit: 5,
         default: true,
     },
@@ -731,7 +731,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -741,7 +741,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "simon_attacks_4_3",
         label: "Simon's attacks limited to 4:3",
-        label_fr: "Attaques de Simon limitÃ©es au 4:3",
+        label_fr: "Attaques de Simon limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -750,7 +750,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators also send in the margins",
-        label_fr: "Les gÃ©nÃ©rateurs d'ennemis envoient aussi dans les marges",
+        label_fr: "Les générateurs d'ennemis envoient aussi dans les marges",
         bit: 8,
         default: true,
     },
@@ -759,7 +759,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (hold Left / Right, press Select: previous / next town)",
-        label_fr: "SÃ©lecteur de niveau (gauche / droite maintenu, Select : ville prÃ©cÃ©dente / suivante)",
+        label_fr: "Sélecteur de niveau (gauche / droite maintenu, Select : ville précédente / suivante)",
         bit: 4,
         default: false,
     },
@@ -768,7 +768,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_reserve",
         label: "The margins' enemies never take the last free slot",
-        label_fr: "Les ennemis des marges ne prennent jamais la derniÃ¨re case libre",
+        label_fr: "Les ennemis des marges ne prennent jamais la dernière case libre",
         bit: 9,
         default: true,
     },
@@ -778,7 +778,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_slotless",
         label: "Asleep enemies take no slot (pictures until the screen's edge)",
-        label_fr: "Ennemis figÃ©s sans case (images jusqu'au bord de l'Ã©cran)",
+        label_fr: "Ennemis figés sans case (images jusqu'au bord de l'écran)",
         bit: 10,
         default: true,
     },
@@ -817,7 +817,7 @@ const LEGACY_OF_THE_WIZARD_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -827,7 +827,7 @@ const LEGACY_OF_THE_WIZARD_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (hold Left / Right, press Select: previous / next place)",
-        label_fr: "SÃ©lecteur de niveau (gauche / droite maintenu, Select : lieu prÃ©cÃ©dent / suivant)",
+        label_fr: "Sélecteur de niveau (gauche / droite maintenu, Select : lieu précédent / suivant)",
         bit: 4,
         default: false,
     },
@@ -853,7 +853,7 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -877,7 +877,7 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -886,7 +886,7 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (title: Select, room menu)",
-        label_fr: "SÃ©lecteur de niveau (titre : Select, menu des salles)",
+        label_fr: "Sélecteur de niveau (titre : Select, menu des salles)",
         bit: 4,
         default: false,
     },
@@ -896,7 +896,7 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins (spawners shown ahead)",
-        label_fr: "Ennemis figÃ©s dans les marges (gÃ©nÃ©rateurs montrÃ©s en avance)",
+        label_fr: "Ennemis figés dans les marges (générateurs montrés en avance)",
         bit: 5,
         default: true,
     },
@@ -904,7 +904,7 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -912,7 +912,7 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_reserve",
         label: "The margins' enemies never take the last free slot",
-        label_fr: "Les ennemis des marges ne prennent jamais la derniÃ¨re case libre",
+        label_fr: "Les ennemis des marges ne prennent jamais la dernière case libre",
         bit: 9,
         default: true,
     },
@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 229] = [
+const CATALOGUE: [BuiltinPatch; 241] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -1186,7 +1186,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "smooth_scroll",
                 label: "Smooth scrolling (from game RAM)",
-                label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+                label_fr: "Défilement lissé (RAM du jeu)",
                 bit: 3,
                 default: false,
             },
@@ -1195,7 +1195,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "margin_freeze",
                 label: "Enemies asleep in the margins",
-                label_fr: "Ennemis figÃ©s dans les marges",
+                label_fr: "Ennemis figés dans les marges",
                 bit: 5,
                 default: true,
             },
@@ -1203,7 +1203,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "margin_freeze_tint",
                 label: "Asleep enemies in grey",
-                label_fr: "Ennemis figÃ©s en gris",
+                label_fr: "Ennemis figés en gris",
                 bit: 6,
                 default: true,
             },
@@ -1212,7 +1212,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "link_attacks_4_3",
                 label: "Link's attacks limited to 4:3",
-                label_fr: "Attaques de Link limitÃ©es au 4:3",
+                label_fr: "Attaques de Link limitées au 4:3",
                 bit: 7,
                 default: true,
             },
@@ -1221,7 +1221,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "margin_edge_spawns",
                 label: "Enemy generators pushed to the widescreen edge",
-                label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+                label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
                 bit: 8,
                 default: true,
             },
@@ -1236,7 +1236,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // Everything runs in the NMI; the main loop waits for a game mode that loads an area.
         idle_loop: Some((0xC010, 0xC01A)),
@@ -1260,7 +1260,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // Everything runs in the NMI; the main loop waits for a game mode that loads an area.
         idle_loop: Some((0xC010, 0xC01A)),
@@ -1284,7 +1284,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // Everything runs in the NMI; the main loop waits for a game mode that loads an area.
         idle_loop: Some((0xC010, 0xC01A)),
@@ -1308,7 +1308,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // Everything runs in the NMI; the main loop waits for a game mode that loads an area.
         idle_loop: Some((0xC010, 0xC01A)),
@@ -1407,7 +1407,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Super Mario Bros.",
         rom_name: "Super Mario Bros. (World)",
         source_crc: 0xD445_F698,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in three groups (the sprites, the enemies in the margins, the
         // level select); "Invincible" a component of its own (`smb1wide`, `tools/build.py
         // --pack`). The PlayChoice-10 ROM's data is the same.
@@ -1421,7 +1421,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen fantÃ´me (lot WIDE-PARITY): 8 KiB of code in the zone, the extension at
+        // Widescreen fantôme (lot WIDE-PARITY): 8 KiB of code in the zone, the extension at
         // $5000-$5FFF (the pack's code outgrew the 4 KiB of widescreen MMC5).
         zone_data: false,
         // Everything runs in the NMI; the main loop is a JMP to itself.
@@ -1432,7 +1432,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Super Mario Bros. 2",
         rom_name: "Super Mario Bros. 2 (USA)",
         source_crc: 0x57AC_67AF,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, its hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, its hooks checked
         // and applied by the core (`smb2wide`, `tools/build.py --pack`); the margin decoder
         // draws the background.
         bps: &[],
@@ -1445,7 +1445,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen fantÃ´me: 8 KiB of code in the zone, the extension at $5000-$5FFF.
+        // Widescreen fantôme: 8 KiB of code in the zone, the extension at $5000-$5FFF.
         zone_data: false,
         // The frame's wait (WaitForNMILoop, LDA NMIWaitFlag / BPL).
         idle_loop: Some((0xEABD, 0xEAC0)),
@@ -1486,7 +1486,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen fantÃ´me (lot WIDE-PARITY), as the World's: 8 KiB of code in the zone, the
+        // Widescreen fantôme (lot WIDE-PARITY), as the World's: 8 KiB of code in the zone, the
         // extension at $5000-$5FFF.
         zone_data: false,
         // Everything runs in the NMI; the main loop is a JMP to itself.
@@ -1510,7 +1510,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen fantÃ´me (lot WIDE-PARITY), as the World's: 8 KiB of code in the zone, the
+        // Widescreen fantôme (lot WIDE-PARITY), as the World's: 8 KiB of code in the zone, the
         // extension at $5000-$5FFF.
         zone_data: false,
         // Everything runs in the NMI; the main loop is a JMP to itself.
@@ -1521,7 +1521,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Ninja Gaiden III",
         rom_name: "Ninja Gaiden III - The Ancient Ship of Doom (USA)",
         source_crc: 0x902E_3168,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the objects in the margins, the enemy list's);
         // the ROM keeps its size (`ng3wide`, `tools/build.py --pack`).
         bps: &[],
@@ -1534,7 +1534,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait in bank 4: BIT $15 / BPL (the NMI sets $15).
         idle_loop: Some((0x9A87, 0x9A8A)),
@@ -1556,7 +1556,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait in bank 4: BIT $15 / BPL (the NMI sets $15).
         idle_loop: Some((0x9A77, 0x9A7A)),
@@ -1566,7 +1566,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Super Mario Bros. 3",
         rom_name: "Super Mario Bros. 3 (USA) (Rev 1)",
         source_crc: 0x2E63_01ED,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in three groups (the objects' sprites, the enemies in the
         // margins, Mario in the margins); the level select and "Invincible" components of their
         // own, without code (`smb3wide`, `tools/build.py --pack`). The first revision takes it
@@ -1581,7 +1581,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // GraphicsBuf_Prep_And_WaitVSync: LDA VBlank_Tick / BPL, until the NMI counts it down.
         idle_loop: Some((0x96FB, 0x96FE)),
@@ -1601,7 +1601,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, 15 bytes earlier.
         idle_loop: Some((0x96EC, 0x96EF)),
@@ -1621,7 +1621,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, 15 bytes earlier.
         idle_loop: Some((0x96EC, 0x96EF)),
@@ -1641,7 +1641,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, 7 bytes earlier.
         idle_loop: Some((0x96F4, 0x96F7)),
@@ -1662,7 +1662,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, 7 bytes earlier.
         idle_loop: Some((0x96F4, 0x96F7)),
@@ -1688,7 +1688,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // Everything runs in the NMI; the main loop stirs the random number.
         idle_loop: Some((0xC030, 0xC03E)),
@@ -1714,7 +1714,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // Everything runs in the NMI; the main loop stirs the random number.
         idle_loop: Some((0xC030, 0xC03E)),
@@ -1737,7 +1737,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The Rev 1's main loop, at the same place.
         idle_loop: Some((0xC030, 0xC03E)),
@@ -1759,7 +1759,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         idle_loop: Some((0xC030, 0xC03E)),
     },
@@ -1780,7 +1780,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The base build's main loop, at the same place.
         idle_loop: Some((0xC030, 0xC03E)),
@@ -1802,7 +1802,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // Its main loop, which stirs the random number.
         idle_loop: Some((0xC056, 0xC064)),
@@ -1812,7 +1812,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Adventure Island",
         rom_name: "Adventure Island (USA)",
         source_crc: 0xF8A7_13BE,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in groups (the sprites, the ghosts and the objects alive in the
         // margins, the previews, and the three aids, which need the hack's code; `aiwide`,
         // `tools/build.py --pack`).
@@ -1826,7 +1826,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI: LDA $0B / BNE.
         idle_loop: Some((0xB759, 0xB75C)),
@@ -1847,7 +1847,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI: LDA $0B / BNE.
         idle_loop: Some((0xB759, 0xB75C)),
@@ -1869,7 +1869,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI: LDA $0B / BNE.
         idle_loop: Some((0xB6ED, 0xB6F0)),
@@ -1891,7 +1891,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI: LDA $0B / BNE.
         idle_loop: Some((0xB6ED, 0xB6F0)),
@@ -1901,7 +1901,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Excitebike",
         rom_name: "Excitebike (Japan, USA) (En)",
         source_crc: 0x49AE_B3A6,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the settings, the riders in the margins) and the
         // smooth scrolling's component; the game's 16 KiB as they are (NROM mirrors them; `excitebikewide`, `tools/build.py
         // --pack`).
@@ -1915,7 +1915,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // Everything runs in the NMI; the main loop draws random numbers while it waits:
         // JSR $D326 / LDA $48 / BMI / BEQ.
@@ -1938,7 +1938,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // Everything runs in the NMI; the main loop draws random numbers while it waits:
         // JSR $D326 / LDA $48 / BMI / BEQ.
@@ -1949,7 +1949,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Final Fantasy",
         rom_name: "Final Fantasy (USA)",
         source_crc: 0xCEBD_2A31,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the people and vehicles in the
         // margins); the ROM keeps its size (`ff1wide`, `tools/build.py --pack`).
         bps: &[],
@@ -1962,7 +1962,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The wait for the NMI: JMP to itself, the NMI returning to the wait's caller.
         idle_loop: Some((0xFEBB, 0xFEBD)),
@@ -1984,7 +1984,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The wait for the NMI: JMP to itself, the NMI returning to the wait's caller.
         idle_loop: Some((0xFEEE, 0xFEF0)),
@@ -1994,7 +1994,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Metal Force",
         rom_name: "Metal Force (Korea) (Unl)",
         source_crc: 0xEC6D_910E,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the enemies in the margins); the ROM
         // keeps its size. "Invincible", the level select and the smooth scrolling components of
         // their own (`metalforcewide`, `tools/build.py --pack`).
@@ -2006,7 +2006,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "level_select",
                 label: "Level select (left / right on the mission screen)",
-                label_fr: "SÃ©lecteur de niveau (gauche / droite sur l'Ã©cran de mission)",
+                label_fr: "Sélecteur de niveau (gauche / droite sur l'écran de mission)",
                 bit: 0,
                 default: false,
             },
@@ -2030,7 +2030,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "smooth_scroll",
                 label: "Smooth scrolling (from game RAM)",
-                label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+                label_fr: "Défilement lissé (RAM du jeu)",
                 bit: 3,
                 default: false,
             },
@@ -2046,14 +2046,14 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "margin_freeze",
                 label: "Enemies asleep in the margins",
-                label_fr: "Ennemis figÃ©s dans les marges",
+                label_fr: "Ennemis figés dans les marges",
                 bit: 5,
                 default: true,
             },
             HackOption {
                 key: "margin_freeze_tint",
                 label: "Asleep enemies in grey",
-                label_fr: "Ennemis figÃ©s en gris",
+                label_fr: "Ennemis figés en gris",
                 bit: 6,
                 default: true,
             },
@@ -2062,7 +2062,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "player_attacks_4_3",
                 label: "Player's attacks limited to 4:3",
-                label_fr: "Attaques du joueur limitÃ©es au 4:3",
+                label_fr: "Attaques du joueur limitées au 4:3",
                 bit: 7,
                 default: true,
             },
@@ -2070,7 +2070,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "margin_edge_spawns",
                 label: "Enemy generators pushed to the widescreen edge",
-                label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+                label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
                 bit: 8,
                 default: true,
             },
@@ -2079,7 +2079,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
             HackOption {
                 key: "margin_reserve",
                 label: "A slot kept for the game's enemies",
-                label_fr: "Une case gardÃ©e pour les ennemis du jeu",
+                label_fr: "Une case gardée pour les ennemis du jeu",
                 bit: 9,
                 default: true,
             },
@@ -2091,7 +2091,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // Everything runs in the NMI; the reset ends in a JMP to itself.
         idle_loop: Some((0xFFC3, 0xFFC5)),
@@ -2101,7 +2101,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Blaster Master",
         rom_name: "Blaster Master (USA)",
         source_crc: 0x3F0F_D764,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in groups (the sprites, the enemies in the margins, and the two
         // aids, which need the hack's code; `blastermasterwide`, `tools/build.py --pack`).
         bps: &[],
@@ -2114,7 +2114,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: BIT $12 / BMI, until the NMI clears it.
         idle_loop: Some((0xE93A, 0xE93D)),
@@ -2137,7 +2137,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: BIT $12 / BMI, until the NMI clears it.
         idle_loop: Some((0xF2BB, 0xF2BE)),
@@ -2159,7 +2159,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: BIT $12 / BMI, until the NMI clears it.
         idle_loop: Some((0xF66E, 0xF671)),
@@ -2182,7 +2182,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: BIT $12 / BMI, until the NMI clears it.
         idle_loop: Some((0xF66E, 0xF671)),
@@ -2192,7 +2192,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Metroid",
         rom_name: "Metroid (USA)",
         source_crc: 0x7008_0810,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in groups (the sprites, the enemies, the doors and items, the
         // previews, and the two aids, which need the hack's code; `metroidwide`, `tools/build.py
         // --pack`).
@@ -2206,7 +2206,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait: TAY / LDA $1A / BNE / JMP (the NMI sets $1A).
         idle_loop: Some((0xC0CB, 0xC0D2)),
@@ -2227,7 +2227,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait: TAY / LDA $1A / BNE / JMP (the NMI sets $1A).
         idle_loop: Some((0xC0CB, 0xC0D2)),
@@ -2237,7 +2237,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Mega Man",
         rom_name: "Mega Man (USA)",
         source_crc: 0x6EE4_BB0A,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core, in two groups (the sprites, the enemies in the margins);
         // "Invincible" a component of its own (`mm1wide`, `tools/build.py --pack`). It takes
         // Rockman (Japan), whose code is the USA's where the hack hooks and calls, by its
@@ -2252,7 +2252,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: LDA $1F / BEQ, until the NMI sets it.
         idle_loop: Some((0xC02B, 0xC02E)),
@@ -2272,7 +2272,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait, at the same place.
         idle_loop: Some((0xC02B, 0xC02E)),
@@ -2293,7 +2293,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         idle_loop: Some((0xC02B, 0xC02E)),
     },
@@ -2302,7 +2302,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Mega Man 3",
         rom_name: "Mega Man 3 (USA)",
         source_crc: 0x603A_AA57,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the enemies in the margins);
         // "Invincible" a component of its own (`mm3wide`, `tools/build.py --pack`).
         bps: &[],
@@ -2314,7 +2314,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's wait for a task to wake (the NMI wakes them).
         idle_loop: Some((0xFEAD, 0xFEC2)),
@@ -2335,7 +2335,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, at the same place.
         idle_loop: Some((0xFEAD, 0xFEC2)),
@@ -2356,7 +2356,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, at the same place.
         idle_loop: Some((0xFEAD, 0xFEC2)),
@@ -2377,7 +2377,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, at the same place.
         idle_loop: Some((0xFEAD, 0xFEC2)),
@@ -2398,7 +2398,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, at the same place.
         idle_loop: Some((0xFEAD, 0xFEC2)),
@@ -2418,7 +2418,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, at the same place.
         idle_loop: Some((0xFEAD, 0xFEC2)),
@@ -2428,7 +2428,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Mega Man 4",
         rom_name: "Mega Man 4 (USA)",
         source_crc: 0x2BC6_7AA8,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the enemies in the margins);
         // "Invincible" a component of its own (`mm4wide`, `tools/build.py --pack`). Rockman 4
         // (Japan), whose code is the USA's where the hack hooks and calls, takes it by its
@@ -2443,7 +2443,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's wait for a task to wake (the NMI wakes them).
         idle_loop: Some((0xFEA8, 0xFEBC)),
@@ -2466,7 +2466,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's wait for a task to wake (the NMI wakes them).
         idle_loop: Some((0xFEA8, 0xFEBC)),
@@ -2487,7 +2487,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, at the same place.
         idle_loop: Some((0xFEA8, 0xFEBC)),
@@ -2497,7 +2497,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Mega Man 5",
         rom_name: "Mega Man 5 (USA)",
         source_crc: 0x3EDC_F7E8,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the enemies in the margins);
         // "Invincible" a component of its own (`mm5wide`, `tools/build.py --pack`). Rockman 5
         // (Japan), whose code is the USA's where the hack hooks and calls, takes it by its
@@ -2512,7 +2512,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's wait for a task to wake (the NMI wakes them).
         idle_loop: Some((0xFEAE, 0xFEC3)),
@@ -2533,7 +2533,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, at the same place.
         idle_loop: Some((0xFEAE, 0xFEC3)),
@@ -2543,7 +2543,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Mega Man 6",
         rom_name: "Mega Man 6 (USA)",
         source_crc: 0x9887_98A8,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the enemies in the margins);
         // "Invincible" a component of its own (`mm6wide`, `tools/build.py --pack`).
         bps: &[],
@@ -2556,7 +2556,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's wait for the NMI (no task ready).
         idle_loop: Some((0xC581, 0xC584)),
@@ -2577,7 +2577,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The same wait, at the same place.
         idle_loop: Some((0xC581, 0xC584)),
@@ -2834,7 +2834,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         rom_name: "FlappyZaxNes",
         source_crc: 0x0827_0EB8,
         // Zaxnes' demo game (after Flappy NES by filipemd, GPL-3.0): a hack pack, the game left as
-        // it is; the code in the zone fantÃ´me (widescreen MMC5), two hooks in two groups (the
+        // it is; the code in the zone fantôme (widescreen MMC5), two hooks in two groups (the
         // margin set at the NMI's sprite DMA, the clouds shown in the margins). The game keeps its
         // 512-pixel world in the nametables, which the margins show: no decoder
         // (`flappy-src/widescreen`, `build.py`).
@@ -2846,7 +2846,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // MainLoop: LDA NMIReady / BEQ, until the NMI marks a frame.
         idle_loop: Some((0x85AB, 0x85AD)),
@@ -2899,7 +2899,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Jackie Chan's Action Kung Fu",
         rom_name: "Jackie Chan's Action Kung Fu (USA)",
         source_crc: 0x45A4_1784,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me (widescreen MMC5),
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme (widescreen MMC5),
         // the hooks checked and applied by the core; the ROM keeps its size (`jackiechanwide`,
         // `tools/build.py --pack`).
         bps: &[],
@@ -2911,7 +2911,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait: LDA $5B / BEQ (the NMI sets $5B).
         idle_loop: Some((0xE090, 0xE093)),
@@ -2932,7 +2932,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait: LDA $5B / BEQ (the NMI sets $5B).
         idle_loop: Some((0xE090, 0xE093)),
@@ -2954,7 +2954,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait: LDA $5B / BEQ (the NMI sets $5B).
         idle_loop: Some((0xE090, 0xE093)),
@@ -2964,7 +2964,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Contra",
         rom_name: "Contra (USA)",
         source_crc: 0xF603_5030,
-        // A hack pack (`contrawide`, `tools/build.py --pack`): the code in the zone fantÃ´me, the
+        // A hack pack (`contrawide`, `tools/build.py --pack`): the code in the zone fantôme, the
         // hooks checked and applied by the core, in two groups (the sprites, the enemies in the
         // margins); "Invincible" and "Smooth scrolling" components of their own. The margins'
         // background up to 248 pixels from the level's screens (`wide_decode/contra.rs`), the
@@ -2977,7 +2977,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop (the game runs in its NMI): LDA $1A / ADC $34 / STA $34 / JMP.
         idle_loop: Some((0xC057, 0xC05D)),
@@ -3025,7 +3025,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "DuckTales 2",
         rom_name: "DuckTales 2 (USA)",
         source_crc: 0x73C7_FCF4,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in three groups (the sprites, the enemies in the margins, the
         // flyers made at the wide edge); the smooth scrolling a component of its own
         // (`ducktales2wide`, `tools/build.py --pack`).
@@ -3039,7 +3039,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: LDA $88 / BNE, until the NMI clears it.
         idle_loop: Some((0xC055, 0xC058)),
@@ -3060,7 +3060,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait, at the same place.
         idle_loop: Some((0xC055, 0xC058)),
@@ -3081,7 +3081,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait, at the same place.
         idle_loop: Some((0xC055, 0xC058)),
@@ -3102,7 +3102,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait, at the same place.
         idle_loop: Some((0xC055, 0xC058)),
@@ -3123,7 +3123,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait, at the same place.
         idle_loop: Some((0xC055, 0xC058)),
@@ -3133,7 +3133,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Batman",
         rom_name: "Batman - The Video Game (USA)",
         source_crc: 0x13C6_617E,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the objects' sprites, the enemy list's window
         // and the enemies asleep in the margins), the aids components of their own; the ROM keeps
         // its size (`batmanwide`, `tools/build.py --pack`).
@@ -3147,7 +3147,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI ($C47C): LDA $F0 / BMI (the NMI clears bit 7).
         idle_loop: Some((0xC482, 0xC485)),
@@ -3171,7 +3171,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI ($C47C), as the USA build's.
         idle_loop: Some((0xC482, 0xC485)),
@@ -3193,7 +3193,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI ($C47C), as the USA build's.
         idle_loop: Some((0xC482, 0xC485)),
@@ -3248,7 +3248,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "DuckTales",
         rom_name: "DuckTales (USA)",
         source_crc: 0xEFB0_9075,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the objects in the margins);
         // "Invincible" and the smooth scrolling components of their own (`ducktaleswide`,
         // `tools/build.py --pack`).
@@ -3262,7 +3262,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's wait for a task the NMI made ready ($FF38-$FF4B).
         idle_loop: Some((0xFF38, 0xFF4D)),
@@ -3282,7 +3282,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's wait, at the same place.
         idle_loop: Some((0xFF38, 0xFF4D)),
@@ -3303,7 +3303,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         idle_loop: Some((0xFF38, 0xFF4D)),
     },
@@ -3322,7 +3322,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's wait, at the same place.
         idle_loop: Some((0xFF38, 0xFF4D)),
@@ -3332,7 +3332,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Ghosts'n Goblins",
         rom_name: "Ghosts'n Goblins (USA)",
         source_crc: 0xB4E4_879E,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the enemies in the margins);
         // "Invincible" and "Smooth scrolling" components of their own (`ghostsngoblinswide`,
         // `tools/build.py --pack`).
@@ -3346,7 +3346,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's wait for the next round: LDA $4E / CMP $CD / BCC, until the NMI
         // has counted $CD frames (3: the game runs every third frame).
@@ -3368,7 +3368,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The scheduler's wait, ten bytes further.
         idle_loop: Some((0xC3A6, 0xC3AB)),
@@ -3389,7 +3389,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         idle_loop: Some((0xC3A6, 0xC3AB)),
     },
@@ -3409,7 +3409,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The scheduler's wait, at the USA's place.
         idle_loop: Some((0xC39C, 0xC3A1)),
@@ -3419,7 +3419,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Chip 'n Dale Rescue Rangers",
         rom_name: "Chip 'n Dale Rescue Rangers (USA)",
         source_crc: 0x8BF2_9CB6,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites, the enemies in the margins);
         // "Invincible" and "Smooth scrolling" components of their own (`chipndalewide`,
         // `tools/build.py --pack`). Chip to Dale no Daisakusen (Japan) and the Disney Afternoon
@@ -3434,7 +3434,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's idle pass: no task ready, JMP back to its start.
         idle_loop: Some((0xFEA3, 0xFEA5)),
@@ -3456,7 +3456,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The task scheduler's idle pass: no task ready, JMP back to its start.
         idle_loop: Some((0xFEA3, 0xFEA5)),
@@ -3466,7 +3466,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Journey to Silius",
         rom_name: "Journey to Silius (USA)",
         source_crc: 0xE2C4_EDCE,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core (the widescreen in one group, the two aids components of their
         // own; `journeytosiliuswide`, `tools/build.py --pack`).
         bps: &[],
@@ -3479,7 +3479,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: LDA $F9 / BNE, until the NMI clears it.
         idle_loop: Some((0xC8B6, 0xC8B9)),
@@ -3501,7 +3501,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: LDA $F9 / BNE, until the NMI clears it.
         idle_loop: Some((0xC8CE, 0xC8D1)),
@@ -3523,7 +3523,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: LDA $F9 / BNE, until the NMI clears it.
         idle_loop: Some((0xC8B6, 0xC8B9)),
@@ -3533,7 +3533,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Shatterhand",
         rom_name: "Shatterhand (USA)",
         source_crc: 0xAA20_F73D,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core in two groups (the sprites in the margins, the objects kept,
         // asleep and made there); the ROM keeps its size (`shatterhandwide`, `tools/build.py
         // --pack`).
@@ -3547,7 +3547,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: LDA $0F / CMP #$FF / BEQ (the NMI sets $0F).
         idle_loop: Some((0xFF79, 0xFF7E)),
@@ -3569,7 +3569,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: LDA $0F / CMP #$FF / BEQ (the NMI sets $0F).
         idle_loop: Some((0xFF90, 0xFF95)),
@@ -3591,7 +3591,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The frame's wait: LDA $0F / CMP #$FF / BEQ (the NMI sets $0F).
         idle_loop: Some((0xFAC0, 0xFAC5)),
@@ -3601,7 +3601,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Shadow of the Ninja",
         rom_name: "Shadow of the Ninja (USA)",
         source_crc: 0xDDD9_0C39,
-        // A hack pack (see `crate::hack_pack`): the code in the zone fantÃ´me, the hooks checked
+        // A hack pack (see `crate::hack_pack`): the code in the zone fantôme, the hooks checked
         // and applied by the core (the sprites, the enemies' zones and the objects' bounds in the
         // margins); the ROM keeps its size (`shadowoftheninjawide`, `tools/build.py --pack`).
         bps: &[],
@@ -3614,7 +3614,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI: LDA $C8 / CMP #$FF / BEQ (the NMI clears $C8).
         idle_loop: Some((0xE109, 0xE10D)),
@@ -3636,7 +3636,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI, two bytes later than the USA's.
         idle_loop: Some((0xE10B, 0xE10F)),
@@ -3658,7 +3658,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI: LDA $C8 / CMP #$FF / BEQ (the NMI clears $C8).
         idle_loop: Some((0xE109, 0xE10D)),
@@ -3668,7 +3668,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Kung Fu",
         rom_name: "Kung Fu (Japan, USA)",
         source_crc: 0xD5C6_4257,
-        // A hack pack (`kungfuwide`, `tools/build.py --pack`): the code in the zone fantÃ´me,
+        // A hack pack (`kungfuwide`, `tools/build.py --pack`): the code in the zone fantôme,
         // the hooks checked and applied by the core (the objects drawn and kept in the margins,
         // the enemies coming in at the wide view's edges); the margins from the nametables (the
         // floors are one pattern in a ring of two nametables: 128 pixels a side).
@@ -3681,7 +3681,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: JMP $82D3 (the game runs in the NMI).
         idle_loop: Some((0x82D3, 0x82D6)),
@@ -3691,7 +3691,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "City Connection",
         rom_name: "City Connection (USA)",
         source_crc: 0xAE86_66B4,
-        // A hack pack (`cityconnectionwide`, `tools/build.py --pack`): the code in the zone fantÃ´me,
+        // A hack pack (`cityconnectionwide`, `tools/build.py --pack`): the code in the zone fantôme,
         // the hooks checked and applied by the core (the frame's settings, the aids); the city of the
         // margins from the ring of two nametables (128 pixels a side), its four highways from the
         // stage the game keeps in RAM (`wide_decode::cityconnection`: the game writes only the
@@ -3706,7 +3706,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI: LDA $63 / AND #$1E... BEQ (the NMI runs the game).
         idle_loop: Some((0xD149, 0xD16E)),
@@ -3716,7 +3716,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Gradius",
         rom_name: "Gradius (USA)",
         source_crc: 0x350D_835E,
-        // A hack pack (`gradiuswide`, `tools/build.py --pack`): the code in the zone fantÃ´me,
+        // A hack pack (`gradiuswide`, `tools/build.py --pack`): the code in the zone fantôme,
         // the hooks checked and applied by the core (the frame's settings, the aids). The margins
         // are the margin decoder's (`wide_decode/gradius.rs`: the right one from the nametables, the
         // left one from what the screen showed); 120 pixels a side, the columns the game draws
@@ -3730,7 +3730,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: JMP $8067 (the game runs in the NMI).
         idle_loop: Some((0x8067, 0x806A)),
@@ -3740,7 +3740,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "The Legend of Kage",
         rom_name: "Legend of Kage, The (USA)",
         source_crc: 0xBBED_6E6E,
-        // A hack pack (`legendofkagewide`, `tools/build.py --pack`): the code in the zone fantÃ´me,
+        // A hack pack (`legendofkagewide`, `tools/build.py --pack`): the code in the zone fantôme,
         // the hooks checked and applied by the core (the frame's settings, the aids). The margins
         // are the margin decoder's (`wide_decode/kage.rs`: the forest's horizontal stretches from the
         // map in PRG-ROM, the rest from the nametables). The ninjas get a high byte to their x
@@ -3754,7 +3754,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the end of a stretch, the pause, the random numbers ($817A-$818E).
         idle_loop: Some((0x817A, 0x818F)),
@@ -3764,7 +3764,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "The Goonies",
         rom_name: "Goonies (Japan)",
         source_crc: 0xE6DF_6616,
-        // A hack pack (`goonieswide`, `tools/build.py --pack`): the code in the zone fantÃ´me,
+        // A hack pack (`goonieswide`, `tools/build.py --pack`): the code in the zone fantôme,
         // the hooks checked and applied by the core (the frame's settings, the aids). The margins
         // come from the nametables' ring, limited to the room; the objects past the screen's
         // edges are drawn in them (margin_enemies).
@@ -3777,7 +3777,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI ($8076-$8079).
         idle_loop: Some((0x8076, 0x807A)),
@@ -3787,7 +3787,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Castlevania II: Simon's Quest",
         rom_name: "Castlevania II - Simon's Quest (USA)",
         source_crc: 0xC471_E42D,
-        // A hack pack (`castlevania2wide`, `tools/build.py --pack`): the code in the zone fantÃ´me,
+        // A hack pack (`castlevania2wide`, `tools/build.py --pack`): the code in the zone fantôme,
         // the hooks checked and applied by the core (the frame's settings, the area's size kept, the
         // aids). The margins come from the nametables' ring, limited to the area. The objects stay
         // on the original screen.
@@ -3800,7 +3800,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI ($C03C-$C03E).
         idle_loop: Some((0xC03C, 0xC03F)),
@@ -3811,7 +3811,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         rom_name: "Legacy of the Wizard (USA)",
         source_crc: 0xF181_C021,
         // A hack pack (`legacyofthewizardwide`, `tools/build.py --pack`): the code in the zone
-        // fantÃ´me, the hooks checked and applied by the core (the frame's settings, the aids). The
+        // fantôme, the hooks checked and applied by the core (the frame's settings, the aids). The
         // margins are the margin decoder's (`wide_decode/lotw.rs`: the room's map the game keeps in
         // RAM). The room's objects are drawn in the margins (`margin_enemies`).
         bps: &[],
@@ -3823,7 +3823,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop's wait for the NMI ($C158-$C15B).
         idle_loop: Some((0xC158, 0xC15C)),
@@ -3833,7 +3833,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Castlevania III: Dracula's Curse",
         rom_name: "Castlevania III - Dracula's Curse (USA)",
         source_crc: 0xED24_65BE,
-        // A hack pack (`cv3wide`, `tools/build.py --pack`): the code in the zone fantÃ´me, the
+        // A hack pack (`cv3wide`, `tools/build.py --pack`): the code in the zone fantôme, the
         // hooks checked and applied by the core (the frame's settings, the aids). The margins are the
         // margin decoder's (`wide_decode/castlevania3.rs`: the room's map the game keeps in RAM); a
         // room that scrolls down shows none.
@@ -3846,7 +3846,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the random value stirred while the NMI runs the frame ($E047-$E052).
         idle_loop: Some((0xE047, 0xE053)),
@@ -3866,7 +3866,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the random value stirred while the NMI runs the frame ($E047-$E052).
         idle_loop: Some((0xE047, 0xE053)),
@@ -3886,7 +3886,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the random value stirred while the NMI runs the frame ($E047-$E052).
         idle_loop: Some((0xE047, 0xE053)),
@@ -3907,7 +3907,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the random value stirred while the NMI runs the frame ($E058-$E063).
         idle_loop: Some((0xE058, 0xE064)),
@@ -3927,7 +3927,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the random value stirred while the NMI runs the frame ($E058-$E063).
         idle_loop: Some((0xE058, 0xE064)),
@@ -3948,7 +3948,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the random value stirred while the NMI runs the frame ($E04B-$E056).
         idle_loop: Some((0xE04B, 0xE057)),
@@ -3958,7 +3958,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "The Legend of Zelda",
         rom_name: "Legend of Zelda, The (USA)",
         source_crc: 0x3FE2_72FB,
-        // A hack pack (`zelda1wide`, `tools/build.py --pack`): the code in the zone fantÃ´me, the
+        // A hack pack (`zelda1wide`, `tools/build.py --pack`): the code in the zone fantôme, the
         // hook checked and applied by the core (the frame's settings, the aids). The margins are the
         // margin decoder's (`wide_decode/zelda1.rs`: the overworld's screens around the one shown,
         // from the game's room data); the dungeons, caves and menus show none.
@@ -3971,7 +3971,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI ($E45B-$E45D).
         idle_loop: Some((0xE45B, 0xE45E)),
@@ -3991,7 +3991,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI ($E45B-$E45D).
         idle_loop: Some((0xE45B, 0xE45E)),
@@ -4011,7 +4011,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI ($E45B-$E45D).
         idle_loop: Some((0xE45B, 0xE45E)),
@@ -4031,7 +4031,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI ($E45B-$E45D).
         idle_loop: Some((0xE45B, 0xE45E)),
@@ -4052,7 +4052,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI ($E45B-$E45D).
         idle_loop: Some((0xE45B, 0xE45E)),
@@ -4072,7 +4072,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI ($E45B-$E45D).
         idle_loop: Some((0xE45B, 0xE45E)),
@@ -4093,7 +4093,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI's signal ($E463-$E466).
         idle_loop: Some((0xE463, 0xE467)),
@@ -4103,7 +4103,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         game: "Dragon Warrior",
         rom_name: "Dragon Warrior (USA)",
         source_crc: 0x3B3F_88F0,
-        // A hack pack (`dragonwarriorwide`, `tools/build.py --pack`): the code in the zone fantÃ´me, the
+        // A hack pack (`dragonwarriorwide`, `tools/build.py --pack`): the code in the zone fantôme, the
         // hook checked and applied by the core (the frame's margin). The margins are the margin
         // decoder's (`wide_decode/dragonwarrior.rs`: every map's blocks from the game's map data).
         bps: &[],
@@ -4115,7 +4115,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI ($FF78-$FF7B).
         idle_loop: Some((0xFF78, 0xFF7C)),
@@ -4136,7 +4136,7 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantÃ´me.
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: the wait for the NMI ($FF78-$FF7B).
         idle_loop: Some((0xFF78, 0xFF7C)),
@@ -5954,6 +5954,236 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         idle_loop: Some((0xFC35, 0xFC38)),
     },
     BuiltinPatch {
+        name: GOONIES2_USA,
+        game: "The Goonies II",
+        rom_name: "Goonies II, The (USA)",
+        source_crc: 0x9995_77B6,
+        // A hack pack (`goonies2wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/goonies2.rs`: the ring of two nametables, limited to the area). The game's
+        // logic runs in its NMI; the main loop stirs a random number until the next one ($C072:
+        // LDA $02 / SEC / ADC $0F / STA $0F / JMP $C072): the overclock ends there.
+        bps: &[],
+        pack_file: "goonies2-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
+        name: GOONIES2_EUROPE,
+        game: "The Goonies II",
+        rom_name: "Goonies II, The (Europe)",
+        source_crc: 0x8897_A8F1,
+        // The USA pack built for the European code (PAL, `goonies2wide`, `tools/build.py`, -D
+        // EUROPE): banks 0 and 2 and the RAM the USA's, the fixed bank 7 bytes later from $C0BD
+        // on (the NMI's last call $C484, the camera's copy $E062, the pause test $E3C7). The main
+        // loop's wait at $C072, as in the USA build.
+        bps: &[],
+        pack_file: "goonies2-europe-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
+        name: GOONIES2_JAPAN,
+        game: "The Goonies II",
+        rom_name: "Goonies 2 - Fratelli Saigo no Chousen (Japan)",
+        source_crc: 0x92F0_4530,
+        // The USA pack built for the Japanese code (`goonies2wide`, `tools/build.py`, -D JAPAN):
+        // banks 0 and 2 and the RAM the USA's, the fixed bank $BA to $BE bytes earlier from $CE00
+        // on (the camera's copy $DF9D, the pause test $E302), bank 6's shots and blast $0A earlier
+        // ($91B6, $921B). The main loop's wait at $C072, as in the USA build.
+        bps: &[],
+        pack_file: "goonies2-japan-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
+        name: BUCKYOHARE_USA,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (USA)",
+        source_crc: 0xE19E_E99C,
+        // A hack pack (`buckyoharewide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/buckyohare.rs`: a horizontal area's screens from the game's layouts). The
+        // game's logic runs in its NMI; the reset ends in a loop that only waits (JMP $FB83): the
+        // overclock ends there.
+        bps: &[],
+        pack_file: "buckyohare-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB83, 0xFB85)),
+    },
+    BuiltinPatch {
+        name: BUCKYOHARE_EUROPE,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (Europe)",
+        source_crc: 0x6720_ABAC,
+        // The USA build's pack in PAL (`BUILDS` of `buckyoharewide/tools/build.py`): the same
+        // source lines of the disassembly (its VER_EUR build), the fixed banks 2 bytes further
+        // from $D158 on, the level lists further in bank 8. The waiting loop at $FB85.
+        bps: &[],
+        pack_file: "buckyohare-europe-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB85, 0xFB87)),
+    },
+    BuiltinPatch {
+        name: BUCKYOHARE_JAPAN,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (Japan)",
+        source_crc: 0x26E8_2008,
+        // The USA build's pack (`BUILDS` of `buckyoharewide/tools/build.py`, the disassembly's
+        // VER_JPN build): every place the same but the level lists in bank 8.
+        bps: &[],
+        pack_file: "buckyohare-japan-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB83, 0xFB85)),
+    },
+    BuiltinPatch {
+        name: SUPERC_USA,
+        game: "Super C",
+        rom_name: "Super C (USA)",
+        source_crc: 0x305B_4E62,
+        // A hack pack (`supercwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core, in two groups (the frame and the sprites, the
+        // enemies in the margins); the aids components of their own. The margins' background from
+        // the level's screens through its layout grid (`wide_decode/superc.rs`), the enemies of
+        // the horizontal levels 128 pixels past the screen at most.
+        bps: &[],
+        pack_file: "superc-usa-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // The main loop (the game runs in its NMI): INC $23 / LDA $23 / ADC $1B / STA $23 / JMP.
+        idle_loop: Some((0xFB5C, 0xFB66)),
+    },
+    BuiltinPatch {
+        name: SUPERC_WORLD,
+        game: "Super C",
+        rom_name: "Super C (World) (Contra Anniversary Collection)",
+        source_crc: 0x6CA0_B45C,
+        // The USA pack by its signatures: the same code; 38 bytes of bank 0's
+        // title graphics differ, nowhere the hack or the decoder reads.
+        bps: &[],
+        pack_file: "superc-usa-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB5C, 0xFB66)),
+    },
+    BuiltinPatch {
+        name: SUPERC_WORLD_KCS,
+        game: "Super C",
+        rom_name: "Super C (World) (Konami Collector's Series) (Unl)",
+        source_crc: 0x6960_3DB7,
+        // The USA pack by its signatures: the same code; 111 bytes of bank 0's
+        // title graphics differ, nowhere the hack or the decoder reads.
+        bps: &[],
+        pack_file: "superc-usa-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB5C, 0xFB66)),
+    },
+    BuiltinPatch {
+        name: PROBOTECTOR2_EUROPE,
+        game: "Super C",
+        rom_name: "Probotector II - Return of the Evil Forces (Europe)",
+        source_crc: 0x37A5_EB52,
+        // The Super C pack ported (`supercwide`, `tools/build.py`, `-D PROBOTECTOR`), PAL: the
+        // same code, its fixed bank's routines and bank 4's list moved, each place found by its code.
+        bps: &[],
+        pack_file: "probotector2-europe-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB9F, 0xFBA9)),
+    },
+    BuiltinPatch {
+        name: PROBOTECTOR2_WORLD,
+        game: "Super C",
+        rom_name: "Probotector II - Return of the Evil Forces (World) (Contra Anniversary Collection)",
+        source_crc: 0x54BC_F00C,
+        // The Europe build's pack by its signatures: 19 bytes of bank 0's title differ.
+        bps: &[],
+        pack_file: "probotector2-europe-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB9F, 0xFBA9)),
+    },
+    BuiltinPatch {
+        name: SUPERCONTRA_JAPAN,
+        game: "Super C",
+        rom_name: "Super Contra (Japan)",
+        source_crc: 0xB125_0D0C,
+        // The Super C pack ported (`-D JAPAN`): its fixed bank's routines moved, bank 3's
+        // background lookup too; each place found by its code.
+        bps: &[],
+        pack_file: "supercontra-japan-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB20, 0xFB2A)),
+    },
+    BuiltinPatch {
         name: CLASHATDEMONHEAD_USA,
         game: "Clash at Demonhead",
         rom_name: "Clash at Demonhead (USA)",
@@ -5980,7 +6210,9 @@ const CATALOGUE: [BuiltinPatch; 229] = [
         source_crc: 0x23BF_0507,
         // The USA hack built for the Japanese code (`clashatdemonheadwide`, `tools/build.py
         // --pack`, -D JAPAN: the play loop, the route map and the new game moved; banks 4 and 5,
-        // the fixed bank's code the hack uses, the RAM and the map's tables as the USA's).
+        // the fixed bank's code the hack uses, the RAM and the map's tables as the USA's). Not done:
+        // Dengeki - Big Bang! (Japan) (Beta) (`0C462638`), a prototype whose eight banks all differ
+        // from this build (3758 to 15726 bytes each), its code to be found again by role.
         bps: &[],
         pack_file: "clashatdemonhead-japan-widescreen.zxpk",
         options: CLASHATDEMONHEAD_USA_OPTIONS,
@@ -7230,6 +7462,343 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+
+/// Name of the Super C (USA) widescreen patch.
+pub const SUPERC_USA: &str = "Super C (USA) widescreen";
+
+/// Name of the Super C (World) (Contra Anniversary Collection) widescreen patch.
+pub const SUPERC_WORLD: &str = "Super C (World) (Contra Anniversary Collection) widescreen";
+
+/// Name of the Super C (World) (Konami Collector's Series) widescreen patch.
+pub const SUPERC_WORLD_KCS: &str = "Super C (World) (Konami Collector's Series) widescreen";
+
+/// Name of the Probotector II (Europe) widescreen patch.
+pub const PROBOTECTOR2_EUROPE: &str = "Probotector II (Europe) widescreen";
+
+/// Name of the Probotector II (World) widescreen patch.
+pub const PROBOTECTOR2_WORLD: &str = "Probotector II (World) widescreen";
+
+/// Name of the Super Contra (Japan) widescreen patch.
+pub const SUPERCONTRA_JAPAN: &str = "Super Contra (Japan) widescreen";
+
+const SUPERC_USA_OPTIONS: &[HackOption] = &[
+    // The horizontal levels' enemies (1, 3, 4, 8) made, moving and drawn in the margins, up to 128
+    // pixels: the level's list read ahead by the margin (bank 4 $9150), the 16-bit x, the removal
+    // past the wide view (bank 3 $A6C0, $A702). Its bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the list makes in the right margin runs its first frame, then waits, moved by the
+    // scroll only and out of every touch, until it reaches the original screen (wide_enemy).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the players' shots removed at the original's edges (bank 0 $9227). Off: they fly on into
+    // the margins and hit the enemies there, the touch tested with 16-bit distances.
+    HackOption {
+        key: "superc_attacks_4_3",
+        label: "The players' shots limited to 4:3",
+        label_fr: "Tirs des joueurs limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The soldier generator (bank 0 enemy_gen_routine) sends its soldiers from the wide view's
+    // edges, the ground found there (bank 0 $95BF, $958E, $9517).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's enemy leaves two of the 14 slots free for the game's own: when the slots run
+    // short it waits as a picture in the hack's records, made again by the game's spawn when three
+    // slots are free or when it reaches the original screen (off: the list's entry waits at its
+    // column).
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back once its first frame ran: its picture and its list entry
+    // kept in the hack's records, made again by the game's spawn where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($63:$FD across, $82 x 240 + $FC down) reported after the NMI's logic ($FBBF).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // kill_player_x ($F6AC) returns at once: an enemy's touch and its bullets kill no more, as the
+    // Probotector build's own testing flag does. Pits and crushing walls still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits and crushing walls still kill)",
+        label_fr: "Invincible (les trous et les murs qui \u{e9}crasent tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // The game's own hidden AREA menu (game_routine_02's @level_select, the Japanese build's)
+    // after the title: Up or Down picks the level, Start plays it.
+    HackOption {
+        key: "level_select",
+        label: "Level select (the game's hidden AREA menu after the title: Up/Down, then Start)",
+        label_fr: "Choix du niveau (le menu AREA cach\u{e9} du jeu apr\u{e8}s le titre : Haut/Bas, puis Start)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Bucky O'Hare (USA) widescreen patch.
+pub const BUCKYOHARE_USA: &str = "Bucky O'Hare (USA) widescreen";
+/// Name of the Bucky O'Hare (Europe) widescreen patch.
+pub const BUCKYOHARE_EUROPE: &str = "Bucky O'Hare (Europe) widescreen";
+/// Name of the Bucky O'Hare (Japan) widescreen patch.
+pub const BUCKYOHARE_JAPAN: &str = "Bucky O'Hare (Japan) widescreen";
+
+const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
+    // Component `margin_enemies` (every hook of the margins, none applied with it off): each slot's
+    // ninth bit, the list read ahead at the wide edges, the scripts seen at the screen's edge, the
+    // terrain of the true column, the collisions and the sprites on 16 bits. None in the vertical
+    // areas and the escape pod's ride.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The entries made ahead wait asleep (no script, no hit) until they come on the screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // The crew's shots go at the screen's edge, as in the original; off, they fly through the
+    // band, wake the sleepers they reach and give their slot back when a new shot needs it.
+    HackOption {
+        key: "bucky_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The floating logs (Enemy19, bank 2 $891F) start at the band's edge.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // An object in a margin whose slot the game's read gives to a new entry is kept still,
+    // and put back, every byte, once its slot is free.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // With margin_freeze, an entry read ahead is a picture taking no slot until the game's own
+    // read makes it.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot",
+        label_fr: "Ennemis endormis sans case",
+        bit: 10,
+        default: true,
+    },
+    // Component `no_slowdown`: the NMI's call of UpdateSound ($FBC3) asks for the overclock.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // Component `smooth_scroll`: after UpdateLevelScroll ($C3EF), the camera from game RAM.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Component `invincible`: the damage's test of the player's life (bank 0 $8519) and the
+    // deadly floors (bank 0 $92A6, made solid); the pits still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Component `level_select`: the paused frame ($C3E7); Select goes to the next area.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next area)",
+        label_fr: "Choix du niveau (pause, puis Select : zone suivante)",
+        bit: 4,
+        default: false,
+    },
+];
+/// Name of The Goonies II (USA) widescreen patch.
+pub const GOONIES2_USA: &str = "The Goonies II (USA) widescreen";
+
+/// Name of The Goonies II (Europe) widescreen patch.
+pub const GOONIES2_EUROPE: &str = "The Goonies II (Europe) widescreen";
+
+/// Name of the Goonies 2 (Japan) widescreen patch.
+pub const GOONIES2_JAPAN: &str = "Goonies 2 (Japan) widescreen";
+
+const GOONIES2_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies and things made, moving and drawn in the margins (up to 88 pixels): list
+    // A's window, list B's read-ahead and list C's window moved out, the removal band past the
+    // wide view, the sprites' high bytes. The pack's component of that name: every widescreen
+    // hook, so that off the game is the original.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the hack makes in a margin runs its first frame, then waits (its handler and
+    // animation not run, touching nothing) until its list entry reaches the place the game makes
+    // it, or it is hit (`wide_ai`).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies (and their pictures) drawn in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Mikey's slingshot stones and bombs removed at the screen's edges, an enemy off the
+    // screen untouchable, as in the original. Off: they fly on into the margins and hit the enemies
+    // there (16-bit distances, `wide_shot`, `wide_hitgate`, `wide_hitdx`).
+    HackOption {
+        key: "mikey_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The swooping enemy (type 7) waits past the wide view's right edge instead of 32 pixels past
+    // the screen's (`wide_edge7`).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Swooping enemies wait past the widescreen edge",
+        label_fr: "Ennemis plongeurs en attente au-del\u{e0} du bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's entry of list A waits while an entry of the game's window waits for its slot; an
+    // asleep margin's enemy gives its slot back to an entry the game makes; list B's entries
+    // refused for their slot at the wide edge are tried again up to the game's edge.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn by the game's own object draw in the
+    // spare sprites, made again where the game makes its entry.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's last call $C0BC): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll the next NMI writes ($12, $10 bit 0) and the camera's fraction $2E, reported at
+    // the play loop's copy of the camera ($E01B), in the side view only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Enemies, their touch and the hurting places harmless, a bomb's blast too (bank 0 $B175, bank 6
+    // $9225: the energy's loss made 0); the hurt still knocks Mikey back, a fall into a pit still
+    // loses the life.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // In the side view, Right or Left held and Select pressed: the next or previous area of the
+    // world, entered at its first restart point the way the game restarts an area ($E3C0).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Right / Left, press Select: next / previous area)",
+        label_fr: "Choix du niveau (Droite / Gauche tenu, Select : zone suivante / pr\u{e9}c\u{e9}dente)",
+        bit: 4,
+        default: false,
+    },
+];
 /// Name of the Little Nemo: The Dream Master (USA) widescreen patch.
 pub const LITTLENEMO_USA: &str = "Little Nemo: The Dream Master (USA) widescreen";
 
@@ -8314,7 +8883,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select: next level)",
-        label_fr: "SÃ©lection de niveau (Select : niveau suivant)",
+        label_fr: "Sélection de niveau (Select : niveau suivant)",
         bit: 8,
         default: false,
     },
@@ -8342,7 +8911,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -8350,7 +8919,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -8359,7 +8928,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "kirby_attacks_4_3",
         label: "Kirby's attacks limited to 4:3",
-        label_fr: "Attaques de Kirby limitÃ©es au 4:3",
+        label_fr: "Attaques de Kirby limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -8369,7 +8938,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -8407,7 +8976,7 @@ const FORMER_DAWN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 8,
         default: false,
     },
@@ -8424,7 +8993,7 @@ const FAXANADU_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (hold at START: up Apolune, up+B Forepaw, up+A Mascon, up+A+B Victim, down Conflate, down+B Daybreak, down+A Dartmoor)",
-        label_fr: "SÃ©lection de niveau (maintenir sur START : haut Apolune, haut+B Forepaw, haut+A Mascon, haut+A+B Victim, bas Conflate, bas+B Daybreak, bas+A Dartmoor)",
+        label_fr: "Sélection de niveau (maintenir sur START : haut Apolune, haut+B Forepaw, haut+A Mascon, haut+A+B Victim, bas Conflate, bas+B Daybreak, bas+A Dartmoor)",
         bit: 0,
         default: false,
     },
@@ -8459,7 +9028,7 @@ const FAXANADU_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -8516,7 +9085,7 @@ const NOVA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (every level open)",
-        label_fr: "SÃ©lection de niveau (tous les niveaux ouverts)",
+        label_fr: "Sélection de niveau (tous les niveaux ouverts)",
         bit: 0,
         default: false,
     },
@@ -8561,7 +9130,7 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -8570,7 +9139,7 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -8578,7 +9147,7 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -8587,7 +9156,7 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "megaman_attacks_4_3",
         label: "Mega Man's attacks limited to 4:3",
-        label_fr: "Attaques de Mega Man limitÃ©es au 4:3",
+        label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -8601,7 +9170,7 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (pause, then Select: the zone ends)",
-        label_fr: "SÃ©lecteur de niveau (pause, puis Select : fin de la zone)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : fin de la zone)",
         bit: 0,
         default: false,
     },
@@ -8627,7 +9196,7 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -8645,7 +9214,7 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -8653,7 +9222,7 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -8662,7 +9231,7 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "chip_attacks_4_3",
         label: "Throws limited to 4:3",
-        label_fr: "Lancers limitÃ©s au 4:3",
+        label_fr: "Lancers limités au 4:3",
         bit: 7,
         default: true,
     },
@@ -8671,7 +9240,7 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },    // The reserve: 16 extra objects for the margins' enemies when the game's slots run short
@@ -8689,7 +9258,7 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_fill",
         label: "Fill the margins where the map has nothing",
-        label_fr: "Remplir les marges lÃ  oÃ¹ la carte n'a rien",
+        label_fr: "Remplir les marges là où la carte n'a rien",
         bit: crate::wide_decode::MARGIN_FILL_BIT,
         default: true,
     },
@@ -8720,7 +9289,7 @@ const CONTRA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (pause, then Select: next level)",
-        label_fr: "SÃ©lecteur de niveau (pause, puis Select : niveau suivant)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : niveau suivant)",
         bit: 4,
         default: false,
     },
@@ -8736,7 +9305,7 @@ const CONTRA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -8745,7 +9314,7 @@ const CONTRA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -8753,7 +9322,7 @@ const CONTRA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -8761,7 +9330,7 @@ const CONTRA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "contra_attacks_4_3",
         label: "The players' shots limited to 4:3",
-        label_fr: "Tirs des joueurs limitÃ©s au 4:3",
+        label_fr: "Tirs des joueurs limités au 4:3",
         bit: 7,
         default: true,
     },
@@ -8769,7 +9338,7 @@ const CONTRA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -8816,7 +9385,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -8825,7 +9394,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -8833,7 +9402,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -8842,7 +9411,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "megaman_attacks_4_3",
         label: "Mega Man's attacks limited to 4:3",
-        label_fr: "Attaques de Mega Man limitÃ©es au 4:3",
+        label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -8872,7 +9441,7 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select: next stage)",
-        label_fr: "SÃ©lecteur de niveau (Select : niveau suivant)",
+        label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
         default: false,
     },
@@ -8889,7 +9458,7 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -8898,7 +9467,7 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -8906,7 +9475,7 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -8915,7 +9484,7 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "arthur_attacks_4_3",
         label: "Arthur's attacks limited to 4:3",
-        label_fr: "Attaques d'Arthur limitÃ©es au 4:3",
+        label_fr: "Attaques d'Arthur limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -8924,7 +9493,7 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -8971,7 +9540,7 @@ const DUCKTALES_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -8980,7 +9549,7 @@ const DUCKTALES_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -8988,7 +9557,7 @@ const DUCKTALES_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -8997,7 +9566,7 @@ const DUCKTALES_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "scrooge_attacks_4_3",
         label: "Scrooge's attacks limited to 4:3",
-        label_fr: "Attaques de Picsou limitÃ©es au 4:3",
+        label_fr: "Attaques de Picsou limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9005,7 +9574,7 @@ const DUCKTALES_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -9052,7 +9621,7 @@ const DUCKTALES2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9061,7 +9630,7 @@ const DUCKTALES2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -9069,7 +9638,7 @@ const DUCKTALES2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -9078,7 +9647,7 @@ const DUCKTALES2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "scrooge_attacks_4_3",
         label: "Scrooge's attacks limited to 4:3",
-        label_fr: "Attaques de Picsou limitÃ©es au 4:3",
+        label_fr: "Attaques de Picsou limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9087,7 +9656,7 @@ const DUCKTALES2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -9133,7 +9702,7 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9142,7 +9711,7 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -9150,7 +9719,7 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -9159,7 +9728,7 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "megaman_attacks_4_3",
         label: "Mega Man's attacks limited to 4:3",
-        label_fr: "Attaques de Mega Man limitÃ©es au 4:3",
+        label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9173,7 +9742,7 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (at a new game)",
-        label_fr: "SÃ©lecteur de niveau (en dÃ©but de partie)",
+        label_fr: "Sélecteur de niveau (en début de partie)",
         bit: 0,
         default: false,
     },
@@ -9197,7 +9766,7 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9215,14 +9784,14 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -9231,7 +9800,7 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "jason_attacks_4_3",
         label: "Jason's attacks limited to 4:3",
-        label_fr: "Attaques de Jason limitÃ©es au 4:3",
+        label_fr: "Attaques de Jason limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9239,7 +9808,7 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -9248,7 +9817,7 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_reserve",
         label: "A slot kept for the game's enemies",
-        label_fr: "Une case gardÃ©e pour les ennemis du jeu",
+        label_fr: "Une case gardée pour les ennemis du jeu",
         bit: 9,
         default: true,
     },
@@ -9262,7 +9831,7 @@ const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (pause, then Select: next stage)",
-        label_fr: "SÃ©lecteur de niveau (pause, puis Select : niveau suivant)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : niveau suivant)",
         bit: 0,
         default: false,
     },
@@ -9287,7 +9856,7 @@ const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9304,14 +9873,14 @@ const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -9320,7 +9889,7 @@ const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "jay_attacks_4_3",
         label: "Jay's attacks limited to 4:3",
-        label_fr: "Attaques de Jay limitÃ©es au 4:3",
+        label_fr: "Attaques de Jay limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9364,7 +9933,7 @@ const METROID_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (hold a direction at START: up Norfair, right Kraid, left Tourian, down Ridley)",
-        label_fr: "SÃ©lecteur de niveau (maintenir une direction sur START : haut Norfair, droite Kraid, gauche Tourian, bas Ridley)",
+        label_fr: "Sélecteur de niveau (maintenir une direction sur START : haut Norfair, droite Kraid, gauche Tourian, bas Ridley)",
         bit: 0,
         default: false,
     },
@@ -9387,7 +9956,7 @@ const METROID_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9405,7 +9974,7 @@ const METROID_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -9413,7 +9982,7 @@ const METROID_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -9422,7 +9991,7 @@ const METROID_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "samus_attacks_4_3",
         label: "Samus' attacks limited to 4:3",
-        label_fr: "Attaques de Samus limitÃ©es au 4:3",
+        label_fr: "Attaques de Samus limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9444,7 +10013,7 @@ const FINAL_FANTASY_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9458,7 +10027,7 @@ const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select on the title screen)",
-        label_fr: "SÃ©lecteur de niveau (Select sur l'Ã©cran titre)",
+        label_fr: "Sélecteur de niveau (Select sur l'écran titre)",
         bit: 0,
         default: false,
     },
@@ -9483,7 +10052,7 @@ const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9501,7 +10070,7 @@ const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -9509,7 +10078,7 @@ const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -9518,7 +10087,7 @@ const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "higgins_attacks_4_3",
         label: "Higgins' attacks limited to 4:3",
-        label_fr: "Attaques de Higgins limitÃ©es au 4:3",
+        label_fr: "Attaques de Higgins limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9549,7 +10118,7 @@ const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9567,7 +10136,7 @@ const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -9575,7 +10144,7 @@ const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -9584,7 +10153,7 @@ const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "higgins_attacks_4_3",
         label: "Higgins' attacks limited to 4:3",
-        label_fr: "Attaques de Higgins limitÃ©es au 4:3",
+        label_fr: "Attaques de Higgins limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9617,7 +10186,7 @@ const EXCITEBIKE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9626,7 +10195,7 @@ const EXCITEBIKE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Riders asleep in the margins",
-        label_fr: "Pilotes figÃ©s dans les marges",
+        label_fr: "Pilotes figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -9634,7 +10203,7 @@ const EXCITEBIKE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep riders in grey",
-        label_fr: "Pilotes figÃ©s en gris",
+        label_fr: "Pilotes figés en gris",
         bit: 6,
         default: true,
     },
@@ -9643,7 +10212,7 @@ const EXCITEBIKE_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -9663,7 +10232,7 @@ const NG3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select: next checkpoint)",
-        label_fr: "SÃ©lecteur de niveau (Select : point de reprise suivant)",
+        label_fr: "Sélecteur de niveau (Select : point de reprise suivant)",
         bit: 1,
         default: false,
     },
@@ -9687,7 +10256,7 @@ const NG3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 4,
         default: false,
     },
@@ -9695,7 +10264,7 @@ const NG3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 5,
         default: true,
     },
@@ -9704,7 +10273,7 @@ const NG3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "ryu_attacks_4_3",
         label: "Ryu's attacks limited to 4:3",
-        label_fr: "Attaques de Ryu limitÃ©es au 4:3",
+        label_fr: "Attaques de Ryu limitées au 4:3",
         bit: 6,
         default: true,
     },
@@ -9714,7 +10283,7 @@ const NG3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 7,
         default: true,
     },
@@ -9738,7 +10307,7 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (pause, then Select: next part)",
-        label_fr: "SÃ©lecteur de niveau (pause, puis Select : partie suivante)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : partie suivante)",
         bit: 4,
         default: false,
     },
@@ -9771,7 +10340,7 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9780,7 +10349,7 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -9788,7 +10357,7 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -9796,7 +10365,7 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "ninja_attacks_4_3",
         label: "The ninja's attacks limited to 4:3",
-        label_fr: "Attaques du ninja limitÃ©es au 4:3",
+        label_fr: "Attaques du ninja limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9843,7 +10412,7 @@ const BATMAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9852,7 +10421,7 @@ const BATMAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (pause, then Start: next area)",
-        label_fr: "SÃ©lecteur de niveau (pause, puis Start : zone suivante)",
+        label_fr: "Sélecteur de niveau (pause, puis Start : zone suivante)",
         bit: 4,
         default: false,
     },
@@ -9861,7 +10430,7 @@ const BATMAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -9869,7 +10438,7 @@ const BATMAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -9878,7 +10447,7 @@ const BATMAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "batman_attacks_4_3",
         label: "Batman's attacks limited to 4:3",
-        label_fr: "Attaques de Batman limitÃ©es au 4:3",
+        label_fr: "Attaques de Batman limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9918,7 +10487,7 @@ const JACKIECHAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (pause, then Select: next scene)",
-        label_fr: "SÃ©lecteur de niveau (pause, puis Select : scÃ¨ne suivante)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : scène suivante)",
         bit: 4,
         default: false,
     },
@@ -9934,7 +10503,7 @@ const JACKIECHAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -9942,7 +10511,7 @@ const JACKIECHAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -9950,7 +10519,7 @@ const JACKIECHAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -9958,7 +10527,7 @@ const JACKIECHAN_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "jackie_attacks_4_3",
         label: "Jackie's attacks limited to 4:3",
-        label_fr: "Attaques de Jackie limitÃ©es au 4:3",
+        label_fr: "Attaques de Jackie limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -9979,7 +10548,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (B on the title screen)",
-        label_fr: "SÃ©lecteur de niveau (B sur l'Ã©cran titre)",
+        label_fr: "Sélecteur de niveau (B sur l'écran titre)",
         bit: 0,
         default: false,
     },
@@ -10004,7 +10573,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -10024,7 +10593,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -10033,7 +10602,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -10045,7 +10614,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -10055,7 +10624,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "mario_attacks_4_3",
         label: "Mario's attacks limited to 4:3",
-        label_fr: "Attaques de Mario limitÃ©es au 4:3",
+        label_fr: "Attaques de Mario limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -10069,7 +10638,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (B on the 1P/2P menu)",
-        label_fr: "SÃ©lecteur de niveau (B sur le menu 1P/2P)",
+        label_fr: "Sélecteur de niveau (B sur le menu 1P/2P)",
         bit: 0,
         default: false,
     },
@@ -10102,7 +10671,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -10111,7 +10680,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -10119,7 +10688,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -10128,7 +10697,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "mario_attacks_4_3",
         label: "Mario's attacks limited to 4:3",
-        label_fr: "Attaques de Mario limitÃ©es au 4:3",
+        label_fr: "Attaques de Mario limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -10136,7 +10705,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -10146,7 +10715,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_reserve",
         label: "A slot kept for the game's enemies",
-        label_fr: "Une case gardÃ©e pour les ennemis du jeu",
+        label_fr: "Une case gardée pour les ennemis du jeu",
         bit: 9,
         default: true,
     },
@@ -10156,7 +10725,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_slotless",
         label: "Asleep enemies take no slot",
-        label_fr: "Ennemis figÃ©s sans case",
+        label_fr: "Ennemis figés sans case",
         bit: 10,
         default: true,
     },
@@ -10194,7 +10763,7 @@ const MEGAMAN4_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -10203,7 +10772,7 @@ const MEGAMAN4_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -10211,7 +10780,7 @@ const MEGAMAN4_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -10220,7 +10789,7 @@ const MEGAMAN4_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "megaman_attacks_4_3",
         label: "Mega Man's attacks limited to 4:3",
-        label_fr: "Attaques de Mega Man limitÃ©es au 4:3",
+        label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -10257,7 +10826,7 @@ const MEGAMAN5_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -10266,7 +10835,7 @@ const MEGAMAN5_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -10274,7 +10843,7 @@ const MEGAMAN5_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -10283,7 +10852,7 @@ const MEGAMAN5_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "megaman_attacks_4_3",
         label: "Mega Man's attacks limited to 4:3",
-        label_fr: "Attaques de Mega Man limitÃ©es au 4:3",
+        label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -10320,7 +10889,7 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -10329,7 +10898,7 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -10337,7 +10906,7 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -10346,7 +10915,7 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "megaman_attacks_4_3",
         label: "Mega Man's attacks limited to 4:3",
-        label_fr: "Attaques de Mega Man limitÃ©es au 4:3",
+        label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -10388,7 +10957,7 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (pause, then Select: stage select)",
-        label_fr: "SÃ©lecteur de niveau (pause, puis Select : choix du stage)",
+        label_fr: "Sélecteur de niveau (pause, puis Select : choix du stage)",
         bit: 4,
         default: false,
     },
@@ -10405,7 +10974,7 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -10414,7 +10983,7 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -10422,7 +10991,7 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -10431,7 +11000,7 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "shatterhand_attacks_4_3",
         label: "Shatterhand's attacks limited to 4:3",
-        label_fr: "Attaques de Shatterhand limitÃ©es au 4:3",
+        label_fr: "Attaques de Shatterhand limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -10440,7 +11009,7 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -10462,7 +11031,7 @@ const CASTLEVANIA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select: next stage)",
-        label_fr: "SÃ©lecteur de niveau (Select : stage suivant)",
+        label_fr: "Sélecteur de niveau (Select : stage suivant)",
         bit: 0,
         default: false,
     },
@@ -10486,7 +11055,7 @@ const CASTLEVANIA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -10505,7 +11074,7 @@ const CASTLEVANIA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "simon_attacks_4_3",
         label: "Simon's attacks limited to 4:3",
-        label_fr: "Attaques de Simon limitÃ©es au 4:3",
+        label_fr: "Attaques de Simon limitées au 4:3",
         bit: 7,
         default: true,
     },
@@ -10514,7 +11083,7 @@ const CASTLEVANIA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -10582,7 +11151,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "level_select",
         label: "Level select (Select on the character screen: next level)",
-        label_fr: "SÃ©lecteur de niveau (Select sur l'Ã©cran des personnages : niveau suivant)",
+        label_fr: "Sélecteur de niveau (Select sur l'écran des personnages : niveau suivant)",
         bit: 0,
         default: false,
     },
@@ -10608,7 +11177,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
-        label_fr: "DÃ©filement lissÃ© (RAM du jeu)",
+        label_fr: "Défilement lissé (RAM du jeu)",
         bit: 3,
         default: false,
     },
@@ -10626,7 +11195,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
-        label_fr: "Ennemis figÃ©s dans les marges",
+        label_fr: "Ennemis figés dans les marges",
         bit: 5,
         default: true,
     },
@@ -10634,7 +11203,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
-        label_fr: "Ennemis figÃ©s en gris",
+        label_fr: "Ennemis figés en gris",
         bit: 6,
         default: true,
     },
@@ -10643,7 +11212,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "smb2_attacks_4_3",
         label: "Throws limited to 4:3",
-        label_fr: "Lancers limitÃ©s au 4:3",
+        label_fr: "Lancers limités au 4:3",
         bit: 7,
         default: true,
     },
@@ -10651,7 +11220,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
-        label_fr: "GÃ©nÃ©rateurs d'ennemis repoussÃ©s au bord de l'Ã©cran Ã©largi",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
         bit: 8,
         default: true,
     },
@@ -10984,6 +11553,8 @@ pub fn patch_for(image: &[u8]) -> Option<&'static BuiltinPatch> {
 /// the next reset. `None` for the hacks that ask every frame.
 #[must_use]
 pub fn margin_at_reset(name: &str) -> Option<u8> {
+    // The Goonies II asks for 88 (its `MAX_MARGIN`: the objects' band on the other page).
+    const ASKED_88_AT_RESET: &[&str] = &[GOONIES2_USA, GOONIES2_EUROPE, GOONIES2_JAPAN];
     const ASKED_AT_RESET: &[&str] = &[
         TMNT2_USA,
         TMNT2_EUROPE,
@@ -11017,7 +11588,13 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         LITTLENEMO_USA,
         LITTLENEMO_EUROPE,
         LITTLENEMO_JAPAN,
+        BUCKYOHARE_USA,
+        BUCKYOHARE_EUROPE,
+        BUCKYOHARE_JAPAN,
     ];
+    if ASKED_88_AT_RESET.contains(&name) {
+        return Some(88);
+    }
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
 }
@@ -11398,6 +11975,10 @@ mod tests {
         for name in [SUPERDODGEBALL_USA, ADVENTUREISLAND2_USA, KI_REV1, KI_REV1_VC] {
             assert_eq!(margin_at_reset(name), Some(248), "{name}");
         }
+        for name in [GOONIES2_USA, GOONIES2_EUROPE, GOONIES2_JAPAN] {
+            assert!(by_name(name).is_some(), "{name} is in the catalogue");
+            assert_eq!(margin_at_reset(name), Some(88), "{name}");
+        }
         // Ice Hockey asks every frame, from its NMI.
         assert_eq!(margin_at_reset(ICEHOCKEY_USA), None);
     }
@@ -11597,15 +12178,15 @@ mod tests {
 
     /// A change to the CHR-ROM alone leaves the patch in place: the Zelda II pack hooks 46 places
     /// and checks 12, every one of them in the PRG-ROM, so a recolour, a translation of the
-    /// graphics or another dump's CHR still takes the hack â€” by the pack's signatures, the CRC-32
+    /// graphics or another dump's CHR still takes the hack — by the pack's signatures, the CRC-32
     /// the patch records having moved with the byte.
     ///
     /// Deliberate, and not a checksum left too loose. `15927846` ("Hack packs, format 2"), the
     /// commit that made this patch a pack, opens with "a pack can now follow other dumps,
     /// translations and ROM hacks of its game"; `docs/HACK-PACKS.md` reports this very experiment
     /// ("checked on a Mega Man 6 ROM with one byte changed outside the hooks: the pack applies"),
-    /// without forcing; and `spec/changes/Q-108.md` Â§2 names the signature search one of the three
-    /// ways a patch is chosen, marks it *vÃ©rifiÃ©* â€” forcing being the only unverified one â€” and
+    /// without forcing; and `spec/changes/Q-108.md` §2 names the signature search one of the three
+    /// ways a patch is chosen, marks it *vérifié* — forcing being the only unverified one — and
     /// makes "origine et compatibles" the default level. It is load-bearing: of the 98 original
     /// dumps of `test-originals`, `zax-harness packs` finds 52 by their signatures and 45 by their
     /// CRC, the Virtual Console, Switch Online and other re-release dumps among the 52.
@@ -11645,7 +12226,7 @@ mod tests {
         assert_eq!(patched.image.len(), recoloured.len());
 
         // The same for a CHR-ROM short of 8 KiB: the PRG-ROM, and so every hook and every check,
-        // is where the pack looks for it. (A PRG-ROM of another size is another matter â€” the pack
+        // is where the pack looks for it. (A PRG-ROM of another size is another matter — the pack
         // places its hooks by 16 KiB bank, the last counted from the end, which `hack_pack`'s own
         // tests cover.)
         let short = &image[..image.len() - 8 * 1024];
@@ -11742,7 +12323,9 @@ const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
     },
     // The list's entries of the margins stay asleep until their column reaches the screen, where the
     // game makes them (pictures, or objects whose handler is skipped, bank 5 $8083). Off: the hack
-    // makes them at once, and they act as the game acts on its objects off the screen.
+    // makes them at once and every object of the margins acts as on the screen: its handler runs
+    // after the split, shown at the screen's edge, its distance to the player, what it makes and
+    // its terrain from its true place (src/wide.s awake_pass).
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins (until their column reaches the screen)",
