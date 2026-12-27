@@ -63,6 +63,7 @@ fn word(memory: &DecoderMemory<'_>, address: u16) -> u16 {
 
 /// The block of world column `column` (0-127) at nametable row `row`, its vertical half picked
 /// by `half_row`.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Columns masked to a few bits.
 fn block(memory: &DecoderMemory<'_>, column: i32, row: u8, half_row: u8) -> u8 {
     let split = memory.ram(SPLIT);
     let first = ((split >> 5) & 1) ^ 1;
@@ -74,6 +75,7 @@ fn block(memory: &DecoderMemory<'_>, column: i32, row: u8, half_row: u8) -> u8 {
 }
 
 /// The tile and the sub-palette of world column `column` at nametable row `row`.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Columns masked to a few bits.
 fn tile(memory: &DecoderMemory<'_>, column: i32, row: u8) -> (u8, u8) {
     let id = block(memory, column, row, row);
     let tiles = word(memory, word(memory, BLOCKS_OPERAND));
