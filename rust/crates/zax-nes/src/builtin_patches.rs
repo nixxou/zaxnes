@@ -5574,9 +5574,9 @@ const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The game puts an enemy more than 256 pixels from Orpheus back in its first state, neither run
-    // nor drawn ($902C): on, such an enemy in the wide view is drawn there asleep, as the game left
-    // it, and wakes where the game wakes it (or when the fire hits it); off, it is run awake in the
-    // wide view.
+    // nor drawn ($902C): on, such an enemy in its first state in the wide view is drawn there asleep,
+    // as the game left it, and wakes where the game wakes it (or when the fire hits it), one on its
+    // way stays awake; off, it is run awake in the wide view.
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
@@ -5600,8 +5600,8 @@ const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
         bit: 7,
         default: true,
     },
-    // The flying enemies that come back from the screen's edge ($8058) come from the wide view's
-    // edge instead.
+    // The flying enemies that come back from the screen's edge ($8058) come from 32 pixels past the
+    // wide view's edge instead, out of sight.
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
