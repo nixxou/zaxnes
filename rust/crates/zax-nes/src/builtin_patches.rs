@@ -5139,7 +5139,7 @@ const CATALOGUE: [BuiltinPatch; 206] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: Some((0xFB83, 0xFB86)),
+        idle_loop: Some((0xFB83, 0xFB85)),
     },
     BuiltinPatch {
         name: BUCKYOHARE_EUROPE,
@@ -5158,7 +5158,7 @@ const CATALOGUE: [BuiltinPatch; 206] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: Some((0xFB85, 0xFB88)),
+        idle_loop: Some((0xFB85, 0xFB87)),
     },
     BuiltinPatch {
         name: BUCKYOHARE_JAPAN,
@@ -5176,7 +5176,7 @@ const CATALOGUE: [BuiltinPatch; 206] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: Some((0xFB83, 0xFB86)),
+        idle_loop: Some((0xFB83, 0xFB85)),
     },
     BuiltinPatch {
         name: RIVERCITYRANSOM_USA,
