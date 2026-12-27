@@ -7924,6 +7924,18 @@ impl BuiltinPatch {
     /// with or without the advanced mode.
     #[must_use]
     pub fn is_aid(&self, key: &str) -> bool {
+        // A widescreen option (bits 0 and 5-10: the margins' enemies and what goes with them)
+        // stays one even when its pack applies its hooks as a component, so that they cost
+        // nothing while it is off (Blades of Steel, Super Dodge Ball): it is shown with the
+        // widescreen's options and turned on with it, not among the aids.
+        const WIDESCREEN_BITS: u16 = 1 | (0x3F << 5);
+        if self
+            .options
+            .iter()
+            .any(|option| option.key == key && WIDESCREEN_BITS & (1 << (option.bit & 15)) != 0)
+        {
+            return false;
+        }
         crate::hack_pack::HackPack::read(self.bps).is_some_and(|pack| pack.component(key).is_some())
     }
 
