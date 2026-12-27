@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 158] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4288,8 +4288,10 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_zone: true,
         // The extension at $3000-$3FFF of the zone fantome.
         zone_data: true,
-        // No idle loop: the game runs its tasks in the NMI and its lowest task (the sprites'
-        // sorting) never waits.
+        // Not declared: the game's wait, once its tasks are done, is the sprites' sorting loop of
+        // bank 23 ($9047-$90CE at $8000), a switched bank's addresses, and the core tells the
+        // idle loop by the PC alone (other banks hold other code there). So the overclock is
+        // spent whole every frame and no state is ever made at the idle loop.
         idle_loop: None,
     },
     BuiltinPatch {
@@ -4301,6 +4303,28 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         // field tables where the hack hooks and the decoder reads.
         bps: &[],
         pack_file: "tsb-japan-widescreen.zxpk",
+        options: TSB_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // The extension at $3000-$3FFF of the zone fantome.
+        zone_data: true,
+        // No idle loop (the USA's).
+        idle_loop: None,
+    },
+    BuiltinPatch {
+        name: TSB_USA_BETA,
+        game: "Tecmo Super Bowl",
+        rom_name: "Tecmo Super Bowl (USA) (Beta)",
+        source_crc: 0xDB2D_4F9D,
+        // Its own pack (`tools/build.py`, its BUILDS, `-D BETA`): the prototype has the release's
+        // code moved (fixed bank -4 to -68, bank 20 -13, bank 23 -139, the clock task -4) and its
+        // zero page one byte lower from $72; its field tables 5 bytes earlier (`wide_decode`).
+        bps: &[],
+        pack_file: "tsb-beta-widescreen.zxpk",
         options: TSB_USA_OPTIONS,
         after_other_way_state: None,
         advanced: false,
@@ -4714,6 +4738,9 @@ pub const TSB_USA: &str = "Tecmo Super Bowl (USA) widescreen";
 /// Name of the Tecmo Super Bowl (Japan) widescreen patch.
 pub const TSB_JAPAN: &str = "Tecmo Super Bowl (Japan) widescreen";
 
+/// Name of the Tecmo Super Bowl (USA) (Beta) widescreen patch.
+pub const TSB_USA_BETA: &str = "Tecmo Super Bowl (USA) (Beta) widescreen";
+
 const TSB_USA_OPTIONS: &[HackOption] = &[
     // The 22 players past the screen (the game keeps them all, it only hides their sprites past
     // the edge, $DB54) drawn in the margins with 16-bit sprite x, with their jump and dive
@@ -4744,6 +4771,26 @@ const TSB_USA_OPTIONS: &[HackOption] = &[
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+    // The injury check (bank 19 $9E6A, $9E82; season games only) returns at once for a side a
+    // person plays (MAN or COA in $75): its players are never injured. There is no life to lose
+    // otherwise; tackles end the play by the rules and stay.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no injury to the players of a side a person plays)",
+        label_fr: "Invincible (aucune blessure pour les joueurs d'un camp jou\u{e9} par une personne)",
+        bit: 1,
+        default: false,
+    },
+    // The clock task's waits (bank 18 $A269-$A2C7): Select newly pressed in quarters 1-4 sets the
+    // clock to 0:01, the quarter ends at its next second the game's own way (after the play under
+    // way; the clock stopped, after the next snap).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in a game: the clock goes to 0:01, the quarter ends)",
+        label_fr: "Choix du niveau (Select en match : l'horloge passe \u{e0} 0:01, le quart-temps finit)",
+        bit: 4,
         default: false,
     },
     // The game's own sprite limiter (bank 23, four loops: a ninth sprite in a band of 16 lines

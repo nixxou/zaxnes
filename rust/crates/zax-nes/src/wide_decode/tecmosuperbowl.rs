@@ -23,13 +23,22 @@
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct TecmoSuperBowl;
+/// The decoder: `tables` is how far the build's field tables sit before the USA's (bytes).
+pub struct TecmoSuperBowl {
+    tables: usize,
+}
+
+/// The release's (USA, Japan): the tables at the offsets below.
+pub const RELEASE: TecmoSuperBowl = TecmoSuperBowl { tables: 0 };
+/// The USA beta's: the same tables, 5 bytes earlier (the same 8 KiB bank).
+pub const BETA: TecmoSuperBowl = TecmoSuperBowl { tables: 5 };
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x179A_0D57;
 /// The same of the Japanese build: its field tables at the same places.
 pub const SOURCE_CRC_JAPAN: u32 = 0x0225_89B9;
+/// The same of the USA beta (a prototype): its field tables 5 bytes earlier.
+pub const SOURCE_CRC_BETA: u32 = 0xDB2D_4F9D;
 
 /// The camera across, world pixels (`CURR_X_SCROLL`).
 const CAMERA_X: u16 = 0x0054;
@@ -68,7 +77,7 @@ impl MarginDecoder for TecmoSuperBowl {
         let left = super::resolve_ring(ring_left, RING, camera >> 3);
         let matching = (0..32)
             .filter(|&column| {
-                tile(memory, left + column, coarse_y)
+                tile(memory, self.tables, left + column, coarse_y)
                     .is_some_and(|(tile, _)| (memory.nametable)(nametable_address(*row, column)) == tile)
             })
             .count();
@@ -76,7 +85,7 @@ impl MarginDecoder for TecmoSuperBowl {
             return true;
         }
         for column in columns {
-            if let Some((tile, palette)) = tile(memory, left + column, coarse_y) {
+            if let Some((tile, palette)) = tile(memory, self.tables, left + column, coarse_y) {
                 out.push(DecodedTile {
                     column,
                     tile,
@@ -89,17 +98,17 @@ impl MarginDecoder for TecmoSuperBowl {
 }
 
 /// The tile and palette of the field at world tile column `x`, nametable row `y` (4-27); none
-/// past the strip.
-fn tile(memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<(u8, u8)> {
+/// past the strip. `tables`: the build's tables that many bytes before the USA's.
+fn tile(memory: &DecoderMemory<'_>, tables: usize, x: i32, y: i32) -> Option<(u8, u8)> {
     let strip = (x >> 2) - FIRST_COLUMN;
     if !(0..STRIP_COLUMNS).contains(&strip) || !(FIRST_ROW..=LAST_ROW).contains(&y) {
         return None;
     }
     let rom = memory.prg_rom;
-    let record = usize::from(*rom.get(COLUMNS + usize::try_from(strip).ok()?)?);
+    let record = usize::from(*rom.get(COLUMNS - tables + usize::try_from(strip).ok()?)?);
     let line = usize::try_from(y - FIRST_ROW).ok()?;
-    let metatile = usize::from(*rom.get(COLUMN_RECORDS + record * 8 + line / 4)?);
-    let at = METATILES + metatile * 17;
+    let metatile = usize::from(*rom.get(COLUMN_RECORDS - tables + record * 8 + line / 4)?);
+    let at = METATILES - tables + metatile * 17;
     let column = usize::try_from(x & 3).ok()?;
     let tile = *rom.get(at + 1 + (line % 4) * 4 + column)?;
     let attribute = *rom.get(at)?;
