@@ -9,11 +9,11 @@ Branch `feat/wag-destinyofanemperor` (Zaxnes), `wag-destinyofanemperor` (pack so
 |---|---|
 | A1 margins | done: decoder `wide_decode/destinyemperor.rs` (the world's grid, bank 9), self-checked against the centre |
 | A2 people | done (`margin_enemies`, "People in the margins"): the second sprite page from each person's block and 8-bit x |
-| A3 asleep, tint | waived: every person made at the map's entry (`$E7FC`), all moved wherever they are (`$F91B`, `$F70E`) |
+| A3 asleep, tint | done (`margin_freeze`, `margin_freeze_tint`, both on): a person out of the game's window (`$F79F` bit 0) in the wide view keeps its place (`$F926`, the step skipped) and is drawn grey; back in the window it walks with the game's moves |
 | A4 attacks 4:3 | waived: no attack on the map, the fights on their own screen |
 | A5 edge spawns | waived: no generators |
 | A6 reserve, slotless | waived: every person has its slot from the map's start; the margins' people take no game sprite |
-| A7 invincible | done: battle damage (bank 14 `$9916`), effect `$1A` (`$BA8D`), the halving event (bank 13 `$AB2F`), the field's loss (`$E5B1`) |
+| A7 invincible | done: battle damage (bank 14 `$9916`), effect `$1A` (`$BA8D`), the halving event (bank 13 `$AB2F`), the field's loss (`$E5B1`); all checked, the class 7 floor walked, the halving and the effect run by a probe stub |
 | A8 no slowdown | done: `$EEFF`, 255; idle loop `$C016`-`$C018` |
 | A9 smooth scrolling | done: `$F70A`, x and y, offset 0 against the playfield |
 | A10 level select | done: B held + Select in the field, the next visited place through its door on the world map |
@@ -32,3 +32,7 @@ Branch `feat/wag-destinyofanemperor` (Zaxnes), `wag-destinyofanemperor` (pack so
   loop (`$EEE6`) and broke the picture.
 - The people's overclock (56 lines) only after a frame they were drawn in, so a battle runs as
   the original.
+- The copy of the disassembly first put in `ext-disasm` was removed: `ext-disasm` is read-only;
+  the disassembly lives in `destinyofanemperorwide/disasm` only.
+- REVIEW point 3: the changed screen checked against the game's drawing; the opened chest seen
+  in the margin only (no state near a chest with a fresh screen).
