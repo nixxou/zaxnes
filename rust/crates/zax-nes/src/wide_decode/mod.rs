@@ -67,6 +67,7 @@ mod metalforce;
 mod metroid;
 mod ng3;
 mod ninjagaiden;
+mod rygar;
 mod ninjagaiden2;
 mod shatterhand;
 mod shadow_of_the_ninja;
@@ -401,6 +402,8 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
         bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
+        rygar::SOURCE_CRC | rygar::SOURCE_CRC_REV1 | rygar::SOURCE_CRC_JAPAN => Some(&rygar::USA),
+        rygar::SOURCE_CRC_EUROPE => Some(&rygar::EUROPE),
         battleofolympus::SOURCE_CRC => Some(&battleofolympus::BattleOfOlympus),
         battleofolympus::EUROPE_CRC => Some(&battleofolympus::BattleOfOlympus),
         battleofolympus::JAPAN_CRC => Some(&battleofolympus::BattleOfOlympus),

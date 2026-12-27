@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 206] = [
+const CATALOGUE: [BuiltinPatch; 210] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5543,6 +5543,87 @@ const CATALOGUE: [BuiltinPatch; 206] = [
         zone_data: true,
         idle_loop: Some((0xD42A, 0xD42D)),
     },
+    BuiltinPatch {
+        name: RYGAR_USA,
+        game: "Rygar",
+        rom_name: "Rygar (USA)",
+        source_crc: 0xB378_3F2A,
+        // A hack pack (`rygarwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/rygar.rs`: the game's strip routine $C1D4 run in a sandbox). The game runs
+        // everything in its NMI; the reset ends in JMP $C08F to itself: the overclock ends there.
+        bps: &[],
+        pack_file: "rygar-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
+    BuiltinPatch {
+        name: RYGAR_USA_REV1,
+        game: "Rygar",
+        rom_name: "Rygar (USA) (Rev 1)",
+        source_crc: 0x37C4_74D5,
+        // Rev 1: two bytes differ from the USA build (bank 3 $9DBE, the fixed bank's table $D04C),
+        // none of them in a hooked or checked place: the USA pack, taken by its signatures.
+        // A hack pack (`rygarwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/rygar.rs`: the game's strip routine $C1D4 run in a sandbox). The game runs
+        // everything in its NMI; the reset ends in JMP $C08F to itself: the overclock ends there.
+        bps: &[],
+        pack_file: "rygar-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
+    BuiltinPatch {
+        name: RYGAR_EUROPE,
+        game: "Rygar",
+        rom_name: "Rygar (Europe)",
+        source_crc: 0x8F19_7B0A,
+        // Its own pack (PAL) of the USA's code, ported by role (`rygarwide/tools/build.py`): the
+        // fixed bank moved by six bytes from $C15B (the tasks' words, banks and the strip routine
+        // $C1DA, the decoder's), the count of the area's enemies at bank 6 $90FA. Its tasks' loop
+        // has no budget: no_slowdown keeps the enemies' budget only.
+        bps: &[],
+        pack_file: "rygar-europe-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
+    BuiltinPatch {
+        name: RYGAR_JAPAN,
+        game: "Rygar",
+        rom_name: "Argos no Senshi (Japan)",
+        source_crc: 0xE1B2_60DA,
+        // Its own pack of the USA's code, ported by role: the generator's edge and spawn one byte
+        // earlier (bank 6 $AB7D, $AB96), the count of the area's enemies at bank 6 $909A, the stops'
+        // tables at bank 5 $A5E6; the strip routine at the USA's $C1D4 (the USA decoder).
+        bps: &[],
+        pack_file: "rygar-japan-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -6781,6 +6862,123 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+/// Name of the Rygar (USA) widescreen patch.
+pub const RYGAR_USA: &str = "Rygar (USA) widescreen";
+
+/// Name of the Rygar (USA) (Rev 1) widescreen patch (the USA pack).
+pub const RYGAR_USA_REV1: &str = "Rygar (USA) (Rev 1) widescreen";
+
+/// Name of the Rygar (Europe) widescreen patch.
+pub const RYGAR_EUROPE: &str = "Rygar (Europe) widescreen";
+
+/// Name of the Argos no Senshi (Japan) widescreen patch.
+pub const RYGAR_JAPAN: &str = "Argos no Senshi (Japan) widescreen";
+
+const RYGAR_USA_OPTIONS: &[HackOption] = &[
+    // The objects kept, moving and drawn in the margins (up to 88 pixels): their bands across
+    // (bank 5 $B107) widened, their sprites placed there (bank 3 $80B4, $80F8), kept out of the
+    // touches past the original's band ($AD98, $AD0A); their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An object of the area's list made ahead (the columns past the game's, read by task 4's
+    // wrapper) waits, its routine not run (bank 5 $AF7A), until it reaches the place the game
+    // makes it at (x 256, or 0 scrolling left); drawn with the frame its first run gives.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // An asleep object gives its slots back: a record in hack RAM (its two spawn ids, its place
+    // in the area, its picture) drawn through the game's sprite build in a lent slot (bank 3
+    // $803D), made again by the game's spawn $CD46 where it wakes (the enemies' task's word
+    // $C1BA).
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until the screen's edge)",
+        label_fr: "Ennemis fig\u{e9}s sans case (images jusqu'au bord de l'\u{e9}cran)",
+        bit: 10,
+        default: true,
+    },
+    // The area's timed generator (bank 6 $AB0F) makes its enemy at the wide view's edge (bank 6
+    // $AB7E) instead of the screen's, in a side view; the game's limit $31 kept.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // On: Rygar's weapon (slot 1) drawn back at the screen's edges as by the game (bank 5 $AC6D)
+    // and never touching the objects past the original's band (bank 5 $AD0A). Off: its x on 9
+    // bits, it reaches into the margins (bank 5 $AC6A), drawn there and hitting their objects.
+    HackOption {
+        key: "rygar_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The objects past the original's band are not counted in the area's limit (bank 6 $9114),
+    // and the hack's spawns (ahead, at the wide edge) leave three enemy slots to the game's own.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255) and every task of the frame run (the tasks'
+    // budget $C163 CMP #$68 made $FF): no frame skips a task.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($15:$17 across, $14:$16 down, the fractions in the high nibbles) reported after
+    // the frame's tasks ($C135), in play only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The one loss of life (bank 5 $AEAD, an enemy's touch or shot) takes nothing; pits still
+    // kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Up or Down held and Select pressed in play (bank 6 $802D, not paused): the next or previous
+    // of the 16 areas' first entrances, entered as a door enters it ($1D, state 6).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Up or Down, press Select: next or previous area)",
+        label_fr: "Choix du niveau (Haut ou Bas maintenu, Select : zone suivante ou pr\u{e9}c\u{e9}dente)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// Name of the Battle of Olympus (USA) widescreen patch.
 pub const BATTLEOFOLYMPUS_USA: &str = "The Battle of Olympus (USA) widescreen";
 
