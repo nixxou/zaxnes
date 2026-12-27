@@ -40,6 +40,8 @@ pub static CLASH_AT_DEMONHEAD: ClashAtDemonhead = ClashAtDemonhead;
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x82AF_A828;
+/// Dengeki - Big Bang! (Japan): the same map, its tables and the RAM at the same places.
+pub const SOURCE_CRC_JAPAN: u32 = 0x23BF_0507;
 
 const AXIS: u16 = 0x0039;
 const SCROLL_X: u16 = 0x0029;
