@@ -22,7 +22,7 @@ addresses; section 6 the other builds'.
 | Source data (iNES header excluded) | CRC-32 `DD062F9C` |
 | Pack | `rcproam-widescreen.zxpk` (format 2, NTSC, mapper 7) |
 | Other builds | *(Europe)* `E5A972BE` (AxROM, PAL), *(USA) (Rev 1)* `AAED295C` (MMC1, NTSC), *(Europe) (Rev 1)* `46931EA0` (MMC1, PAL): section 6 |
-| Changes | new code in the zone fantome (`$2000`, 1.75 KiB; the extension's registers and RAM at `$3000`-`$3FFF`), four core hooks (three in bank 0, one in bank 1) and the aids' hooks; nothing in the game's free space |
+| Changes | new code in the zone fantome (`$2000`, 1.75 KiB; the extension's registers and RAM at `$3000`-`$3FFF`), in the core only the reset vector (both banks) and the byte checks; every per-frame hook is its option's component (`margin_enemies`: four hooks, the aids' own); nothing in the game's free space |
 
 ## 2. The game
 
@@ -76,13 +76,24 @@ addresses; section 6 the other builds'.
   (`rust/crates/zax-nes/src/wide_decode/rcproam.rs`): each margin tile read from the race's map
   (cell, half, block, tile, as the game's track drawers), the track's rows modulo 240 as the
   game scrolls them. A row is kept only when 28 of its 32 visible columns are the map's tiles
-  in CIRAM page 0, in race mode (`$0D` = 2): the title, the menus and the results keep empty
+  in CIRAM page 0 and, out of a race and its pause (`$0D` 2, `$12`-`$1C`), 4 of them
+  other tiles than `$00` (the grass and every menu's blank alike): the title, the menus and the results keep empty
   margins; the status bar (from line 168) has none. The screen's first, partial row, which the
   PPU keeps none of, is drawn from the map without that test; the masked left column is decoded
   too.
-- **The margin** is asked for at the race frame's wait for the NMI (`wide_settings`): 248. The
-  objects' margin OM is the host's margin, at most 224, or 0 without `margin_enemies`; it is
-  worked out there, for that frame's drawing and the next frame's records.
+- **The core** holds nothing that runs each frame: the reset vector (`$FFFC` of both banks,
+  `wide_boot`) asks for the margin, 248, and goes on to the game's second instruction 14 cycles
+  later, two polls of its wait for the vblank (`$8030`, 7 cycles): the boot ends on its own
+  cycle. The margins' background is the decoder's, whatever the options. With every option off
+  the game runs its own code alone.
+- **The component `margin_enemies`** holds the four hooks of each race frame: its start
+  (`$A247`), the records' cull (`$AF5A`), the sprite builder's entry (bank 1 `$8009`) and the
+  wait for the NMI (`$A3E8`), with the second page's layout (`$5007`), its hiding and the
+  settings. At the wait (`wide_settings`) the margin is asked for again and the objects' margin
+  OM worked out (the host's margin, at most 224), for that frame's drawing and the next frame's
+  records. The game's scratch bytes `$10`-`$25`, which the handlers run there and the drawing
+  use, are kept over the hack's work and put back (Rev 1's speed display, `$9479`, reads `$20`
+  before it writes it).
 - **The cars and track objects in the margins** (`margin_enemies`).
   - The records' cull (`$AF5A`, `wide_cull`): with OM 0 the game's test. With OM, a record more
     than 32 pixels past the screen but within OM + 32 goes to the hack's own list (16 at most),
@@ -129,11 +140,15 @@ addresses; section 6 the other builds'.
   original's. `wide_frame` adds 84 cycles (14 x 6) with no margin sprite drawn the frame before
   and 28 more for each one hidden; every way through `wide_cull` adds 0 (mod 14) to the game's
   test; `wide_spr_start` adds 14; no timed branch crosses a page (`CULL_PAD`); with
-  `margin_enemies` off the spin is entered at the original's cycle (mod 3), so the NMI's latency
-  is the original's. The counts are in `src/wide.s`; checked by the split's poll found at
-  the original's cycle (mod 14) in the attract demo's race frames.
-- **No slowdown** (component `no_slowdown`, on): 255 lines asked at the race frame's start
-  (`wide_frame`) and again at the cars' collisions' call (`$A3DF`, `JSR $B52C` made `JSR
+  `margin_enemies` on but no margin the spin is entered at the original's cycle (mod 3), so the
+  NMI's latency is the original's. The counts are in `src/wide.s`; checked by the split's poll
+  found at the original's cycle (mod 14) in the attract demo's race frames. What stays: the
+  hack's cycles before the split are not taken back before it, so a call the game makes there
+  (its switch to the results, `$A806`, from the race's end test) comes 84 cycles or more late;
+  and with the margins' 200 lines the PPU is held until the hack's spin, so the next NMI comes at
+  the spin's cycle and not at the original's (up to 2 cycles apart).
+- **No slowdown** (component `no_slowdown`, on): 255 lines asked at the cars' collisions' call
+  (and at the race frame's start with the margins on, `wide_frame`) (`$A3DF`, `JSR $B52C` made `JSR
   wide_clock`). A frame that ran past the next NMI now ends: its logic is done instead of cut. The
   game's switch to its mode without picture (`$A806`, called for each load, the results and the
   attract demo's way out) clears the register first (`wide_leave`): the title, the results and
@@ -204,21 +219,22 @@ without the pack loses sync at the first such frame.
   frames; their state and place unchanged after their handler; the picture's pixels of the tinted
   sprites `$22` with the tint off, `$20` (grey) with it, the black kept (frame 2793). The game's
   own records never flagged.
-- Parity, the attract demo from power-on (RAM each frame, the stack and the hack's records past
-  the game's count left out):
-  - USA, 6000 frames: every option off, 1 frame differs (`$64`-`$68`, OAM scratch bytes, on a
-    frame the original's NMI cuts); `margin_enemies` on (with or without the asleep options):
-    the same game as with them off (the sprite page and the game's state equal), and the
-    original's up to frame 4662, where a load's counters (`$040C`...) run one frame apart: with
-    the margins the hack's 200 lines hold the PPU until its spin, so the next NMI comes at the
-    spin's own cycle and not at the original's (up to 2 cycles apart), which a load's timing
-    loop then turns into a frame;
-  - Europe, 5000 frames: 1 frame (`$64`-`$68`) with every option off and with the margins on;
-  - USA Rev 1, 5000 frames: 5 frames with every option off, 35 with the margins on (`$20`/`$22`
-    scratch bytes, and `$26`, the records' count, on frames the NMI met the hack's work);
-  - Europe Rev 1, 5000 frames: none, options off or margins on;
+- Parity, from power-on, 6000 frames, every RAM byte of every frame, the judge's played input
+  (`press2.txt`: a race from frame 269 to 2538, the game over, the title, the attract demo),
+  against the original (`PATCH=0 OPTS=0`):
+  - every option off: equal in all 6000 frames, in the four builds;
+  - `margin_enemies` on, `no_slowdown` off, at margin 248: in the race the game is the
+    original's (the race frames done, `$09`'s steps, 2270 in both, in the four builds: no frame
+    lost nor gained); the differences in the race are the NMI's copy of A (`$02`), the stack and
+    the hack's records past the game's count, and in USA Rev 1 a few scratch frames (`$7E`,
+    `$16`, `$22`, when the NMI met the hack's work); Europe Rev 1 has nothing else in 6000
+    frames;
+  - the one drift left, with the margins on: in USA the frame that leaves the race reaches its
+    switch to the results late (the cycles above), and the title starts one frame later (the
+    game then one frame apart to the end, frame 2771 on); in Europe the same at the game over
+    (frame 2898); USA Rev 1 and Europe Rev 1 do not drift over these 6000 frames;
   - with `no_slowdown` on, the game leaves the original at the first frame the original's NMI
-    cut that now ends (frame 2747 in the USA build).
+    cut that now ends (frame 2747 of the attract demo in the USA build).
 - The overclock: from a race with `no_slowdown` and `level_select` on, Select pressed: `$5006`
   reads `$FF` only in race frames (the win's run-out, which ends elsewhere than at the wait), 0
   from the switch to the results (frame 350) on, through the trophy and the title.
@@ -410,6 +426,9 @@ TRACK_DRAW      = $9E24         ; the track's row and column drawers
 .ifndef MISSILE_DOTS
 MISSILE_DOTS    = $9715         ; the race frame's last call before the wait for the NMI
 .endif
+.ifndef RESET_NEXT
+RESET_NEXT      = $FFF1         ; the reset's second instruction (LDA #$00, both banks)
+.endif
 .ifndef BUILDER
 BUILDER         = $8024         ; bank 1: the sprite builder's loop
 .endif
@@ -446,6 +465,9 @@ WV_LIM          = EXT + $215    ; OM - 32 (0 below)
 WV_R            = EXT + $216    ; the record read
 WV_DRAW         = EXT + $217    ; bit 7: the hack's drawing at the wait under way (an NMI in it)
 WV_AF           = EXT + $220    ; Rev 1: the list's sprites carry their attribute byte
+WV_ZP           = EXT + $222    ; the game's scratch $10-$25, kept over the hack's work (22)
+ZP_FIRST        = $10
+ZP_COUNT        = $16
 WV_SAVE         = EXT + $218    ; an asleep object's bytes, put back after its draw (7)
 WV_LIST         = EXT + $240    ; the margins' records: x, x high, y, attributes, frame, unused
 
@@ -458,6 +480,17 @@ WV_LIST         = EXT + $240    ; the margins' records: x, x high, y, attributes
 ; no cycle to it, and the spin is the game's own (3 cycles: the NMI comes at the same point).
 wide_idle:
     JMP      wide_idle
+
+; The reset (the vector, in place of $FFF0, the game's SEI; Rev 1 $FFE9): the margin asked for,
+; the decoder's, whatever the options; then the game's next instruction 14 cycles later than
+; without the hack, two polls of its wait for the vblank: its boot ends on its own cycle.
+wide_boot:                          ; [16] for the game's SEI [2]
+    SEI
+    LDA      #MAX_MARGIN
+    STA      WIDE_REQ
+    NOP
+    BIT      $00
+    JMP      RESET_NEXT
 
 ; ---------------------------------------------------------------------------------------------
 ; The race frame's start ($A247, in place of LDA #$00 / STA $2C, its STA $26 kept), after the
@@ -484,6 +517,7 @@ wide_frame:                         ; [6] the JSR
 :   LDA      #$00
     STA      WV_EXTRA
     STA      WV_DRAW
+    JSR      zp_back
 @ok:
     LDA      WV_INIT                ; [4] power-on: the settings of no margin
     CMP      #$5A                   ; [2]
@@ -512,6 +546,15 @@ wide_frame:                         ; [6] the JSR
     LDA      #$5A
     STA      WV_INIT
     JMP      @hide
+
+; The game's scratch $10-$25 put back as the hack's work found it.
+zp_back:
+    LDX      #ZP_COUNT - 1
+:   LDA      WV_ZP,X
+    STA      ZP_FIRST,X
+    DEX
+    BPL      :-
+    RTS
 
 ; The settings, at the wait for the NMI each race frame (idle_work): the margin asked for, the
 ; objects' margin OM (the host's margin, at most OM_MAX; 0 with margin_enemies off or no margin:
@@ -587,7 +630,7 @@ wide_settings:
 ; 2 (mod 14) for a high byte $01-$7F, 3 for $80-$FF (with the JSR and the BCC/RTS after it). The
 ; split's line, and with it the game's timing, stay the original's to the cycle. Counts in [].
 .ifndef CULL_PAD
-CULL_PAD = 95                   ; no timed branch of wide_cull across a page (see its comment)
+CULL_PAD = 137                  ; no timed branch of wide_cull across a page (see its comment)
 .endif
     .res CULL_PAD, $EA
 wide_cull:
@@ -835,7 +878,12 @@ idle_work:
     BNE      :+                     ; kept): the game's logic is done
     LDA      #HACK_LINES
     STA      WIDE_OVERCLOCK
-:   LDA      #$80                   ; the NMI left on for the objects' part (bank 0): the next
+:   LDX      #ZP_COUNT - 1          ; the game's scratch kept: the handlers run here and the
+:   LDA      ZP_FIRST,X             ; drawing use it, and the game reads some of it before it
+    STA      WV_ZP,X                ; writes it (Rev 1's speed display, $9479)
+    DEX
+    BPL      :-
+    LDA      #$80                   ; the NMI left on for the objects' part (bank 0): the next
     STA      WV_DRAW                ; frame starts on time if the work begun past line 240 has
     JSR      wide_segments          ; no overclock
 .ifndef SPRITES_DIRECT
@@ -909,6 +957,7 @@ idle_work:
     STA      WV_LISTN
     STA      WIDE_OVERCLOCK         ; the work done: no lines kept for a frame out of the race
     STA      WV_DRAW                ; (reached before line 240, none was needed; past it, the
+    JSR      zp_back
 .ifndef SPRITES_DIRECT              ; lines armed run until the spin)
     LDA      #BANK_RACE
     STA      BANK_SWITCH
@@ -1460,6 +1509,8 @@ SOURCE_CRC = 0xDD062F9C         # R.C. Pro-Am (USA), data without the header
 # rewritten (the sprite builder called directly, $EC6A, its lists by frame alone with an
 # attribute flag), the same RAM and track code a few hundred bytes lower.
 REV1_USA = {
+    (0, 0xFFFC): ((0, 0xFFFC), 'e9 ff'),
+    (1, 0xFFFC): None,
     (0, 0xA247): (0, 0x9B74),
     (0, 0xAF5A): (0, 0xA84C),
     (1, 0x8009): ((0, 0x9BF8), '20 6a ec', lambda s: jsr(s['wide_spr_start'])),
@@ -1484,6 +1535,8 @@ REV1_USA = {
     (0, 0xAE56): (0, 0xA748),
 }
 REV1_EUROPE = {
+    (0, 0xFFFC): ((0, 0xFFFC), 'e9 ff'),
+    (1, 0xFFFC): None,
     (0, 0xA247): (0, 0x9B74),
     (0, 0xAF5A): (0, 0xA851),
     (1, 0x8009): ((0, 0x9BF8), '20 6f ec', lambda s: jsr(s['wide_spr_start'])),
@@ -1507,7 +1560,7 @@ REV1_EUROPE = {
     (0, 0xA3C1): (0, 0x9C41),
     (0, 0xAE56): (0, 0xA74D),
 }
-REV1_DEFINES = ('REV1_LISTS=1', 'SPRITES_DIRECT=1', 'CALL_1E=$8068', 'TRACK_DRAW=$9977',
+REV1_DEFINES = ('RESET_NEXT=$FFEA', 'REV1_LISTS=1', 'SPRITES_DIRECT=1', 'CALL_1E=$8068', 'TRACK_DRAW=$9977',
                 'SPRITE_BOTTOM=$B0')
 BUILDS = {
     0xDD062F9C: (NAME, 'ntsc', {}, (), (7,), 4),
@@ -1550,6 +1603,15 @@ PRG_BANKS = 4                   # of 16 KiB
 # The widescreen's patches: (place, the game's bytes, the new bytes); a place is (32 KiB bank,
 # CPU address). Bank 0: the game; bank 1: the sprite builder.
 HOOKS = [
+    # The reset (both banks' vector, $FFF0: SEI): the margin asked for (the decoder's), on to the
+    # game's LDA #$00 at $FFF1 14 cycles later, two polls of its wait for the vblank ($8030, 7
+    # cycles each): the game's boot ends on its own cycle. Nothing else of the hack in the core:
+    # each per-frame hook is its option's (margin_enemies below, the aids').
+    ((0, 0xFFFC), 'f0 ff', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
+    ((1, 0xFFFC), 'f0 ff', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
+]
+# The objects in the margins (the component margin_enemies): every hook that runs each race frame.
+MARGIN_HOOKS = [
     # The frame's settings: the race frame's start (LDA #$00 / STA $2C, its STA $26 kept), after
     # the NMI's sprite DMA; nothing of the hack runs out of a race.
     ((0, 0xA247), 'a9 00 85 2c', lambda s: jsr(s['wide_frame'])),
@@ -1572,8 +1634,10 @@ HOOKS = [
 # builder's loop, the record's end, the race frame's calls around the aids' hooks.
 CHECKS = [((0, 0x8087), 0x03), ((0, 0xC23F), 0x4E), ((0, 0xC1C5), 0x2A), ((1, 0x8024), 0x41),
           ((0, 0xAF1C), 0x3E), ((0, 0xA2C8), 0x08), ((0, 0xA3B5), 0x09), ((0, 0xA3C1), 0x1B), ((0, 0xAE56), 0x6B)]
-# The aids: (component, label, label_fr, hooks).
+# The components: (component, label, label_fr, hooks).
 AIDS = [
+    ('margin_enemies', 'Cars and track objects in the margins',
+     'Voitures et objets de la piste dans les marges', MARGIN_HOOKS),
     # No slowdown: the race frame's call of the cars' bumps (JSR $B52C), after the split.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         ((0, 0xA3DF), '20 2c b5', lambda s: jsr(s['wide_clock'])),
@@ -1708,6 +1772,8 @@ def pack(data, out):
         return to[2] if to is not None and len(to) == 3 else new
 
     def hook(group, place, original, new):
+        if place in moved and moved[place] is None:
+            return                          # not in this build (Rev 1: one 32 KiB bank)
         original = bytes.fromhex(original)
         new = new_bytes(replacement(place, new), sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
