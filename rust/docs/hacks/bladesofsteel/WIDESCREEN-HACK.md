@@ -18,8 +18,8 @@ checked in the ROM's code and with the probe).
 | Source ROM | *Blades of Steel (USA)*, UNROM, 128 KiB PRG, CHR-RAM |
 | Source data (iNES header excluded) | CRC-32 `8AB52A24` |
 | Pack | `bladesofsteel-widescreen.zxpk` (format 2, NTSC, UNROM) |
-| Other builds | USA Virtual Console `1394B713` (the same pack); Europe `C0EDEDD0` and Europe Virtual Console `811029EE`: `bladesofsteel-europe-widescreen.zxpk` (PAL) |
-| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), the reset vector, three places of the fixed bank and one of bank 0 for the widescreen, one place of the fixed bank or bank 0 for each aid; nothing in the game's free space |
+| Other builds | USA Virtual Console `1394B713` (the same pack); Europe `C0EDEDD0` and Europe Virtual Console `811029EE`: `bladesofsteel-europe-widescreen.zxpk` (PAL). Not done yet: *Konamic Ice Hockey* (Japan), the Famicom Disk System release, another format and code |
+| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), the reset vector for the widescreen's core; two places of the fixed bank and one of bank 0 for the skaters in the margins (a component of their own); one place of the fixed bank or bank 0 for each aid; nothing in the game's free space |
 
 ## 2. The game
 
@@ -66,12 +66,18 @@ checked in the ROM's code and with the probe).
   the split `$47` of the moment; nothing past the map's 128 columns. Only in a game (`$18` = 5),
   and each row is checked against what the nametable shows at the screen: a row that does not
   match (the intro's panel, the menus over the rink, a row the game is still redrawing after a
-  vertical scroll) keeps empty margins. Checked against the nametables in 6 places of a game:
-  990 tiles of 990 and 990 palettes of 990 at the screen (a vertical scroll in progress: 33 tiles
-  of one row the game redraws later). The table addresses are read from the code's operands
-  (`$8528`, `$8556`, `$8431`): the European builds have them elsewhere.
-- **The skaters and the puck in the margins** (`margin_enemies`). Only their drawing is cut in
-  the game; the hack keeps the cut, so the game's logic and its collisions stay the original's:
+  vertical scroll) keeps empty margins. The split row itself (`$47 & 31`) holds one half's row
+  or the other's by the way the camera came (scrolling up, the row routine draws it from the
+  first half: at the top, `$47` = 0, nametable row 0 holds the lower half's row): the decoder
+  takes the half whose tiles the centre shows. Checked against the nametables in 6 places of a
+  game: 990 tiles of 990 and 990 palettes of 990 at the screen, and at the top (`$47` = 0) row 0
+  then matched too. The table addresses are read from the code's operands (`$8528`, `$8556`,
+  `$8431`): the European builds have them elsewhere.
+- **The skaters and the puck in the margins** (`margin_enemies`), a component of its own: its
+  three hooks are applied only with the option on, so that with it off no code of the pack runs
+  in a frame (the game's random number `$24`, stirred by the main loop between NMIs, depends on
+  every cycle the NMI takes). Only their drawing is cut in the game; the hack keeps the cut, so
+  the game's logic and its collisions stay the original's:
   - the culls `$E0AF` (`LDA #$00 / STA $0301,X`) and `$E736` (`LDA #$00 / STA $0300`) become
     `JSR wide_cull_player` / `JSR wide_cull_puck`: with the option on and a margin, a slot whose
     screen x's high byte is `$FF` or 1 is recorded first (its type, its y on the screen as the
@@ -81,17 +87,22 @@ checked in the ROM's code and with the probe).
     `JSR wide_draw`: after the game's own sprites, each record of this frame is drawn by
     `draw_meta`, the game's `$81B2` done with a 16-bit x: a sprite is placed when its x is in
     `[-M, 256 + M)`, its high byte in `WIDE_SPRHI` (`$5007` bit 5, the page `$02` declared at
-    `$500C`); the page full stops it as the game's draw does. The records are then emptied. A
-    frame without records after one with them clears the page's high bytes;
+    `$500C`, also when stale records are dropped); the page full stops it as the game's draw
+    does, and the first record drawn turns with the frame (the frame counter modulo 13), so a
+    full page leaves out a different one each frame rather than always the same. The records
+    are then emptied. A frame without records after one with them clears the page's high bytes;
   - a skater half over the screen's edge, whose slot the game cuts whole, now shows his part on
     the screen too.
-- **CPU time.** The drawing runs in the NMI, which in this game takes most of a frame. With a
-  margin and `no_slowdown` off, the culls ask for 64 lines of overclock (Zaxnes arms them at line
-  240: they let an NMI the drawing made late end before the next one), which Zaxnes ends at the
-  main loop (`idle_loop` `$C1FB`-`$C203`). Measured from a game, 1200 frames, the same inputs: the
-  frame counter `$1A` `$37` as without the pack at margins 128 and 248 with 64 lines; `$0F` (40
-  frames lost) at 248 with none, 1 frame lost with 40 at 128. From power-on (3000 frames, into a
-  game, the same inputs, margin 128): `$1A` the original's at frames 2000, 2500 and 3000.
+- **CPU time.** The drawing runs in the NMI, which in this game takes most of a frame.
+  `wide_draw` writes the overclock every frame of a game: 255 with `no_slowdown`, else 64 lines
+  with a margin, else 0 (Zaxnes arms it at line 240: it lets an NMI the drawing made late end
+  before the next one), which Zaxnes ends at the main loop (`idle_loop` `$C1FB`-`$C203`). Measured
+  from a game, 1200 frames, the same inputs: the frame counter `$1A` `$37` as without the pack at
+  margins 128 and 248 with 64 lines; `$0F` (40 frames lost) at 248 with none, 1 frame lost with
+  40 at 128. From power-on (3000 frames, into a game, the same inputs, margin 128): `$1A` the
+  original's at frames 2000, 2500 and 3000. With every option off no code runs to write it: a
+  state saved with `no_slowdown` on and loaded with every option off keeps the 255 the state
+  holds (Zaxnes clears it when an aid is turned off, not at a state's load).
 - **The reset** (the vector `$FFFC` points to `wide_boot`): the game's `CLD` and `SEI`, a margin
   of 248 asked for (the extension gives the host's when it is less), the game's wait for the PPU
   (`$C1C7`); 14 cycles longer, two of the wait's polls of `$2002`: the wait ends on the game's
@@ -108,8 +119,10 @@ checked in the ROM's code and with the probe).
   the game (five win it). The fights are the game's only damage: a check or a fall costs nothing
   but the puck. No debug or invincibility flag of the game's own was found in its play code.
 - **Level select** (component `level_select`): the play state's call of the clock (`$CF91`,
-  `JSR $C6AD`) becomes `JSR wide_period`: Select newly pressed on pad 1 (`$F5` bit 5; the game
-  reads no Select in play: no `AND #$20` of the pads' bytes there) puts the clock at 0:00.0 and
+  `JSR $C6AD`) becomes `JSR wide_period`: while the clock runs (`$6C` = 0, the test `$C6AD` makes
+  first: not during the stops of play), Select newly pressed (`$F5` bit 5: pad 1's, and in a
+  one-player game pad 1's or pad 2's, `$C5FF` ORs them; the game reads no Select in play: no
+  `AND #$20` of the pads' bytes there) puts the clock at 0:00.0 and
   takes the clock's own way out (`JMP $CFE4`): the period ends, the next one starts at its
   face-off, the game ends after the last as at the end of the clock. The score is kept. A held
   Select ends one period: the test reads the newly pressed byte.
@@ -141,12 +154,16 @@ Not here, for this game:
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the skaters and the puck drawn in the margins |
-| `invincible` | 1 | off | pad 1's skater takes no punch in the fights |
+| `invincible` | 1 | off | never loses a fight: pad 1's skater takes no punch |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select in play ends the period |
 
-With a margin of 0, or every option off, the game is the original (section 5).
+With every option off the game is the original to the cycle (section 5). With a margin of 0
+and `margin_enemies` on, the component's code still runs each frame (it draws nothing): the
+game's logic is the same, but its random number `$24` takes other values and the game goes
+another way after a while (from power-on, the same inputs: first a goal or a pass differs after
+some 4000 frames).
 
 ## 5. Checks
 
@@ -161,21 +178,22 @@ With a margin of 0, or every option off, the game is the original (section 5).
   inputs: the CPU RAM the same at frames 2000, 2500 and 3000 but the random number `$24`, the
   stack's return addresses and the sprite build's scratch (`$00`-`$09`) and the sprite page.
 - **Parity** (A11): margin 0 and every option off, and margin 128 with every option off, against
-  the ROM without the pack, 3000 frames from power-on into a game: the RAM the same but `$24` and
-  the stack, the nametables and the PRG-RAM the same. `$24` is the main loop's count of its turns
-  between two NMIs: the hooks' few cycles in the NMI change it. The game's state stayed the same
-  over these runs; a later AI choice made from `$24` may differ, as with any change of timing.
+  the ROM without the pack, 6000 frames from power-on into a game (goals and periods played) with
+  the same inputs: the whole CPU RAM (stack and `$24` included) and the nametables the same at
+  frames 2000, 3000, 4000, 5000 and 6000. With `margin_enemies` on at margin 0: the same but `$24`
+  and the stack up to frame 3000, the game gone another way by frame 4000 (section 4).
 - **Invincible**: a fight between the two controlled skaters (from a game, `$62` = 1, `$0608` =
   6, `$0609` = 1, their state 4), B pressed every 20 frames: 3 hits each and the fight still on
   without the option; with it, 5 to 0, pad 1 wins. Without pressing: the computer wins 5 to 0
   without the option; with it, nothing counted for the computer.
 - **Level select**: Select at frame 100 of a game: the clock 0:00, `$30` `$0A`, `$0B`, `$0C`, then
-  the next period's face-off with the clock at 20:00; without the option, nothing.
+  the next period's face-off with the clock at 20:00; without the option, nothing; with the
+  clock stopped (`$6C` held at 1), nothing.
 - **Smooth scrolling** (`SMOOTHLOG`, in play, margins 128 and 0, 900 frames): on all 277 moving
   frames the picture's camera is the playfield's (offset 0); the report's x and y equal the
   playfield's scroll of the next picture on all 277.
-- **Other builds**: the Europe build, PAL, every part found (`PACKDBG`: 15 of 15 in the core, each
-  aid 1 of 1), played into a game at margin 128 (the margins and the skaters). The Virtual
+- **Other builds**: the Europe build, PAL, every part found (`PACKDBG`: all the core's, each
+  component's), played into a game at margin 128 (the margins and the skaters). The Virtual
   Console builds have the same bytes at every place (USA: 5 bytes differ at `$ED12`-`$ED2A`,
   Europe: one byte, bank 1 `$811D`, none the hack's or the decoder's).
 
@@ -190,14 +208,16 @@ With a margin of 0, or every option off, the game is the original (section 5).
 ; $3000-$3FFF. Talks to the Zaxnes widescreen extension (rust/docs/WIDESCREEN-EXTENSION.md).
 ;
 ; The margins are the decoder's (rust/crates/zax-nes/src/wide_decode/bladesofsteel.rs): the rink,
-; from what the screen showed of it.
+; from the game's map in bank 1.
 ;
 ; The game runs in its NMI ($C204); between two NMIs the main loop ($C1FB) stirs the random
 ; number $24 at each turn. Every cycle the NMI takes is a turn less, and an interrupt lands on
-; another cycle when the instructions it interrupts differ: code run each frame would change the
-; random numbers. So the widescreen itself runs code only at the reset (the margin asked for once,
-; the host's margin then followed by the extension); each aid's code runs only while its option
-; is on.
+; another cycle when the instructions it interrupts differ: code run each frame changes the
+; random numbers, and the game with them. So the widescreen's core runs code only at the reset
+; (the margin asked for once, the host's margin then followed by the extension). The skaters
+; and the puck in the margins are a component of their own (margin_enemies), its hooks applied
+; only with its option on, as each aid's: with every option off no code of the pack runs in a
+; frame, and the game is the original to the cycle.
 
 EXT             = $3000
 WIDE_REQ        = EXT + $003    ; W: margin asked for
@@ -277,8 +297,9 @@ wide_punch:
 :   RTS
 
 ; Level select (the component level_select): the play state's call of the clock ($CF91, in
-; place of JSR $C6AD). Select newly pressed on pad 1 ($F5 bit 5; the game reads no Select in
-; play) ends the period the game's own way: the clock put at 0:00.0 and the path the clock
+; place of JSR $C6AD). While the clock runs ($6C = 0, the test $C6AD makes first), Select newly
+; pressed ($F5 bit 5: pad 1, or pad 1 or pad 2 in a one-player game, $C5FF; the game reads no
+; Select in play) ends the period the game's own way: the clock put at 0:00.0 and the path the clock
 ; takes at its end ($C6E0, JMP $CFE4: the buzzer, the next period, the game's end after the
 ; last). Otherwise the game's clock.
 CLOCK           = $C0           ; the period's clock, a digit a byte: minutes, ten seconds,
@@ -287,10 +308,14 @@ PAD_NEW         = $F5
 PAD_SELECT      = $20
 CLOCK_TICK      = $C6AD
 PERIOD_END      = $CFE4
+CLOCK_STOP      = $6C           ; the clock stopped (the clock's own gate at $C6AD)
 wide_period:
+    LDA      CLOCK_STOP
+    BNE      @tick
     LDA      PAD_NEW
     AND      #PAD_SELECT
     BNE      :+
+@tick:
     JMP      CLOCK_TICK
 :   LDA      #$00
     STA      CLOCK
@@ -352,21 +377,13 @@ OAM_FULL        = $07           ; the sprite build's flag of a full page
 OAM_NEXT        = $04           ; its next sprite
 METASPRITES     = $8316         ; bank 0: the metasprites of the sprite table's types
 
-; A margin to draw in: margin_enemies on and a margin; Z set when not. With one, the CPU time
-; of the drawing asked for (unless no_slowdown gave more): armed at line 240, it lets an NMI that
-; the drawing made late end before the next one.
+WV_N            = EXT + $20A    ; the records' slots left to draw
+
+; A margin to draw in: margin_enemies on and a margin; Z set when not.
 margin_on:
     LDA      WIDE_OPTIONS
     AND      #OPT_ENEMIES
     BEQ      @out
-    LDA      WIDE_HOST
-    BEQ      @out
-    LDA      WIDE_OPTIONS
-    AND      #OPT_NO_SLOWDOWN
-    BNE      @on
-    LDA      #HACK_LINES
-    STA      WIDE_OVERCLOCK
-@on:
     LDA      WIDE_HOST
 @out:
     RTS
@@ -432,21 +449,42 @@ wide_cull_puck:
     STA      SLOT_TYPE
     RTS
 
-; The sprite build's end ($802A, bank 0, in place of LDA $07 / BNE $803B / LDX $04): the records
-; of this frame drawn after the game's own sprites, while the page has room; then the game's
-; flags for its BNE and X for its fill of the page's rest.
+; The sprite build's end ($802A, bank 0, in place of LDA $07 / BNE $803B / LDX $04), each frame
+; of a game: first the CPU time asked for, written every frame (255 with no_slowdown, else
+; HACK_LINES with a margin, else 0: Zaxnes arms it at line 240, where it lets an NMI that the
+; drawing made late end before the next one). Then the records of this frame drawn after the
+; game's own sprites while the page has room, from a slot that turns each frame (a full page
+; leaves out a different record each frame, not always the same); then the game's flags for its
+; BNE and X for its fill of the page's rest.
 wide_draw:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_NO_SLOWDOWN
+    BEQ      :+
+    LDA      #$FF
+    BNE      @clock
+:   JSR      margin_on
+    BEQ      @clock
+    LDA      #HACK_LINES
+@clock:
+    STA      WIDE_OVERCLOCK
     LDA      REC_N
     BEQ      @none
-    LDA      WV_FRAME
-    CMP      FRAME
-    BNE      @clear
     LDA      #$20
     STA      WIDE_LAYOUT
     LDA      #SPRITE_PAGE           ; the page built: its high bytes start from 0
     STA      WIDE_PAGE
     STA      WV_DIRTY
-    LDY      #12
+    LDA      WV_FRAME               ; records of an older frame: dropped
+    CMP      FRAME
+    BNE      @clear
+    LDA      FRAME                  ; the first slot: the frame modulo 13
+:   CMP      #13
+    BCC      :+
+    SBC      #13
+    BCS      :-
+:   TAY
+    LDA      #13
+    STA      WV_N
 @slot:
     LDA      OAM_FULL
     BNE      @clear
@@ -466,7 +504,10 @@ wide_draw:
     LDY      WV_SLOT
 @next:
     DEY
-    BPL      @slot
+    BPL      :+
+    LDY      #12
+:   DEC      WV_N
+    BNE      @slot
 @clear:
     LDA      #$00
     STA      REC_N
@@ -625,13 +666,17 @@ PRG_BANKS = 8                   # of 16 KiB
 # ends on the game's own cycle).
 HOOKS = [
     (0xFFFC, 'c5 c1', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
-    # The players and the puck in the margins: a player's slot taken off the screen (LDA #$00 /
-    # STA $0301,X), the puck's (LDA #$00 / STA $0300), the sprite build's end in bank 0
-    # (LDA $07 / BNE $803B / LDX $04).
+]
+# The skaters and the puck in the margins, a component of their own (applied only with the option
+# margin_enemies on: with it off no code of the pack runs in a frame, and the random number the
+# main loop stirs between NMIs stays the original's): a player's slot taken off the screen
+# (LDA #$00 / STA $0301,X), the puck's (LDA #$00 / STA $0300), the sprite build's end in bank 0
+# (LDA $07 / BNE $803B / LDX $04).
+ENEMIES = ('margin_enemies', 'Skaters and puck in the margins', 'Joueurs et palet dans les marges', [
     (0xE0AF, 'a9 00 9d 01 03', lambda s: jsr(s['wide_cull_player'])),
     (0xE736, 'a9 00 8d 00 03', lambda s: jsr(s['wide_cull_puck'])),
     ((0, 0x802A), 'a5 07 d0 0d a6 04', lambda s: jsr(s['wide_draw']) + bytes([0xD0, 0x0C])),
-]
+])
 # The game's code the hack relies on: (place, length): the reset's start, the NMI's calls around
 # the aids' hooks and its end; the screen x of the players ($E095) and of the puck ($E71B) before
 # their cull; bank 0's sprite build ($8001-$803B) and its metasprite draw ($81B2-$8226) whose
@@ -641,6 +686,7 @@ CHECKS = [(0xC1C5, 0x0C), (0xC228, 0x05), (0xC25D, 0x0A), (0xC022, 0x03), (0xC95
           ((0, 0x81B2), 0x75), ((0, 0x8316), 0x02)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
+    ENEMIES,
     # No slowdown: the NMI's call of the nametable upload (JSR $C022): the overclock first.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         (0xC225, '20 22 c0', lambda s: jsr(s['wide_clock'])),
@@ -651,8 +697,8 @@ AIDS = [
     ]),
     # Invincible: a fight's punch landed (bank 0, LDA $060A,Y / CLC / ADC #$01 / STA $060A,Y):
     # pad 1's team takes no hit.
-    ('invincible', 'Invincible in fights (pad 1 takes no punch)',
-     'Invincible aux bagarres (la manette 1 ne prend aucun coup)', [
+    ('invincible', 'Invincible (never loses a fight)',
+     'Invincible (ne perd aucune bagarre)', [
         ((0, 0xAECC), 'b9 0a 06 18 69 01 99 0a 06', lambda s: jsr(s['wide_punch'])),
     ]),
     # Level select: the play state's call of the clock (JSR $C6AD): Select ends the period.
