@@ -10,7 +10,7 @@ use crate::cpu::CpuBus;
 use crate::input::InputPorts;
 use crate::ppu::Ppu2C02;
 use crate::state::{InvalidState, StateReader, StateWriter};
-use crate::wide::WideExtension;
+use crate::wide::{StallCycle, WideExtension};
 use std::marker::PhantomData;
 
 /// Size of CPU work RAM.
@@ -844,18 +844,35 @@ impl NesBus {
         self.ppu.wide_mut().hold_for_zone();
     }
 
+    /// A cycle of [`Self::tick_as`] while the widescreen extension owes stall cycles: true when the
+    /// machine stays still for it (the CPU alone runs it). A DMA unit's stolen cycles in a hold
+    /// still run the machine (`dma_steal`). The cartridge sees an overclock cycle; a hold's or a
+    /// debt's is no time for its clocks (an FME-7's IRQ counter would bring its split up by the
+    /// hold's length), only counted. Out of line: the game without a stall pays the test alone.
+    #[cold]
+    #[inline(never)]
+    fn stalled_cycle_as<K: BoardKind>(&mut self) -> bool {
+        let cycle = self.ppu.wide_mut().take_stall(self.zone_instruction);
+        if cycle == StallCycle::Run || (self.dma_steal && self.ppu.wide().holding()) {
+            return false;
+        }
+        self.stall_cycles += 1;
+        if let Some(cartridge) = self.cartridge.as_mut() {
+            if cycle == StallCycle::Timeless {
+                cartridge.step_held_cpu_cycle();
+            } else {
+                cartridge.step_cpu_cycle_as::<K>();
+            }
+        }
+        true
+    }
+
     /// [`Self::tick`] with the board reached through `K` (lot CORE-2).
     pub fn tick_as<K: BoardKind>(&mut self) {
         // Widescreen extension overclock: the PPU and the APU stay still for this cycle. The
         // cartridge still sees it: MMC1 tells consecutive writes apart by their cycle, and a
         // bank switch is five writes in a row.
-        if self.ppu.wide_mut().take_stall_cycle(self.zone_instruction)
-            && !(self.dma_steal && self.ppu.wide().holding())
-        {
-            self.stall_cycles += 1;
-            if let Some(cartridge) = self.cartridge.as_mut() {
-                cartridge.step_cpu_cycle_as::<K>();
-            }
+        if self.ppu.wide().has_stall_cycles() && self.stalled_cycle_as::<K>() {
             return;
         }
 
