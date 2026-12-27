@@ -29,6 +29,7 @@ mod blastermaster;
 mod castlevania;
 mod castlevania3;
 mod dragonwarrior;
+mod dragonwarrior3;
 mod ducktales2;
 mod ducktales;
 mod chipndale;
@@ -394,6 +395,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&bioniccommando::BionicCommando)
         }
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
+        dragonwarrior3::SOURCE_CRC => Some(&dragonwarrior3::DRAGON_WARRIOR_3),
         superdodgeball::SOURCE_CRC => Some(&superdodgeball::SuperDodgeBall),
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
         tmnt3::SOURCE_CRC => Some(&tmnt3::Tmnt3),
