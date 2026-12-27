@@ -28,8 +28,10 @@
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct WizardsAndWarriors;
+/// The decoder, for one layout of the game's RAM and map tables.
+pub struct WizardsAndWarriors {
+    layout: Layout,
+}
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x505F_9715;
@@ -40,25 +42,74 @@ pub const SOURCE_CRC_REV1: u32 = 0x2653_5EF5;
 /// CRC-32 of the European (PAL) build's data: bank 2, the map and its tables, is the same.
 pub const SOURCE_CRC_EUROPE: u32 = 0x5E6D_9975;
 
-const CAMERA_X: u16 = 0x0049;
-const CAMERA_X_HIGH: u16 = 0x004A;
-const CAMERA_Y: u16 = 0x004B;
-const CAMERA_Y_HIGH: u16 = 0x004C;
-const WIDTH: u16 = 0x003E;
-const HEIGHT: u16 = 0x003F;
-const SCREENS: u16 = 0x009D;
-const BLOCKS_LOW: u16 = 0x0022;
-const BLOCKS_HIGH: u16 = 0x0024;
-const QUARTERS: u16 = 0x001E;
-const TILES: u16 = 0x0020;
-const ROW_STARTS: u16 = 0x05C6;
-/// The playfield's background colours, `$3F01` the byte below this one.
-const PALETTE_END: u16 = 0x05C6;
-/// Bank 2's tables of the 64- and 32-pixel blocks.
-const QUARTER_LOW: u16 = 0xAAA9;
-const QUARTER_HIGH: u16 = 0xABA9;
-const TILE_LOW: u16 = 0x8F69;
-const TILE_HIGH: u16 = 0x9011;
+/// CRC-32 of *Densetsu no Kishi Elrond* (Japan): the same drawers, its RAM and tables moved
+/// (bank 2 `$8280`/`$8516`, `$85BF`).
+pub const SOURCE_CRC_JAPAN: u32 = 0xA72F_DE03;
+
+/// Where a build keeps what the decoder reads.
+struct Layout {
+    camera_x: u16,
+    camera_y: u16,
+    width: u16,
+    height: u16,
+    screens: u16,
+    blocks_low: u16,
+    blocks_high: u16,
+    quarters: u16,
+    tiles: u16,
+    row_starts: u16,
+    /// The playfield's background colours, `$3F01` the byte below this one.
+    palette_end: u16,
+    /// Bank 2's tables of the 64- and 32-pixel blocks.
+    quarter_low: u16,
+    quarter_high: u16,
+    tile_low: u16,
+    tile_high: u16,
+}
+
+/// The USA builds (Rev 0 and 1) and the European one.
+pub static WIZARDSANDWARRIORS: WizardsAndWarriors = WizardsAndWarriors {
+    layout: Layout {
+        camera_x: 0x0049,
+        camera_y: 0x004B,
+        width: 0x003E,
+        height: 0x003F,
+        screens: 0x009D,
+        blocks_low: 0x0022,
+        blocks_high: 0x0024,
+        quarters: 0x001E,
+        tiles: 0x0020,
+        row_starts: 0x05C6,
+        palette_end: 0x05C6,
+        quarter_low: 0xAAA9,
+        quarter_high: 0xABA9,
+        tile_low: 0x8F69,
+        tile_high: 0x9011,
+    },
+};
+
+/// *Densetsu no Kishi Elrond*: most of the zero page one byte on, the objects' and the level's
+/// RAM `$14` on, the tables moved in bank 2.
+pub static ELROND: WizardsAndWarriors = WizardsAndWarriors {
+    layout: Layout {
+        camera_x: 0x004A,
+        camera_y: 0x004C,
+        width: 0x003F,
+        height: 0x0040,
+        screens: 0x009E,
+        blocks_low: 0x0023,
+        blocks_high: 0x0025,
+        quarters: 0x001F,
+        tiles: 0x0021,
+        row_starts: 0x05DA,
+        palette_end: 0x05DA,
+        quarter_low: 0xAB83,
+        quarter_high: 0xAC83,
+        tile_low: 0x9043,
+        tile_high: 0x90EB,
+    },
+};
+
 const MAP_BANK: usize = 2;
 /// The columns of each edge checked against the nametable, and how many must match.
 const EDGE_COLUMNS: [i32; 10] = [1, 2, 3, 4, 5, 26, 27, 28, 29, 30];
@@ -76,9 +127,10 @@ impl MarginDecoder for WizardsAndWarriors {
         if ring_row >= 30 {
             return true;
         }
-        let level = Level::of(memory);
-        let camera_x = word(memory, CAMERA_X, CAMERA_X_HIGH);
-        let camera_y = word(memory, CAMERA_Y, CAMERA_Y_HIGH);
+        let l = &self.layout;
+        let level = Level::of(memory, l);
+        let camera_x = word(memory, l.camera_x, l.camera_x + 1);
+        let camera_y = word(memory, l.camera_y, l.camera_y + 1);
         let left = resolve_ring(i32::from(row.coarse_x()), 32, camera_x >> 3);
         let y = resolve_ring(ring_row, 30, (camera_y >> 3) + 12);
         let matching = EDGE_COLUMNS
@@ -150,23 +202,25 @@ impl MarginDecoder for WizardsAndWarriors {
     fn margin_palette(&self, memory: &DecoderMemory<'_>) -> Option<[u8; 16]> {
         let mut palette = [0x0F; 16];
         for (index, entry) in palette.iter_mut().enumerate().skip(1) {
-            *entry = memory.ram(PALETTE_END - u16::try_from(index).unwrap_or(0)) & 0x3F;
+            *entry = memory.ram(self.layout.palette_end - u16::try_from(index).unwrap_or(0)) & 0x3F;
         }
         Some(palette)
     }
 }
 
 /// The level's map, as the drawers read it.
-struct Level {
+struct Level<'a> {
     width: i32,
     height: i32,
+    layout: &'a Layout,
 }
 
-impl Level {
-    fn of(memory: &DecoderMemory<'_>) -> Self {
+impl<'a> Level<'a> {
+    fn of(memory: &DecoderMemory<'_>, layout: &'a Layout) -> Self {
         Self {
-            width: i32::from(memory.ram(WIDTH)) + 1,
-            height: i32::from(memory.ram(HEIGHT)) + 1,
+            width: i32::from(memory.ram(layout.width)) + 1,
+            height: i32::from(memory.ram(layout.height)) + 1,
+            layout,
         }
     }
 
@@ -175,21 +229,22 @@ impl Level {
         if column < 0 || row < 0 || column >= self.width * 32 || row >= self.height * 32 {
             return None;
         }
+        let l = self.layout;
         let x = column * 8;
         let y = row * 8;
-        let screen = i32::from(memory.ram(ROW_STARTS + u16::try_from(y >> 8).ok()?)) + (x >> 8);
-        let id = read(memory, word(memory, SCREENS, SCREENS + 1) + screen)?;
+        let screen = i32::from(memory.ram(l.row_starts + u16::try_from(y >> 8).ok()?)) + (x >> 8);
+        let id = read(memory, word(memory, l.screens, l.screens + 1) + screen)?;
         let id = i32::from(id);
-        let blocks = i32::from(read(memory, word(memory, BLOCKS_LOW, BLOCKS_LOW + 1) + id)?)
-            | (i32::from(read(memory, word(memory, BLOCKS_HIGH, BLOCKS_HIGH + 1) + id)?) << 8);
+        let blocks = i32::from(read(memory, word(memory, l.blocks_low, l.blocks_low + 1) + id)?)
+            | (i32::from(read(memory, word(memory, l.blocks_high, l.blocks_high + 1) + id)?) << 8);
         let block = i32::from(read(memory, blocks + ((x >> 6) & 3) + (((y >> 6) & 3) << 2))?);
-        let quarters = (i32::from(read(memory, i32::from(QUARTER_LOW) + block)?)
-            | (i32::from(read(memory, i32::from(QUARTER_HIGH) + block)?) << 8))
-            + word(memory, QUARTERS, QUARTERS + 1);
+        let quarters = (i32::from(read(memory, i32::from(l.quarter_low) + block)?)
+            | (i32::from(read(memory, i32::from(l.quarter_high) + block)?) << 8))
+            + word(memory, l.quarters, l.quarters + 1);
         let quarter = i32::from(read(memory, quarters + ((x >> 5) & 1) + (((y >> 5) & 1) << 1))?);
-        let tiles = (i32::from(read(memory, i32::from(TILE_LOW) + quarter)?)
-            | (i32::from(read(memory, i32::from(TILE_HIGH) + quarter)?) << 8))
-            + word(memory, TILES, TILES + 1);
+        let tiles = (i32::from(read(memory, i32::from(l.tile_low) + quarter)?)
+            | (i32::from(read(memory, i32::from(l.tile_high) + quarter)?) << 8))
+            + word(memory, l.tiles, l.tiles + 1);
         read(memory, tiles + ((x >> 3) & 3) + (((y >> 3) & 3) << 2))
     }
 }
