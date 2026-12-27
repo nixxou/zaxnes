@@ -169,10 +169,8 @@ The objects of the margins thus cost the game nothing, and the game is not spare
 original does.
 
 An interrupt (the status bar's IRQ, the NMI) taken in the zone, in a charge or right after the
-game's `JMP` into it, had its entry's 7 cycles held (the CPU's dummy reads of the zone's code take
-the hold): the vectors point to `wide_nmi`/`wide_irq`, which run them when the return address is
-in the zone, so the handler starts on the original's cycle (to be removed once the core makes that
-entry game time). One residual remains, the core's to settle: an interrupt raised in a charge's
+game's `JMP` into it, has its entry counted as game time by the core (feat/wide-new 5cdbdf8d): the
+game's vectors `$E5A2` and `$E1DA` are kept. One residual remains, the core's to settle: an interrupt raised in a charge's
 last cycle is taken at once, where the 6502 polls on its instruction's penultimate cycle and takes
 it one instruction later; the handler then starts one cycle early.
 
@@ -344,7 +342,6 @@ WV_PY           = EXT + $634    ; page2_put's saved Y
 WV_GONE         = EXT + $650    ; per slot: kept past the original's band (an object it removed)
 WV_CX           = EXT + $635    ; a charge's saved X, its count
 WV_CN           = EXT + $636
-WV_IX           = EXT + $637    ; the interrupts' saved X
 
 ; The game.
 RESET_GO        = $E3A0         ; the reset after its SEI and CLD
@@ -923,7 +920,7 @@ hold_off:
     PLP
     RTS
 
-; A charge of n cycles: the machine runs them now (an interrupt that comes in them: wide_irq).
+; A charge of n cycles: the machine runs them now (an interrupt taken in them: game time, the core's).
 ; A debt of n: the machine stays held as long once the zone is left.
 charge_1:
     PHP
@@ -1000,35 +997,6 @@ charge_long:
     PLA
     PLP
     RTS
-
-; The NMI and the IRQ (the vectors at $FFFA and $FFFE point here, then the game's handlers $E5A2
-; and $E1DA): an interrupt taken in the zone's code (in a charge, or at a hook's first
-; instruction, the game's JMP done) had its entry's 7 cycles held, the CPU's dummy reads of the
-; zone's code taking the hold: they are run now, so that the handler starts on the original's
-; cycle. Its return address's high byte tells ($20-$2F).
-wide_nmi:
-    PHA
-    JSR      held_entry
-    PLA
-    JMP      NMI_GAME
-wide_irq:
-    PHA
-    JSR      held_entry
-    PLA
-    JMP      IRQ_GAME
-held_entry:
-    STX      WV_IX
-    TSX
-    LDA      $0106,X                ; (this JSR, A, the flags, then the return address)
-    AND      #$F0
-    CMP      #$20
-    BNE      :+
-    LDA      #7
-    STA      WIDE_CHARGE
-:   LDX      WV_IX
-    RTS
-NMI_GAME        = $E5A2
-IRQ_GAME        = $E1DA
 
 ; The calls into the code's page 1 (cold code: the wide edge, the records, the reserve, the
 ; pictures): the zone shows page 1 at $2800-$2FFF for the call ($500B = $C1, the extension's
@@ -3210,9 +3178,6 @@ HOOKS = [
     ((10, 0x81D9), 'a5 30 d0 2d a4 2e', lambda s: jmp(s['wide_sxb'])),
     # The reset: the hack's code made timeless from the start (the zone's hold, $5007 bit 6).
     (0xFFFC, '9e e3', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
-    # The NMI and the IRQ: an interrupt taken in the hack's code has its entry's cycles run.
-    (0xFFFA, 'a2 e5', lambda s: bytes([s['wide_nmi'] & 0xFF, s['wide_nmi'] >> 8])),
-    (0xFFFE, 'da e1', lambda s: bytes([s['wide_irq'] & 0xFF, s['wide_irq'] >> 8])),
     # The game's work for the objects of the margins, held: the object loop's slot in use (to
     # its moves' end), the draw loops', the contact and hit loops', the gallery's mover and the
     # slots' fall (their slot tests); the gallery's end (its wait for free slots).
