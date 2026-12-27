@@ -1256,4 +1256,57 @@ mod tests {
         wide.write(0x5280, 7);
         assert_eq!(wide.read(0x5280), Some(7));
     }
+
+    #[test]
+    fn the_zones_time_is_held_and_its_exit_runs_the_charge_in_order() {
+        let mut wide = unlocked(0);
+        wide.write(0x500B, 0xC0);
+        wide.enter_zone();
+        assert!(!wide.holding(), "bit 5 clear: the zone's time is the game's");
+        wide.write(0x500B, 0xE0);
+        wide.enter_zone();
+        assert!(wide.holding());
+        assert!(wide.take_stall_cycle(), "held: the machine stands still");
+        wide.write(0x501F, 4);
+        wide.write(0x501E, 1);
+        wide.write(0x501F, 6);
+        wide.write(0x501F, 0xFE);
+        let charge = wide.leave_zone().expect("it was held");
+        assert_eq!(charge.entries().collect::<Vec<_>>(), [(false, 4), (true, 1), (false, 6)]);
+        assert!(!wide.holding());
+        assert!(wide.take_stall_cycle() && wide.take_stall_cycle(), "two cycles owed");
+        assert!(!wide.take_stall_cycle());
+        assert_eq!(wide.leave_zone(), None, "not held: nothing to run");
+    }
+
+    #[test]
+    fn owed_cycles_outlive_the_yield_and_an_interrupt_keeps_the_queue() {
+        let mut wide = unlocked(0);
+        wide.write(0x500B, 0xE0);
+        wide.enter_zone();
+        wide.write(0x501F, 0xFD);
+        let _ = wide.leave_zone();
+        wide.end_stall();
+        let owed = std::iter::from_fn(|| wide.take_stall_cycle().then_some(())).count();
+        assert_eq!(owed, 3, "the yield drops the overclock only");
+        wide.enter_zone();
+        wide.write(0x501F, 2);
+        wide.suspend_zone();
+        assert!(!wide.holding());
+        assert_eq!(wide.leave_zone(), None);
+        wide.enter_zone();
+        let charge = wide.leave_zone().expect("held again");
+        assert_eq!(charge.entries().collect::<Vec<_>>(), [(false, 2)], "kept for the exit");
+    }
+
+    #[test]
+    fn a_reset_clears_the_zones_time_and_a_boot_keeps_it() {
+        let mut wide = unlocked(0);
+        wide.write(0x500B, 0xE0);
+        wide.boot_zone(true);
+        assert_eq!(wide.read(0x500B), Some(0xE0));
+        wide.reset();
+        wide.boot_zone(true);
+        assert_eq!(wide.read(0x500B), Some(0xC0));
+    }
 }
