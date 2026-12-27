@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 230] = [
+const CATALOGUE: [BuiltinPatch; 233] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6014,6 +6014,64 @@ const CATALOGUE: [BuiltinPatch; 230] = [
         zone_data: true,
         idle_loop: Some((0xC072, 0xC079)),
     },
+    BuiltinPatch {
+        name: BUCKYOHARE_USA,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (USA)",
+        source_crc: 0xE19E_E99C,
+        // A hack pack (`buckyoharewide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/buckyohare.rs`: a horizontal area's screens from the game's layouts). The
+        // game's logic runs in its NMI; the reset ends in a loop that only waits (JMP $FB83): the
+        // overclock ends there.
+        bps: &[],
+        pack_file: "buckyohare-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB83, 0xFB85)),
+    },
+    BuiltinPatch {
+        name: BUCKYOHARE_EUROPE,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (Europe)",
+        source_crc: 0x6720_ABAC,
+        // The USA build's pack in PAL (`BUILDS` of `buckyoharewide/tools/build.py`): the same
+        // source lines of the disassembly (its VER_EUR build), the fixed banks 2 bytes further
+        // from $D158 on, the level lists further in bank 8. The waiting loop at $FB85.
+        bps: &[],
+        pack_file: "buckyohare-europe-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB85, 0xFB87)),
+    },
+    BuiltinPatch {
+        name: BUCKYOHARE_JAPAN,
+        game: "Bucky O'Hare",
+        rom_name: "Bucky O'Hare (Japan)",
+        source_crc: 0x26E8_2008,
+        // The USA build's pack (`BUILDS` of `buckyoharewide/tools/build.py`, the disassembly's
+        // VER_JPN build): every place the same but the level lists in bank 8.
+        bps: &[],
+        pack_file: "buckyohare-japan-widescreen.zxpk",
+        options: BUCKYOHARE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB83, 0xFB85)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7248,6 +7306,110 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Level select (Select in play clears the stage)",
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Bucky O'Hare (USA) widescreen patch.
+pub const BUCKYOHARE_USA: &str = "Bucky O'Hare (USA) widescreen";
+/// Name of the Bucky O'Hare (Europe) widescreen patch.
+pub const BUCKYOHARE_EUROPE: &str = "Bucky O'Hare (Europe) widescreen";
+/// Name of the Bucky O'Hare (Japan) widescreen patch.
+pub const BUCKYOHARE_JAPAN: &str = "Bucky O'Hare (Japan) widescreen";
+
+const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
+    // Component `margin_enemies` (every hook of the margins, none applied with it off): each slot's
+    // ninth bit, the list read ahead at the wide edges, the scripts seen at the screen's edge, the
+    // terrain of the true column, the collisions and the sprites on 16 bits. None in the vertical
+    // areas and the escape pod's ride.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The entries made ahead wait asleep (no script, no hit) until they come on the screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // The crew's shots go at the screen's edge, as in the original; off, they fly through the
+    // band, wake the sleepers they reach and give their slot back when a new shot needs it.
+    HackOption {
+        key: "bucky_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The floating logs (Enemy19, bank 2 $891F) start at the band's edge.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // An object in a margin whose slot the game's read gives to a new entry is kept still,
+    // and put back, every byte, once its slot is free.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // With margin_freeze, an entry read ahead is a picture taking no slot until the game's own
+    // read makes it.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot",
+        label_fr: "Ennemis endormis sans case",
+        bit: 10,
+        default: true,
+    },
+    // Component `no_slowdown`: the NMI's call of UpdateSound ($FBC3) asks for the overclock.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // Component `smooth_scroll`: after UpdateLevelScroll ($C3EF), the camera from game RAM.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Component `invincible`: the damage's test of the player's life (bank 0 $8519) and the
+    // deadly floors (bank 0 $92A6, made solid); the pits still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Component `level_select`: the paused frame ($C3E7); Select goes to the next area.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next area)",
+        label_fr: "Choix du niveau (pause, puis Select : zone suivante)",
         bit: 4,
         default: false,
     },
@@ -11155,6 +11317,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         LITTLENEMO_USA,
         LITTLENEMO_EUROPE,
         LITTLENEMO_JAPAN,
+        BUCKYOHARE_USA,
+        BUCKYOHARE_EUROPE,
+        BUCKYOHARE_JAPAN,
     ];
     if ASKED_88_AT_RESET.contains(&name) {
         return Some(88);

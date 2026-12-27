@@ -16,6 +16,7 @@
 mod adventure_island;
 mod batman;
 mod bioniccommando;
+mod buckyohare;
 mod adventureisland2;
 mod superdodgeball;
 mod battleofolympus;
@@ -408,6 +409,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
         bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
+        buckyohare::SOURCE_CRC | buckyohare::SOURCE_CRC_EUROPE | buckyohare::SOURCE_CRC_JAPAN => {
+            Some(&buckyohare::BuckyOHare)
+        }
         rygar::SOURCE_CRC | rygar::SOURCE_CRC_REV1 | rygar::SOURCE_CRC_JAPAN => Some(&rygar::USA),
         rygar::SOURCE_CRC_EUROPE => Some(&rygar::EUROPE),
         battleofolympus::SOURCE_CRC => Some(&battleofolympus::BattleOfOlympus),
