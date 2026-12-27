@@ -4,7 +4,7 @@ Agent lot of 2026-12-27 (worktree `wt-ag-dragonwarrior3`, branch `feat/wag-drago
 `zxpk-ag-dragonwarrior3`, branch `wag-dragonwarrior3`, folder `dragonwarrior3wide`). The hack's
 document: `docs/hacks/dragonwarrior3/WIDESCREEN-HACK.md`.
 
-## State: done for the USA build, not merged
+## State: done for the USA build and the two Japanese, not merged
 
 | Point | State |
 |---|---|
@@ -14,12 +14,12 @@ document: `docs/hacks/dragonwarrior3/WIDESCREEN-HACK.md`.
 | A4 attacks in 4:3 | not listed: no attacks in the field (fights on their own screen) |
 | A5 edge spawns | not listed: no generator nor spawn band (every record made with the map) |
 | A6 reserve / slotless | not listed: no person left out for a slot; the margins take no OAM group |
-| A7 invincible | done: bank 0 `$9302` takes nothing (checked in a fight: 17 kept, 17 to 14 without) |
+| A7 invincible | done: bank 0 `$9302`, the one routine that takes hit points (fights, instant deaths, poison, damage floors; every store to `$071C` read), takes nothing; checked in a fight, by poison and a damage floor (pokes), in the three builds |
 | A8 no slowdown | done: overclock 255 at `$C981` |
 | A9 smooth scrolling | done: x and y at `$C341`; camera - playfield constant on the moving frames |
 | A10 level select | done: Select in the field, the Return spell's 20 places (bank 6 `$B59D`, then its `$B561`); checked Reeve, Romaly, Reeve entered |
 | A11 parity | done: margin 0 or options off, idle and played 1200 frames in Reeve and on the overworld: RAM, PRG-RAM, nametables the same but the hook's return address under the stack pointer (`$01CC`) |
-| A12 builds | the USA build is the only one of its program; the two Japanese *Dragon Quest III* are another program (256 KiB, other banks): not adapted, reasons in the doc section 3.9 |
+| A12 builds | done: *Dragon Quest III* (Japan) `A49B48B8` and its Rev 1 `869501CA`, ported by role (doc 3.9): their own packs, catalogue entries, decoder CRCs (row tables 4 bytes on), NMI hooks cycle-exact from the NMI's bank-write calls; each played from power-on into Aliahan and Reeve at M128, every option checked, parity exact |
 | A13 | disassembly in `disasm/zaxnes-local`, the doc, the probes (`probes/`, `tools/zaxnes-probe-accessors.patch`) |
 
 ## Notes
@@ -33,4 +33,4 @@ document: `docs/hacks/dragonwarrior3/WIDESCREEN-HACK.md`.
 - To reach the overworld from a new game without the story: from the town state, the player's
   cell poked next to the town's left edge (`$30`=1, `$31`=$1D) and Left (the mother blocks the
   bridge until the king is met).
-- Probe `OPTS` is hexadecimal.
+- Probe `OPTS` is hexadecimal; `POKE` is `frame:addr:val`; `ROM` selects the build.
