@@ -62,6 +62,7 @@ mod metalforce;
 mod metroid;
 mod ng3;
 mod ninjagaiden;
+mod ninjagaiden2;
 mod shatterhand;
 mod shadow_of_the_ninja;
 mod smb1;
@@ -390,6 +391,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         }
         ng3::SOURCE_CRC | ng3::SOURCE_CRC_JAPAN => Some(&ng3::NinjaGaiden3),
         ninjagaiden::SOURCE_CRC => Some(&ninjagaiden::NinjaGaiden),
+        ninjagaiden2::SOURCE_CRC => Some(&ninjagaiden2::NinjaGaiden2),
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => {
             Some(&bioniccommando::BionicCommando)
         }
