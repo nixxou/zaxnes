@@ -5031,6 +5031,15 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
 pub const BLADESOFSTEEL_USA: &str = "Blades of Steel (USA) widescreen";
 
 const BLADESOFSTEEL_USA_OPTIONS: &[HackOption] = &[
+    // The skaters and the puck drawn in the margins (their x on 16 bits, the game's own
+    // metasprites), their bit read by the pack's code at the culls $E0AF and $E736.
+    HackOption {
+        key: "margin_enemies",
+        label: "Skaters and puck in the margins",
+        label_fr: "Joueurs et palet dans les marges",
+        bit: 0,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
         key: "no_slowdown",
@@ -5045,6 +5054,23 @@ const BLADESOFSTEEL_USA_OPTIONS: &[HackOption] = &[
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+    // A fight's punches of team 1 (the computer, or pad 2) not counted (bank 0 $AECC): pad 1's
+    // skater loses no fight.
+    HackOption {
+        key: "invincible",
+        label: "Invincible in fights (pad 1 takes no punch)",
+        label_fr: "Invincible aux bagarres (la manette 1 ne prend aucun coup)",
+        bit: 1,
+        default: false,
+    },
+    // Select in play ends the period the game's own way (the clock at 0:00, $CF91).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in play ends the period)",
+        label_fr: "Choix du niveau (Select en jeu finit la p\u{e9}riode)",
+        bit: 4,
         default: false,
     },
 ];
