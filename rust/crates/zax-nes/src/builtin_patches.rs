@@ -4706,7 +4706,6 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
-    // DW3-ENTRY-BEGIN
     BuiltinPatch {
         name: DRAGONWARRIOR3_USA,
         game: "Dragon Warrior III",
@@ -4727,7 +4726,6 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         zone_data: true,
         idle_loop: Some((0xC344, 0xC348)),
     },
-    // DW3-ENTRY-END
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5093,14 +5091,13 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
-// DW3-OPTIONS-BEGIN
 /// Name of the Dragon Warrior III (USA) widescreen patch.
 pub const DRAGONWARRIOR3_USA: &str = "Dragon Warrior III (USA) widescreen";
 
 const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
     // The people of the towns and castles (the maps' only people: the fights are random) drawn
-    // in the margins from their records, on the second sprite page (in the NMI, $C99F). Off: the
-    // original screen.
+    // in the margins from their records, on the second sprite page (in the NMI, $C999). Off: the
+    // original screen and the original timing.
     HackOption {
         key: "margin_enemies",
         label: "People in the margins",
@@ -5165,7 +5162,6 @@ const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
-// DW3-OPTIONS-END
 
 /// Name of the Adventure Island II (USA) widescreen patch.
 pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";
