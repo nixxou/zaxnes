@@ -17,10 +17,10 @@ in its own worktrees (`feat/wag-rygar`, packs `wag-rygar`), twice.
 | D31 | terrain | nothing to do: no object reads the terrain (only the player's code, slot 0) | searched every indexed read of `$0100` / `$0378` in banks 5 and 7 |
 | - | ropes (task 5) | done: a pass after the objects draws the margin cells of the decoration list's lines through the game's `$9D8D` | area `$14` frame 950: rope at x -56 drawn (absent without the pass); RAM equal with no_slowdown |
 | A7 | `invincible` | done: bank 5 `$AEAF` | `$CB` 6 kept, 0 without |
-| A8 | `no_slowdown` | done: overclock + the tasks' and enemies' budgets; without it 40 lines (80 with an objects' margin, 192 a picture's frame) | missed NMIs standing 2100 frames: original 76, pack 67 (margin 0) / 64 (margin 128), no_slowdown 63 |
+| A8 | `no_slowdown` | done: overclock + the tasks' and enemies' budgets; without it no overclock | missed NMIs standing 2100 frames: original 76, no_slowdown 63 |
 | A9 | `smooth_scroll` | done: `$C135` | `SMOOTHLOG`: 448 of 448 at offset 0 |
 | A10 | `level_select` | done: Up/Down + Select, 16 areas through the doors' way | all 16 reached |
-| A11 | parity | timing only: RAM equal until play | |
+| A11 | parity | done: every per-frame hook in the `margin_enemies` component; the core is the reset alone | judge's `par.sh`, margin 0 options 0: RAM equal to the original over 6000 frames |
 | A12 | other builds | done: Rev 1 (USA pack), Europe (PAL pack, fixed bank +6, no tasks' budget), Japan (own pack) | each played into the first area at M128, every part found |
 | A13 | disasm, doc, probes | done | |
 
@@ -41,6 +41,13 @@ in its own worktrees (`feat/wag-rygar`, packs `wag-rygar`), twice.
 - The Diskarmor touching a margin object with attacks off (drawing seen, no enemy in reach).
 - Europe and Japan beyond the first area.
 
+## Judge round 1 (2026-12-27): fixed
+
+Parity (component), the weapon's 9-bit touch, the special cell ``/`` kept, the margins'
+sprite pass after the screen's, generator objects counted and the reserve by group size, the
+picture's restore, level select only in play, the decoder's self-check by colour. The status
+screen's left 8 pixels in the probe are the host's maskX (the core reports the mask).
+
 ## Left
 
-- A judge round against REVIEW.md.
+- Judge round 2.
