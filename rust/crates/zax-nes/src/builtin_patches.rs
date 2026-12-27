@@ -1144,6 +1144,9 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 /// Name of the Metal Storm (USA) widescreen patch.
 pub const METALSTORM_USA: &str = "Metal Storm (USA) widescreen";
 
+/// Name of the Juuryoku Soukou Metal Storm (Japan) widescreen patch.
+pub const METALSTORM_JAPAN: &str = "Juuryoku Soukou Metal Storm (Japan) widescreen";
+
 const METALSTORM_USA_OPTIONS: &[HackOption] = &[
     // The stage's enemies made, moving and drawn in the margins (up to 160 pixels), their bit read
     // by the pack's code.
@@ -1228,7 +1231,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 175] = [
+const CATALOGUE: [BuiltinPatch; 176] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5136,6 +5139,24 @@ const CATALOGUE: [BuiltinPatch; 175] = [
         boot_zone: true,
         zone_data: true,
         idle_loop: Some((0xFCBA, 0xFCBD)),
+    },
+    BuiltinPatch {
+        name: METALSTORM_JAPAN,
+        game: "Metal Storm",
+        rom_name: "Juuryoku Soukou Metal Storm (Japan)",
+        source_crc: 0xFDB8_AA9A,
+        // The Japanese original's own pack (`BUILDS` of `metalstormwide/tools/build.py`, `-D JAPAN`):
+        // the same code and RAM, the NMI and banks 1, 5, 7 and 9 moved by blocks; the same decoder.
+        bps: &[],
+        pack_file: "metalstorm-japan-widescreen.zxpk",
+        options: METALSTORM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFCAE, 0xFCB1)),
     },
 ];
 

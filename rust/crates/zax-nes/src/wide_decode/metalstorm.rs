@@ -26,6 +26,10 @@ pub struct MetalStorm;
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xBCAC_BBF4;
 
+/// CRC-32 of the Japanese build (Juuryoku Soukou Metal Storm), whose map, attribute and tile
+/// tables are read through the same pointers.
+pub const SOURCE_CRC_JAPAN: u32 = 0xFDB8_AA9A;
+
 const CAMERA_X: u16 = 0x0710;
 const CAMERA_X_HIGH: u16 = 0x0711;
 const STAGE: u16 = 0x0051;
