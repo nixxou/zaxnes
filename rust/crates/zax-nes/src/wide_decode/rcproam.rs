@@ -106,6 +106,16 @@ const CELLS_ACROSS: i32 = 13;
 const CELLS_DOWN: i32 = 14;
 /// How many of a row's 32 visible columns must show the track.
 const CENTRE_MATCHES: usize = 28;
+/// How many of them must be other tiles than $00 out of a race.
+const DRAWN_MATCHES: usize = 4;
+/// The pause's modes (the race's picture kept).
+const PAUSE_MODES: core::ops::RangeInclusive<u8> = 0x12..=0x1C;
+
+/// Whether the game is in a race or its pause.
+fn racing(memory: &DecoderMemory<'_>) -> bool {
+    let mode = memory.ram(GAME_MODE);
+    mode == MODE_RACE || PAUSE_MODES.contains(&mode)
+}
 
 impl MarginDecoder for RcProAm {
     fn decode_row(
@@ -123,13 +133,18 @@ impl MarginDecoder for RcProAm {
         };
         let camera_x = word(memory, CAMERA_X);
         let left = resolve_ring(i32::from(row.coarse_x()), 32, camera_x >> 3);
-        let matching = (0..32)
-            .filter(|&column| {
-                self.tile(memory, (left + column) * 8, py)
-                    .is_some_and(|tile| (memory.nametable)(nametable_address(*row, column)) == tile)
-            })
-            .count();
-        if matching < CENTRE_MATCHES {
+        let mut matching = 0;
+        let mut drawn = 0;
+        for column in 0..32 {
+            let shown = (memory.nametable)(nametable_address(*row, column));
+            if self.tile(memory, (left + column) * 8, py) == Some(shown) {
+                matching += 1;
+                drawn += usize::from(shown != 0);
+            }
+        }
+        // Tile $00 is the grass and every menu's blank alike: a row of it proves nothing but in
+        // a race (or its pause), the map's other tiles otherwise.
+        if matching < CENTRE_MATCHES || (drawn < DRAWN_MATCHES && !racing(memory)) {
             return true;
         }
         for column in columns {
