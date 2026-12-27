@@ -4979,7 +4979,7 @@ pub const ICEHOCKEY_USA: &str = "Ice Hockey (USA) widescreen";
 
 const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
     // The skaters, both goalies and the puck drawn in the margins (their world x less the
-    // camera, 16 bits), and the score sprites of the rink's board; the bit read by the pack's
+    // camera, 16 bits), and the teams' flags on the rink's board; the bit read by the pack's
     // code. Every player always exists and acts on the whole rink: only the drawing changes.
     HackOption {
         key: "margin_enemies",
