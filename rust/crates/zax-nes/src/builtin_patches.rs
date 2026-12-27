@@ -11708,13 +11708,86 @@ mod tests {
 pub const CLASHATDEMONHEAD_USA: &str = "Clash at Demonhead (USA) widescreen";
 
 const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
-    // The game's objects drawn and alive in the margins: their bands moved out (the margin_enemies
-    // component's hooks).
+    // The objects of the margins drawn on the second sprite page from their world place: the game's
+    // own hidden ones (b7 of $0350,X clear, $F6F9's off-screen bands) and the area list's entries
+    // whose column is in a margin (bank 4's list, scanned after the objects, $B9B5); the frame's
+    // settings at the NMI ($FF06). Off or margin 0: the original game.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
         label_fr: "Ennemis dans les marges",
         bit: 0,
         default: true,
+    },
+    // The list's entries of the margins stay asleep until their column reaches the screen, where the
+    // game makes them (pictures, or objects whose handler is skipped, bank 5 $8083). Off: the hack
+    // makes them at once, and they act as the game acts on its objects off the screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (until their column reaches the screen)",
+        label_fr: "Ennemis endormis dans les marges (jusqu'\u{e0} ce que leur colonne atteigne l'\u{e9}cran)",
+        bit: 5,
+        default: true,
+    },
+    // The asleep pictures and objects of the margins drawn in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // Before the game makes an entry at its own column (bank 4 $82D3, $8301), the objects only the
+    // margins keep leave (those made ahead, and those past the original's far band): the game's limits
+    // per kind (fewer than 3 or 4 objects, bank 4 $8449, $843F) see the original's objects.
+    HackOption {
+        key: "margin_reserve",
+        label: "Next enemies on time (the margins' objects leave when the game makes its own)",
+        label_fr: "Ennemis suivants \u{e0} l'heure (ceux des marges partent quand le jeu fait les siens)",
+        bit: 9,
+        default: true,
+    },
+    // Asleep enemies take no slot: the list's entries of the margins are pictures only, and an object
+    // past the far band ($F79A) leaves its picture there; the game's objects are its own.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until the game makes them)",
+        label_fr: "Les ennemis endormis ne prennent pas de place (images jusqu'\u{e0} ce que le jeu les fasse)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's $FF09): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera of the next picture reported at the play loop's end (bank 6 $B9D1).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The energy's loss ($C4F9, every hit and hurting place) takes the game's own no-damage path, and
+    // the kind that empties it at once (bank 5 $907F) leaves it.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // On the game's own route map (bank 2), at a new game and at each route's end: Select or Up the
+    // next route, Down the one before, Left/Right ten (42 routes); the game enters the one shown.
+    HackOption {
+        key: "level_select",
+        label: "Level select (on the route map: Select or Up/Down, Left/Right ten)",
+        label_fr: "Choix du niveau (sur la carte : Select ou Haut/Bas, Gauche/Droite dix)",
+        bit: 4,
+        default: false,
     },
 ];
