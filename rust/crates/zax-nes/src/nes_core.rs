@@ -1908,6 +1908,9 @@ impl NesCore {
             self.bus.input_mut().aim_zappers(source);
         }
 
+        // A $501F hold left on by a hack's code never outlives its frame (the game's own code
+        // may wait on the PPU next).
+        self.bus.ppu_mut().wide_mut().drop_explicit_hold();
         let start_cycle = self.bus.cycle_count();
 
         // A game with a margin decoder gets the host's margin whatever its ROM asks for.
@@ -2005,7 +2008,10 @@ impl NesCore {
             if let Some(source) = self.zapper_position_source.as_mut() {
                 self.bus.input_mut().aim_zappers(source);
             }
-            let start_cycle = self.bus.cycle_count();
+            // A $501F hold left on by a hack's code never outlives its frame (the game's own code
+        // may wait on the PPU next).
+        self.bus.ppu_mut().wide_mut().drop_explicit_hold();
+        let start_cycle = self.bus.cycle_count();
             let decoder = self.margin_decoder();
             self.bus.ppu_mut().wide_mut().set_decoded(decoder.is_some());
             let idle_loop = self.idle_loop.filter(|_| self.bus.ppu().wide().unlocked());
@@ -3878,8 +3884,15 @@ impl NesCore {
         let dma = self.bus.has_pending_dma();
         // And what a switch of the rendering left pending.
         let ppu_pending = self.bus.ppu().has_switch_state();
-        let extended =
-            edges || filter || switches.is_some() || everdrive.is_some() || dma || ppu_pending;
+        // A hold of the widescreen extension's zone in progress (a frame ended in a charge).
+        let hold = wide.has_hold_state();
+        let extended = edges
+            || filter
+            || switches.is_some()
+            || everdrive.is_some()
+            || dma
+            || ppu_pending
+            || hold;
         let mut writer = StateWriter::reusing(std::mem::take(buffer));
         writer.write_u32(Self::STATE_MAGIC);
         writer.write_i32(match (wide.unlocked(), extended) {
@@ -3912,7 +3925,8 @@ impl NesCore {
                     | (u8::from(switches.is_some()) << 2)
                     | (u8::from(everdrive.is_some()) << 3)
                     | (u8::from(dma) << 4)
-                    | (u8::from(ppu_pending) << 5),
+                    | (u8::from(ppu_pending) << 5)
+                    | (u8::from(hold) << 6),
             );
             if edges {
                 self.bus.ppu().save_edge_state(&mut writer);
@@ -3931,6 +3945,9 @@ impl NesCore {
             }
             if ppu_pending {
                 self.bus.ppu().save_switch_state(&mut writer);
+            }
+            if hold {
+                wide.save_hold_state(&mut writer);
             }
         }
 
@@ -4015,12 +4032,14 @@ impl NesCore {
         // Q-120: a pending DMA (run-ahead crosses a frame boundary inside one every frame).
         let dma = self.bus.has_pending_dma();
         let ppu_pending = self.bus.ppu().has_switch_state();
+        let hold = self.bus.ppu().wide().has_hold_state();
         writer.write_u8(
             u8::from(filter)
                 | (u8::from(switches.is_some()) << 1)
                 | (u8::from(everdrive.is_some()) << 2)
                 | (u8::from(dma) << 3)
-                | (u8::from(ppu_pending) << 4),
+                | (u8::from(ppu_pending) << 4)
+                | (u8::from(hold) << 5),
         );
         if filter {
             self.bus.apu().save_profile_filter(&mut writer);
@@ -4036,6 +4055,9 @@ impl NesCore {
         }
         if ppu_pending {
             self.bus.ppu().save_switch_state(&mut writer);
+        }
+        if hold {
+            self.bus.ppu().wide().save_hold_state(&mut writer);
         }
 
         state.end(writer);
@@ -4112,6 +4134,9 @@ impl NesCore {
         }
         if flags & 16 != 0 {
             self.bus.ppu_mut().load_switch_state(&mut reader)?;
+        }
+        if flags & 32 != 0 {
+            self.bus.ppu_mut().wide_mut().load_hold_state(&mut reader)?;
         }
         self.bus.refresh_everdrive_reads();
 
@@ -4195,6 +4220,9 @@ impl NesCore {
             // The switch block (`Ppu2C02::save_switch_state`), after the machine block cleared it.
             if flags & 32 != 0 {
                 self.bus.ppu_mut().load_switch_state(reader)?;
+            }
+            if flags & 64 != 0 {
+                self.bus.ppu_mut().wide_mut().load_hold_state(reader)?;
             }
         }
         // Lot EVERDRIVE: a state without the cart's block leaves the cart as it was at power on;
