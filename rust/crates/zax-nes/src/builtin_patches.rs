@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 155] = [
+const CATALOGUE: [BuiltinPatch; 156] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4664,6 +4664,27 @@ const CATALOGUE: [BuiltinPatch; 155] = [
         zone_data: true,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: SUPERDODGEBALL_USA,
+        game: "Super Dodge Ball",
+        rom_name: "Super Dodge Ball (USA)",
+        source_crc: 0x6899_71F9,
+        // A hack pack (`superdodgeballwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/superdodgeball.rs`: the court the game draws whole). The NMI interrupts the logic of the main loop
+        // wherever it is: no idle loop, and the widescreen runs code only at
+        // the reset.
+        bps: &[],
+        pack_file: "superdodgeball-widescreen.zxpk",
+        options: SUPERDODGEBALL_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4989,6 +5010,28 @@ const BLADESOFSTEEL_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The scroll ($FD, $FF bit 0) reported at the NMI's last call ($C25A), its logic done.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+];
+
+/// Name of the Super Dodge Ball (USA) widescreen patch.
+pub const SUPERDODGEBALL_USA: &str = "Super Dodge Ball (USA) widescreen";
+
+const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($C4:$C3) reported at the main loop's scroll load ($F12E), its logic done.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
