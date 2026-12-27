@@ -6738,8 +6738,9 @@ const GAUNTLET_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
-    // A monster in a margin is not run (wide_move $9980): it waits, drawn, until the game's own
-    // 15 columns scan it, as the original leaves the monsters off its screen.
+    // A monster or generator in a margin is not run (wide_move $9980, wide_generator $996A): it
+    // waits, drawn, until the game's own 15 columns scan it, as the original leaves them off its
+    // screen.
     HackOption {
         key: "margin_freeze",
         label: "Monsters asleep in the margins",
@@ -6765,17 +6766,8 @@ const GAUNTLET_USA_OPTIONS: &[HackOption] = &[
         bit: 7,
         default: true,
     },
-    // The game's own generators (bones, huts...) in the margins make their monsters
-    // (wide_generator $996A), as the screen's do: each still one at a time next to it, its own
-    // cooldown and count.
-    HackOption {
-        key: "margin_edge_spawns",
-        label: "Monster generators active up to the widescreen edge",
-        label_fr: "G\u{e9}n\u{e9}rateurs de monstres actifs jusqu'au bord du widescreen",
-        bit: 8,
-        default: true,
-    },
-    // A margin's generator makes a monster only while 12 object slots stay free for the screen's.
+    // An awake margin generator (margin_freeze off) makes a monster only while 12 object slots
+    // stay free for the screen's (wide_generator $996A).
     HackOption {
         key: "margin_reserve",
         label: "Free slots kept for the screen's generators",
