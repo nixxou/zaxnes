@@ -3,14 +3,14 @@
 Night lot of 2026-12-27, game 5 of the list (`widescreen-nuit/PROMPT.md`); finished in its own
 worktrees the same day (`feat/wag-tmnt2`, packs `wag-tmnt2`).
 
-## State: every option done; other builds not done yet (A12)
+## State: every option done, on every build (A12: Europe, Australia, Japan)
 
 | | |
 |---|---|
 | A1 margins | done: `wide_decode/tmnt2.rs`, every stage from its screen list, layouts and blocks (792/792 tiles, 768/768 palettes against the nametables) |
 | A2 objects in the margins | done: the game's off-screen flag `$0556` is the x's ninth bit; the draw's copy (`$CE87` vector) draws flagged objects and edge overhangs in the margins, the flying objects' band (`$F3CB`) moved out by OM (at most 200), the list's foot soldiers made OM further out (bank 9 `$A9C6`), its world objects past the right edge made ahead (`$D2F5`, `$A8EE`) |
 | A3 asleep, tint | done: an object made ahead sleeps (`$F0F1` vector: set-up run once, then moved by the scroll as `$F7BC`), greyed, woken at its trigger or on the screen |
-| A4 `turtle_attacks_4_3` | done: slots 4-6 (the hit test's attackers besides the turtles, `$E827`) keep the 48-pixel band and stay unseen past the edge; off, drawn in the margins and no hit while flagged (`$E82B`) |
+| A4 `turtle_attacks_4_3` | done: slots 4-6 (the hit test's attackers besides the turtles, `$E827`) keep the 48-pixel band and stay unseen past the edge; off, drawn in the margins and no hit while flagged (`$E82B`); eight scripts that remove an attacker once flagged read 0 there (`wide_flagged`). Checked in play: stage 6's kicked cone flies into the right margin, drawn, no hit traced |
 | A5 edge spawns | done: the generators' soldiers (kind `$23`, bank 10 `$815A`) sent OM further out, within the stage's ends |
 | A6 reserve, slotless | done: one pair kept free (`RES_KEEP` 1; the enemy state spans 30 tables, so no records for the soldiers), else from the game's edge; slotless: an object made ahead is a picture (frame, palette, place) drawn in a lent slot at `$CE95`, the game making it at its trigger |
 | A7 invincible | done (health `$0568`/`$056A` refilled at `$FE6C`) |
@@ -18,7 +18,7 @@ worktrees the same day (`feat/wag-tmnt2`, packs `wag-tmnt2`).
 | A9 smooth scrolling | done (`$FE75`): stage 11 walked at margin 128, all options: 1601 moving frames, offset 0 |
 | A10 level select | done (paused, Select: state 4 step 2, the next stage) |
 | A11 parity | timing only: RAM identical (but `$22`, pinned, and the stack) up to frame 1683 at margins 0 and 128 with options off; at 1684 a pad read spoiled by the DMC on one side (the game drops it, `$FF05`). Explained in the doc (D11) |
-| A12 other builds | not done yet (Japan, Europe) |
+| A12 other builds | done: Europe and Australia (PAL, MMC3, places + 4/+ 7 in the fixed banks), Japan (VRC4: its moved code, bank pair mapping `$DAF8`, sprite tables); packs `tmnt2-europe-`, `tmnt2-australia-`, `tmnt2-japan-widescreen.zxpk`, the decoder's tables per build; each played into stage 1 at margin 128 (margins, soldiers from the wide edges, level select, invincible) |
 | A13 disassembly, doc, probes | done: `tmnt2wide/disasm/zaxnes-local`, `docs/hacks/tmnt2`, `tmnt2wide/probes` (`zz_new.rs` with `ENTLOG`, `gen.py` runs, `esum.py`, `lists.py`) |
 
 ## What was learned
@@ -36,12 +36,25 @@ worktrees the same day (`feat/wag-tmnt2`, packs `wag-tmnt2`).
 - The `HANDOFF.md` of the local disassembly mislabels the camera (`$B7`/`$BA` are the scroll's
   step, the camera is `$B4:$B1`, fraction `$AE`) and the health (`$0568,X`, named `objTimer`).
 
+## Checked in play since the first report
+
+- The made-ahead objects at margin 128, default options, the waves ended the game's way by the
+  probe (`WAVEEND=3`: generators' counts, health 0 before player 1, the mousers' hole, the
+  turrets, `$8B` once a wave is empty): stage 3's `$8B` and `$8C`, stage 6's and stage 10's `$8B`
+  (pictures, greyed, the game making them at x `$20` at their triggers), stage 9's turrets (list
+  kind `$94`), stage 11's `$92` (pictures), `$9A` and `$96` (sleepers, nothing to draw yet), each
+  at its original place in the stage and awake at its trigger (doc section 5).
+- Two fixes found so: a sleeper whose set-up changes its kind ($94 to $92) woke at once (a turret
+  shooting from the margin a screen early); an object with no frame after its set-up was made
+  again and freed each frame in slotless mode. Both stay sleepers now.
+- The decoder's tables were not at the USA's places in the other builds (Europe + 7, Japan its
+  own): found by the code reading them, `tmnt2::EUROPE`, `tmnt2::JAPAN`.
+
 ## Not checked
 
-- The made-ahead objects of stages 3, 6, 9 and 10 (kinds `$8B`, `$8C`, `$94`, `$96`, `$9A`) in
-  play: only stage 11's turrets (`$92`) were seen made ahead (the probe's bot does not beat the
-  waves; the sections were walked with `$8B` held at 0).
 - The owner's movies: none for this game.
+- Stage 9's `$8B` (entry 36) and stage 10's later sections in slot mode: the probe's bot stalls
+  (turrets' knockback); their kinds are covered on other stages.
 
 ## Commits
 
@@ -49,3 +62,5 @@ worktrees the same day (`feat/wag-tmnt2`, packs `wag-tmnt2`).
   then the options lot: `e6ecc88`, `5dc1a6b`, `ca4a434`, `0252108`, `2b57f31`.
 - Zaxnes (`feat/wag-tmnt2`): `0013cf8a` (decoder, pack, catalogue), `05f34c08` (doc), then the
   options lot: `14eb1a66`.
+- After the review: zaxnes_zxpksources `bd4f6e7`, `1595686`, `df6f76a`; Zaxnes (see the log of
+  `feat/wag-tmnt2`).

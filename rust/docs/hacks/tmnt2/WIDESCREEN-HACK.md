@@ -19,6 +19,7 @@ on the bank (`probes/`).
 | Source ROM | *Teenage Mutant Ninja Turtles II - The Arcade Game (USA)*, MMC3, 256 KiB PRG, 256 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `A9217EA2` |
 | Pack | `tmnt2-widescreen.zxpk` (format 2, NTSC, MMC3) |
+| Other builds | *Teenage Mutant Hero Turtles II* (Europe), CRC `C5657C12`, and (Australia), `7BCCAFBB`: `tmnt2-europe-widescreen.zxpk`, `tmnt2-australia-widescreen.zxpk` (PAL, MMC3); *Teenage Mutant Ninja Turtles* (Japan), `4A601A2C`: `tmnt2-japan-widescreen.zxpk` (NTSC, VRC4, mapper 25). Section 6 |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank (`$C000`-`$FFFF`) and in banks 9 and 10; nothing in the game's free space |
 
 ## 2. The game
@@ -109,10 +110,13 @@ on the bank (`probes/`).
   `$F10A` without OM) runs it once (its set-up), then not, and moves it back by the scroll as the
   game moves a world object (`$F7BC`); it wakes at its trigger (the place and the time the game
   makes it), when it reaches the screen, or with the option off. Greyed: its sprites' flag
-  `WIDE_SPRHI + 1`.
+  `WIDE_SPRHI + 1`. The sleeper is known by its slot and its kind as the set-up leaves it (the
+  turrets of stage 9 are made as kind `$94` and set `$92`); another kind in the slot wakes it.
 - **Attacks limited to 4:3** (`turtle_attacks_4_3`, bit 7, on): the objects that hurt the enemies
   (slots 4-6) keep the original's band (48 pixels) and are not drawn past the edge. Off, they are
-  drawn in the margins and removed at the moved band, and the hit test (`$E82B`) takes none past
+  drawn in the margins and removed at the moved band (eight scripts remove their object as soon
+  as it is flagged, `LDA $0556,X / AND #$03`: banks 0, 9, 12 and 23; `wide_flagged` reads 0 there
+  for slots 4-6), and the hit test (`$E82B`) takes none past
   an edge: its 8-bit compare would take one 200 pixels into a margin for one on the other side of
   the screen, and nothing in a margin can be hit by the game's rule. The turtles themselves
   cannot leave the screen and fight hand to hand.
@@ -129,7 +133,9 @@ on the bank (`probes/`).
   is a picture instead: made in a free pair, its script run once (its bank pair `$20`), its frame,
   palette, kind and place kept, its slot freed (`$F4D1`); at the sprite build's end (`$CE95`) each
   picture is drawn through the draw's copy in a free slot (7-17) lent for the draw alone, greyed;
-  at its trigger the picture is dropped and the game makes the entry itself.
+  at its trigger the picture is dropped and the game makes the entry itself. An object with
+  nothing to draw after its set-up (frame 0: the turrets of stage 9, the crawlers `$96` and the
+  pipe `$9A` of stage 11), or with the four pictures taken, stays a sleeper in its slot instead.
 - **No CPU time without a margin**: without OM the hack's code each frame is the frame's
   settings and two indirect jumps per object (5 cycles each); the game's object draw and script
   calls are its own.
@@ -148,8 +154,8 @@ on the bank (`probes/`).
   health set back to 60 before the frame's logic (player 2's in a game for two, `$47`), so no hit
   nor grab brings it to 0.
 
-Not here, for this game: nothing of the option list is left out. The other builds (Japan, Europe)
-are not done yet (A12).
+Not here, for this game: nothing of the option list is left out, and every build has the same
+options (section 6).
 
 ## 4. Options and aids
 
@@ -195,6 +201,13 @@ With a margin of 0, or `margin_enemies` off, the game's code and data are the or
   cleared as the game's read passed them. With slotless: pictures drawn in the margin, the game
   making entry 3 itself at its trigger at x `$40` flagged right, its original place.
 - The reserve: with all five pairs taken a soldier came at the game's own `$10`.
+- Attacks limited to 4:3, stage 6 (`$42` = 5, the traffic cones a turtle kicks: kind `$87` in
+  slot 4, its script bank 0 `$8A7D`, which removes it as soon as it is flagged, `$8A88`, as do
+  seven other attackers' scripts: the hooks `wide_flagged`). On (the default): the kicked cone
+  removed at the edge as the original's (its last x `$FC`). Off: it flies on, flagged, into the
+  right margin (x 256 + `$AE`), drawn there (picture at frame 3096), removed at the moved band
+  (48 + 128); the enemies' states traced over frames 3060-3125 show no hit while it was in the
+  margin (the hit test takes no attacker past an edge, `wide_attacker`).
 - Smooth scrolling (`SMOOTHLOG`, stage 1 with Right held, M = 128): 61 moving frames, the
   reported camera the playfield's scroll on all (offset 0).
 - Level select: paused in stage 1, Select: state 4, then 5, then stage 2 (`$42` = 1) in play.
@@ -211,7 +224,68 @@ With a margin of 0, or `margin_enemies` off, the game's code and data are the or
   sprite in the game's loop moved a press at frame 1648.
 - CPU time: 6600 frames of stage 1 fighting, five enemies and generators: the game's frame counter
   `$1B` stalled 4 frames (the transitions) with and without the pack, the hack without overclock.
-- Other builds: the Japanese original and the European build are not done yet (A12, at the end).
+- Made ahead, in play at margin 128 with the default options (the probe's `WAVEEND=3` with the
+  level select: each generator sends no more, `$05B0` 0, the mousers' hole `$34` its last, `$05B0`
+  7; each soldier and world object dies at its next hit, health 0, brought before player 1, who
+  fights; a turret awake 120 frames is taken away, the bot cannot reach their walls; a wave whose
+  enemies are all gone has `$8B` cleared after 300 frames, as its last enemy's end does at bank
+  23 `$B27F`, stage 10's boss losing the piece that does it; every other end the game's own).
+  The waves ended so, as the game ends them (bank 10 `$805B`-`$8071`: the count 0, no enemy of
+  another kind in slots 7-16, `$05FA` 0):
+  - stage 3 (`$42` = 2): the pizza sign `$8B` (entry 11) a picture from frame 7020 (record entry
+    `$0C`, x `$4F8` in the stage), greyed in the right margin (frame 7500), the game making it at
+    its trigger at x `$20` flagged right (frame 7981, its original place, red); `$8C` (entry 15) a
+    picture from 8280, made by the game at x `$20` at 8689. With slotless off: made in slot 7 at x
+    `$7F` (7012), asleep, `$8C` in slot 9 at `$7F` (8343);
+  - stage 6 (`$42` = 5): `$8B` (entry 36) a picture from 11850, made by the game at x `$20` at
+    12232; slotless off: slot 7 at `$7F` (11841);
+  - stage 9 (`$42` = 8): the turrets (list kind `$94`, entries 34 and 35) made at camera `$5FA`
+    in slot 7 at x `$7D` flagged right (stage x `$777`; the original's: trigger `$638` + 256 +
+    `$40` = `$778`), asleep (nothing to draw after the set-up: a sleeper even with slotless), moved back by
+    the scroll pixel for pixel, awake at camera `$63B` at x `$3A` (the original's place within the
+    frame's step). Before the fix of the kind after the set-up, they woke at once: shooting from
+    the margin a screen early;
+  - stage 10 (`$42` = 9): `$8B` (entry 31) a picture from 25170, made by the game at x `$20` at
+    25893; slotless off: slot 9 at `$7F`;
+  - stage 11 (`$42` = 10): the turrets `$92` pictures (entries 3 and 4), made by the game at x
+    `$40` at their triggers; the pipe `$9A` (entry 10) a sleeper in slot 9 at x `$7D` flagged
+    right at camera `$173` (stage x `$2F0`, the original's), awake at camera `$1E2` at x `$0B`;
+    the crawlers `$96` (entries 12, 13) sleepers in slots 11 and 13 at x `$78` (camera `$217`,
+    stage x `$38F`, the original's `$390`), awake at camera `$285` (trigger `$280`).
+- Other builds (A12), each into stage 1 at margin 128 with the default options: the pack applies
+  whole (47 of 47 places of the base, and the four aids); the margins decoded (the playfield's
+  background in both margins once the camera is past the first 64 pixels); the list's first
+  soldiers made at `$B0` flagged left and `$90` flagged right, walking in; the level select takes
+  stage 1 to stage 2; the health stays 60 with `invincible`. The Japanese build's raster split
+  (VRC4's CPU-cycle IRQ) is in place with the overclock (armed at line 240, before its NMI sets
+  the IRQ).
+
+## 6. The other builds
+
+The European and Australian ROMs (PAL; Australia's is Europe's but for some text) and the
+Japanese original (*Teenage Mutant Ninja Turtles*, Konami VRC4, mapper 25) have their own packs,
+built from the same `src/wide.s` by `tools/build.py` (its `BUILDS`) and given the same options.
+Each place was found by its role: the USA's code at the place, its addresses masked, searched in
+the build, then compared in full instruction by instruction, operands included but for the
+addresses (`probes/a12.py`, `probes/scanm.py`); none is left without an equivalent.
+
+| | Europe, Australia | Japan |
+|---|---|---|
+| switchable banks' places (banks 9, 10, the attackers' scripts of 0, 9, 12, 23) | the USA's | banks 9, 10 the USA's; the scripts' `$886B`, `$8A9C`, `$8AE5`, `$9357` (bank 0), `$BBA1` (9), `$8B6C`, `$920A` (12), `$BA42` (23) |
+| fixed banks' places | the USA's + 4 (`$CE07`-`$D172`) or + 7 (`$D2F5` on) | moved by -`$3C` to +`$87` (`build.py`, `_JP_MOVES`) |
+| the reset's hook | `$FDAD` | `$FD8B` |
+| the NMI's calls (pad, its call after, the copy of the camera, its end) | `$FE70`, `$FE73`, `$FE4E`, `$FE7C` | `$FE88`, `$FE8B`, `$FE66`, `$FE9C` (another order: the sprite build last but for two copies) |
+| the bank pair mapping (`MAP_PAIR`) | `$DB18` (MMC3) | `$DAF8` (VRC4: `$8FFF`, `$AFFF`) |
+| the players' sprite tables (bank pair `$20`) | the USA's | `$9B38`, `$B55A` (`SPR_TAB_PL`, `SPR_TAB_20`) |
+| the idle loop (`idle_loop`) | `$FDEE`-`$FDF9` | `$FE0D`-`$FE18` |
+| the decoder's tables (`wide_decode/tmnt2.rs`) | the USA's + 7 | `$ECEA`, `$EDD8`, `$EEB2`, `$EEBE`, `$E1E0` |
+
+The routines `src/wide.s` calls (`READ_JOY`, `NMI_TASK`, `OBJ_DRAW`, `MAP_PAIR`, `OBJ_SORT`,
+`OBJ_RUN`, `OBJ_FREE`, the sprite tables) are ca65 defines of each build; a hook's replaced bytes
+are the build's own at its place, the same instruction as the USA's (checked, its address
+operand the build's).
+
+## Appendices
 
 ### A. `src/wide.s`
 
@@ -243,8 +317,12 @@ MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
 
 ; The game.
+.ifndef READ_JOY
 READ_JOY        = $FED9         ; the NMI's pad reading
+.endif
+.ifndef NMI_TASK
 NMI_TASK        = $D3FD         ; the NMI's call after it
+.endif
 HEALTH_P1       = $0568         ; the players' health (objects 0 and 2), at most 60
 HEALTH_P2       = $056A
 TWO_PLAYERS     = $47
@@ -406,16 +484,32 @@ OBJ_KIND        = $0424         ; 0: free; $01 an enemy's second slot; below $30
 OBJ_X           = $047E
 OBJ_SIDE        = $0556         ; bits 0-1: 1 past the right edge, 2 past the left one
 SPR_X           = $0203         ; a sprite's x in the page ($0200 + 4n + 3)
+.ifndef OBJ_DRAW
 OBJ_DRAW        = $CED6         ; the sprite build's draw of one object
+.endif
+.ifndef MAP_PAIR
 MAP_PAIR        = $DB11         ; maps the bank pair A at $8000/$A000
+.endif
 WV_DRAWVEC      = EXT + $204    ; the object draw of this frame: $CED6 or wide_draw_copy
 WV_PTR          = EXT + $206    ; scratch: the stage's number of screens
 STAGE           = $42           ; the stage, 0-11
+.ifndef STAGE_SCREENS
 STAGE_SCREENS   = $ECE8         ; per stage: its header (+2: its number of screens), as $DDBF
+.endif
 SPR_OBJ_X       = $02           ; the sprite build: the object's x
 SPR_SIDE        = $06           ; the sprite build: the object's flag (0, 1, 2)
+.ifndef SPR_TAB_20
+SPR_TAB_20      = $B4EF         ; bank pair $20: a sprite list table of the draw ($CEA3)
+.endif
+.ifndef SPR_TAB_PL
+SPR_TAB_PL      = $9ACD         ; bank pair $20: the players' sprite list tables ($CF41, and + $100)
+.endif
+.ifndef OBJ_SORT
 OBJ_SORT        = $D053         ; the sprite build's first call (the objects' order)
+.endif
+.ifndef GEN_SIDE_X
 GEN_SIDE_X      = $819F         ; bank 10: the generator's x for its side (X 0: $10, right; 2: $F0)
+.endif
 
 ; The frame's settings: the sprite build's first call ($CE07, in place of JSR $D053), each frame
 ; at the NMI's end: OM (0 with margin_enemies off), the high bytes kept per sprite page and this
@@ -528,9 +622,9 @@ wide_draw_copy:
     LDA      #$20                   ; $CEA3
     JSR      MAP_PAIR
     LDY      $10
-    LDA      $B4EF,Y
+    LDA      SPR_TAB_20,Y
     STA      $08
-    LDA      $B4F0,Y
+    LDA      SPR_TAB_20 + 1,Y
     JMP      @pointer
 @set22:
     LDA      #$22                   ; $CEB5
@@ -552,13 +646,13 @@ wide_draw_copy:
     LDY      $10
     LDA      $0D
     BNE      :+
-    LDA      $9ACD,Y
+    LDA      SPR_TAB_PL,Y
     STA      $08
-    LDA      $9ACE,Y
+    LDA      SPR_TAB_PL + 1,Y
     JMP      @pointer
-:   LDA      $9BCD,Y
+:   LDA      SPR_TAB_PL + $100,Y
     STA      $08
-    LDA      $9BCE,Y
+    LDA      SPR_TAB_PL + $101,Y
 @pointer:
     STA      $09                    ; $CF5F
     LDY      #$00
@@ -782,6 +876,27 @@ wide_attacker:
     LDA      OBJ_FRAME,X
     RTS
 
+; An object removed as soon as it is past an edge (its script's LDA $0556,X / AND #$03 / BEQ
+; / JMP $F4D1: the kicked cones, bank 0 $8A88, and seven more scripts): with turtle_attacks_4_3
+; off an attacker (slots 4-6) flies on into the margin (Z set: kept), removed at the moved band
+; ($F3CB) and drawn there; otherwise the game's test.
+wide_flagged:
+    CPX      #$04
+    BCC      @game
+    CPX      #$07
+    BCS      @game
+    LDA      WV_OM
+    BEQ      @game
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS_4_3
+    BNE      @game
+    LDA      #$00
+    RTS
+@game:
+    LDA      OBJ_SIDE,X
+    AND      #$03
+    RTS
+
 ; The push of a spawn made past an edge, in A (0: none). Foot soldiers only (kinds $02-$2F,
 ; one script, $846B: it walks in until the x wraps); with margin_reserve, only while another
 ; enemy slot pair stays free (the game's own spawns, its shots and items, keep room). X is the
@@ -956,19 +1071,27 @@ wide_gen_x:
 OPT_FREEZE      = $20           ; bit 5: margin_freeze
 OPT_TINT        = $40           ; bit 6: margin_freeze_tint
 OPT_SLOTLESS    = $04           ; bit 10: margin_freeze_slotless
+.ifndef LIST_MAKE
 LIST_MAKE       = $A90B         ; bank 9: the list's making of the entry at ($00), Y on its b1
+.endif
+.ifndef LIST_STAGES
 LIST_STAGES     = $A9D4         ; bank 9: per stage, its table of entries
+.endif
 LIST_INDEX      = $7E           ; the list's next entry
 LIST_FLAG       = $0712         ; set by each entry the list makes ($A9BA, $A9C3)
 LIST_FLAG2      = $DE
+.ifndef OBJ_RUN
 OBJ_RUN         = $F10A         ; the object loop's call of the object's script
+.endif
 OBJ_ATTR        = $0436
 OBJ_FRAME       = $0400
 OBJ_YDRAW       = $046C
 OBJ_Y           = $04A2
 OBJ_YOFF        = $04C6
 OBJ_XFRAC       = $0490
+.ifndef OBJ_FREE
 OBJ_FREE        = $F4D1         ; the game's removal of object X
+.endif
 SCROLL_FRAC     = $B7           ; the scroll's step this frame, fraction and pixels
 SCROLL_PX       = $BA
 SPR_END         = $04           ; the sprite build: the next sprite's place
@@ -1036,7 +1159,9 @@ wide_list:
 @done:
     RTS
 
+.ifndef LIST_READ
 LIST_READ       = $A8CF
+.endif
 
 clear_marks:
     LDA      #$00
@@ -1273,14 +1398,15 @@ is_picture:
 
 ; The object just made ahead in slot X becomes a picture: its script run once (its set-up, its
 ; bank pair $20 as $F0FA maps it for kinds $80 and up), then its frame, palette and place kept,
-; its slot freed as the game frees one ($F4D1). No free picture: it stays a sleeper.
+; its slot freed as the game frees one ($F4D1). No free picture, or no frame yet after the set-up
+; (the turrets of stage 9, list kind $94): it stays a sleeper in its slot.
 to_picture:
     LDY      #REC_SIZE - 1
 :   LDA      WV_RID,Y
     BEQ      :+
     DEY
     BPL      :-
-    RTS
+    JMP      @mark                  ; no free picture: a sleeper, its set-up still to run
 :   STY      WV_RIX
     STX      WV_SLOT
     LDA      #$20
@@ -1292,7 +1418,7 @@ to_picture:
     LDX      WV_SLOT
     LDY      WV_RIX
     LDA      OBJ_FRAME,X
-    BEQ      @gone                  ; nothing to draw: the game makes it at its trigger
+    BEQ      @sleeper               ; nothing to draw yet: it stays a sleeper
     STA      WV_RFRAME,Y
     LDA      OBJ_ATTR,X
     STA      WV_RATTR,Y
@@ -1323,6 +1449,17 @@ to_picture:
     LDA      #$00
     STA      WV_SLEEP,X
     JMP      OBJ_FREE
+@sleeper:
+    LDA      #$01                   ; its set-up run: asleep in its slot from here
+    STA      WV_INIT,X
+    LDA      OBJ_KIND,X             ; its kind after the set-up
+    STA      WV_SLEEPK,X
+@mark:
+    LDA      WV_I                   ; the game's read passes it
+    JSR      mark_of
+    ORA      WV_MARKS,X
+    STA      WV_MARKS,X
+    RTS
 
 ; The object loop's script call ($F0F1, in place of JSR $F10A, through WV_OBJVEC: the game's
 ; $F10A without OM): an asleep object's script is not run; the scroll moves it back as the game
@@ -1362,7 +1499,10 @@ wide_obj_sleep:
 :   RTS
 @first:
     INC      WV_INIT,X              ; its set-up run, then asleep
-    JMP      OBJ_RUN
+    JSR      OBJ_RUN
+    LDA      OBJ_KIND,X             ; its kind after the set-up (a turret of stage 9 made as $94
+    STA      WV_SLEEPK,X            ; sets $92)
+    RTS
 @wake:
     LDA      #$00
     STA      WV_SLEEP,X
@@ -1499,9 +1639,10 @@ wide_end:
 ### B. `tools/build.py`
 
 ```python
-"""Builds the TMNT II: The Arcade Game (USA) widescreen hack pack.
+"""Builds the TMNT II: The Arcade Game (USA) widescreen hack pack, and its builds for the
+European and Australian ROMs (PAL) and the Japanese original (Teenage Mutant Ninja Turtles, VRC4).
 
-Usage: python -I tools/build.py <Teenage Mutant Ninja Turtles II (USA).nes> --pack <out.zxpk>
+Usage: python -I tools/build.py <the ROM> --pack <out.zxpk> (the build is the ROM's, see BUILDS)
 
 A Zaxnes hack pack, format 2, written by Zaxnes' shared builder (tools/hackpack.py of Zaxnes, its
 folder in the environment variable ZAXNES_TOOLS): NTSC, MMC3 (256 KiB of PRG in 8 KiB banks, PRG
@@ -1518,12 +1659,50 @@ the decoder's (Zaxnes, wide_decode/tmnt2.rs), from the stages' screen layouts.
 
 NAME = 'TMNT II: The Arcade Game (USA) widescreen'
 SOURCE_CRC = 0xA9217EA2         # Teenage Mutant Ninja Turtles II (USA), data without the header
-# The builds: (name, region, places moved from the USA's).
+# Europe and Australia (PAL, MMC3, the same code but for text): the switchable banks' code at
+# the USA's places, the fixed banks' moved by 4 to 7 bytes (found by role, with a search of each
+# place's code, its addresses masked, then compared in full: probes/a12.py).
+_PAL_MOVES = {
+    0xFDA6: 0xFDAD, 0xFDAB: 0xFDB2, 0xFE47: 0xFE4E, 0xFE5D: 0xFE64, 0xFE69: 0xFE70, 0xFE6C: 0xFE73,
+    0xFE6F: 0xFE76, 0xFE75: 0xFE7C, 0xFE79: 0xFE80, 0xFED9: 0xFEE0,
+    0xCE07: 0xCE0B, 0xCE71: 0xCE75, 0xCE87: 0xCE8B, 0xCE95: 0xCE99, 0xCE99: 0xCE9D, 0xCEA3: 0xCEA7,
+    0xCED6: 0xCEDA, 0xCF73: 0xCF77, 0xD053: 0xD057, 0xD172: 0xD176,
+    0xD2F5: 0xD2FC, 0xD314: 0xD31B, 0xD33B: 0xD342, 0xD3FD: 0xD404, 0xDB11: 0xDB18,
+    0xE827: 0xE82E, 0xE82B: 0xE832, 0xE82E: 0xE835, 0xF0F1: 0xF0F8, 0xF10A: 0xF111, 0xF3D2: 0xF3D9,
+    0xF3DD: 0xF3E4, 0xF3E6: 0xF3ED, 0xF3EB: 0xF3F2, 0xF4D1: 0xF4D8, 0xF7BC: 0xF7C3,
+}
+# The game's routines src/wide.s calls, at their build's place.
+_PAL_DEFINES = ('READ_JOY=$FEE0', 'NMI_TASK=$D404', 'OBJ_DRAW=$CEDA', 'MAP_PAIR=$DB18',
+                'OBJ_SORT=$D057', 'OBJ_RUN=$F111', 'OBJ_FREE=$F4D8')
+# The Japanese original (Teenage Mutant Ninja Turtles, Konami VRC4, mapper 25): the same code
+# moved almost everywhere, its bank pair mapping ($DAF8) VRC4's, its NMI in another order (the
+# pad read, its call after it, the sprite build last but for two copies), the players' sprite
+# tables moved (bank pair $20); each place found by role and compared in full as above.
+_JP_MOVES = {
+    0xFDA6: 0xFD8B, 0xFDAB: 0xFD90, 0xFE47: 0xFE66, 0xFE5D: 0xFE7C, 0xFE69: 0xFE88, 0xFE6C: 0xFE8B,
+    0xFE6F: 0xFE8E, 0xFE75: 0xFE9C, 0xFE79: 0xFEA0, 0xFED9: 0xFF00,
+    0xCE07: 0xCDCB, 0xCE71: 0xCE35, 0xCE87: 0xCE4B, 0xCE95: 0xCE59, 0xCE99: 0xCE5D, 0xCEA3: 0xCE67,
+    0xCED6: 0xCE9A, 0xCF73: 0xCF37, 0xD053: 0xD017, 0xD172: 0xD136,
+    0xD2F5: 0xD2CC, 0xD314: 0xD2EB, 0xD33B: 0xD312, 0xD3FD: 0xD3E4, 0xDB11: 0xDAF8,
+    0xE827: 0xE824, 0xE82B: 0xE828, 0xE82E: 0xE82B, 0xF0F1: 0xF178, 0xF10A: 0xF191, 0xF3D2: 0xF459,
+    0xF3DD: 0xF464, 0xF3E6: 0xF46D, 0xF3EB: 0xF472, 0xF4D1: 0xF558, 0xF7BC: 0xF843,
+    (0, 0x8857): (0, 0x886B), (0, 0x8A88): (0, 0x8A9C), (0, 0x8AD1): (0, 0x8AE5),
+    (0, 0x9300): (0, 0x9357), (9, 0xBBAA): (9, 0xBBA1), (12, 0x8B69): (12, 0x8B6C),
+    (12, 0x91E5): (12, 0x920A), (23, 0xBA51): (23, 0xBA42),
+}
+_JP_DEFINES = ('READ_JOY=$FF00', 'NMI_TASK=$D3E4', 'OBJ_DRAW=$CE9A', 'MAP_PAIR=$DAF8',
+               'OBJ_SORT=$D017', 'OBJ_RUN=$F191', 'OBJ_FREE=$F558', 'SPR_TAB_20=$B55A',
+               'SPR_TAB_PL=$9B38')
+# The builds: (name, region, places moved from the USA's, src/wide.s defines, mappers).
 BUILDS = {
-    0xA9217EA2: (NAME, 'ntsc', {}),
+    0xA9217EA2: (NAME, 'ntsc', {}, (), (4,)),
+    0xC5657C12: ('TMNT II: The Arcade Game (Europe) widescreen', 'pal', _PAL_MOVES, _PAL_DEFINES, (4,)),
+    0x7BCCAFBB: ('TMNT II: The Arcade Game (Australia) widescreen', 'pal', _PAL_MOVES, _PAL_DEFINES,
+                 (4,)),
+    0x4A601A2C: ('Teenage Mutant Ninja Turtles (Japan) widescreen', 'ntsc', _JP_MOVES, _JP_DEFINES,
+                 (25,)),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
-MAPPERS = (4,)
 PRG_BANKS = 16                  # of 16 KiB
 FIXED = 0x1F                    # the last 8 KiB bank, at $E000 (the one before it at $C000)
 
@@ -1553,6 +1732,11 @@ HOOKS = [
     (0xF0F1, '20 0a f1', lambda s: jsr(s['wide_obj'])),
     # The hit test's attackers (slots 4-6, LDA $0400,X): past an edge, none with the margins.
     (0xE82B, 'bd 00 04', lambda s: jsr(s['wide_attacker'])),
+    # The scripts that remove an object as soon as it is past an edge (LDA $0556,X / AND #$03,
+    # then BEQ / JMP $F4D1): an attacker kept with the attacks reaching the margins.
+] + [(place, 'bd 56 05 29 03', lambda s: jsr(s['wide_flagged']))
+     for place in ((0, 0x8857), (0, 0x8A88), (0, 0x8AD1), (0, 0x9300), (9, 0xBBAA), (12, 0x8B69),
+                   (12, 0x91E5), (23, 0xBA51))] + [
     # The sprite build's end (LDX $04 / LDA #$F4): the pictures drawn first.
     (0xCE95, 'a6 04 a9 f4', lambda s: jsr(s['wide_pictures'])),
 ]
@@ -1576,7 +1760,7 @@ AIDS = [
     # bytes): the overclock, the copy, then a jump past the loop.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         (0xFE47, 'a2 00 b5 ae 9d 56 06 b5 b1 9d 59 06 b5 b4 9d 5c 06 e8 e0 02 d0 ec',
-         lambda s: jsr(s['wide_clock']) + jmp(0xFE5D)),
+         lambda s: jsr(s['wide_clock']) + jmp(moved(0xFE5D))),
     ]),
     # Smooth scrolling: the NMI's end (LDX $1E / LDA #$00), the frame's work done.
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
@@ -1607,6 +1791,11 @@ PACK_START = 0x2000
 PACK_SIZE = 0x1000
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOP = 0xEA
+
+
+def moved(place):
+    """A place of the USA's at the build being made."""
+    return BUILD[2].get(place, place)
 
 
 def jsr(target):
@@ -1686,25 +1875,30 @@ def pack(data, out):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    name, region, moves, defines, mappers = BUILD
+    extra = list(defines) + [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    name, region, moved = BUILD
-    result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
+    result = hackpack.Pack(name, code[:used], region=region, mappers=mappers)
 
     def hook(group, place, original, new):
         original = bytes.fromhex(original)
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place
-        place = moved.get(place, place)
+        if place in moves:
+            # Moved: the build's own bytes there, the same instruction (its address may differ).
+            place = moves[place]
+            at = offset_of(place)
+            assert data[at] == original[0], f'{place}: not the expected instruction'
+            original = data[at:at + len(original)]
         at = offset_of(place)
         assert data[at:at + len(original)] == original, f'{place}: not the expected bytes'
         group.hook(*pack_place(place), original, new)
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for place, length in CHECKS:
-        core.check(*pack_place(moved.get(place, place)), length)
+        core.check(*pack_place(moved(place)), length)
     for place, original, new in HOOKS:
         hook(core, place, original, new)
     for component, label, label_fr, places in AIDS:
