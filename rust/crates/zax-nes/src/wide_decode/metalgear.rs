@@ -75,9 +75,11 @@ const NO_ROOM: u8 = 0xFF;
 /// The playfield's nametable rows.
 const ROWS: usize = 24;
 const COLUMNS: usize = 32;
-/// How many of the playfield's 384 tiles compared (every other column) must show the room in
-/// play for its rows to get margins (a message box over a few rows still leaves them).
-const SCREEN_MATCHES: usize = 320;
+/// The share of the room's tiles other than the blank `$00` (every other column of the
+/// playfield's rows compared) the screen must show for its rows to get margins: 5 in 6 (a message
+/// box over a few rows still leaves them). The blank tiles are not counted: a room of mostly
+/// blank tiles (`$2D`, `$2E`) would match a blank screen.
+const SCREEN_SHARE: (usize, usize) = (5, 6);
 
 impl MarginDecoder for MetalGear {
     fn decode_row(
@@ -94,21 +96,21 @@ impl MarginDecoder for MetalGear {
         }
         let room = memory.ram(ROOM);
         // The screen must show the room in play: every other column of the playfield's rows
-        // compared (a blank row alone, as on the title, also matches a room's sky).
-        let shown = (0..ROWS)
-            .map(|tile_row| {
-                (0..COLUMNS)
-                    .step_by(2)
-                    .filter(|&column| {
-                        tables.tile(room, column, tile_row).is_some_and(|(tile, _)| {
-                            (memory.nametable)(nametable_address(tile_row, column))
-                                == tile
-                        })
-                    })
-                    .count()
-            })
-            .sum::<usize>();
-        if shown < SCREEN_MATCHES {
+        // compared, its blank tiles left out (a blank screen, as between two rooms, matches them).
+        let (mut tiles, mut shown) = (0usize, 0usize);
+        for tile_row in 0..ROWS {
+            for column in (0..COLUMNS).step_by(2) {
+                if let Some((tile, _)) = tables.tile(room, column, tile_row) {
+                    if tile != 0 {
+                        tiles += 1;
+                        shown += usize::from(
+                            (memory.nametable)(nametable_address(tile_row, column)) == tile,
+                        );
+                    }
+                }
+            }
+        }
+        if tiles == 0 || shown * SCREEN_SHARE.1 < tiles * SCREEN_SHARE.0 {
             return true;
         }
         let sides = [tables.neighbour(room, EXIT_LEFT), tables.neighbour(room, EXIT_RIGHT)];
