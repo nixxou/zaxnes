@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 237] = [
+const CATALOGUE: [BuiltinPatch; 239] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6149,6 +6149,44 @@ const CATALOGUE: [BuiltinPatch; 237] = [
         zone_data: true,
         idle_loop: Some((0xC395, 0xC3A2)),
     },
+    BuiltinPatch {
+        name: TMNT_JAPAN,
+        game: "Teenage Mutant Ninja Turtles",
+        rom_name: "Gekikame Ninja Den (Japan)",
+        source_crc: 0x64A0_2715,
+        // The USA pack's code, built for the Japanese build (NTSC; its code moved by pieces per
+        // bank, `tmntwide/tools/build.py` `JAPAN_SHIFTS`, `-D JAPAN`); the Virtual Console build,
+        // 11 bytes apart, none of them a place of the pack, takes the same pack by its signatures.
+        bps: &[],
+        pack_file: "tmnt-widescreen-japan.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
+    BuiltinPatch {
+        name: TMNT_JAPAN_VC,
+        game: "Teenage Mutant Ninja Turtles",
+        rom_name: "Gekikame Ninja Den (Japan) (Virtual Console)",
+        source_crc: 0xAAE9_E72F,
+        // The USA pack's code, built for the Japanese build (NTSC; its code moved by pieces per
+        // bank, `tmntwide/tools/build.py` `JAPAN_SHIFTS`, `-D JAPAN`); the Virtual Console build,
+        // 11 bytes apart, none of them a place of the pack, takes the same pack by its signatures.
+        bps: &[],
+        pack_file: "tmnt-widescreen-japan.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -8672,6 +8710,10 @@ pub const TMNT_EUROPE: &str = "Teenage Mutant Hero Turtles (Europe) widescreen";
 pub const TMNT_EUROPE_VC: &str = "Teenage Mutant Hero Turtles (Europe) (Virtual Console) widescreen";
 /// Name of the Teenage Mutant Ninja Turtles (Italy) widescreen patch.
 pub const TMNT_ITALY: &str = "Teenage Mutant Ninja Turtles (Italy) widescreen";
+/// Name of the Gekikame Ninja Den (Japan) widescreen patch.
+pub const TMNT_JAPAN: &str = "Gekikame Ninja Den (Japan) widescreen";
+/// Name of the Gekikame Ninja Den (Japan) (Virtual Console) widescreen patch.
+pub const TMNT_JAPAN_VC: &str = "Gekikame Ninja Den (Japan) (Virtual Console) widescreen";
 
 const TMNT_USA_OPTIONS: &[HackOption] = &[
     // The enemies made, moving and drawn in the margins (up to 128 pixels): the enemy lists read
@@ -11505,6 +11547,8 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         TMNT_EUROPE,
         TMNT_EUROPE_VC,
         TMNT_ITALY,
+        TMNT_JAPAN,
+        TMNT_JAPAN_VC,
     ];
     if ASKED_88_AT_RESET.contains(&name) {
         return Some(88);
