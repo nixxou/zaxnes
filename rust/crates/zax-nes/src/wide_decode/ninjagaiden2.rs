@@ -235,7 +235,7 @@ const PLAYED_ROWS: usize = 4;
 
 /// Whether the screen is the area being played: enough of its rows, from world tile column
 /// `first` at the left edge (tile column `ring` of the plane of two nametables), show the
-/// layout's tiles.
+/// layout's tiles with their sub-palettes.
 fn playing(memory: &DecoderMemory<'_>, area: &Area<'_>, first: i32, ring: i32) -> bool {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..64, 0..24.
     let rows = (0..ROWS).filter(|&tile_row| {
@@ -248,9 +248,7 @@ fn playing(memory: &DecoderMemory<'_>, area: &Area<'_>, first: i32, ring: i32) -
         let matching = (0..32)
             .filter(|&column| {
                 area.tile_at(first + column, tile_row)
-                    .is_some_and(|(tile, _)| {
-                        (memory.nametable)(nametable_address(row, column)) == tile
-                    })
+                    .is_some_and(|expected| nametable_tile(memory, row, column) == expected)
             })
             .count();
         matching >= MATCHING
@@ -259,7 +257,8 @@ fn playing(memory: &DecoderMemory<'_>, area: &Area<'_>, first: i32, ring: i32) -
 }
 
 /// How many of the 32 columns of the centre of `row` show what the layout gives there, placed as
-/// `placement` says.
+/// `placement` says: the tile and its sub-palette both, so that a row of blank tiles (the sky, a
+/// cut scene's black) matches only where the attributes are the area's too.
 fn centre_matches(
     memory: &DecoderMemory<'_>,
     area: &Area<'_>,
@@ -270,7 +269,7 @@ fn centre_matches(
     (0..32)
         .filter(|&column| {
             area.tile_at(placement.world(column), tile_row)
-                .is_some_and(|(tile, _)| (memory.nametable)(nametable_address(row, column)) == tile)
+                .is_some_and(|expected| nametable_tile(memory, row, column) == expected)
         })
         .count()
 }
