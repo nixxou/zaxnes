@@ -5098,13 +5098,33 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 pub const DRAGONWARRIOR3_USA: &str = "Dragon Warrior III (USA) widescreen";
 
 const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
-    // The people of the towns and castles (the maps' only moving things: the fights are random)
-    // drawn in the margins, where they walk in the original too. Off: the original screen.
+    // The people of the towns and castles (the maps' only people: the fights are random) drawn
+    // in the margins from their records, on the second sprite page (in the NMI, $C99F). Off: the
+    // original screen.
     HackOption {
         key: "margin_enemies",
         label: "People in the margins",
         label_fr: "Habitants dans les marges",
         bit: 0,
+        default: true,
+    },
+    // The game steps a person only while its cell is on the screen (bank 13 $96F0, $9B95): on, the
+    // people of the margins stand still as the game keeps them off the screen (they still turn
+    // round); off, they walk there as on the screen (the two screen tests made the wide view's,
+    // a person without sprites stepping without their update, $9736), drawn on the second page.
+    HackOption {
+        key: "margin_freeze",
+        label: "People of the margins still (as the game keeps them off the screen)",
+        label_fr: "Habitants des marges immobiles (comme le jeu les garde hors de l'\u{e9}cran)",
+        bit: 5,
+        default: true,
+    },
+    // The still people of the margins drawn grey (the second page's asleep flag).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Still people in grey",
+        label_fr: "Habitants immobiles en gris",
+        bit: 6,
         default: true,
     },
     // A party member's hit points less the damage (bank 0 $9302, the one routine that takes hit
@@ -5135,8 +5155,8 @@ const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
     // Select in the field ($CD7D): the next of the Return spell's 20 places (Left + Select: the
-    // previous), set by the spell's own code (bank 6 $B59D), then the game's way out of a map to
-    // the overworld ($D18B).
+    // previous), set by the spell's own code (bank 6 $B59D), then the spell's own way there
+    // ($B561).
     HackOption {
         key: "level_select",
         label: "Level select (in the field, Select: the next town, Left + Select: the previous)",
