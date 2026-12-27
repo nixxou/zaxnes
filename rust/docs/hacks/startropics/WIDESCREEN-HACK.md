@@ -18,7 +18,7 @@ rebuilt byte for byte with our own ca65/ld65); its names, `docs/DATA.md` and
 | Source ROMs | *StarTropics (USA)*, MMC6 (mapper 4), 256 KiB PRG, 256 KiB CHR-ROM; the same for the others |
 | Source data (iNES header excluded) | USA `889129CB`, USA Virtual Console `E7B34C02`, Europe `998422FC`, Europe Virtual Console `F6A64735` |
 | Packs | `startropics-widescreen.zxpk` (NTSC, the USA releases), `startropics-europe-widescreen.zxpk` (PAL, the European releases); format 2, mapper 4 |
-| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), 13 hooks (bank 30 the NMI, bank 29 the map objects, bank 28 the dungeon enemies' sprites), the aids' hooks (banks 26, 29, 30); nothing in the game's free space, the MMC6's RAM untouched |
+| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), 35 hooks (bank 30 the NMI, bank 29 the map objects, bank 28 the dungeon enemies' sprites, banks 24 to 27 the ninth bit), the aids' hooks (banks 26, 29, 30, 31); nothing in the game's free space, the MMC6's RAM untouched |
 
 ## 2. The game
 
@@ -93,17 +93,47 @@ rebuilt byte for byte with our own ca65/ld65); its names, `docs/DATA.md` and
   of its own band) but in a margin is drawn, still: `MapObjects_Wander` (`$AC49`) and
   `FindObjectAt` (`$ADD1`) skip it. It wakes when the game's band takes it, as the original
   makes it act. Off: the people in the margins wander and block as on the screen.
-- **Grey** (`margin_freeze_tint`): an asleep person, or an enemy in a dungeon margin with
-  `margin_freeze`, is drawn with the tint flag (`WIDE_SPRHI + 1`).
+- **Grey** (`margin_freeze_tint`): an asleep person, or an enemy held asleep in a dungeon margin,
+  is drawn with the tint flag (`WIDE_SPRHI + 1`, per SpriteShadow record).
 - **Enemies in the dungeons' margins** (`margin_enemies`): the six slots are the game's, made
   when the room is entered, all of them. `UpdateFlags`' decisions (`$B8AE`, `$B8BD`) and
   `EnemySprites_Build`'s test (`$B8DC`) let an enemy whose room x is in the wide view be drawn
-  (`wide_build`: `EnemyX` set to its screen x for the draw alone, then restored), while it keeps
-  bit 7 clear as the game keeps it off the screen: it is held as the original holds it. The
-  dungeon's call of `EnemySprites_Draw` (bank 30 `$8159`, `wide_enemies`) gives each of the 24
-  records its high byte (the layout's record counts 4, 8, 12, 20, 24, 18, 6, 2); the call of
-  `SpriteMux_Run` (`$8172`, `wide_mux`) maps the records to the sprite places the multiplexer
-  wrote this frame (its two rings from the start table) and writes their high bytes.
+  in the margin. The dungeon's call of `EnemySprites_Draw` (bank 30 `$8159`, `wide_enemies`)
+  gives each of the 24 records its high byte (the layout's record counts 4, 8, 12, 20, 24, 18,
+  6, 2); the call of `SpriteMux_Run` (`$8172`, `wide_mux`) maps the records to the sprite places
+  the multiplexer wrote this frame (its two rings from the start table) and writes their high
+  bytes, with the projectiles' and Mike's shots' (`apply_hi`; again after
+  `ProjectilesDrawMain`, `$817A`, which comes after the multiplexer in the USA build).
+  - With `margin_freeze` on (the default) such an enemy is held as the game holds it off the
+    screen: bit 7 of `EnemyStatus` clear, its script running but no chase, no shot, no contact
+    (`wide_build` sets `EnemyX` to its screen x for the draw alone). It wakes when the game's
+    own band takes it, or when one of Mike's shots reaches it in the margin
+    (`mike_attacks_4_3` off: `wake_by_shot`, then it is awake as below).
+  - With `margin_freeze` off it is awake: on the screen for the game (bit 7 set, `EnemyX` the
+    low byte of its x less the camera's, `WV_AWK` its high byte), taken again by `UpdateFlags`
+    every frame even when neither it nor the camera moves.
+- **The ninth bit.** Every 8-bit compare of the game between Mike (his x `PlayerSprX`, his
+  weapon's `WeaponHitAtX`, his shots) and an enemy or a projectile is replaced by one that knows
+  the high bytes: the game's own instructions when both are 0, else the 16-bit difference
+  clamped to +-255 (the farthest the game itself can see: no contact, no alignment, a direction
+  that stays right). The places: bank 24 `EnemyCmd_40` (`$AEE2`), the aligned shots' column and
+  side tests (`$BA52`, `$BA5D`, `$BA66`), their start (`$BA81`), the aimed shot's start (`$BB44`)
+  and `Projectile_Init` (`$A13D`); bank 25 `Combat_CheckContact` (`$B141`),
+  `Combat_CheckWeaponVsShots` (`$B223`), `Combat_CheckShotsVsPlayer` (`$B278`),
+  `Combat_CheckWeaponVsEnemies` (`$B302`), `Combat_CheckWeapon1`/`2` (`$B3AE`, `$B488`). The aim
+  of `DirectionTowardsPlayer` uses the room's tile columns and needs nothing. The enemy
+  projectiles keep their ninth bit as they move (bank 27 `ProjectilesDrawMain`, its three moves
+  `$BB91`, `$BC3F`, `$BC97`: one with a ninth bit, or any while the margins are awake, flies on
+  into the margins, within the room, removed past them). The item that strikes every enemy on the
+  screen in turn (`ItemRun_11`, `$B6A4`, `$B6E9`) leaves an enemy awake in a margin out.
+- **Mike's shots** (`mike_attacks_4_3`, bit 7, on): on, a shot is removed at the 4:3 screen's
+  edge (bank 26 `$AFBD`-`$AFD3`, 8 and `$F8`) as in the original. Off, in a wide room, it flies on
+  into the margins within the room with its ninth bit (`shot_move`; kept on a shot fired, turned
+  round and placed by the item: `$AE07`, `$AE92`, `$B6E9`), hits the enemies there through the
+  16-bit `Combat_CheckWeapon1/2` and wakes an asleep one it reaches. The shots that fly that far
+  are the ones without a lifetime (`ShotTiles` `$80`: the baseball, the asterisk, the bola, the
+  shooting stars); a laser or a slingshot shot ends after its lifetime before the screen's edge,
+  Mike being in the middle of it.
 - **No slowdown** (`no_slowdown`, on): overclock 255. Off, no extra time: the hack's work needs
   none (measured: the frame counter `$23` the same as the original's over 3200 overworld frames,
   2400 dungeon frames and room `$21` at margins 0, 128 and 248).
@@ -115,34 +145,32 @@ rebuilt byte for byte with our own ca65/ld65); its names, `docs/DATA.md` and
 - **Invincible** (`invincible`): `SBC PendingDamage` at bank 26 `$A163` becomes `SBC #$00`: no
   damage nor poison lowers the hearts. The falls into pits still kill (they are not damage).
 - **Level select** (`level_select`): bank 30's byte at `$8001` set to 1, the game's own debug
-  start, and `MapPlayer_TryStep`'s test of it (bank 29 `$A190`) replaced by 0 so Start does not
-  walk through walls. At power-on, hold Select+Start for the chapter select (then A), Start for
-  the dungeon select. The game does not save in this mode (its debug start).
+  start. At power-on, hold Select+Start for the chapter select (then A), Start for the dungeon
+  select; a game begun there is not saved (the game's `CopyDestSlot` `$81`). The flag's other
+  tests are kept off so normal play is the game's: `MapPlayer_TryStep`'s (bank 29 `$A190`, Start
+  walking through walls), `MainLoop_LeaveDungeon2`'s (bank 31 `$E411`: Select held made a dungeon
+  left by its entrance finished and saved), and Select alone at power-on, the ending of
+  chapter 8, goes to the title (bank 31 `$E140`, `JMP TitleLoop`). A game begun from the title
+  and the file select (which sets `CopyDestSlot` to 0) plays and saves as usual.
 
 Not here, for this game:
 
-- **The player's attacks reaching the margins (A4).** Mike's weapon hits where
-  `PlayerSprX + WeaponHitX` says, a signed 8-bit offset from his screen x; the camera keeps him
-  in the middle of the 4:3 view; his shots (`PlayerShot1/2`) are 8-bit screen x, removed at the
-  screen's edge (bank 26 `$AFC4`-`$AFD2`); `Combat` tests only the enemies with bit 7 set, the
-  ones on the screen. Hitting an enemy in a margin would take a ninth bit for the shots, the
-  removal band moved, 16-bit combat, and the enemies off the screen made hittable while the AI
-  stays 8-bit. The attacks stay 4:3, as the original; there is no option.
-- **Enemies awake in the dungeons' margins (part of A2/A3).** An enemy off the screen keeps
-  running its script but its aiming (`EnemyCmd_40` `$AEF4`, the `$D8` shooting commands), its
-  shots (`ProjX`) and its contacts are 8-bit screen coordinates gated on bit 7. In the margins
-  it is therefore drawn and held as the original holds it, whatever `margin_freeze` says;
-  `margin_freeze` and `margin_freeze_tint` grey it. On the map there are only people (A2 as for
-  Dragon Warrior: "People and enemies in the margins").
 - **Edge spawns (A5).** No generators: every dungeon enemy comes from the room's placements, the
   wall shooters are fixed; the map's people are the area's list.
 - **The reserve and the slotless sleepers (A6).** The 8 map objects are all made when the area
   is entered and the 6 dungeon slots when the room is: nothing waits for a slot, nothing is
   made ahead.
 
-Known limits: the rooms beside in a dungeon are drawn as the ROM lays them out (a door opened or
-a wall broken in a neighbour room shows closed until the room is entered and the
-game draws it); the top row of the margins can stay empty for a
+Not done yet: **the doors of the rooms beside.** A room's doors are not in its layout: the
+layout has a wall there, and the room objects (bank 21 scripts, run by `BossMain`, bank 28)
+draw the closed door and poke its tile class `$A8`/`$A9` into the room tile map (`$0620`, its
+row r showing layout row r + 3). On entry `RoomScroll_03/04` (bank 27) redraw a door whose flag
+is set (`RoomFlagsTable` `$0740` bits 0 and 1) with tile record 8 + (exit & 3) at its exit
+(`ExitTileLo/Hi/Vram/Attr`, bank 28). Which exit holds `$A8` or `$A9` in a room not in play
+is only known by running its room objects' scripts, which the decoder does not do yet: the rooms
+beside show a wall where they have a door, open or not.
+
+Known limits: the top rowthe top row of the margins can stay empty for a
 frame at a room change; the vertical room transitions report the camera's x on the ring's other
 half for their duration (a 256-pixel step the smooth scrolling takes as a cut, the picture is
 not moved).
@@ -155,12 +183,13 @@ not moved).
 | `invincible` | 1 | off | no damage lowers the hearts (falls still kill) |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera of the next picture reported from the game's RAM |
-| `level_select` | 4 | off | the game's chapter and dungeon select at power-on; no saving |
-| `margin_freeze` | 5 | on | people in a margin asleep until the game's band takes them |
-| `margin_freeze_tint` | 6 | on | the asleep people, and the enemies in the margins, in grey |
+| `level_select` | 4 | off | the game's chapter and dungeon select at power-on; those games are not saved |
+| `margin_freeze` | 5 | on | people and enemies in a margin asleep until the original screen reaches them |
+| `margin_freeze_tint` | 6 | on | the asleep people and enemies in grey |
+| `mike_attacks_4_3` | 7 | on | Mike's shots removed at the 4:3 screen's edge; off, they fly into the margins |
 
 With a margin of 0, or `margin_enemies` off (every option but the aids), the game is the
-original: the RAM is the same as the original ROM's (NES 2.0 MMC6 header, the same debug start)
+original (the ninth bit's hooks take the game's own instructions while every high byte is 0): the RAM is the same as the original ROM's (NES 2.0 MMC6 header, the same debug start)
 but for dead stack bytes below the stack pointer (`$01E5`-`$01EC`, `$01F0`-`$01F5`, `$01FC`: the
 return addresses an interrupt left there when it landed in the hack's code; the game never reads
 them).
@@ -173,6 +202,10 @@ them).
   `$F1` and `$F9` (with smooth scrolling) at margin 0, and `$F0` (`margin_enemies` off) at margin
   128: only the dead stack bytes differ. At margin 128 with the options on, the overworld differs
   as it should (people in the margins wander).
+- Parity through the normal start: power-on, the title, the file select and the name entry
+  (6000 frames, A every 40 frames, Start every 300), the real ROM with the pack (options 0, and
+  the defaults less `no_slowdown`) and without it: only the dead stack bytes differ (`$01DF`,
+  `$01E6`-`$01E9`, `$01F8`). With `no_slowdown` the frame counters differ, as they should.
 - Parity, Europe: the same two runs against the European ROM with its debug start (NES 2.0, PAL):
   only the dead stack bytes differ (options `$10` and `$F9`, margin 0).
 - Lag: overclock 0 for the hack's work matches the original's frame counter (section 3); 4 lines
@@ -181,6 +214,18 @@ them).
   USA overworld x 0 off on 240 frames, y 0 off on 192; USA dungeon x 0 off on 196 frames. Europe:
   overworld x 0 off on 79 frames, y 0 off on 120; dungeon x 0 off on 236 of 237 frames (the one
   left is the vertical transition above).
+- The awake margin enemies (`margin_freeze` off, margin 248): rooms `$21` and `$1B`, the enemies
+  of the margins get bit 7 and their high byte (`WV_AWK`), also the one that never moves, and run
+  the 16-bit compares (counted at `px_minus_ex`). No false contact: an enemy pinned in the left
+  margin at the screen x whose low byte equals Mike's (x - 256) takes no heart; the same enemy
+  pinned on Mike's screen x does. In these rooms the enemies' scripts move them the same awake
+  and asleep: none of them aims at Mike from that far.
+- Mike's shots: the baseball (weapon `$0B`, poked into slot 0 with its stats) fired left in room
+  `$1B`: removed at x 7 with `mike_attacks_4_3` on, as without the pack; off, it flies on into the
+  left margin (high byte `$FF`, to -65) where it reaches an enemy (consumed: that enemy is immune
+  to it); with `margin_freeze` on, that enemy is woken (bit 7 set).
+- Level select: Select alone at power-on goes to the title (the debug ROM starts chapter 8);
+  a game from the file select has `CopyDestSlot` 0.
 - People: chapter 1's village, people drawn in the margins with their 16-bit x; with
   `margin_freeze` on an object in the margin stays still (object 5 kept its y), off it moves
   (`$88` to `$98`); the status screen keeps them.
@@ -200,7 +245,7 @@ them).
   before `ReadControllers` (`$88EC`) and an NMI that runs the logic a second time in the same
   NMI when a frame lagged, with the dungeon's `SpriteMux_Run` after that loop: the hooks are at
   `$817B` (`EnemySprites_Draw`), `$81BC` (`SpriteMux_Run`), `$81BF` (`NMI_Logic_Done`), the
-  `$80AB` hook replaces `JSR $88EC` (`build.py`, `-D EUROPE`); its bank 27 has
+  `$80AB` hook replaces `JSR $88EC`, the call of `ProjectilesDrawMain` is at `$8194` and bank 27's `ProjectilesDrawMain` is `$A29` bytes earlier (its moves at `$B168`, `$B216`, `$B26E`, removals at `$B103`, `$B290`) (`build.py`, `-D EUROPE`); banks 24 and 26 are the USA's, bank 25's Combat too; its bank 27 has
   `RoomDrawOpData` 9 bytes later (`$AF3E`, the decoder's European table). The European Virtual
   Console release is the European one with the same 29 bytes changed. Runs: the European
   releases to dungeon 1's wide room with the margins, the rooms beside and the enemies drawn.
@@ -311,6 +356,21 @@ wide_nmi:
     BEQ      :+
     LDX      WV_M
 :   STX      WV_OM
+    LDA      #$00                   ; the dungeon's awake margins (margin_freeze off) and
+    STA      WV_WAKE                ; Mike's shots past the 4:3 screen (mike_attacks_4_3 off)
+    STA      WV_SWIDE
+    STA      WV_SHOTH
+    CPX      #$00
+    BEQ      @modes
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BNE      :+
+    INC      WV_WAKE
+:   LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS_4_3
+    BNE      @modes
+    INC      WV_SWIDE
+@modes:
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
     BEQ      @lines
@@ -822,11 +882,60 @@ WV_REC          = EXT + $2D6
 WV_SHHI         = EXT + $2E0    ; per SpriteShadow record: its high byte (24)
 WV_MUXPOS       = EXT + $300    ; per start entry: the chain's place it starts at (24)
 WV_INIT         = EXT + $318    ; $5A once WV_MUXPOS is written
+WV_WAKE         = EXT + $340    ; this frame: the margins' enemies awake (margin_freeze off)
+WV_SWIDE        = EXT + $341    ; this frame: Mike's shots fly into the margins (attacks not 4:3)
+WV_SHOTH        = EXT + $342    ; the ninth bit of ShotOriginX ($EC), for Projectile_Init
+WV_ML           = EXT + $343    ; a 16-bit compare: M less T (sub_clamp)
+WV_MH           = EXT + $344
+WV_TL           = EXT + $345
+WV_TH           = EXT + $346
+WV_DL           = EXT + $347
+WV_SH           = EXT + $348    ; the ninth bit of Mike's shots' x (PlayerShot1/2 +1), 2 bytes
+WV_MGL          = EXT + $34A    ; the margins the shots may fly into, left and right (in the room)
+WV_MGR          = EXT + $34B
+WV_T            = EXT + $34C    ; scratch
+WV_T2           = EXT + $34D
+WV_AWK          = EXT + $350    ; per enemy: the ninth bit of EnemyX when awake in a margin
+WV_AWF          = EXT + $358    ; per enemy: awake by the hack (drawn by the game at EnemyX)
+WV_WOKEN        = EXT + $360    ; per enemy: woken by a shot of Mike's in a margin
+WV_PXH          = EXT + $368    ; per enemy projectile: the ninth bit of ProjX (8)
+WV_SHT          = EXT + $370    ; per SpriteShadow record: its enemy is held (greyed), 24
+
+PLAYER_SX       = $50           ; PlayerSprX: Mike's screen x
+ENEMY_Y         = $CA
+SHOT_ORIGIN_X   = $EC           ; ShotOriginX (bank 24)
+WEAPON_AT_X     = $E8           ; WeaponHitAtX (bank 25)
+SCROLL_DIR      = $58           ; RoomScrollDir: the scroll this frame, signed
+PROJ_STATE      = $03C0         ; the eight enemy projectiles
+PROJ_X          = $03C8
+SHOT1           = $70C0         ; Mike's two weapon shots (MMC6 RAM), 16 bytes each
+SHOT2           = $70D0
+OAM_PROJ        = $78           ; the projectiles' sprites in the page: $78 + 4 n
+OAM_SHOTS       = $9C           ; Mike's shots' sprites: $9C, $A0
+PROJ_DRAW       = $A011         ; bank 27 ProjectilesDrawMain
 
 ; The off-the-screen decision of UpdateFlags (bank 28 $B8AE, in place of LDA #$01 / JMP $B85E):
 ; within the margins? Then the game's.
 wide_enemy_off:
     JSR      enemy_band
+    LDA      WV_EVIS,X
+    BEQ      @held                  ; past the margins: the game's
+    LDA      WV_WAKE                ; awake (margin_freeze off, or woken by a shot of Mike's):
+    ORA      WV_WOKEN,X             ; on the screen for the game, its x the screen's low byte,
+    BEQ      @held                  ; its high byte the ninth bit of every compare with it
+    LDA      WV_EXL,X
+    STA      ENEMY_X,X
+    LDA      WV_EXH,X
+    STA      WV_AWK,X
+    LDA      #$01
+    STA      WV_AWF,X
+    LDA      #$00
+    JMP      FLAGS_LOOP2
+@held:
+    LDA      #$00
+    STA      WV_AWK,X
+    STA      WV_AWF,X
+    STA      WV_WOKEN,X
     LDA      #$01
     JMP      FLAGS_LOOP2
 
@@ -836,6 +945,9 @@ wide_enemy_on:
     STA      ENEMY_X,X
     LDA      #$00
     STA      WV_EVIS,X
+    STA      WV_AWK,X
+    STA      WV_AWF,X
+    STA      WV_WOKEN,X
     RTS
 
 ; Enemy X off the screen: within the margins (OM) of a wide room? WV_EVIS,X and its 16-bit x
@@ -972,14 +1084,31 @@ wide_enemies:
 :   STA      WV_EVIS,X
     STA      WV_EDRAWN,X
     STA      WV_SAVED,X
+    STA      WV_AWK,X
+    STA      WV_AWF,X
+    STA      WV_WOKEN,X
     DEX
     BPL      :-
+    LDX      #$07                   ; the shots' ninth bits
+:   STA      WV_PXH,X
+    DEX
+    BPL      :-
+    STA      WV_SH
+    STA      WV_SH + 1
 @draw:
     LDX      #$05                   ; the margins of the enemies the game holds off the screen
 :   LDA      ENEMY_STATUS,X
     BEQ      :+
     BMI      :+
     JSR      enemy_band_pre
+    LDA      WV_EVIS,X              ; awake: taken again by UpdateFlags even when neither it nor
+    BEQ      :+                     ; the camera moves (it waits for the screen to move)
+    LDA      WV_WAKE
+    ORA      WV_WOKEN,X
+    BEQ      :+
+    LDA      ENEMY_FLAGS,X
+    ORA      #$01
+    STA      ENEMY_FLAGS,X
 :   DEX
     BPL      :--
     JSR      ENEMY_DRAW
@@ -987,6 +1116,7 @@ wide_enemies:
     LDA      #$00
     STA      WV_ANYHI
 :   STA      WV_SHHI,X
+    STA      WV_SHT,X
     DEX
     BPL      :-
     LDX      #$05
@@ -998,6 +1128,7 @@ wide_enemies:
     LDA      WV_SAVEX,X
     STA      ENEMY_X,X
 :   LDA      WV_EDRAWN,X
+    ORA      WV_AWF,X
     BEQ      :+
     JSR      enemy_records
 :   DEX
@@ -1067,6 +1198,8 @@ enemy_records:
 :   STA      WV_SHHI,Y
     BEQ      @next
     STA      WV_ANYHI
+    LDA      WV_EDRAWN,X            ; held by the game (asleep): greyed with the tint
+    STA      WV_SHT,Y
 @next:
     INY
     DEC      WV_LEFT
@@ -1092,7 +1225,7 @@ wide_mux:
     JSR      SPRITE_MUX
     LDA      WV_ANYHI
     BNE      :+
-    RTS
+    JMP      apply_hi
 :   LDA      MUX_START
     LSR      A
     TAX
@@ -1144,6 +1277,8 @@ wide_mux:
     LDA      WV_SHHI,X
     BEQ      @next
     STA      WIDE_SPRHI + OAM_MUX - OAM,Y
+    LDA      WV_SHT,X
+    BEQ      @next
     LDA      WIDE_OPTIONS
     AND      #(OPT_FREEZE | OPT_TINT)
     CMP      #(OPT_FREEZE | OPT_TINT)
@@ -1163,7 +1298,7 @@ wide_mux:
 :   STA      WV_P
     DEC      WV_LEFT
     BNE      @record
-    RTS
+    JMP      apply_hi
 
 ; The chain's place of each start entry (the order of the SpriteMux_From labels in bank 25).
 mux_init:
@@ -1219,6 +1354,570 @@ mux_init:
     STA      WV_INIT
     RTS
 
+; ---------------------------------------------------------------------------------------------
+; The ninth bit: the enemies awake in a wide room's margins, their shots and Mike's.
+;
+; An awake enemy (margin_freeze off, or woken by a shot of Mike's) in a margin is on the screen
+; for the game (EnemyStatus bit 7) with EnemyX the low byte of its x less the camera's and
+; WV_AWK,X the high byte ($FF left, $01 right). Every 8-bit compare of the game between Mike (his
+; x, his weapon, his shots) and an enemy or a projectile is replaced by one with the ninth bits:
+; equal to the game's when both are 0, else the 16-bit difference clamped to +-255 (A its low
+; byte, carry set when it is not negative), which is what the game itself finds for objects as
+; far apart as the screen allows (no contact, no alignment). The enemy projectiles and Mike's
+; shots keep their ninth bit as they move.
+
+; (WV_MH:WV_ML) - (WV_TH:WV_TL) clamped to +-255: A its low byte, C set when >= 0, N and Z of A.
+sub_clamp:
+    SEC
+    LDA      WV_ML
+    SBC      WV_TL
+    STA      WV_DL
+    LDA      WV_MH
+    SBC      WV_TH
+    BEQ      @pos
+    CMP      #$FF
+    BEQ      @neg
+    BMI      @far_neg
+    SEC
+    LDA      #$FF
+    RTS
+@neg:
+    LDA      WV_DL
+    BEQ      @far_neg               ; -256
+    CLC
+    LDA      WV_DL
+    RTS
+@far_neg:
+    CLC
+    LDA      #$01
+    RTS
+@pos:
+    SEC
+    LDA      WV_DL
+    RTS
+
+; LDA PlayerSprX / SBC EnemyX,X (EnemyCmd_40 bank 24 $AEE2, Combat_CheckContact bank 25 $B141;
+; the game's carry in).
+px_minus_ex:
+    LDA      WV_AWK,X
+    BNE      @wide
+    LDA      PLAYER_SX
+    SBC      ENEMY_X,X
+    RTS
+@wide:
+    STA      WV_TH
+    LDA      PLAYER_SX
+    JMP      minus_ex
+
+; LDA WeaponHitAtX / SBC EnemyX,X (Combat_CheckWeaponVsEnemies, bank 25 $B302).
+hit_minus_ex:
+    LDA      WV_AWK,X
+    BNE      @wide
+    LDA      WEAPON_AT_X
+    SBC      ENEMY_X,X
+    RTS
+@wide:
+    STA      WV_TH
+    LDA      WEAPON_AT_X
+minus_ex:
+    STA      WV_ML
+    LDA      #$00
+    STA      WV_MH
+    LDA      ENEMY_X,X
+    STA      WV_TL
+    JMP      sub_clamp
+
+; LDA PlayerShot1+1 / SBC EnemyX,X (Combat_CheckWeapon1, bank 25 $B3AE) and the same for shot 2
+; (Combat_CheckWeapon2, $B488).
+shot1_minus_ex:
+    LDA      WV_AWK,X
+    ORA      WV_SH
+    BNE      @wide
+    LDA      SHOT1 + 1
+    SBC      ENEMY_X,X
+    RTS
+@wide:
+    LDA      SHOT1 + 1
+    STA      WV_ML
+    LDA      WV_SH
+    JMP      shot_minus_ex
+shot2_minus_ex:
+    LDA      WV_AWK,X
+    ORA      WV_SH + 1
+    BNE      @wide
+    LDA      SHOT2 + 1
+    SBC      ENEMY_X,X
+    RTS
+@wide:
+    LDA      SHOT2 + 1
+    STA      WV_ML
+    LDA      WV_SH + 1
+shot_minus_ex:
+    STA      WV_MH
+    LDA      WV_AWK,X
+    STA      WV_TH
+    LDA      ENEMY_X,X
+    STA      WV_TL
+    JMP      sub_clamp
+
+; LDA PlayerSprX / SEC / SBC ProjX,X (Combat_CheckShotsVsPlayer, bank 25 $B278) and LDA
+; WeaponHitAtX / SEC / SBC ProjX,X (Combat_CheckWeaponVsShots, $B223).
+px_minus_proj:
+    LDA      WV_PXH,X
+    BNE      @wide
+    LDA      PLAYER_SX
+    SEC
+    SBC      PROJ_X,X
+    RTS
+@wide:
+    STA      WV_TH
+    LDA      PLAYER_SX
+    JMP      minus_proj
+hit_minus_proj:
+    LDA      WV_PXH,X
+    BNE      @wide
+    LDA      WEAPON_AT_X
+    SEC
+    SBC      PROJ_X,X
+    RTS
+@wide:
+    STA      WV_TH
+    LDA      WEAPON_AT_X
+minus_proj:
+    STA      WV_ML
+    LDA      #$00
+    STA      WV_MH
+    LDA      PROJ_X,X
+    STA      WV_TL
+    JMP      sub_clamp
+
+; LDA EnemyX,X / EOR PlayerSprX (the aligned shots, bank 24 $BA52: the same 16-pixel column?):
+; never for an enemy in a margin.
+ex_eor_px:
+    LDA      WV_AWK,X
+    BNE      @wide
+    LDA      ENEMY_X,X
+    EOR      PLAYER_SX
+    RTS
+@wide:
+    LDA      #$F0
+    RTS
+
+; LDA EnemyX,X / CMP PlayerSprX (bank 24 $BA5D: Mike to the right?).
+ex_cmp_px:
+    LDA      WV_AWK,X
+    BNE      @wide
+    LDA      ENEMY_X,X
+    CMP      PLAYER_SX
+    RTS
+@wide:
+    BMI      @left
+    SEC
+    LDA      ENEMY_X,X
+    RTS
+@left:
+    CLC
+    LDA      ENEMY_X,X
+    RTS
+
+; LDA PlayerSprX / CMP EnemyX,X (bank 24 $BA66: Mike to the left?).
+px_cmp_ex:
+    LDA      WV_AWK,X
+    BNE      @wide
+    LDA      PLAYER_SX
+    CMP      ENEMY_X,X
+    RTS
+@wide:
+    BMI      @left
+    CLC
+    LDA      PLAYER_SX
+    RTS
+@left:
+    SEC
+    LDA      PLAYER_SX
+    RTS
+
+; LDA EnemyX,X / STA ProjX,Y (the aligned shot's start, bank 24 $BA81): the shot's ninth bit.
+ex_to_proj:
+    LDA      WV_AWK,X
+    STA      WV_PXH,Y
+    LDA      ENEMY_X,X
+    STA      PROJ_X,Y
+    RTS
+
+; LDA EnemyX,X / STA ShotOriginX (the aimed shot, bank 24 $BB44).
+ex_to_origin:
+    LDA      WV_AWK,X
+    STA      WV_SHOTH
+    LDA      ENEMY_X,X
+    STA      SHOT_ORIGIN_X
+    RTS
+
+; LDA ShotOriginX / STA ProjX,Y (Projectile_Init, bank 24 $A13D).
+origin_to_proj:
+    LDA      WV_SHOTH
+    STA      WV_PXH,Y
+    LDA      #$00
+    STA      WV_SHOTH
+    LDA      SHOT_ORIGIN_X
+    STA      PROJ_X,Y
+    RTS
+
+; LDA EnemyStatus,X / AND #$B0 (the item that strikes each enemy on the screen in turn, bank 26
+; $B6A4): an enemy awake in a margin is not one of them (Mike is drawn next to it).
+item_status:
+    LDA      WV_AWF,X
+    BEQ      :+
+    LDA      #$00
+    RTS
+:   LDA      ENEMY_STATUS,X
+    AND      #$B0
+    RTS
+
+; LDA EnemyX,X / STA PlayerShot2+1 (that item's shot, bank 26 $B6E9): on the screen.
+item_shot:
+    LDA      ENEMY_X,X
+    STA      SHOT2 + 1
+    LDA      #$00
+    STA      WV_SH + 1
+    RTS
+
+; STA PlayerShot1+1,X (a shot fired at Mike's x plus an offset, bank 26 $AE07): on the screen.
+fire_x:
+    STA      SHOT1 + 1,X
+    LDA      #$00
+shot_hi_set:
+    CPX      #$10
+    BCS      :+
+    STA      WV_SH
+    RTS
+:   STA      WV_SH + 1
+    RTS
+shot_hi_get:
+    CPX      #$10
+    BCS      :+
+    LDA      WV_SH
+    RTS
+:   LDA      WV_SH + 1
+    RTS
+
+; LDA PlayerShot1+1 / STA PlayerShot2+1 (the shot turned round, bank 26 $AE92).
+copy_shot:
+    LDA      SHOT1 + 1
+    STA      SHOT2 + 1
+    LDA      WV_SH
+    STA      WV_SH + 1
+    RTS
+
+; The camera's half of a wide room (A, Z): the next nametable less the left half's.
+cam_half:
+    LDA      ROOM_LEFT
+    LSR      A
+    LSR      A
+    LSR      A
+    EOR      ROOM_LEFT
+    AND      #$01
+    STA      WV_HI
+    LDA      NEXT_NT_X
+    SEC
+    SBC      WV_HI
+    AND      #$01
+    STA      WV_HI
+    RTS
+
+; The margins a shot may fly into: the objects' margin, within the room (the camera's x in the
+; room, 0-256: the room's left edge is the camera's x left of the screen, its right edge 256 less
+; it right of it).
+room_lr:
+    JSR      cam_half
+    BNE      @right
+    LDA      NEXT_X
+    CMP      WV_OM
+    BCC      :+
+    LDA      WV_OM
+:   STA      WV_MGL
+    LDA      NEXT_X
+    BEQ      @full
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    CMP      WV_OM
+    BCC      :+
+    LDA      WV_OM
+:   STA      WV_MGR
+    RTS
+@full:
+    LDA      WV_OM
+    STA      WV_MGR
+    RTS
+@right:
+    LDA      WV_OM
+    STA      WV_MGL
+    LDA      #$00
+    STA      WV_MGR
+    RTS
+
+; The 16-bit x WV_MH:WV_ML within [8 - WV_MGL, A + WV_MGR)? C set when it is.
+in_band:
+    STA      WV_T2
+    LDA      WV_ML
+    CLC
+    ADC      WV_MGL
+    STA      WV_DL
+    LDA      WV_MH
+    ADC      #$00
+    BMI      @no
+    BNE      :+
+    LDA      WV_DL
+    CMP      #$08
+    BCC      @no
+:   LDA      WV_ML
+    SEC
+    SBC      WV_MGR
+    STA      WV_DL
+    LDA      WV_MH
+    SBC      #$00
+    BMI      @yes
+    BNE      @no
+    LDA      WV_DL
+    CMP      WV_T2
+    BCS      @no
+@yes:
+    SEC
+    RTS
+@no:
+    CLC
+    RTS
+
+; Mike's shot X (0 or $10) moved by Y and the scroll (bank 26 $AFBD-$AFD3, in place of the
+; move, its store and the removal at 8 and $F8): C set when it stays. With mike_attacks_4_3 off,
+; in a wide room, it flies on into the margins (within the room) with its ninth bit, and wakes
+; an asleep enemy it reaches there.
+shot_move:
+    LDA      WV_SWIDE
+    BEQ      @game
+    LDA      WIDE_ROOM
+    BNE      @wide
+@game:
+    LDA      #$00
+    JSR      shot_hi_set
+    TYA
+    CLC
+    ADC      SCROLL_DIR
+    CLC
+    ADC      SHOT1 + 1,X
+    STA      SHOT1 + 1,X
+    BMI      @hi
+    CMP      #$08                   ; C set: it stays
+    RTS
+@hi:
+    CMP      #$F8
+    BCS      @rm
+    SEC
+    RTS
+@rm:
+    CLC
+    RTS
+@wide:
+    TYA
+    CLC
+    ADC      SCROLL_DIR
+    STA      WV_T
+    JSR      shot_hi_get
+    STA      WV_MH
+    LDA      WV_T
+    BPL      :+
+    DEC      WV_MH
+:   CLC
+    ADC      SHOT1 + 1,X
+    STA      WV_ML
+    STA      SHOT1 + 1,X
+    BCC      :+
+    INC      WV_MH
+:   LDA      WV_MH
+    JSR      shot_hi_set
+    JSR      room_lr
+    LDA      #$F8
+    JSR      in_band
+    BCC      @out
+    JSR      wake_by_shot
+    SEC
+@out:
+    RTS
+
+; An enemy held asleep in a margin that shot X reaches (within 16 pixels both ways) is woken.
+wake_by_shot:
+    LDA      WV_WAKE
+    BNE      @done
+    LDA      WV_MH
+    BEQ      @done                  ; on the screen: the game's
+    LDA      SHOT1 + 2,X
+    STA      WV_T2
+    LDY      #$05
+@enemy:
+    LDA      ENEMY_STATUS,Y
+    BEQ      @next
+    BMI      @next
+    LDA      WV_EVIS,Y
+    BEQ      @next
+    LDA      WV_ML
+    SEC
+    SBC      WV_EXL,Y
+    STA      WV_DL
+    LDA      WV_MH
+    SBC      WV_EXH,Y
+    BEQ      @right
+    CMP      #$FF
+    BNE      @next
+    LDA      WV_DL
+    CMP      #$F1
+    BCC      @next
+    BCS      @near
+@right:
+    LDA      WV_DL
+    CMP      #$10
+    BCS      @next
+@near:
+    LDA      WV_T2
+    SEC
+    SBC      ENEMY_Y,Y
+    BCS      :+
+    EOR      #$FF
+    ADC      #$01
+:   CMP      #$10
+    BCS      @next
+    LDA      #$01
+    STA      WV_WOKEN,Y
+    LDA      ENEMY_FLAGS,Y          ; taken again by UpdateFlags
+    ORA      #$01
+    STA      ENEMY_FLAGS,Y
+@next:
+    DEY
+    BPL      @enemy
+@done:
+    RTS
+
+; Enemy projectile X moved by A (and the carry) (bank 27 ProjectilesDrawMain $BB91, $BC3F,
+; $BC97, in place of the move, the removal at 8 and $F9, the store and the sprite's x): C set
+; when it stays. One with a ninth bit, or any while the margins are awake, flies on into the
+; margins (within the room).
+proj_move:
+    STA      WV_T
+    LDA      WIDE_ROOM
+    BEQ      @game
+    LDA      WV_OM
+    BEQ      @game
+    LDA      WV_WAKE
+    ORA      WV_PXH,X
+    BNE      @wide
+@game:
+    LDA      WV_T
+    ADC      PROJ_X,X
+    BMI      @hi
+    CMP      #$08
+    BCS      @keep
+    RTS                             ; C clear: removed
+@hi:
+    CMP      #$F9
+    BCS      @rm
+@keep:
+    STA      PROJ_X,X
+    SEC
+    SBC      #$04
+    STA      OAM + OAM_PROJ + 3,Y
+    SEC
+    RTS
+@rm:
+    CLC
+    RTS
+@wide:
+    LDA      WV_PXH,X
+    STA      WV_MH
+    LDA      WV_T
+    BPL      :+
+    DEC      WV_MH
+:   ADC      PROJ_X,X
+    STA      WV_ML
+    BCC      :+
+    INC      WV_MH
+:   JSR      room_lr
+    LDA      #$F9
+    JSR      in_band
+    BCC      @out
+    LDA      WV_ML
+    STA      PROJ_X,X
+    LDA      WV_MH
+    STA      WV_PXH,X
+    LDA      WV_ML
+    SEC
+    SBC      #$04
+    STA      OAM + OAM_PROJ + 3,Y
+    SEC
+@out:
+    RTS
+
+; The dungeon's call of ProjectilesDrawMain (bank 30 $817A, in place of JSR $A011): the game's,
+; then the shots' high bytes.
+wide_projdraw:
+    JSR      PROJ_DRAW
+; The high bytes of the projectiles' sprites (x less 4) and of Mike's shots' (x plus their offset
+; less 4, PlayerWeapon_Move), for those with a ninth bit.
+apply_hi:
+    LDX      #$07
+@proj:
+    LDA      PROJ_STATE,X
+    BEQ      @next
+    LDA      WV_PXH,X
+    BEQ      @next
+    LDY      PROJ_X,X
+    CPY      #$04
+    BCS      :+
+    SEC
+    SBC      #$01
+:   STA      WV_T
+    TXA
+    ASL      A
+    ASL      A
+    TAY
+    LDA      WV_T
+    STA      WIDE_SPRHI + OAM_PROJ,Y
+@next:
+    DEX
+    BPL      @proj
+    LDX      #$00
+    JSR      shot_sprite
+    LDX      #$10
+shot_sprite:
+    LDA      SHOT1,X
+    BEQ      @done
+    JSR      shot_hi_get
+    BEQ      @done
+    STA      WV_MH
+    LDA      SHOT1 + 11,X
+    ASL      A
+    BCC      :+
+    LDA      #$00
+:   CLC
+    ADC      SHOT1 + 1,X
+    STA      WV_ML
+    LDA      WV_MH
+    ADC      #$00
+    STA      WV_MH
+    LDA      WV_ML
+    SEC
+    SBC      #$04
+    LDA      WV_MH
+    SBC      #$00
+    STA      WV_T
+    TXA
+    LSR      A
+    LSR      A
+    TAY
+    LDA      WV_T
+    STA      WIDE_SPRHI + OAM_SHOTS,Y
+@done:
+    RTS
+
 wide_end:
 ```
 
@@ -1259,7 +1958,13 @@ BUILDS = {
                  {(30, 0x8159): (30, 0x817B), (30, 0x8172): (30, 0x81BC),
                   (30, 0x818D): (30, 0x81BF), (30, 0x87EC): (30, 0x88EC),
                   # the bytes replaced at a place that did not move: JSR ReadControllers
-                  ('bytes', (30, 0x80AB)): '20 ec 88'}, ('EUROPE',)),
+                  ('bytes', (30, 0x80AB)): '20 ec 88',
+                  # bank 27's ProjectilesDrawMain is $A29 bytes earlier; the call of it
+                  (27, 0xBB91): (27, 0xB168), (27, 0xBC3F): (27, 0xB216),
+                  ('bytes', (27, 0xBC3F)): '7d c8 03 30 07 c9 08 b0 0a 4c 03 b1 c9 f9 90 03 4c 03 '
+                                           'b1 9d c8 03 38 e9 04 99 7b 02',
+                  (27, 0xBC97): (27, 0xB26E), (27, 0xBB2C): (27, 0xB103),
+                  (27, 0xBCB9): (27, 0xB290), (30, 0x817A): (30, 0x8194)}, ('EUROPE',)),
 }
 # The European Virtual Console release: the European one with the USA Virtual Console's 29 bytes.
 BUILDS[0xF6A64735] = BUILDS[0x998422FC]
@@ -1275,8 +1980,16 @@ HUD_BANK = 26                   # the HUD, its hearts (at $A000)
 # settings.
 MAP_BANK29 = 29                 # the map's code (at $A000): Mike, the Sub-C, the map objects
 ENEMY_BANK28 = 28               # the dungeon enemies' sprites (at $A000)
-MUX_BANK25 = 25                 # the dungeon's sprite multiplexer (at $A000)
-MUX_BANK25 = 25                 # the dungeon's sprite multiplexer (at $A000)
+MUX_BANK25 = 25                 # the dungeon's sprite multiplexer and Combat (at $A000)
+AI_BANK24 = 24                  # the enemy engine (at $A000)
+PROJ_BANK27 = 27                # the rooms, the enemy projectiles (at $A000)
+
+
+def cpu(place):
+    """The CPU address of a place of the USA build in the build being made."""
+    return BUILD[2].get(place, place)[1]
+
+
 HOOKS = [
     ((NMI_BANK, 0x80AB), '20 ec 87', lambda s: jsr(s['wide_nmi'])),
     # The people in the margins (margin_enemies, margin_freeze, margin_freeze_tint).
@@ -1300,6 +2013,48 @@ HOOKS = [
      lambda s: jmp(s['wide_build'])),
     ((NMI_BANK, 0x8159), '20 17 a0', lambda s: jsr(s['wide_enemies'])),
     ((NMI_BANK, 0x8172), '20 02 a0', lambda s: jsr(s['wide_mux'])),
+    # The ninth bit (margin_freeze off: the margins' enemies awake; mike_attacks_4_3 off: Mike's
+    # shots into the margins): every 8-bit compare between Mike (his x, weapon, shots) and an
+    # enemy or a projectile, the projectiles' and the shots' moves and removal, their sprites.
+    # Bank 24 (the enemy engine, at $A000): EnemyCmd_40's distance, the aligned shots' tests
+    # ($D8-$DE), their start, the aimed shot's start ($E0), Projectile_Init.
+    ((AI_BANK24, 0xAEE2), 'a5 50 f5 be', lambda s: jsr(s['px_minus_ex'])),
+    ((AI_BANK24, 0xBA52), 'b5 be 45 50', lambda s: jsr(s['ex_eor_px'])),
+    ((AI_BANK24, 0xBA5D), 'b5 be c5 50', lambda s: jsr(s['ex_cmp_px'])),
+    ((AI_BANK24, 0xBA66), 'a5 50 d5 be', lambda s: jsr(s['px_cmp_ex'])),
+    ((AI_BANK24, 0xBA81), 'b5 be 99 c8 03', lambda s: jsr(s['ex_to_proj'])),
+    ((AI_BANK24, 0xBB44), 'b5 be 85 ec', lambda s: jsr(s['ex_to_origin'])),
+    ((AI_BANK24, 0xA13D), 'a5 ec 99 c8 03', lambda s: jsr(s['origin_to_proj'])),
+    # Bank 25 (Combat, at $A000): contact, weapon vs shots, shots vs Mike, weapon vs enemies,
+    # shot 1 and shot 2 vs enemies.
+    ((MUX_BANK25, 0xB141), 'a5 50 f5 be', lambda s: jsr(s['px_minus_ex'])),
+    ((MUX_BANK25, 0xB223), 'a5 e8 38 fd c8 03', lambda s: jsr(s['hit_minus_proj'])),
+    ((MUX_BANK25, 0xB278), 'a5 50 38 fd c8 03', lambda s: jsr(s['px_minus_proj'])),
+    ((MUX_BANK25, 0xB302), 'a5 e8 f5 be', lambda s: jsr(s['hit_minus_ex'])),
+    ((MUX_BANK25, 0xB3AE), 'ad c1 70 f5 be', lambda s: jsr(s['shot1_minus_ex'])),
+    ((MUX_BANK25, 0xB488), 'ad d1 70 f5 be', lambda s: jsr(s['shot2_minus_ex'])),
+    # Bank 26 (Mike's weapon, at $A000): a shot fired, the shot turned round, its move and removal
+    # (PlayerWeapon_Update $AFBD-$AFD3: on at $AFD4, removed at $AF5D), the item striking each
+    # enemy on the screen and its shot.
+    ((HUD_BANK, 0xAE07), '9d c1 70', lambda s: jsr(s['fire_x'])),
+    ((HUD_BANK, 0xAE92), 'ad c1 70 8d d1 70', lambda s: jsr(s['copy_shot'])),
+    ((HUD_BANK, 0xAFBD), '98 18 65 58 18 7d c1 70 9d c1 70 30 06 c9 08 b0 06 90 8d c9 f8 b0 89',
+     lambda s: jsr(s['shot_move']) + bytes([0xB0, 0x03]) + jmp(0xAF5D)),
+    ((HUD_BANK, 0xB6A4), 'bd 24 03 29 b0', lambda s: jsr(s['item_status'])),
+    ((HUD_BANK, 0xB6E9), 'b5 be 8d d1 70', lambda s: jsr(s['item_shot'])),
+    # Bank 27 (ProjectilesDrawMain, at $A000): the three moves of an enemy projectile with their
+    # removal (at $BB2C, the frozen loop's at $BCB9), store and sprite x.
+    ((PROJ_BANK27, 0xBB91), '7d c8 03 30 06 c9 08 b0 08 90 90 c9 f9 90 02 b0 8a 9d c8 03 38 e9 04 '
+                            '99 7b 02',
+     lambda s: jsr(s['proj_move']) + bytes([0xB0, 0x03]) + jmp(cpu((PROJ_BANK27, 0xBB2C)))),
+    ((PROJ_BANK27, 0xBC3F), '7d c8 03 30 07 c9 08 b0 0a 4c 2c bb c9 f9 90 03 4c 2c bb 9d c8 03 38 '
+                            'e9 04 99 7b 02',
+     lambda s: jsr(s['proj_move']) + bytes([0xB0, 0x03]) + jmp(cpu((PROJ_BANK27, 0xBB2C)))),
+    ((PROJ_BANK27, 0xBC97), '7d c8 03 30 06 c9 08 b0 08 90 17 c9 f9 90 02 b0 11 9d c8 03 38 e9 04 '
+                            '99 7b 02',
+     lambda s: jsr(s['proj_move']) + bytes([0xB0, 0x03]) + jmp(cpu((PROJ_BANK27, 0xBCB9)))),
+    # The dungeon's call of ProjectilesDrawMain (bank 30): the sprites' high bytes after it.
+    ((NMI_BANK, 0x817A), '20 11 a0', lambda s: jsr(s['wide_projdraw'])),
 ]
 # The game's code the hack relies on: (place, length): the NMI's frame services around the hook,
 # the controllers' routine, Hud_Playing's damage after its hook.
@@ -1331,11 +2086,17 @@ AIDS = [
     # Level select: the debug start the game keeps (bank 30's byte at $8001, 0 in the cartridge):
     # 1, and at power-on Select+Start opens the chapter select, Start the dungeon select.
     # MapPlayer_TryStep's own test of the flag (Start forcing any step walkable, a debug cheat)
-    # reads 0, so the map is walked as in the game.
-    ('level_select', 'Level select (at power-on: Select+Start chapters, Start dungeons; no saving)',
-     'Choix du niveau (à l’allumage : Select+Start chapitres, Start donjons ; sans sauvegarde)', [
+    # reads 0, so the map is walked as in the game. MainLoop_LeaveDungeon2's test of it (bank 31
+    # $E411: with Select held, a dungeon left by its entrance would count as finished and be saved)
+    # reads 0 too. Select alone at power-on (the debug start of chapter 8's ending, bank 31 $E140)
+    # goes to the title instead. A game begun from the selects is not saved (the game's
+    # CopyDestSlot $81); a game begun from the title and the file select plays and saves as usual.
+    ('level_select', 'Level select (at power-on: Select+Start chapters, Start dungeons; those games are not saved)',
+     'Choix du niveau (à l’allumage : Select+Start chapitres, Start donjons ; ces parties ne sont pas sauvegardées)', [
         ((NMI_BANK, 0x8001), '00', '01'),
         ((MAP_BANK29, 0xA190), 'ad 01 80', 'a9 00 ea'),
+        (0xE411, 'ae 01 80', 'a2 00 ea'),
+        (0xE140, 'a9 08 85', '4c 55 e1'),
     ]),
 ]
 
