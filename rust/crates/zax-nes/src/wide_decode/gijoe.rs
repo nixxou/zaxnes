@@ -108,6 +108,18 @@ impl MarginDecoder for GiJoe {
         }
         true
     }
+
+    /// The game writes a new column only as it comes in (scrolling right, the one past the right
+    /// edge; scrolling left, the second from the left, `$CCA1`): the columns at both edges of
+    /// the screen often show what an earlier screen left there, which the 4:3 picture's
+    /// overscan hides but the wide picture shows in its middle. The decoder redraws them.
+    fn redrawn_left_columns(&self) -> i32 {
+        1
+    }
+
+    fn redrawn_right_columns(&self) -> i32 {
+        1
+    }
 }
 
 /// The area's map, as the RAM points to it.

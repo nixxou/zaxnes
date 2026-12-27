@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 174] = [
+const CATALOGUE: [BuiltinPatch; 175] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4942,6 +4942,26 @@ const CATALOGUE: [BuiltinPatch; 174] = [
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
     BuiltinPatch {
+        name: GIJOE_USA,
+        game: "G.I. Joe - A Real American Hero",
+        rom_name: "G.I. Joe - A Real American Hero (USA)",
+        source_crc: 0x1D2D_93FF,
+        // A hack pack (`gijoewide`, `tools/build.py --pack`): the code in the zone fantome, the hooks
+        // checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/gijoe.rs`: the area's map). The play loop waits for the NMI at $C205
+        // (INC $B8 / LDA $6D / BMI): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "gijoe-widescreen.zxpk",
+        options: GIJOE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC205, 0xC20B)),
+    },
+    BuiltinPatch {
         name: RIVERCITYRANSOM_USA,
         game: "River City Ransom",
         rom_name: "River City Ransom (USA)",
@@ -5918,6 +5938,22 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+
+/// Name of the G.I. Joe (USA) widescreen patch.
+pub const GIJOE_USA: &str = "G.I. Joe (USA) widescreen";
+
+const GIJOE_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies made, moving and drawn in the margins (up to 208 pixels): the lists' read-ahead
+    // and the removal band out by the margin, the sprites past the screen on the second sprite page.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+];
+// end GIJOE_USA_OPTIONS
 
 /// Name of the Adventure Island II (USA) widescreen patch.
 pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";
