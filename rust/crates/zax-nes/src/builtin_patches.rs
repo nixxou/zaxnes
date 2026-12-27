@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 160] = [
+const CATALOGUE: [BuiltinPatch; 163] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4764,6 +4764,59 @@ const CATALOGUE: [BuiltinPatch; 160] = [
         zone_data: true,
         idle_loop: Some((0xFB5C, 0xFB66)),
     },
+    BuiltinPatch {
+        name: PROBOTECTOR2_EUROPE,
+        game: "Super C",
+        rom_name: "Probotector II - Return of the Evil Forces (Europe)",
+        source_crc: 0x37A5_EB52,
+        // The Super C pack ported (`supercwide`, `tools/build.py`, `-D PROBOTECTOR`), PAL: the
+        // same code, its fixed bank's routines and bank 4's list moved, each place found by its code.
+        bps: &[],
+        pack_file: "probotector2-europe-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB9F, 0xFBA9)),
+    },
+    BuiltinPatch {
+        name: PROBOTECTOR2_WORLD,
+        game: "Super C",
+        rom_name: "Probotector II - Return of the Evil Forces (World) (Contra Anniversary Collection)",
+        source_crc: 0x54BC_F00C,
+        // The Europe build's pack by its signatures: 19 bytes of bank 0's title differ.
+        bps: &[],
+        pack_file: "probotector2-europe-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB9F, 0xFBA9)),
+    },
+    BuiltinPatch {
+        name: SUPERCONTRA_JAPAN,
+        game: "Super C",
+        rom_name: "Super Contra (Japan)",
+        source_crc: 0xB125_0D0C,
+        // The Super C pack ported (`-D JAPAN`): its fixed bank's routines moved, bank 3's
+        // background lookup too; each place found by its code.
+        bps: &[],
+        pack_file: "supercontra-japan-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB20, 0xFB2A)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5238,6 +5291,15 @@ pub const SUPERC_WORLD: &str = "Super C (World) (Contra Anniversary Collection) 
 
 /// Name of the Super C (World) (Konami Collector's Series) widescreen patch.
 pub const SUPERC_WORLD_KCS: &str = "Super C (World) (Konami Collector's Series) widescreen";
+
+/// Name of the Probotector II (Europe) widescreen patch.
+pub const PROBOTECTOR2_EUROPE: &str = "Probotector II (Europe) widescreen";
+
+/// Name of the Probotector II (World) widescreen patch.
+pub const PROBOTECTOR2_WORLD: &str = "Probotector II (World) widescreen";
+
+/// Name of the Super Contra (Japan) widescreen patch.
+pub const SUPERCONTRA_JAPAN: &str = "Super Contra (Japan) widescreen";
 
 const SUPERC_USA_OPTIONS: &[HackOption] = &[
     // The horizontal levels' enemies (1, 3, 4, 8) made, moving and drawn in the margins, up to 128
