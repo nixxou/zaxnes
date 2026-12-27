@@ -8743,8 +8743,9 @@ const TMNT_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
-    // On: the turtle's thrown weapons (slots 2-4) removed at the 4:3 edge, as the original's. Off:
-    // they fly on into the margins and hit the enemies there.
+    // On: the turtle's own objects (slots 1-4: his weapon's hit box, his thrown weapons) keep
+    // the game's band, removed at the 4:3 edge as the original's. Off: the thrown weapons fly on
+    // into the margins and hit the enemies there.
     HackOption {
         key: "turtle_attacks_4_3",
         label: "Attacks limited to 4:3",
@@ -8789,11 +8790,12 @@ const TMNT_USA_OPTIONS: &[HackOption] = &[
     },
     // A spawn of the game's own (its list's pass, its generators) finding every slot taken takes
     // the slot of an object in a margin (one the original would not have); that object waits in
-    // hack RAM, its slot's bytes kept and drawn still, and is put back once its slot is free.
+    // hack RAM, its slot's bytes kept and drawn still in its margin, and is put back once its slot
+    // is free, or in any free slot of that search once it reaches the screen (removed if none).
     HackOption {
         key: "margin_reserve",
-        label: "Extra room for the margins' enemies",
-        label_fr: "Place en plus pour les ennemis des marges",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
         bit: 9,
         default: true,
     },
