@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 207] = [
+const CATALOGUE: [BuiltinPatch; 208] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5561,6 +5561,24 @@ const CATALOGUE: [BuiltinPatch; 207] = [
         boot_zone: true,
         zone_data: true,
         idle_loop: Some((0x8068, 0x806B)),
+    },
+    BuiltinPatch {
+        name: WIZARDSANDWARRIORS_USA,
+        game: "Wizards & Warriors",
+        rom_name: "Tale-EnE (Japan) (Beta)",
+        source_crc: 0xA8B1_D1D1,
+        // The same pack ported to the beta (`tools/build.py`, its BUILDS): the USA build's RAM,
+        // its routines moved; its own tables in the margin decoder; the wait at bank 0 $8048.
+        bps: &[],
+        pack_file: "wizardsandwarriors-beta-widescreen.zxpk",
+        options: WIZARDSANDWARRIORS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x8048, 0x804B)),
     },
 ];
 
