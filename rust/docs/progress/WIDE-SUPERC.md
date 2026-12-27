@@ -44,7 +44,10 @@ with our own ca65/ld65 and its labels) and `supercwide/disasm/cyneprepou4uk`.
       200 lines with the component on.
 - [x] Generator's left high byte from the borrow; slot-search victims limited (FLAGS).
 - [x] Decoder: empty margins out of play, tile + palette match.
-- [ ] Optional aim helpers on 16-bit x: not done (left-margin awake enemies aim from the low byte).
+- [x] D22 aim: an awake margin enemy's frame runs with it and the players moved by S (wide_shift_on/off);
+      bullets checked toward the player from both margins (aim.ps1).
+- [x] REVIEW 2 level 8 34/2F: made by the original too when play goes further right (lv8path0.txt).
+- [x] Lines per configuration: 120 none in the margins, 205 enemies, 230 shots off 4:3.
 
 ## Choices made
 
