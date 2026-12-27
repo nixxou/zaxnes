@@ -86,10 +86,13 @@ their instruction sequences where their code is laid out otherwise (section 6).
   (`rust/crates/zax-nes/src/wide_decode/wizardsandwarriors.rs`): each margin column composed
   from the level's map as the game's drawers read it (screen ids, blocks, tiles), its palette from
   the level's palette RAM (`$05B7`-`$05C5`, the extension's palettes 4-7, since the frame's own
-  are the status bar's at the end of the frame). A row is kept only when 9 of its 10 edge columns
-  (1-5 and 26-30) match the nametable: the title, the screens and the status bar keep empty
-  margins. The game masks the left 8 pixels: that column and the next are composed too
-  (`redrawn_left_columns` 2), and the row above the first visible one is filled.
+  are the status bar's at the end of the frame). A row is kept only when, of its 10 edge columns
+  (1-5 and 26-30) holding a drawn tile (the blank tile 0 on both the nametable and the map is left
+  out of the count), at least 4 are there and at most one differs: the title, the screens and the
+  status bar keep empty margins. The game masks the left 8 pixels: that column and the next are
+  composed too (`redrawn_left_columns` 2): from the map on a kept row, from the nametable's own
+  tiles and colours on a rejected one (the status bar's life gauge and lives, a screen's border),
+  and the row above the first visible one is filled.
 - **The reset** (`wide_boot`, bank 0's vector `$FFFC`; the other banks' reset stubs at `$FFAF`
   map bank 0 and jump through it): the game's `SEI`, its stores to `$2000`/`$2001`, `CLD`,
   `LDX #$FF / TXS`, then the margin asked for (248, the most the decoder fills) and the game's
@@ -103,15 +106,25 @@ their instruction sequences where their code is laid out otherwise (section 6).
 - **The margin** is asked for again each playing frame (`wide_frame`, at the music's call
   `$8830`, component `margin_enemies`), which also sets the objects' margin.
 - **The enemies in the margins** (`margin_enemies`). The objects' margin OM is the host's margin,
-  at most 128 (a multiple of 8): the spawner's row of cells is run across the whole wide view and
-  the game's tests take high bytes `$FF`, 0 and 1 only. With OM:
-  - the spawner's passes (`$EDC6` across, `$EDCD` down) run first with the camera moved by OM
-    (`wide_hspawn`, `wide_vspawn`: the column at camera + 272 + OM, or - 16 - OM; the rows from
-    camera - 16 - OM to camera + 271 + OM), then the game's own pass;
-  - the sprite builder's band becomes `[-OM - 16, 256 + 16 + OM)` (`$FA87`, `wide_band`),
-    the emitters' edge paths draw each sprite on 16 bits (`$FB23`, `$FC0F`, `wide_emit_*`), its
-    high byte in `WIDE_SPRHI` (the page `$02`, `$5007` bit 5); a 0-path sprite that wraps is drawn
-    in the margin instead of hidden (`$FB7B`, `$FC6C`, `wide_wrap_*`);
+  at most 96 (a multiple of 8; the frame's time, below): the game's tests take high bytes `$FF`,
+  0 and 1 only. With OM:
+  - the spawner's passes (`$EDC6` across, `$EDCD` down) run with the camera moved by OM
+    (`wide_hspawn`, `wide_vspawn`): across, the column at camera + 272 + OM (or - 16 - OM) and the
+    game's own one on alternate passes (each every 4 frames; a cell is 128 pixels); down, the
+    rows from camera - 16 - OM to camera + 271 - OM and from camera - 16 + OM to camera + 271 +
+    OM, which cover the game's own row, not run again;
+  - the sprite builder's band becomes `[-OM - 16, 256 + 16 + OM)` (`$FA87`, `wide_band`, its
+    limits worked out once a frame in `wide_frame`); an object in the game's own band is drawn at
+    once, one in a margin is deferred and drawn after the screen's objects (`wide_sprites`, a
+    second pass through the game's `$FA77`), so the margins' objects never push the screen's out
+    of the 64-sprite page (the game alternates its slot order, `$F9CB`);
+  - an object across an edge is drawn by the game's own loop for an object on the screen (`$FB3F`,
+    flipped `$FC2D`; `wide_emit_*` at `$FB23`, `$FC0F`), its high byte kept aside: at the loop's
+    end (`wide_oend`, at its `STY $68 / RTS`, `$FB67`, `$FB74`, `$FB84`, `$FC58`, `$FC65`,
+    `$FC75`) its sprites' high bytes and tint go into `WIDE_SPRHI` (the page `$02`, `$5007` bit 5),
+    the ones whose x crosses into the next 256 (`$FB7B`, `$FC6C`, `wide_wrap_*`) one on or one
+    back, or hidden past the margin; a 0-path sprite that wraps is drawn in the margin instead of
+    hidden the same way;
   - the band of the objects the game makes itself becomes `[-128 - OM, 384 + OM)` (`$CFFF`,
     `wide_cfcf`).
   Off, or with no margin, every path is the game's (OM = 0).
@@ -138,11 +151,25 @@ their instruction sequences where their code is laid out otherwise (section 6).
   the top or the bottom over the wide view's width (`$A60D`, `wide_gen_v`).
 - **Kuros' shots** (`kuros_attacks_4_3`, on). On: the item shot (slot 1) keeps the game's band,
   unseen past the screen's edge (`slot_margin` gives it OM 0). Off: drawn in the margins and kept
-  to the wide band. Measured, the thrown dagger and axe fall 45 to 80 pixels from Kuros: they
-  reach a margin only thrown at the edge.
-- **CPU time.** With `no_slowdown` off there is no overclock (`wide_frame` writes 0 lines; the
-  margins' objects then cost the game's own time, lag frames included). With it on, Zaxnes ends
-  the overclock at the sprite-0 wait (`$8048`; `$802F` in Europe, `$8068` in Japan).
+  to the wide band. The dagger and the second item (`$78` = 5 or `$0C`, states `$3E`/`$3F`) fly
+  on at about 2.5 pixels a frame and reach the margins: with the option on they vanish at the
+  screen's edge as in the original.
+- **Kuros' nearness** (`$9EEC`, `wide_near`, handlers `$8B36`/`$8B3E`): the game tests an
+  object's x less Kuros' on 8 bits within 16; an object in a margin, 256 pixels off, passed it.
+  The difference is taken on 16 bits: more than one screen apart is far.
+- **CPU time.** The game runs its whole frame in the NMI and must reach the status bar's
+  sprite-0 wait (`$8048`) before the split at line 183, or the status bar starts shifted. The
+  overclock is armed at line 240, before that NMI, so it cannot help the frame itself: the hack's
+  cost there is what counts. It was cut (the band's limits once a frame, the game's own sprite
+  loop for objects across an edge, the vertical spawner passes two instead of three, the reserve's
+  and the slotless records' loops only with their options) and the objects' margin is capped at
+  96. Measured from the level 1 start state, 2000 frames walking, lines from 241 to the wait: the
+  original at most 167; margin 128 with `margin_enemies` alone (options `$003`) mean 156, p99 193,
+  one frame at 209 (frame 1492, the original's heaviest stretch, 160); with the default options
+  at most 198; levels 2 and 3 at most 146 and 183. With `no_slowdown` the overclock runs until the
+  main loop's wait (`$82F5`, JMP `$82F5`; `$82CF` in Europe, `$8319` in Japan, `$82F8` in the beta),
+  where Zaxnes ends it; off, there is no overclock (`wide_frame` writes 0 lines), and the margins'
+  objects cost the game's own time.
 - **No slowdown** (component `no_slowdown`, on): bank 2's frame call (`$8852`, `JSR $BC05`)
   becomes `JSR wide_clock`: overclock 255 first.
 - **The pause's letters** (`$B217`, `wide_pause`): the game writes them into sprites 1-16 itself,
@@ -170,15 +197,16 @@ their instruction sequences where their code is laid out otherwise (section 6).
   the next level's first area the way a boss's door does: `$065C` the area, bit 7 of `$065E`, the
   screen cut (`$CF81`), `$D9` bit 3 cleared, the area's load (`$B843`). The level the player is in
   is followed at the area's load (`$B843`, `wide_area`: a new level's first area), so the chain
-  runs `$00`, `$06`, `$07`, `$0D`, `$26`, `$08`, `$09`, `$0C` and back to the first.
+  runs `$00`, `$06`, `$07`, `$0D`, `$26`, `$08`, `$09`, `$0C` and back to the first. As with a
+  boss's door, the next level's start awards the rescue's 5000 points.
 
 ## 4. Options and aids
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
-| `margin_enemies` | 0 | on | the enemies made, moving and drawn in the margins (up to 128 pixels) |
+| `margin_enemies` | 0 | on | the enemies made, moving and drawn in the margins (up to 96 pixels) |
 | `invincible` | 1 | off | nothing hurts Kuros, no drain of the life |
-| `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
+| `no_slowdown` | 2 | on | extra CPU time each frame after the NMI's work (overclock 255, ended at the main loop's wait) |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select while paused: the next level |
 | `margin_freeze` | 5 | on | enemies made in a margin asleep until the game's own band |
@@ -210,8 +238,8 @@ reset's path runs, ending on the game's own cycle: the game is the original byte
   differs from the untinted picture at the margin's gem.
 - Edge spawns: the generator's kind `$54` made at a distance of 408 and -150 with the option, 280
   and -22 without; 3 made in both runs.
-- Kuros' shots: thrown on both settings, they end 45 to 80 pixels from Kuros, never at the
-  screen's edge; the band is the code's (`slot_margin`).
+- Kuros' shots: the dagger and the second item fly on at about 2.5 pixels a frame; with the
+  option on they vanish at the screen's edge, off they go on into the margin (`slot_margin`).
 - Invincible: 3000 frames walking into the forest's enemies: the life kept at 12 (without it: 12,
   10, then dead).
 - Smooth scrolling: 221 moving frames, the camera less the playfield's scroll 0 or 256 only.
@@ -222,9 +250,13 @@ reset's path runs, ending on the game's own cycle: the game is the original byte
   no longer pauses, without the workaround, on the core's fix.
 - The other screens, entered by setting the state (`$03`) from the forest at margin 128 with the
   default options: the treasure screen (`$04`, "dagger of throwing") drawn as the original, no
-  sprite out of place; the initials' screen (`$1A`): its letters as the original's, and one
-  sprite at the screen's left edge shown that the original hides under its left 8-pixel mask
-  (Zaxnes' clipping of the left column with margins, not the pack's high bytes).
+  sprite out of place; the initials' screen (`$1A`): drawn as the original, its border's left 16
+  pixels included (before the fix the decoder's redrawn columns blanked them, as the status bar's
+  first life segment and lives icon at margin 128 with every option off: now the nametable's own
+  tiles).
+- The sprite page (level 3 start state, margin 128, 2000 frames walking): the page is full in 52
+  frames, as before, but the margins' objects are deferred to the second pass (3 deferred at
+  frame 260, drawn after the screen's), so the screen's objects keep their sprites.
 - Rev 1, Europe, Japan and the beta: in play at margin 128 with the default options, the margins
   and the margins' gems and enemies drawn as in the USA build; Rev 1's pause frame identical to
   the USA one's; the level select in Europe (`$065C` = `$06`) and in Japan (level 2's first
@@ -365,6 +397,9 @@ game_at G_FCBF, $FCBF + B3
 game_at G_FB59, $FB59 + B3
 game_at G_FC4A, $FC4A + B3
 game_at G_FA56, $FA56 + B3
+game_at G_FA77, $FA77 + B3
+game_at G_FB3F, $FB3F + B3
+game_at G_FC2D, $FC2D + B3
 game_at G_EF0C, $EF0C
 game_at G_F024, $F024
 game_at G_F23E, $F23E
@@ -392,7 +427,7 @@ OPT_SLOTLESS    = $04           ; bit 10: margin_freeze_slotless
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
-OM_MAX          = 128           ; the objects' margin at most: the spawner's rows of cells, run
+OM_MAX          = 96            ; the objects' margin at most (the frame's time: see the doc); the spawner's rows of cells, run
                                 ; with the camera moved by -OM and +OM, cover the wide view while
                                 ; OM <= 143 (each covers [-16, 272) of its camera)
 
@@ -452,6 +487,13 @@ WV_SAVEX        = EXT + $206    ; the camera across, kept while the spawner runs
 WV_SAVEXH       = EXT + $207
 WV_WIDE         = EXT + $208    ; the spawner's pass: 0 the game's, 1 a margin's
 WV_SPRITE       = EXT + $209    ; the emitter's sprite start in the page
+WV_LIML         = EXT + $2E0    ; the sprite builder's limits of the band (see wide_band)
+WV_LIMR         = EXT + $2E1
+WV_LIML1        = EXT + $2E2
+WV_LIMR1        = EXT + $2E3
+WV_PASS2        = EXT + $20B    ; the sprite build's second pass (the margins' objects)
+WV_NDEF         = EXT + $20C    ; the margins' objects deferred to it, and their slots
+WV_DEFER        = EXT + $2C0    ; (30 at most: $32C0-$32DD)
 
 wide_frame:
     LDA      #MAX_MARGIN
@@ -466,9 +508,31 @@ wide_frame:
 :   AND      #$F8
 @om:
     STA      WV_OM
+    TAY                             ; the band's limits: the margin's ($F0 - OM, $10 + OM),
+    JSR      band_limits            ; then Kuros' item shot's (slot 1, its own margin)
+    STA      WV_LIMR
+    STY      WV_LIML
+    LDX      #$01
+    JSR      slot_margin
+    TAY
+    JSR      band_limits
+    STA      WV_LIMR1
+    STY      WV_LIML1
     LDA      #0
     STA      WIDE_OVERCLOCK
     JMP      MUSIC
+
+; Y the margin: A $10 + it, Y $F0 less it.
+band_limits:
+    STY      WV_LO
+    LDA      #$F0
+    SEC
+    SBC      WV_LO
+    TAY
+    LDA      WV_LO
+    CLC
+    ADC      #$10
+    RTS
 
 ; No slowdown (the component no_slowdown): the NMI's call of bank 2's frame ($8852, in place of
 ; JSR $BC05, Y = $0F kept): nearly a frame more of CPU time (overclock 255).
@@ -513,39 +577,58 @@ slot_margin:
 ; whose high byte is not 0, its BEQ $FAA9 kept; A the high byte, Y the low byte): on to $FAA9
 ; (drawn) or $FA9B (off the screen).
 wide_band:
-    STA      WV_HI
-    STY      WV_LO
-    JSR      slot_margin
-    STA      WV_OMS
-    LDA      WV_HI
+    CPX      #$01                   ; Kuros' item shot: its own limits (kuros_attacks_4_3)
+    BEQ      @shot
     CMP      #$01
     BEQ      @right
     CMP      #$FF
     BNE      @off
-    LDA      #$F0                   ; left: low byte >= $F0 - OM
-    SEC
-    SBC      WV_OMS
-    CMP      WV_LO
-    BEQ      @shown
-    BCC      @shown
-    BCS      @off
-@right:
-    LDA      WV_OMS                 ; right: low byte < $10 + OM
-    CLC
-    ADC      #$10
-    CMP      WV_LO
-    BEQ      @off
-    BCS      @shown
+    CPY      #$F0                   ; left: in the game's band from $F0, the margin's from
+    BCS      @draw                  ; $F0 - OM (WV_LIML, worked out once a frame)
+    CPY      WV_LIML
+    BCS      @margin
 @off:
-    LDY      WV_LO
     JMP      G_FA9B
-@shown:
-    LDY      WV_LO
+@right:
+    CPY      #$10                   ; right: in the game's band below $10, the margin's below
+    BCC      @draw                  ; $10 + OM (WV_LIMR)
+    CPY      WV_LIMR
+    BCS      @off
+@margin:
+    LDA      WV_PASS2               ; the second pass: the margins' objects drawn now
+    BNE      @draw
+    TXA                             ; in a margin: drawn after the screen's objects
+    LDY      WV_NDEF
+    STA      WV_DEFER,Y
+    INC      WV_NDEF
+    RTS
+@draw:
     JMP      G_FAA9
+@shot:
+    CMP      #$01
+    BEQ      @shotr
+    CMP      #$FF
+    BNE      @off
+    CPY      #$F0
+    BCS      @draw
+    CPY      WV_LIML1
+    BCS      @margin
+    BCC      @off
+@shotr:
+    CPY      #$10
+    BCC      @draw
+    CPY      WV_LIMR1
+    BCS      @off
+    BCC      @margin
 
 ; The sprite build's start (bank 3 $F9CB, in place of LDA $0A / AND #$01, its BEQ kept): the high
 ; bytes kept per sprite page, the page's cleared.
 wide_spr_start:
+    LDA      #0
+    STA      WV_NDEF
+    STA      WV_PASS2
+    STA      WV_BASEHI
+    STA      WV_NWRAP
     LDA      #$20
     STA      WIDE_LAYOUT
     LDA      #$02
@@ -560,34 +643,117 @@ wide_spr_start:
 ; the screen, $5B:$44 its x, $92 the attributes' bits.
 ;
 ; An object across an edge (bank 3 $FB23, $FB26, $FC0F, $FC12, in place of the JMPs to the
-; game's paths): with no objects' margin, those paths. With one, every sprite's x on 16 bits: on
-; the screen, in a margin of OM (its high byte set), or hidden as the game hides one past the
-; edge.
+; game's paths): with no objects' margin, those paths. With one, the game's own path for an object
+; on the screen ($FB3F, flipped $FC2D), its fast loop, with the object's high byte kept aside
+; (WV_BASEHI): the sprites take it, written at the object's end (`wide_oend`, at the paths'
+; STY $68 / RTS), but for the ones whose x crosses into the next 256 ($FB7B, $FC6C: the high byte
+; one on or one back, kept in WV_WRAPI/WV_WRAPH). A sprite past the wide view keeps its place
+; (off the picture). The per-sprite work stays the game's.
+WV_BASEHI       = EXT + $20D    ; the object's high byte (0: an object on the screen)
+WV_NWRAP        = EXT + $20E    ; the sprites crossing a 256 boundary, and their high bytes
+WV_END          = EXT + $20F
+WRAP_MAX        = 16
+WV_WRAPI        = EXT + $2A0    ; ($32A0-$32AF)
+WV_WRAPH        = EXT + $2B0    ; ($32B0-$32BF)
 wide_emit_nl:
     LDA      WV_OM
     BNE      :+
     JMP      G_FB87
+:   JSR      obj_start
+    JMP      G_FB3F
 wide_emit_nr:
     LDA      WV_OM
     BNE      :+
     JMP      G_FBCB
-:   LDA      #$00
-    JMP      emit
+:   JSR      obj_start
+    JMP      G_FB3F
 wide_emit_fl:
     LDA      WV_OM
     BNE      :+
     JMP      G_FC78
+:   JSR      obj_start
+    JMP      G_FC2D
 wide_emit_fr:
     LDA      WV_OM
     BNE      :+
     JMP      G_FCBF
-:   LDA      #$01
-    JMP      emit
+:   JSR      obj_start
+    JMP      G_FC2D
 
-; A sprite of an object on the screen that the game hides past the edge it crosses (bank 3
-; $FB7B, $FC6C flipped, in place of LDA #$F8 / STA $01FE,Y; A its x's low byte, Y at its x
-; offset): with an objects' margin, drawn in it (on to the store at $FB59 or $FC4A) when it is
-; within OM; else hidden, the game's way.
+; The object's start: its high byte, its first sprite, its tint (asleep, with the option).
+obj_start:
+    STX      WV_SLOT
+    STY      WV_SPRITE
+    LDA      R_005B
+    STA      WV_BASEHI
+    LDA      #$00
+    STA      WV_NWRAP
+    STA      WV_TINT
+    JSR      is_asleep
+    BEQ      :+
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      :+
+    LDA      #$01
+    STA      WV_TINT
+:   RTS
+
+; The end of an object's sprites (bank 3 $FB67, $FB74, $FB84, flipped $FC58, $FC65, $FC75, in
+; place of STY $68 / RTS): for an object across an edge, its sprites' high bytes (and the tint),
+; then the crossing ones'.
+wide_oend:
+    STY      R_0068
+    LDA      WV_BASEHI
+    BNE      :+
+    STA      WV_NWRAP
+    RTS
+:   STY      WV_END
+    LDX      WV_SPRITE
+    CPX      WV_END
+    BEQ      @wraps
+    LDY      WV_TINT
+    BNE      @tint
+:   STA      WIDE_SPRHI,X
+    INX
+    INX
+    INX
+    INX
+    CPX      WV_END
+    BNE      :-
+    BEQ      @wraps
+@tint:
+    TAY                             ; Y the high byte, A the tint
+:   TYA
+    STA      WIDE_SPRHI,X
+    LDA      #$01
+    STA      WIDE_SPRHI + 1,X
+    INX
+    INX
+    INX
+    INX
+    CPX      WV_END
+    BNE      :-
+@wraps:
+    LDY      WV_NWRAP
+    BEQ      @done
+:   DEY
+    LDX      WV_WRAPI,Y
+    LDA      WV_WRAPH,Y
+    STA      WIDE_SPRHI - 2,X
+    TYA
+    BNE      :-
+@done:
+    LDA      #$00
+    STA      WV_BASEHI
+    STA      WV_NWRAP
+    LDX      WV_SLOT
+    LDY      R_0068
+    RTS
+
+; A sprite whose x crosses into the next 256 (bank 3 $FB7B normal, $FC6C flipped, in place of
+; LDA #$F8 / STA $01FE,Y; A its x's low byte, Y at its x offset): its high byte the object's one
+; on or one back (by the offset's sign); drawn (on to the store at $FB59 or $FC4A) when it is on
+; the screen or within the margin, else hidden as the game hides it.
 wide_wrap_n:
     STX      WV_SLOT
     LDX      WV_OM
@@ -597,7 +763,10 @@ wide_wrap_n:
     LDA      (R_0064),Y
     BPL      :+
     LDX      #$FF
-:   STX      WV_HI
+:   TXA
+    CLC
+    ADC      WV_BASEHI
+    STA      WV_HI
     JSR      wrap_test
     BCS      wrap_hide
     PLA
@@ -614,7 +783,10 @@ wide_wrap_f:
     LDA      (R_0064),Y
     BMI      :+
     LDX      #$FF
-:   STX      WV_HI
+:   TXA
+    CLC
+    ADC      WV_BASEHI
+    STA      WV_HI
     JSR      wrap_test
     BCS      wrap_hide
     PLA
@@ -628,19 +800,24 @@ wrap_hide:
     STA      R_01FE,Y
     RTS
 
-; Carry clear when the sprite WV_HI:WV_LO (Y at its x offset) of object WV_SLOT is within the
-; object's margin: its high byte written. X left the object.
+; Carry clear when the sprite WV_HI:WV_LO (Y at its x offset) of object WV_SLOT is on the screen
+; or within the object's margin: its high byte written and kept for the object's end.
 wrap_test:
     LDX      WV_SLOT
     JSR      slot_margin
     STA      WV_OMS
     LDA      WV_HI
+    BEQ      @in
     BMI      @left
+    CMP      #$01
+    BNE      @out
     LDA      WV_LO                  ; right: x - 256 < OM
     CMP      WV_OMS
     BCS      @out
     BCC      @in
 @left:
+    CMP      #$FF
+    BNE      @out
     LDA      WV_LO                  ; left: x + OM >= 256
     CLC
     ADC      WV_OMS
@@ -650,111 +827,19 @@ wrap_test:
     TAX
     LDA      WV_HI
     STA      WIDE_SPRHI - 2,X       ; the sprite's place: Y less 2
-    LDX      WV_SLOT
+    LDX      WV_NWRAP
+    CPX      #WRAP_MAX
+    BCS      :+
+    TYA
+    STA      WV_WRAPI,X
+    LDA      WV_HI
+    STA      WV_WRAPH,X
+    INC      WV_NWRAP
+:   LDX      WV_SLOT
     CLC
     RTS
 @out:
     SEC
-    RTS
-
-; The emitter: A 0 normal, 1 flipped (the x of each sprite less its offset, the attributes'
-; bits of $92 flipped in rather than set).
-WV_FLIP         = EXT + $20A
-emit:
-    STA      WV_FLIP
-    STX      WV_SLOT
-    LDA      #$00
-    STA      WV_TINT
-    JSR      is_asleep
-    BEQ      @sprite
-    LDA      WIDE_OPTIONS
-    AND      #OPT_TINT
-    BEQ      @sprite
-    LDA      #$01
-    STA      WV_TINT
-@sprite:
-    STY      WV_SPRITE
-    LDA      (R_0064),Y                 ; the tile; 0 ends the list
-    BNE      :+
-    JMP      @end
-:
-    STA      R_0201,Y
-    INY
-    LDA      (R_0064),Y                 ; y
-    CLC
-    ADC      R_0046
-    STA      R_01FF,Y
-    INY
-    LDA      WV_FLIP                ; x on 16 bits: the object's plus (or less) the offset
-    BNE      @flip
-    LDA      (R_0064),Y
-    STA      WV_LO
-    JMP      @add
-@flip:
-    LDA      #$00
-    SEC
-    SBC      (R_0064),Y
-    STA      WV_LO
-@add:
-    LDA      #$00
-    BIT      WV_LO
-    BPL      :+
-    LDA      #$FF
-:   STA      WV_HI
-    LDA      WV_LO
-    CLC
-    ADC      R_0044
-    STA      WV_LO
-    LDA      WV_HI
-    ADC      R_005B
-    STA      WV_HI
-    BEQ      @shown                 ; on the screen
-    CMP      #$01
-    BEQ      @right
-    CMP      #$FF
-    BNE      @hide
-    LDA      WV_LO                  ; left: x + OM >= 256
-    CLC
-    ADC      WV_OMS
-    BCS      @margin
-    BCC      @hide
-@right:
-    LDA      WV_LO                  ; right: x - 256 < OM
-    CMP      WV_OMS
-    BCS      @hide
-@margin:
-    LDX      WV_SPRITE
-    LDA      WV_HI
-    STA      WIDE_SPRHI,X
-@shown:
-    LDA      WV_LO
-    STA      R_0201,Y
-    LDX      WV_SPRITE
-    LDA      WV_TINT
-    BEQ      :+
-    STA      WIDE_SPRHI + 1,X
-:   INY
-    LDA      WV_FLIP
-    BNE      :+
-    LDA      (R_0064),Y                 ; the attributes
-    ORA      R_0092
-    JMP      :++
-:   LDA      ($64),Y
-    EOR      R_0092
-:   STA      $01FF,Y
-    INY
-    BEQ      @end
-    JMP      @sprite
-@hide:
-    LDA      #$F8                   ; hidden as the game hides one: y $F8
-    STA      R_01FE,Y
-    INY
-    INY
-    BEQ      @end
-    JMP      @sprite
-@end:
-    STY      R_0068
-    LDX      WV_SLOT
     RTS
 
 ; The band of the objects the game makes itself, across (bank 0 $CFFF, its BEQ $D011 kept, in
@@ -798,6 +883,9 @@ wide_cfcf:
 wide_hspawn:
     LDA      WV_OM
     BEQ      @game
+    LDA      R_000A                 ; the margin's column and the game's one on alternate
+    AND      #$02                   ; passes (every 4 frames each: a cell is 128 pixels)
+    BEQ      @game
     JSR      camera_keep
     LDA      R_0042
     BNE      @left
@@ -818,7 +906,7 @@ wide_hspawn:
     DEC      CAMERA_X_HIGH
 :   JSR      G_F024
 @done:
-    JSR      camera_back
+    JMP      camera_back
 @game:
     LDA      R_0042
     BEQ      :+
@@ -827,7 +915,8 @@ wide_hspawn:
 
 ; The spawner's pass down or up (bank 2 $EDCD, in place of LDA $43 / BEQ $EDEF / JMP $EF0C):
 ; with an objects' margin, the edge's row with the camera moved by -OM (at 0 at least) and by
-; +OM (at the level's last camera, its width less a screen, at most), then the game's.
+; +OM (at the level's last camera, its width less a screen, at most), which together cover the
+; game's own (without a margin, the game's alone).
 wide_vspawn:
     LDA      WV_OM
     BEQ      @game
@@ -861,8 +950,8 @@ wide_vspawn:
     LDA      #$00
     STA      CAMERA_X
 :   JSR      vspawn_game
-    JSR      camera_back
-@game:
+    JMP      camera_back            ; the two cover the game's own row ([-16, 272) of the
+@game:                              ; camera, OM <= 143): it is not run again
 vspawn_game:
     LDA      R_0043
     BEQ      :+
@@ -922,7 +1011,7 @@ wide_made:
     LDA      R_00CB
     SBC      WV_SAVEXH
     JMP      :++
-:   LDA      ($A1),Y
+:   LDA      (R_00A1),Y
     SEC
     SBC      CAMERA_X
     STA      WV_LO
@@ -1217,7 +1306,13 @@ wide_spawner:
     CMP      #$20
     BCS      @drop
 @keep:
+    LDA      WIDE_OPTIONS_HI        ; their loops only with their options
+    AND      #OPT_RESERVE
+    BEQ      :+
     JSR      reserve_retry
+:   LDA      WIDE_OPTIONS_HI
+    AND      #OPT_SLOTLESS
+    BEQ      @game
     JSR      slotless_wake
     JMP      @game
 @drop:
@@ -1467,7 +1562,34 @@ wide_sprites:
     LDA      WV_OM
     BNE      :+
     RTS
-:   LDY      #SL_SIZE - 1
+:   LDA      WV_NDEF                ; the second pass: the objects in the margins, after the
+    BEQ      @records               ; screen's took their sprites (the page holds 64)
+    LDA      R_0000                 ; bank 3 (see @draw)
+    AND      #$18
+    ORA      #$03
+    TAX
+    STA      $8000,X
+    LDA      #1
+    STA      WV_PASS2
+    LDY      #0
+@pass2:
+    STY      WV_RIX
+    LDA      R_0068                 ; the page full: nothing more
+    BEQ      :+
+    LDX      WV_DEFER,Y
+    JSR      G_FA77
+    LDY      WV_RIX
+    INY
+    CPY      WV_NDEF
+    BCC      @pass2
+:   LDA      #0
+    STA      WV_PASS2
+    STA      WV_NDEF
+    LDA      R_0000                 ; the game's bank back
+    TAX
+    STA      $8000,X
+@records:
+    LDY      #SL_SIZE - 1
 :   LDA      WV_SLID,Y
     BNE      @draw
     DEY
@@ -1511,6 +1633,34 @@ wide_sprites:
     LDA      R_0000                     ; the game's bank back
     TAX
     STA      $8000,X
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; A handler's test of Kuros' nearness across (bank 0 $9EEC, handlers $8B36/$8B3E, in place of
+; LDA $03BA,X / SEC / SBC $03BA, its tests of +-16 kept): the game takes the low bytes alone, so
+; an object 256 pixels off (in a margin) was seen within 16 of Kuros. The difference on 16 bits:
+; its low byte with the carry set (0 to 255 on) or clear (-256 to -1), or $80 and the carry set
+; (far) when the high bytes are more than one apart.
+wide_near:
+    LDA      R_03BA,X
+    SEC
+    SBC      R_03BA
+    STA      WV_LO
+    LDA      R_048C,X
+    SBC      R_048C
+    BEQ      @on                    ; 0 to 255
+    CMP      #$FF
+    BNE      @far
+    LDA      WV_LO                  ; -256 to -1: the carry clear
+    CLC
+    RTS
+@on:
+    LDA      WV_LO
+    SEC
+    RTS
+@far:
+    LDA      #$80
+    SEC
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1732,6 +1882,12 @@ REV1_MOVED = {
     (3, 0xFB59): (3, 0xFB59 + B3_REV1),
     (3, 0xFC4A): (3, 0xFC4A + B3_REV1),
     (3, 0xFA56): (3, 0xFA56 + B3_REV1),
+    (3, 0xFB67): (3, 0xFB67 + B3_REV1),
+    (3, 0xFB74): (3, 0xFB74 + B3_REV1),
+    (3, 0xFB84): (3, 0xFB84 + B3_REV1),
+    (3, 0xFC58): (3, 0xFC58 + B3_REV1),
+    (3, 0xFC65): (3, 0xFC65 + B3_REV1),
+    (3, 0xFC75): (3, 0xFC75 + B3_REV1),
 }
 # Europe (PAL): bank 2 (the map, the spawner) and bank 1's drain the same; bank 3's code 3 bytes
 # back; bank 0's 38 bytes back to $C000 and 64 past it (its frame's end waits longer, $8026), the
@@ -1742,6 +1898,7 @@ EUROPE_GAME = {0x891A: 0x88F4, 0x880C: 0x87E6, 0x8A40: 0x8A1A, 0xB19B: 0xB175, 0
                0xD011: 0xCFD1, 0xD014: 0xCFD4, 0xA61C: 0xA5F6, 0xC8BD: 0xC87D}
 EUROPE_MOVED = {place: (3, place[1] + B3_EUROPE) for place in REV1_MOVED}
 EUROPE_MOVED.update({
+    (0, 0x9EEC): (0, 0x9EC6),
     (3, 0xFB23): ((3, 0xFB23 + B3_EUROPE), '4c 84 fb 4c c8 fb'),
     (3, 0xFC0F): ((3, 0xFC0F + B3_EUROPE), '4c 75 fc 4c bc fc'),
     (0, 0x8830): ((0, 0x880A), '20 da b6'),
@@ -1782,9 +1939,10 @@ ELROND_GAME = {0x880C: 0x888E, 0x891A: 0x89C4, 0x8A40: 0x8B3D, 0xB19B: 0xB34E, 0
                0xB700: 0xB804, 0xB843: 0xB944, 0xBC05: 0xBD14, 0xBC08: 0xBD17, 0xCED4: 0xCE45,
                0xCF81: 0xCEEF, 0xD011: 0xCF85, 0xD014: 0xCF88, 0xA61C: 0xA806, 0xC8BD: 0xC8DC,
                0xFA9B: 0xF75D, 0xFAA9: 0xF76B, 0xFB87: 0xF849, 0xFBCB: 0xF88D, 0xFC78: 0xF93A,
-               0xFCBF: 0xF981, 0xFB59: 0xF81B, 0xFC4A: 0xF90C, 0xFA56: 0xF718,
+               0xFCBF: 0xF981, 0xFB59: 0xF81B, 0xFC4A: 0xF90C, 0xFA56: 0xF718, 0xFA77: 0xF739, 0xFB3F: 0xF801, 0xFC2D: 0xF8EF,
                0xEF0C: 0xF162, 0xF024: 0xF27A, 0xF23E: 0xF494, 0xEDEF: 0xF045, 0xF12A: 0xF380}
 ELROND_MOVED = {
+    (0, 0x9EEC): ((0, 0xA040), 'bd ce 03 38 ed ce 03'),
     (0, 0xFFFC): ((0, 0xFFFC), 'b7 89'),
     (0, 0x8830): ((0, 0x88B2), '20 04 b8'),
     (3, 0xFA87): (3, 0xF749),
@@ -1818,6 +1976,12 @@ ELROND_MOVED = {
     (2, 0xF23E): (2, 0xF494), (0, 0x8A40): (0, 0x8B3D), (0, 0xB700): (0, 0xB804),
     (0, 0xA61C): (0, 0xA806), (3, 0xFA56): (3, 0xF718), (2, 0xF243): (2, 0xF499),
     (0, 0xBC08): (0, 0xBD17), (0, 0xBC05): (0, 0xBD14),
+    (3, 0xFB67): ((3, 0xF829), '84 69 60'),
+    (3, 0xFB74): ((3, 0xF836), '84 69 60'),
+    (3, 0xFB84): ((3, 0xF846), '84 69 60'),
+    (3, 0xFC58): ((3, 0xF91A), '84 69 60'),
+    (3, 0xFC65): ((3, 0xF927), '84 69 60'),
+    (3, 0xFC75): ((3, 0xF937), '84 69 60'),
 }
 ELROND_DEFINES = (tuple(f'G_{usa:04X}={new}' for usa, new in ELROND_GAME.items())
                   + tuple(f'R_{usa:04X}={new}' for usa, new in ELROND_RAM.items()))
@@ -1827,9 +1991,10 @@ BETA_GAME = {0x880C: 0x881E, 0x891A: 0x8954, 0x8A40: 0x8ACD, 0xB19B: 0xB2CB, 0xB
              0xB700: 0xB797, 0xB843: 0xB8D7, 0xBC05: 0xBCD9, 0xBC08: 0xBCDC, 0xCED4: 0xCDC4,
              0xCF81: 0xCE71, 0xD011: 0xCF01, 0xD014: 0xCF04, 0xA61C: 0xA78C, 0xC8BD: 0xC86D,
              0xFA9B: 0xF6EE, 0xFAA9: 0xF6FC, 0xFB87: 0xF7DA, 0xFBCB: 0xF81E, 0xFC78: 0xF8CB,
-             0xFCBF: 0xF912, 0xFB59: 0xF7AC, 0xFC4A: 0xF89D, 0xFA56: 0xF6A9,
+             0xFCBF: 0xF912, 0xFB59: 0xF7AC, 0xFC4A: 0xF89D, 0xFA56: 0xF6A9, 0xFA77: 0xF6CA, 0xFB3F: 0xF792, 0xFC2D: 0xF880,
              0xEF0C: 0xF091, 0xF024: 0xF1A9, 0xF23E: 0xF3C3, 0xEDEF: 0xEF74, 0xF12A: 0xF2AF}
 BETA_MOVED = {
+    (0, 0x9EEC): (0, 0x9FC6),
     (0, 0xFFFC): ((0, 0xFFFC), '47 89'),
     (0, 0x8830): ((0, 0x8842), '20 97 b7'),
     (3, 0xFA87): (3, 0xF6DA),
@@ -1863,6 +2028,12 @@ BETA_MOVED = {
     (2, 0xF23E): (2, 0xF3C3), (0, 0x8A40): (0, 0x8ACD), (0, 0xB700): (0, 0xB797),
     (0, 0xA61C): (0, 0xA78C), (3, 0xFA56): (3, 0xF6A9), (2, 0xF243): (2, 0xF3C8),
     (0, 0xBC08): (0, 0xBCDC), (0, 0xBC05): (0, 0xBCD9),
+    (3, 0xFB67): (3, 0xF7BA),
+    (3, 0xFB74): (3, 0xF7C7),
+    (3, 0xFB84): (3, 0xF7D7),
+    (3, 0xFC58): (3, 0xF8AB),
+    (3, 0xFC65): (3, 0xF8B8),
+    (3, 0xFC75): (3, 0xF8C8),
 }
 BETA_DEFINES = tuple(f'G_{usa:04X}={new}' for usa, new in BETA_GAME.items())
 BUILDS = {
@@ -1924,6 +2095,16 @@ OPTIONS = [
         ((0, 0x8857), '20 08 bc', lambda s: jsr(s['wide_sprites'])),
         ((0, 0xB18C), 'a6 03 bd 9b b1', lambda s: jsr(s['wide_state'])),
         ((0, 0xB217), 'a0 44 20 d4 ce', lambda s: jsr(s['wide_pause'])),
+        # A handler's test of Kuros' nearness across (bank 0 $9EEC), on 16 bits.
+        ((0, 0x9EEC), 'bd ba 03 38 ed ba 03', lambda s: jsr(s['wide_near'])),
+        # The ends of an object's sprites (STY $68 / RTS, normal and flipped): an object across an
+        # edge drawn by the game's own loop, its sprites' high bytes written there.
+        ((3, 0xFB67), '84 68 60', lambda s: jmp(s['wide_oend'])),
+        ((3, 0xFB74), '84 68 60', lambda s: jmp(s['wide_oend'])),
+        ((3, 0xFB84), '84 68 60', lambda s: jmp(s['wide_oend'])),
+        ((3, 0xFC58), '84 68 60', lambda s: jmp(s['wide_oend'])),
+        ((3, 0xFC65), '84 68 60', lambda s: jmp(s['wide_oend'])),
+        ((3, 0xFC75), '84 68 60', lambda s: jmp(s['wide_oend'])),
     ]),
     # Asleep enemies (the tint's and the slotless sleepers' bits read by the code): the object
     # loop's call of a handler (JSR $8A40).
