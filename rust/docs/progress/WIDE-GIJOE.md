@@ -23,3 +23,28 @@ Night lot of 2026-12-27 (`widescreen-nuit/PROMPT.md`, model crystaliswide, disas
 
 Checks: probe runs (`gijoewide/probes`), see the hack doc section 5. Not checked: stages past
 mission 2's first, the fliers made by the game itself, a hit in the left margin, the crush with Invincible.
+
+## State at the end of the 27/12 session (context ran short)
+
+Done and committed: the timeless zone, JMP trampolines with per-place charges (tools/costs.json),
+several-path charges, interrupt entries charged back (vector stubs, +7 each), the margins' work
+held ($501F: past the band, asleep and woken objects, margin shots, strips, spans, records,
+pictures), RAM parity at margins 0 and 128 with every option off. The zone (4096 bytes) is full.
+
+Next (coordinator, round 4), not started:
+1. Zone page 1 ($500B/$500C, as Vice and Super C) for cold code, to free room.
+2. Mark each object made ahead (WV_SLEEP-like per-slot flag set at wide_entry/records when the
+   entry is out of the game's span); while marked, hold all its game work ($501F): its turn
+   (E9CB-E9E9), draw, collisions (E1BC/E298 boxes of that slot), and charge exactly the cycles of
+   the original's free slot at the object loop (as wide_shot_hi does for shots: LDA/CMP/BEQ 9).
+3. Handover when the game's own read-ahead column reaches its entry (wide_entry finds the id
+   already alive: the dup path at DDB3): clear the mark and charge the original's spawn path
+   exactly (see Vice's handover_charge in G:/3DSen/zxpk-ag-vice/vicewide/src/wide.s), measured
+   with the probe (histk.py / tally.py on the spawn routine).
+4. Re-run probes/mrun.ps1 at 7E1 m128 and 761 m128 (matched.py camera table).
+5. When the core lot making interrupt entries in the zone game time reaches feat/wide-new: merge,
+   remove the +7 charge in wide_nmi / wide_irq, re-run probes/m0run.ps1 (one-for-one runs).
+
+Probe accessors (local, never commit): tools/zaxnes-probe-accessors.patch plus
+nes_bus.rs zz_stall_cycles; scratch scripts in G:/3DSen/tmp-ag-gijoe (reapply.py re-inserts them).
+
