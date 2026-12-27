@@ -986,6 +986,14 @@ impl WideExtension {
         low
     }
 
+    /// Whether the code at `pc` is the execution zone's and runs with the machine held (`$5007`
+    /// bit 6): its instruction boundaries are none of the game's, so an interrupt waits for the
+    /// game's next one.
+    #[must_use]
+    pub fn timeless_at(&self, pc: u16) -> bool {
+        self.layout & ZONE_TIMELESS != 0 && self.zone_offset(pc).is_some()
+    }
+
     /// Whether the zone's code holds the machine (`$5007` bit 6) at this moment.
     #[must_use]
     pub const fn holding(&self) -> bool {
