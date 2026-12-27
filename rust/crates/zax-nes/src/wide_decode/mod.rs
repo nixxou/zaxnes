@@ -68,6 +68,7 @@ mod smb1;
 mod smb2;
 mod smb3;
 mod tecmosuperbowl;
+mod vice;
 mod zelda1;
 mod zelda2;
 
@@ -397,6 +398,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
         crc if bladesofsteel::OTHER_CRCS.contains(&crc) => Some(&bladesofsteel::BLADES_OF_STEEL),
         tmnt3::SOURCE_CRC => Some(&tmnt3::Tmnt3),
+        vice::SOURCE_CRC => Some(&vice::Vice),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
         startropics::SOURCE_CRC => Some(&startropics::StarTropics),
