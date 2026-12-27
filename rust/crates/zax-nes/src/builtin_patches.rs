@@ -6308,7 +6308,9 @@ const CATALOGUE: [BuiltinPatch; 247] = [
         // (`wide_decode/ironsword.rs`: the room's map as the game's drawers read it). The game
         // runs its whole frame from its NMI (bank 0 $BA66, then $87B5, the status bar's split in
         // bank 1 $8BFF); it then waits for the next one at bank 0 $87F1 (JMP $87F1): the
-        // overclock ends there.
+        // overclock (no_slowdown's) ends there. The hack's code runs timeless ($5007 bit 6), each
+        // hook giving back the game's cycles it stands in for: the game's frame timing and lag
+        // are the original's at any margin.
         bps: &[],
         pack_file: "ironsword-widescreen.zxpk",
         options: IRONSWORD_USA_OPTIONS,
@@ -9189,8 +9191,9 @@ const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // An object of the list made in a margin, or an enemy born at a spawn point registered from
-    // a margin, waits, its handler not run (bank 7 $A9CB) and the spells passing it (bank 0
-    // $8E3F), until it reaches the game's band (the point on the screen).
+    // a margin, waits, its handler not run (the objects' loop, bank 7 $8012) and the spells
+    // passing it (bank 0 $8E3F), until it reaches the game's band (the point on the screen);
+    // off, it is awake, its handler run held (no frame time) until then.
     HackOption {
         key: "margin_freeze",
         label: "Treasures and enemies asleep in the margins",
