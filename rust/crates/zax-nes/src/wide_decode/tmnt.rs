@@ -73,6 +73,8 @@ const PLAY_BANK: usize = 1;
 /// How many of the edge columns checked must match the nametables (of 6 each side).
 const EDGE_COLUMNS: i32 = 6;
 const EDGE_MATCHES: usize = 5;
+/// Edge columns that are not the row's blank tile for its check to rest on them.
+const SOLID_MIN: usize = 3;
 /// The tile of the sprites hiding the right edge's column.
 const MASK_TILE: u8 = 0x0F;
 
@@ -146,16 +148,45 @@ impl MarginDecoder for Tmnt {
             let shift = ((coarse_y & 2) << 1) | (column & 2);
             Some((tile, (attribute >> shift) & 3))
         };
-        // The self-check: the columns at the screen's two edges as the nametables show them.
-        let edges = (1..=EDGE_COLUMNS).chain(31 - EDGE_COLUMNS..31);
-        let matching = edges
-            .filter(|&column| {
-                tile_at(left + column).is_some_and(|(tile, _)| {
-                    (memory.nametable)(nametable_address(*row, column)) == tile
-                })
-            })
-            .count();
-        if matching < EDGE_MATCHES * 2 {
+        // The self-check: the columns at the screen's two edges as the nametables show them, tile
+        // and palette both (the attribute's two bits of the column's quarter).
+        let edges: Vec<i32> = (1..=EDGE_COLUMNS).chain(31 - EDGE_COLUMNS..31).collect();
+        let decoded: Vec<Option<(u8, u8)>> = edges.iter().map(|&c| tile_at(left + c)).collect();
+        let shown = |column: i32| -> (u8, u8) {
+            let tile = (memory.nametable)(nametable_address(*row, column));
+            let attribute = (memory.nametable)(attribute_address(*row, column));
+            let plane = (i32::from(row.coarse_x()) + column).rem_euclid(32);
+            let shift = ((coarse_y & 2) << 1) | usize::from(plane & 2 != 0) * 2;
+            (tile, (attribute >> shift) & 3)
+        };
+        // The row's most common decoded tile stands for its blank (the sky, a wall's fill): a
+        // match of it proves little, as an old nametable or a cleared one shows it as well.
+        let mut counts: HashMap<u8, usize> = HashMap::new();
+        for (tile, _) in decoded.iter().flatten() {
+            *counts.entry(*tile).or_insert(0) += 1;
+        }
+        let blank = counts.iter().max_by_key(|(tile, n)| (**n, **tile)).map(|(tile, _)| *tile);
+        let mut matching = 0;
+        let mut solid = 0;
+        let mut solid_matching = 0;
+        for (&column, decoded) in edges.iter().zip(&decoded) {
+            let Some(decoded) = *decoded else { continue };
+            let hit = shown(column) == decoded;
+            matching += usize::from(hit);
+            if Some(decoded.0) != blank {
+                solid += 1;
+                solid_matching += usize::from(hit);
+            }
+        }
+        // Enough of the edges, and of their tiles that are not the blank: all but one (the
+        // column the game draws next) when there are some; a row of blank only must match in
+        // every edge column, palette included.
+        let accepted = if solid >= SOLID_MIN {
+            matching >= EDGE_MATCHES * 2 && solid_matching + 1 >= solid
+        } else {
+            matching == edges.len()
+        };
+        if !accepted {
             return true;
         }
         for column in columns {
@@ -309,6 +340,14 @@ fn nametable_address(row: BackgroundRow, column: i32) -> u16 {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..32.
     let plane = plane.rem_euclid(32) as u16;
     0x2000 | (u16::from(row.nametable_y()) << 11) | (u16::from(row.coarse_y()) << 5) | plane
+}
+
+/// The attribute byte's address over screen column `column` of `row`.
+fn attribute_address(row: BackgroundRow, column: i32) -> u16 {
+    let plane = i32::from(row.coarse_x()) + column;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..32.
+    let plane = plane.rem_euclid(32) as u16;
+    0x23C0 | (u16::from(row.nametable_y()) << 11) | ((u16::from(row.coarse_y()) >> 2) << 3) | (plane >> 2)
 }
 
 /// Where a called routine returns to: the sandbox stops there.
