@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 151] = [
+const CATALOGUE: [BuiltinPatch; 152] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4582,6 +4582,26 @@ const CATALOGUE: [BuiltinPatch; 151] = [
         zone_data: true,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: LF_USA,
+        game: "Life Force - Salamander",
+        rom_name: "Life Force (USA)",
+        source_crc: 0xC4BC_85A2,
+        // A hack pack (`lifeforcewide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/lifeforce.rs`: the horizontal stages). No idle loop: the main loop stirs the
+        // random number between two NMIs ($E761).
+        bps: &[],
+        pack_file: "lf-widescreen.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4824,6 +4844,28 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
         label: "Level select (at power-on: Select+Start chapters, Start dungeons)",
         label_fr: "S\u{e9}lecteur de niveau (\u{e0} l'allumage : Select+Start chapitres, Start donjons)",
         bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Life Force (USA) widescreen patch.
+pub const LF_USA: &str = "Life Force (USA) widescreen";
+
+const LF_USA_OPTIONS: &[HackOption] = &[
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($44:$43, fraction $42) of a horizontal stage reported at the NMI's end ($E7C5).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
         default: false,
     },
 ];

@@ -16,6 +16,7 @@
 mod adventure_island;
 mod batman;
 mod bioniccommando;
+mod lifeforce;
 mod startropics;
 mod kidicarus;
 mod tmnt2;
@@ -387,6 +388,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => {
             Some(&bioniccommando::BionicCommando)
         }
+        lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
         startropics::SOURCE_CRC => Some(&startropics::StarTropics),
         crc if kidicarus::OTHER_CRCS.contains(&crc) => Some(&kidicarus::KidIcarus),
         kidicarus::SOURCE_CRC => Some(&kidicarus::KidIcarus),
