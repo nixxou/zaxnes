@@ -4334,6 +4334,17 @@ impl NesCore {
                 wide.request_margin(pixels);
             }
         }
+        // A state made with `no_slowdown` on carries its overclock; loaded with it off, a pack
+        // whose code then never runs (every option off) would keep it until the next reset. A
+        // pack that wants lines sets them again every frame.
+        if self
+            .pack
+            .as_ref()
+            .and_then(|(patch, _)| patch.options.iter().find(|o| o.key == "no_slowdown"))
+            .is_some_and(|option| self.host_options & (1 << (option.bit & 15)) == 0)
+        {
+            self.bus.ppu_mut().wide_mut().clear_overclock();
+        }
         self.region = region;
         self.apply_region();
         self.frame_count = frame_count;
