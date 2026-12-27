@@ -401,7 +401,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
         bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
-        buckyohare::SOURCE_CRC => Some(&buckyohare::BuckyOHare),
+        buckyohare::SOURCE_CRC | buckyohare::SOURCE_CRC_EUROPE | buckyohare::SOURCE_CRC_JAPAN => {
+            Some(&buckyohare::BuckyOHare)
+        }
         dragonwarrior3::SOURCE_CRC => Some(&dragonwarrior3::DRAGON_WARRIOR_3),
         dragonwarrior3::JAPAN_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN),
         dragonwarrior3::JAPAN_REV1_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN_REV1),
