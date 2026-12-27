@@ -134,6 +134,11 @@ const CYCLES_PER_SCANLINE: u32 = 114;
 /// `$5007` bit 6: the code of the execution zone runs with the machine held, as the overclock
 /// holds it: a hack's hooks take none of the game's frame time (lot WIDE-AG, TMNT).
 const ZONE_TIMELESS: u8 = 0x40;
+/// `$5021` (read by the zone's instructions): the machine's CPU cycle count, low byte, the held
+/// cycles not counted; its high byte is latched for `$5022`. A pack measures with it the game
+/// code it runs for objects the original does not have, and owes that time back (`$5020`).
+pub const CLOCK_LOW: u16 = 0x5021;
+const CLOCK_HIGH: u16 = 0x5022;
 
 /// [`WideExtension::stall`] while a zone instruction runs held (`$5007` bit 6): no count, the
 /// first instruction fetched outside the zone gives the overclock left back.
@@ -290,6 +295,8 @@ pub struct WideExtension {
     /// `$501F` bit 0: the hold goes on through the game's code too, until cleared (a hack running
     /// the game's routines for objects the original game does not have).
     explicit_hold: bool,
+    /// `$5022` as `$5021` latched it.
+    clock_high: u8,
     /// `$5020`: CPU cycles the machine stays held for once the zone's code is left (the game's
     /// time a hook took over and above the code it stands in for).
     debt: u32,
@@ -335,6 +342,7 @@ impl WideExtension {
             stall: 0,
             held_stall: 0,
             explicit_hold: false,
+            clock_high: 0,
             debt: 0,
         }
     }
@@ -635,6 +643,7 @@ impl WideExtension {
                 .as_ref()
                 .map(|port| port.metatiles[usize::from(address - 0x5010)]),
             0x501D => Some(self.host_options.to_le_bytes()[1]),
+            CLOCK_HIGH => Some(self.clock_high),
             FIRST_RAM..=LAST_REGISTER => {
                 self.scratch.get(usize::from(address - FIRST_RAM)).copied()
             }
@@ -968,6 +977,13 @@ impl WideExtension {
             self.held_stall = self.stall;
             self.stall = HOLD;
         }
+    }
+
+    /// The machine's cycle count `$5021` reads: its low byte, the high one latched for `$5022`.
+    pub fn read_clock(&mut self, cycles: i64) -> u8 {
+        let [low, high, ..] = cycles.to_le_bytes();
+        self.clock_high = high;
+        low
     }
 
     /// Whether the zone's code holds the machine (`$5007` bit 6) at this moment.
