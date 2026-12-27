@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 242] = [
+const CATALOGUE: [BuiltinPatch; 243] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6240,6 +6240,26 @@ const CATALOGUE: [BuiltinPatch; 242] = [
         zone_data: true,
         idle_loop: Some((0xC303, 0xC308)),
     },
+    BuiltinPatch {
+        name: GREMLINS2_JAPAN,
+        game: "Gremlins 2 - The New Batch",
+        rom_name: "Gremlin 2 - Shinshu Tanjou (Japan)",
+        source_crc: 0x0897_021B,
+        // The USA pack for the Japanese build (mapper 69, Sunsoft FME-7; `BUILDS` in
+        // `tools/build.py`, `-D JAPAN`): the same program and RAM, its main loop and fixed bank
+        // moved (the NMI's FME-7 IRQ writes first), bank 10 10 bytes later. Its wait for the
+        // NMI is the USA's, at the same place.
+        bps: &[],
+        pack_file: "gremlins2-japan-widescreen.zxpk",
+        options: GREMLINS2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC303, 0xC308)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7386,6 +7406,9 @@ pub const GREMLINS2_EUROPE: &str = "Gremlins 2: The New Batch (Europe) widescree
 
 /// Name of the Gremlins 2: The New Batch (Europe) (Beta) widescreen patch.
 pub const GREMLINS2_EUROPE_BETA: &str = "Gremlins 2: The New Batch (Europe) (Beta) widescreen";
+
+/// Name of the Gremlin 2: Shinshu Tanjou (Japan) widescreen patch.
+pub const GREMLINS2_JAPAN: &str = "Gremlin 2: Shinshu Tanjou (Japan) widescreen";
 
 const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
     // The stage list's entries of the margins' columns made, moving and drawn there (up to 160
@@ -11696,6 +11719,7 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         GREMLINS2_USA,
         GREMLINS2_EUROPE,
         GREMLINS2_EUROPE_BETA,
+        GREMLINS2_JAPAN,
         DRAGONWARRIOR4_USA,
         DRAGONQUEST4_JAPAN,
         DRAGONQUEST4_JAPAN_REV1,
