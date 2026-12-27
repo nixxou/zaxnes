@@ -168,10 +168,11 @@ extension's registers before the game's read of the pads.
   original's lag removed).
 - Off: from power-on, 6000 frames of play changing screens up, down, left and right (the enemies of
   the screens made): RAM, PRG-RAM and nametables the same as the game without the pack at frames
-  2000, 4000 and 6000 with a margin of 0 and every option off; with a margin of 128 the same but for
-  5 stack bytes below the stack pointer (`$01E3`-`$01E7`, left by an interrupt; the game never reads
-  them); with `smooth_scroll` alone, 2 more of them (`$01F9`-`$01FA`, the address an interrupt left
-  when it landed in the hack's code).
+  2000, 4000 and 6000 with a margin of 0 or 128 and every option off, but for 5 stack bytes below
+  the stack pointer in some runs (`$01E3`-`$01E7`, the registers an interrupt pushed there two bytes
+  deeper; the game never reads them); with `smooth_scroll` alone, 2 more of them (`$01F9`-`$01FA`,
+  the address an interrupt left when it landed in the hack's code); with `level_select` on and
+  Select not pressed, the same as every option off.
 - The other builds: Europe and Japan from power-on into the village with their packs, every part
   found; the margins as the USA's.
 
@@ -447,7 +448,9 @@ wide_level:
     LDA      #$00
     STA      $C7                    ; no blink
     STA      $B8                    ; no action under way
-    STA      $59                    ; no special tile
+    STA      $59                    ; no special tile, no scripted state: what the game's own warp
+    STA      $70                    ; to a place clears ($F6D8)
+    STA      $F8
     STA      $24                    ; the scroll at the screen's origin
     STA      $25
     LDX      #$FF                   ; the play loop starts again on an empty stack, as the
