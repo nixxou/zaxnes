@@ -87,7 +87,7 @@ impl MarginDecoder for MetalGear {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        let rom = Rom { memory, layout: self };
+        let tables = Rom { memory, layout: self };
         let tile_row = usize::from(row.coarse_y());
         if tile_row >= ROWS || row.nametable_x() != 0 || row.coarse_x() != 0 || row.fine_x != 0 {
             return true;
@@ -100,8 +100,8 @@ impl MarginDecoder for MetalGear {
                 (0..COLUMNS)
                     .step_by(2)
                     .filter(|&column| {
-                        rom.tile(room, column, tile_row).is_some_and(|(tile, _)| {
-                            (memory.nametable)(0x2000 + (tile_row * COLUMNS + column) as u16)
+                        tables.tile(room, column, tile_row).is_some_and(|(tile, _)| {
+                            (memory.nametable)(nametable_address(tile_row, column))
                                 == tile
                         })
                     })
@@ -111,7 +111,7 @@ impl MarginDecoder for MetalGear {
         if shown < SCREEN_MATCHES {
             return true;
         }
-        let sides = [rom.neighbour(room, EXIT_LEFT), rom.neighbour(room, EXIT_RIGHT)];
+        let sides = [tables.neighbour(room, EXIT_LEFT), tables.neighbour(room, EXIT_RIGHT)];
         for column in columns {
             let (side, room_column) = if column < 0 {
                 (sides[0], column + 32)
@@ -126,7 +126,7 @@ impl MarginDecoder for MetalGear {
             let Ok(room_column) = usize::try_from(room_column) else {
                 continue;
             };
-            if let Some((tile, palette)) = rom.tile(neighbour, room_column, tile_row) {
+            if let Some((tile, palette)) = tables.tile(neighbour, room_column, tile_row) {
                 out.push(DecodedTile {
                     column,
                     tile,
@@ -178,7 +178,7 @@ impl Rom<'_, '_> {
             return None;
         }
         let table = if room < 0x80 { self.layout.exits } else { self.layout.exits_high };
-        let exits = self.word(TILE_BANK, table + (u16::from(room) * 2 & 0xFF))?;
+        let exits = self.word(TILE_BANK, table + ((u16::from(room) * 2) & 0xFF))?;
         let next = self.byte(TILE_BANK, exits.wrapping_add(exit))?;
         if next == NO_ROOM || self.background_set(next)? != self.background_set(room)? {
             return None;
@@ -207,6 +207,13 @@ impl Rom<'_, '_> {
         let shift = ((tile_row >> 1) & 1) * 4 + ((column >> 1) & 1) * 2;
         Some((tile, (attr >> shift) & 3))
     }
+}
+
+/// The nametable address of playfield row `tile_row`, column `column` (`$2000`, rows 0-23).
+fn nametable_address(tile_row: usize, column: usize) -> u16 {
+    #[allow(clippy::cast_possible_truncation)] // Below 768.
+    let offset = (tile_row * COLUMNS + column) as u16;
+    0x2000 + offset
 }
 
 #[cfg(test)]

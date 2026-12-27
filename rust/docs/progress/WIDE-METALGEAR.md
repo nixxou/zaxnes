@@ -18,7 +18,7 @@ is `rust/docs/hacks/metalgear/WIDESCREEN-HACK.md` (generated from `metalgearwide
 | A9 | smooth scrolling | waived: the screen never scrolls (rooms cut; only a shake moves the scroll) |
 | A10 | level select | done as a warp: Left / Right + Select in play, the game's five start places (new game, four demos) |
 | A11 | parity | done: 6000 frames with the pad, margins 0 and 128, options off: RAM identical but two stack bytes |
-| A12 | builds | Europe done (PAL pack, places moved); Japan not done yet (code different in every bank: a port of its own); the MGS collection's build not found locally |
+| A12 | builds | Europe done (PAL pack, places moved); Japan done (every bank's places moved, decoder tables per build); the MGS collection's build not found locally |
 | A13 | disassembly, doc, probes | done |
 
 ## Choices made without asking
@@ -36,3 +36,5 @@ is `rust/docs/hacks/metalgear/WIDESCREEN-HACK.md` (generated from `metalgearwide
   build): wrong sprites. Fixed.
 - Sprites past 128 pixels were cut until `$5007` bit 1 (sprites free of the extents) was set.
 - Parity broke at margin 0 from the cycles before the pad's second read (see above).
+- The decoder's row-by-row self-check matched the title's blank top row against room 0's sky:
+  now the whole playfield (every other column) must show the room in play.

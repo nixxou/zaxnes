@@ -7,7 +7,7 @@
 | Source ROM | *Metal Gear (USA)*, UNROM (mapper 2, the iNES header and the code agree: writes to `$FFD0 + n` map bank n), 128 KiB PRG, CHR-RAM, vertical mirroring |
 | Source data (iNES header excluded) | CRC-32 `817431EC` |
 | Pack | `metalgear-widescreen.zxpk` (format 2, NTSC, UNROM) |
-| Other builds | Europe `84C4A12E`: `metalgear-europe-widescreen.zxpk` (PAL; the USA's code with the fixed bank's places moved). Not done yet: the Japanese original *Metal Gear* (Famicom, `805F81BC`), see 3.5. The *Metal Gear Solid* collection's USA build was not found locally |
+| Other builds | Europe `84C4A12E`: `metalgear-europe-widescreen.zxpk` (PAL; the USA's code with the fixed bank's places moved). Japan `805F81BC` (the Famicom original): `metalgear-japan-widescreen.zxpk` (the USA's code with its Japanese text, every bank's places moved; the decoder's bank 4 tables moved too). The *Metal Gear Solid* collection's USA build was not found locally: not done |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`); three places for the widescreen's core (the fixed bank's `$C0AA` and `$D824`, bank 0's `$A7BA`); one to seven places for each aid; nothing in the game's free space |
 | Disassembly | `disasm/zaxnes-local/` (made locally from this ROM, see its `SOURCE.txt`; many tables there are decoded as code: the study used its own disassembly of those bytes) |
 
@@ -32,7 +32,7 @@
 
 ### 3.2 The margins (A1)
 
-The decoder (`wide_decode/metalgear.rs`) draws the rooms left and right of the room in play, from the game's own data as `$D930` builds them: their metatiles, tiles and attributes. A room beside is drawn only when the game has a walking exit there and its background's tiles and palette are the room in play's (CHR-RAM holds one set: 121 of the 134 left and right exits). A row of the playfield whose centre does not show the room in play keeps empty margins (a room being drawn, the title, the menus, the radio, the status bar), unless most of the screen does (a message box over a few rows). The decoder reads only the room `$30` and the ROM: the game keeps no room state in RAM that changes its tiles (only `$D930` writes `$0400`-`$06FF`).
+The decoder (`wide_decode/metalgear.rs`) draws the rooms left and right of the room in play, from the game's own data as `$D930` builds them: their metatiles, tiles and attributes. A room beside is drawn only when the game has a walking exit there and its background's tiles and palette are the room in play's (CHR-RAM holds one set: 121 of the 134 left and right exits). The playfield's rows get margins only while the screen shows the room in play (320 of 384 tiles, every other column, the room's model against the nametable; a message box over a few rows still leaves them): a room being drawn, the title, the menus and the radio keep empty margins, and so does the status bar. A row-by-row test first gave the title's blank top row the margins of room 0's sky row. The decoder reads only the room `$30` and the ROM: the game keeps no room state in RAM that changes its tiles (only `$D930` writes `$0400`-`$06FF`).
 
 ### 3.3 The guards of the rooms beside (A2, `margin_enemies`; A3's tint, `margin_freeze_tint`)
 
@@ -54,7 +54,6 @@ Not here, for this game:
 - **Snake's attacks reaching the margins** (`snake_attacks_4_3`): his shots are removed at the room's edges (`$F10C`, `$F126`), which are the screen's: past them is a room the game does not run, whose guards are pictures, and the held soldiers are out of play until they reach the room. There is nothing to hit there.
 - **The reserve and the slotless sleepers** (`margin_reserve`, `margin_freeze_slotless`): the margins' guards take no game slot (pictures from the hack's records on the second page), so the game's own objects always get their slots; a held soldier keeps the one slot the generator gave him, as the original's soldier does (a free slot there would let the generator make one more).
 - **Smooth scrolling**: the screen never scrolls: x is 0, y `$F8`, a room change blanks the screen and draws the next one. The scroll moves only for a shake (bank 0 `$B40B`, y by a few lines) and the transition's row copy (bank 1 `$B7F0`); there is no camera to report.
-- **The Japanese original** (`805F81BC`, Famicom): every bank differs from the USA's (8-15 KiB a bank), the tables moved (bank 4's by `$35`, bank 0's by `$5C` to `$20B`, bank 3's by `$6FB`, the fixed bank's by -19 to +11): a port of its own, decoder included. Not done yet.
 
 With every option off or a margin of 0 the game is the original (5).
 
@@ -81,6 +80,8 @@ A state saved while a held soldier walks in and loaded without the pack keeps th
 - **Parity**: from power-on, 6000 frames with the pad (Start three times, then every direction, diagonals and B), the pack at margins 0 and 128 with every option off against the ROM without it: RAM identical at frames 2000, 4000 and 6000 but two stack bytes (`$01EB`/`$01EC`, the hooks' return addresses left below the stack). From the first room in play, 6000 frames without the pad: identical at margins 0 and 128 options off, and at 128 and 248 with the guards, the tint and the edge spawns on.
 - **CPU time**: 2400 frames from power-on through rooms 0 and 6 at margin 248 with the pictures, no_slowdown off: the frame counter `$12` the original's at every 600 frames, also with no overclock of the hack's own (a build falls in the room change's slack). The walkers' draw cost two lag frames over 1050 frames of an alarm without overclock; with 12 lines a walker the counter is the original's at frames 600 and 1200.
 - **Europe**: every part found (16 core places, the aids' 9); the first room with its right margin and room 6's guard there at 248.
+- **Japan**: every part found; room 0 with room 6 and its guard in the right margin at 248 (the room's model, with Japan's tables, matching the screen); the warp to room `$91`; room 3's alarm soldiers held at the wide edge and handed back at x `$EF`.
+- **The title and menus**: no margin pixel on the title at 248.
 
 Not checked: the remaining rooms' pictures one by one (the rule is the game's list for every room); the lifts' and doors' rooms beside (they have no walking exits); the owner's movies (none for this game).
 
@@ -137,42 +138,56 @@ STATIC_END      = 160           ; the pictures: the second page's sprites 0-39
 EDGE_MAX        = 64            ; how far out a soldier of the alarm starts, at most
 
 ; The game.
-.ifndef EUROPE
-SPRITE_BUILD    = $D2E2         ; the NMI's sprite build (the OAM page the next DMA sends)
-.else
+.if .defined(JAPAN)
+SPRITE_BUILD    = $D2E8         ; Metal Gear (Japan): moved
+.elseif .defined(EUROPE)
 SPRITE_BUILD    = $D2E1         ; Metal Gear (Europe): moved
-.endif
-.ifndef EUROPE
-OBJECTS         = $DAB8         ; the play routine's objects (each slot's handler, the generator)
 .else
+SPRITE_BUILD    = $D2E2         ; the NMI's sprite build (the OAM page the next DMA sends)
+.endif
+.if .defined(JAPAN)
+OBJECTS         = $DAC3         ; Metal Gear (Japan): moved
+.elseif .defined(EUROPE)
 OBJECTS         = $DAA6         ; Metal Gear (Europe): moved
-.endif
-.ifndef EUROPE
-META_DRAW       = $CA5F         ; draws metasprite ($88) at x $82, y $81, attributes $80 from OAM $84
 .else
+OBJECTS         = $DAB8         ; the play routine's objects (each slot's handler, the generator)
+.endif
+.if .defined(JAPAN)
+META_DRAW       = $CA65         ; Metal Gear (Japan): moved
+.elseif .defined(EUROPE)
 META_DRAW       = $CA5E         ; Metal Gear (Europe): moved
-.endif
-.ifndef EUROPE
-META_LO         = $CBBB         ; the metasprites' addresses, ids $00-$7F
 .else
+META_DRAW       = $CA5F         ; draws metasprite ($88) at x $82, y $81, attributes $80 from OAM $84
+.endif
+.if .defined(JAPAN)
+META_LO         = $CBC1         ; Metal Gear (Japan): moved
+.elseif .defined(EUROPE)
 META_LO         = $CBBA         ; Metal Gear (Europe): moved
-.endif
-.ifndef EUROPE
-META_HI         = $CCBB         ; ids $80-$FF
 .else
+META_LO         = $CBBB         ; the metasprites' addresses, ids $00-$7F
+.endif
+.if .defined(JAPAN)
+META_HI         = $CCC1         ; Metal Gear (Japan): moved
+.elseif .defined(EUROPE)
 META_HI         = $CCBA         ; Metal Gear (Europe): moved
+.else
+META_HI         = $CCBB         ; ids $80-$FF
 .endif
 META_LEFT       = $24           ; a soldier walking left (and $25), right ($26, $27)
 META_RIGHT      = $26
-.ifndef EUROPE
-BANK4           = $C942         ; maps bank 4 at $8000 ($27 the bank before)
-.else
+.if .defined(JAPAN)
+BANK4           = $C948         ; Metal Gear (Japan): moved
+.elseif .defined(EUROPE)
 BANK4           = $C948         ; Metal Gear (Europe): moved
-.endif
-.ifndef EUROPE
-BANK6           = $C94A         ; maps bank 6 (the NMI's bank at the sprite build)
 .else
+BANK4           = $C942         ; maps bank 4 at $8000 ($27 the bank before)
+.endif
+.if .defined(JAPAN)
+BANK6           = $C950         ; Metal Gear (Japan): moved
+.elseif .defined(EUROPE)
 BANK6           = $C950         ; Metal Gear (Europe): moved
+.else
+BANK6           = $C94A         ; maps bank 6 (the NMI's bank at the sprite build)
 .endif
 BANK_BEFORE     = $27
 MODE            = $10           ; the game's mode: 5 in play
@@ -180,21 +195,51 @@ MODE_PLAY       = $05
 ROOM            = $30           ; the room in play
 ROOM_FLAGS      = $FE00         ; per room: bits 0-1 the background's tiles, 2-3 the sprites' bank
 ROOM_SETS       = $FD00         ; per room: bits 6-7 the background's set, 0-4 the sprites' patch
+.if .defined(JAPAN)
+EXITS           = $8B66         ; Metal Gear (Japan): moved
+.else
 EXITS           = $8B30         ; bank 4: per room, the address of its exits (2 left, 3 right)
+.endif
+.if .defined(JAPAN)
+EXITS_HI        = $8C66         ; Metal Gear (Japan): moved
+.else
 EXITS_HI        = $8C30         ; rooms from $80 (the index 2 r & $FF)
+.endif
+.if .defined(JAPAN)
+LISTS           = $85C8         ; Metal Gear (Japan): moved
+.else
 LISTS           = $8592         ; bank 4: per room, the address of its objects' list
+.endif
+.if .defined(JAPAN)
+LISTS_HI        = $86C8         ; Metal Gear (Japan): moved
+.else
 LISTS_HI        = $8692
+.endif
+.if .defined(JAPAN)
+KIND_META       = $811D         ; Metal Gear (Japan): moved
+.else
 KIND_META       = $80E8         ; bank 4: the metasprite of an object of each kind
+.endif
+.if .defined(JAPAN)
+ITEM_IDS        = $80FB         ; Metal Gear (Japan): moved
+.else
 ITEM_IDS        = $80C6         ; bank 4: kinds 5 and 6, the ids (17) and their metasprites
+.endif
+.if .defined(JAPAN)
+ITEM_META       = $810C         ; Metal Gear (Japan): moved
+.else
 ITEM_META       = $80D7
+.endif
 EXIT_LEFT       = 2
 EXIT_RIGHT      = 3
 SPR_PATCH       = $C5           ; sprite tiles from $C5 ($1C50) are the room's own patch
 PTR             = $96           ; the hack's pointer (zero page, saved and restored)
-.ifndef EUROPE
-GAME_LOGIC      = $C104         ; the NMI's call of the frame's logic (the game's mode handler)
-.else
+.if .defined(JAPAN)
+GAME_LOGIC      = $C0F1         ; Metal Gear (Japan): moved
+.elseif .defined(EUROPE)
 GAME_LOGIC      = $C10E         ; Metal Gear (Europe): moved
+.else
+GAME_LOGIC      = $C104         ; the NMI's call of the frame's logic (the game's mode handler)
 .endif
 PAD_NEW         = $F5           ; the buttons pressed this frame (after $FF00)
 PAD_HELD        = $F7           ; the buttons held
@@ -1185,11 +1230,14 @@ are the decoder's (Zaxnes, wide_decode/metalgear.rs).
 NAME = 'Metal Gear (USA) widescreen'
 SOURCE_CRC = 0x817431EC         # Metal Gear (USA), data without the header
 EUROPE_CRC = 0x84C4A12E         # Metal Gear (Europe): the same game, its fixed bank's code moved
+JAPAN_CRC = 0x805F81BC          # Metal Gear (Japan), the Famicom original: the same code moved
 BUILDS = {
     0x817431EC: (NAME, 'ntsc'),
     EUROPE_CRC: ('Metal Gear (Europe) widescreen', 'pal'),
+    JAPAN_CRC: ('Metal Gear (Japan) widescreen', 'ntsc'),
 }
 EUROPE = False
+JAPAN = False
 REGION = 'ntsc'
 MAPPERS = (2,)
 PRG_BANKS = 8                   # of 16 KiB
@@ -1252,9 +1300,26 @@ EUROPE_PLACES = {
 }
 EUROPE_LENGTHS = {0xC09B: 0x15}  # the NMI's calls: one more there (the sprite 0 wait)
 
+# Metal Gear (Japan): every bank's code is the USA's with its Japanese text and other places
+# (bank 0's by $5C to $20B, bank 3's by $6FB, bank 4's by $35, the fixed bank's by -19 to +11), the
+# RAM and the room data the same: every place of the hack moved (found as the European ones), the
+# hack's calls and bank 4's tables by src/wide.s -D JAPAN, and the decoder's tables
+# (wide_decode/metalgear.rs, METALGEAR_JAPAN).
+JAPAN_PLACES = {
+    0xC0AA: 0xC097, 0xC09E: 0xC08B, 0xC09B: 0xC088, 0xD824: 0xD82F, 0xD7FB: 0xD806,
+    0xEADA: 0xEAE5, 0xF231: 0xF23C, 0xF246: 0xF251, 0xE61B: 0xE626, 0xE9E2: 0xE9ED,
+    0xC942: 0xC948, 0xC9B5: 0xC9BB, 0xCA5F: 0xCA65, 0xCB0D: 0xCB13, 0xCBBB: 0xCBC1,
+    0xCCBB: 0xCCC1, 0xD81D: 0xD828, 0xDAC9: 0xDAD4, 0xDAEB: 0xDAF6,
+    (0, 0xA7BA): (0, 0xA816), (0, 0xA765): (0, 0xA7C1), (4, 0x801C): (4, 0x8051),
+    (4, 0x81F7): (4, 0x822C), (3, 0xB889): (3, 0xBF84), (0, 0xB6F5): (0, 0xB900),
+    (0, 0xB97D): (0, 0xBB88),
+}
+
 
 def moved(place):
     """A place of the USA build in the build being made."""
+    if JAPAN:
+        return JAPAN_PLACES[place]
     if EUROPE and not isinstance(place, tuple):
         return EUROPE_PLACES[place]
     return place
@@ -1353,7 +1418,7 @@ def pack(data, out):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d] + (['EUROPE'] if EUROPE else [])
+    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d] + (['EUROPE'] if EUROPE else []) + (['JAPAN'] if JAPAN else [])
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     result = hackpack.Pack(NAME, code[:used], region=REGION, mappers=MAPPERS)
@@ -1365,8 +1430,8 @@ def pack(data, out):
         assert len(new) == len(original), hex(address)
         address = moved(address)
         at = offset_of(address)
-        if EUROPE:
-            # The European bytes: the USA's but for the operands into the moved fixed bank.
+        if EUROPE or JAPAN:
+            # The build's bytes: the USA's but for the operands into the moved code.
             here = data[at:at + len(original)]
             assert sum(1 for x, y in zip(here, original) if x != y) <= 2, f'{address}: not the bytes'
             original = here
@@ -1397,11 +1462,12 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    global NAME, REGION, EUROPE
+    global NAME, REGION, EUROPE, JAPAN
     crc = zlib.crc32(data)
     assert crc in BUILDS, 'not a known build of Metal Gear'
     NAME, REGION = BUILDS[crc]
     EUROPE = crc == EUROPE_CRC
+    JAPAN = crc == JAPAN_CRC
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return
