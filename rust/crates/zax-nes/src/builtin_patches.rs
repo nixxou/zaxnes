@@ -4778,7 +4778,73 @@ pub const NG_JAPAN_WIIU: &str = "Ninja Gaiden (Japan) (Wii U Virtual Console) wi
 /// Name of the Shadow Warriors (Europe) widescreen patch.
 pub const NG_EUROPE: &str = "Shadow Warriors (Europe) widescreen";
 
+/// The options of the Ninja Gaiden packs (every build: the enemies in the margins and the aids).
 const NG_USA_OPTIONS: &[HackOption] = &[
+    // The enemies keep a 16-bit x (the pack's high byte per slot): they live in [8 - M, 248 + M)
+    // (move_x $E05E, the scroll $F28D/$F3BF), the room's list is read ahead by M / 16 columns
+    // ($E595), their turns outside the screen translated ($DD54), their sprites drawn in the
+    // margins ($F7B3/$F7BD); the lanterns hang ahead and live there too ($D8F2/$D90B).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies and lanterns in the margins",
+        label_fr: "Ennemis et lanternes dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the list makes ahead in a margin sleeps (its turn skipped, moved by the scroll)
+    // until it reaches the screen ($DD54, wide_turn's SLEEP).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies made in the margins asleep until they reach the screen",
+        label_fr: "Ennemis cr\u{e9}\u{e9}s dans les marges endormis jusqu'\u{e0} l'\u{e9}cran",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Ryu's thrown weapons lost at the screen's edge and nothing outside the screen hit (the
+    // hits' calls $DDF3/$DE02/$DE1D). Off: the weapons fly on in the margins ($D81F) and the
+    // sword, spin and weapons hit the enemies there, tested translated.
+    HackOption {
+        key: "ryu_attacks_4_3",
+        label: "Ryu's attacks limited to 4:3",
+        label_fr: "Attaques de Ryu limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The list's entries the game makes at the screen's edge behind the camera (the dogs and
+    // birds that come from behind) made at the wide view's edge instead ($E5E2).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemies coming from behind made at the widescreen edge",
+        label_fr: "Ennemis venant de derri\u{e8}re cr\u{e9}\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A spawn ahead in a margin needs three free slots of the eight (two left for the screen's
+    // enemies and the shots), and waits when it cannot; made at the latest where the game makes
+    // it ($E595).
+    HackOption {
+        key: "margin_reserve",
+        label: "Room kept for the screen's enemies (the margins leave two slots free)",
+        label_fr: "Place gard\u{e9}e pour les ennemis de l'\u{e9}cran (les marges laissent deux cases)",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture kept in the extension's RAM, drawn at its
+    // place, the game making the enemy again at its own column (wide_turn's capture).
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
     // An enemy's or a shot's touch takes no health (hurt_ryu $E1AC); the knockback, the pits and
     // the timer stay.
     HackOption {
@@ -4813,6 +4879,7 @@ const NG_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+
 
 /// Name of the Bionic Commando (USA) widescreen patch.
 pub const BC_USA: &str = "Bionic Commando (USA) widescreen";
