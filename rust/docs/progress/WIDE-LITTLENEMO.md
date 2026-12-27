@@ -1,17 +1,41 @@
 # WIDE: Little Nemo: The Dream Master (USA)
 
-Night lot of 2026-12-27, game 20 of the list (`widescreen-nuit/PROMPT.md`).
+Lot of 2026-12-27 (agent branch `feat/wag-littlenemo`, packs `wag-littlenemo`), game 20 of the
+night's list. Model: `crystaliswide` (MMC3); reference for the options: Adventure Island II.
 
-## State: blocked (study only, nothing shipped)
+## State: USA done, every option; other builds not done yet (partial for A12)
 
-What is known, for the next session:
-- In play in Dream 1 (Mushroom Forest) through the probe: from power-on Start every 100 frames
-  from 300 to 1400, then A and B every 10 frames for 1400 frames (the dialogue), then right with
-  A every 40 frames (Nemo has to jump the mushroom).
-- The camera across is `$55:$56` (screen, pixels; `$1C` = `$56` is the scroll), not `$58/$59`
-  as `HANDOFF.md` says; `$58` holds a constant 1-2 there.
-- The nametable columns are queued in the buffer `$0400` (NMI upload `$F530`...), written by code
-  at `$B885` and `$BAA8` with the bank at `$8000` = 0: the code runs from the 8 KiB bank at
-  `$A000`, which the local disassembly does not split out (its banks are 16 KiB); the level format
-  is still to be read there.
-- The main loop / NMI split, the reset and the parity design are not studied yet.
+| Point | State |
+|---|---|
+| A1 margins | done: decoder `wide_decode/littlenemo.rs` from the dream's map (both axes, locks opened from `$06A2`, the area's screens only) |
+| A2 enemies in the margins | done: the list's scan window and the removal band moved out by OM (at most 160), four screens scanned, sprites on 16 bits |
+| A3 asleep + tint | done: list spawns outside the original's window sleep until its band, out of the collisions both ways |
+| A4 `nemo_attacks_4_3` | done: slots 14-15 (candy, scepter) keep the original's band and are hidden in the margins |
+| A5 edge spawns | done: five handlers (banks 5 and 6) that make objects at the screen's edge |
+| A6 reserve + slotless | done: two slots kept and the changing CHR bank never taken by a margin spawn; records of the slot's bytes, drawn by the game's own draw |
+| A7 invincible | done: the touch's test made the game's own blinking skip; pits, spikes, the squeeze still kill |
+| A8 no slowdown | done; CPU lines measured: 16 without a margin, 64 with one |
+| A9 smooth | done: x and y with fractions, at the scheduler's end of frame |
+| A10 level select | done: Select on the title opens the game's hidden dream select |
+| A11 parity | logic equal (RAM but the stack) over 4000-6000 frames, then lag-frame timing (explained in the doc) |
+| A12 builds | not done yet: Europe (`E0FFFBD2`, PAL) and Japan (`3BE91A23`) are on the disk (Hackset archive); their fixed bank is shifted by a few bytes, every absolute operand with it: a port of its own each |
+| A13 | disassembly (`zaxnes-local`, checked byte-identical), doc, probes in `littlenemowide/` |
+
+## Choices written down
+
+- The margin is asked for each frame at the NMI's end (no reset hook): the reset's timing stays the
+  original's.
+- Pop-in tests (`$D43C` off the screen, `$D48B` on it): the wide view's only for entries outside the
+  original's window; an entry of the original's window keeps the game's test, else one held back
+  while it was in the margin (CHR bank, slots) was never made once inside the wide view (found in
+  Dream 8).
+- The reserve never takes group 2's CHR bank in a margin: the game allows one changing bank, and a
+  margin enemy holding it kept the original's next kind out.
+- Slotless records only for a spawn that made one slot linked to its entry (a pair could be
+  linked by slot index).
+
+## Facts (for the next session)
+
+- HANDOFF.md of the local disassembly is wrong in places: camera across `$55:$56`, down `$58:$59`;
+  object x `$04C0:$04D0`; buttons A `$01` ... Right `$80`; `$97` is the dream. See `SOURCE.txt`.
+- Probe kit: `littlenemowide/probes` (dreamy.ps1 reaches any dream through the game's own code).
