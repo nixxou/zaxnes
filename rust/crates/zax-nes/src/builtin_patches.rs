@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 222] = [
+const CATALOGUE: [BuiltinPatch; 223] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5861,6 +5861,24 @@ const CATALOGUE: [BuiltinPatch; 222] = [
         zone_data: true,
         idle_loop: Some((0xFE92, 0xFEA7)),
     },
+    BuiltinPatch {
+        name: DARKWINGDUCK_GERMANY,
+        game: "Darkwing Duck",
+        rom_name: "Darkwing Duck (Germany)",
+        source_crc: 0x443F_C6CD,
+        // The German PAL build: its text moved the fixed bank's code by $0C from $C5F8 on and
+        // bank 5's draw tables; its own pack of the same sources (`BUILDS`, `-D GERMANY`).
+        bps: &[],
+        pack_file: "darkwingduck-germany-widescreen.zxpk",
+        options: DARKWINGDUCK_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFE92, 0xFEA7)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7111,6 +7129,8 @@ pub const DARKWINGDUCK_EUROPE: &str = "Darkwing Duck (Europe) widescreen";
 /// Name of the Darkwing Duck (World) (The Disney Afternoon Collection) widescreen patch.
 pub const DARKWINGDUCK_AFTERNOON: &str =
     "Darkwing Duck (World) (The Disney Afternoon Collection) widescreen";
+/// Name of the Darkwing Duck (Germany) widescreen patch.
+pub const DARKWINGDUCK_GERMANY: &str = "Darkwing Duck (Germany) widescreen";
 
 const DARKWINGDUCK_USA_OPTIONS: &[HackOption] = &[
     // The component margin_enemies: the stage list's scan widened to the margins (bank 4 $80DE,
