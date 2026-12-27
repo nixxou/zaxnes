@@ -238,7 +238,8 @@ domains.
   tables and bank 4's generators: the same decoder) and bank 7 differs only in its table at
   `$8024`; the RAM is the same. Banks 0 and 1 are rebuilt: bank 0's code 11-12 bytes on at the
   frame's start and the pause (`$87C0`, `$84BF`), 22 bytes on from `$8E2A` to `$9DD2`, 56 from
-  `$CA8E` on; bank 1's code in place but its sprite tables 39 bytes back (`$B0EC`, `$AEC6`,
+  `$CA8E` on; bank 1's entries, sprite builder and Kuros' picture in place, its split rewritten
+  for the PAL timing (`$8C04`), its sprite tables 39 bytes back (`$B0EC`, `$AEC6`,
   `$AB14`, `$ACCC`, `$A916` ...). Every place was found by its bytes (`probes/eumap.py`, then
   checked by hand), the routines and tables the code uses given by their places (`G_xxxx` in
   `src/wide.s`, `EUROPE_GAME` in `tools/build.py`); each moved hook carries the game's bytes at
