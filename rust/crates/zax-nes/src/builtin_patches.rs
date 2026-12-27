@@ -5123,8 +5123,8 @@ const DRAGONWARRIOR4_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
-    // The stat subtraction (bank 16 $8460) takes nothing from a party member's hit points: the
-    // battles' hits and spells, the poison, the hurting floors.
+    // The stat subtraction (bank 16 $8460), through which the battles take hit points, takes
+    // nothing from a party member's ($6002 + 30 n, the companions' $6110 and $6116).
     HackOption {
         key: "invincible",
         label: "Invincible (no hit points lost)",
