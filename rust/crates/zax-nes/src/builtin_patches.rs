@@ -5075,6 +5075,40 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";
 
 const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
+    // The stage's enemies made, moving and drawn in the margins (up to 160 pixels), their bit read
+    // by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy made in a margin waits, its script not run, until it reaches the place the game
+    // makes its enemies at (x below 320, or -32 and up scrolling left).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // A margin's spawn leaves two enemy slots free for the game's own, and waits when it cannot;
+    // made at the latest where the game makes it.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
         key: "no_slowdown",
