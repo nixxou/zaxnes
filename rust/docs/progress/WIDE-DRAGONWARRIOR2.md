@@ -16,7 +16,7 @@ packs `zxpk-ag-dragonwarrior2`, branch `wag-dragonwarrior2`). Disassembly: Natha
 | A5 edge spawns | waived: no generators |
 | A6 reserve, slotless | waived: every person has its record from the start; the margins' people take none of the game's 13 sprite groups |
 | A7 invincible | done: battle damage, Defeat and Sacrifice, own Sacrifice, the field's loss; each path tested by forcing it |
-| A8 no slowdown | done; off: every hook's cycles counted (constants from the assembled code, `tools/costs.py`) and paid with overclock lines in the frame, to the cycle (a sled spends the lines' extra); the wait's loop in the zone so that every line granted is taken. From power-on, 9000 frames, margins 0, 128 and 248: the original's lag frames, the same ones, RAM the same every 1000 frames, both builds; USA from frame 9279 (a room whose people loop fills 95 % of the frame) lags: costs met after line 240 wait for the next frame |
+| A8 no slowdown | done; off: the hack's code runs held (`$5007` bit 6, from feat/wide-new's zone hold), each hook giving back the game's cycles it stands in for (`$501E` charge, `$5020` debt), the game's routines called for the margins held by a debt. From power-on, 20000 frames, margins 0, 128 and 248, both builds: the original's lag frames, the same ones, RAM and PRG-RAM the same at every 1000th frame |
 | A9 smooth scrolling | done: x and y, field only (nothing reported while `$31` is 0: title, name entry) |
 | A10 level select | done: Select in the field, the next of 7 save points through the game's Return |
 | A11 parity | every option off: the original byte for byte (RAM and PRG-RAM every 1000 frames to 20000 from power-on, margins 0 and 128), both builds |
@@ -33,14 +33,13 @@ build's Cannock too).
 
 ## The CPU time (judge's verdict of 855a5957, item 3)
 
-The 128 lines after a drawn frame came a frame late and missed the NMI's cost. Now: the NMI's
-own constant lines and sled; the main loop's payments (after each person drawn in a margin, at
-the people loop's end, at the wait) by the frame's count, made again if an NMI cut them; a
-second people pass in a frame draws nothing more; the wait's loop runs in the zone with
-`no_slowdown` off (Zaxnes' `idle_loop` end of the overclock put the loop's turns out of step by
-up to 5 cycles). Left: in the USA's crowded room from frame 9279 the original reaches its wait at
-line 227-232, the hooks' cycles met after line 240 cannot be granted in that frame. An exact
-count there needs the core to stall at a `$5006` write (pay as you go) instead of at line 240.
+The 128 lines after a drawn frame came a frame late and missed the NMI's cost. A second build
+counted every hook's cycles and paid them with overclock lines in the frame (exact, but granted
+at line 240 only: the USA's crowded room from frame 9279 lagged). This build uses the zone hold
+merged from feat/wide-new (b91b7528): the zone made timeless at the reset, the hooks charge the
+game's replaced code (`$501E`) or owe their site's extra (`$5020`), the game's routines they call
+for the people of the margins are held by a debt of their cycles; no overclock with
+`no_slowdown` off. The cycle tools (`tools/costs.py`, the walker) and the wait's own loop are gone.
 
 With invincible, an enemy's Sacrifice shows the resisted Defeat's message (`$40`): both go
 through bank 4 `$AD63`.
