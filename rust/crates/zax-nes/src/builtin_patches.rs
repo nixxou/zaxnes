@@ -5000,7 +5000,8 @@ const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
 pub const TMNT3_USA: &str = "Teenage Mutant Ninja Turtles III (USA) widescreen";
 
 const TMNT3_USA_OPTIONS: &[HackOption] = &[
-    // The stores of a player's health after a hit ($04F1,X: bank 6 $A449, bank 7 $D214) skipped.
+    // The stores of a player's health after a hit ($04F1,X: bank 6 $A449 and $AA44, bank 7 $D214
+    // and $D861) skipped.
     HackOption {
         key: "invincible",
         label: "Invincible",
@@ -5016,7 +5017,7 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera ($7C:$7B) reported at the NMI's last call ($F856), its logic done.
+    // The camera ($7B, high byte $FF bit 0) reported at the NMI's last call ($F856), its logic done.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -5038,7 +5039,7 @@ const BLADESOFSTEEL_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The scroll ($FD, $FF bit 0) reported at the NMI's last call ($C25A), its logic done.
+    // The camera ($41:$40) reported at the NMI's last call ($C25A), its logic done.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
