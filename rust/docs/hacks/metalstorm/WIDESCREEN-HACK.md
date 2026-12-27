@@ -109,20 +109,25 @@ disassembler, at the addresses this document gives.
 - **The Gunner's attacks** (`gunner_attacks_4_3`, on). On: his shots (slots 1 to 3) keep the
   game's band (`$DA8F`, `wide_slot_band`) and are not drawn past the screen's edge, as the
   original's. Off: drawn in the margins and removed at the wide band; they can wake a sleeper.
-- **CPU time.** The enemies' code runs in the NMI. With `no_slowdown` off, the NMI asks for 24
-  lines of overclock without an objects' margin and 48 with one, in play only. Measured without
-  a margin (2400 frames, the same inputs): the logic frames `$0431` the original's with 24 lines,
-  2 fewer with 8, 4 fewer with none.
+- **CPU time.** The enemies' code runs in the NMI. With `no_slowdown` off, the NMI asks, in play
+  (`$34` = 0), for the lines the hack's work of the frame takes (`hack_lines`): a base, a part
+  per enemy slot taken, and with the objects' margin a part per enemy the original would not
+  have (awake past the game's band, asleep, or a picture). The parts come from the zone's
+  instructions counted per frame against the objects (section 5).
 - **No slowdown** (component `no_slowdown`, on): `$FD04` asks for 255 lines of overclock. The
-  pads are read at the NMI's start (`read_pads`) and handed to the game's read (`$FD3D`): read
-  during overclock lines, they returned all ones (the input strobe's reload is not reached on
-  those lines in this Zaxnes), which paused the game.
+  game reads its controllers itself at the NMI's end (`$FD3D`), also during the overclock's
+  extra lines (Zaxnes lets the controller ports see time pass there: before that fix the reads
+  returned all ones and the game paused itself).
 - **Smooth scrolling** (component `smooth_scroll`, `$FD35`): the camera across with its fraction
   and down, unwrapped on 16 bits across the 240-line loop, reported each frame.
 - **Invincible** (component `invincible`), bytes only: the three damage tests (`$E5AF`, bank 1
   `$BA1F`, `$B6EB`) skip as for the player's own blinking, the stage clock no longer counts
-  (`$F5B4`). The crush between walls (`$907B`) still kills: it tests nothing the hack can take
-  without changing how the walls move (the label says so).
+  (`$F5B4`). The crush still kills (the label says so). The game marks, in the player's
+  `$05E8`, each side a moving block or wall pushes him from (bank 0 `$8E43`, `$8ED8`, `$8EEC`,
+  `$8FC4`, `$8FFE`); pushed from both sides of one axis it calls `$907B` (the death, `$34` = 2),
+  else it moves him by the push (`$68`/`$69`, `$AB0E`). Skipping the death would leave him
+  pushed into the other solid thing, inside the terrain, with no way out the game knows; pushing
+  him out would need a free place the game never looks for. So it is kept.
 - **Level select** (component `level_select`, bank 1 `$ADC5`): Select in play ends the stage the
   game's way (`$34` = 6, `$35` = `$0439`): the tally, then the next stage.
 - **The Japanese build** (A12): the same code and RAM; the fixed bank's NMI 12 bytes earlier,
@@ -155,10 +160,13 @@ Not here, for this game:
 | `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
 
 With the widescreen off, the game is the original. With every option off, nothing of the hack
-runs but the reset's request: 6000 frames from the stage's start are the original's, RAM for
-RAM, at margin 0 and at margin 128. With the options on and `no_slowdown` off at margin 0, the
-RAM is the original's but for `$33` (two more NMIs counted, from the boot's timing), `$0719`
-(the random number, stepped each NMI) and the stack.
+runs but the reset's request: 6000 frames from power-on (Start, then right, jumps, shots, gravity
+flips and a few turns back, Start again after each game over: the game played, fought, lost and
+started again) are the original's, the RAM byte for byte at margin 0 and at margin 128 (the picture too at margin 0).
+With `margin_enemies` on and `no_slowdown` off, the frames missed (an NMI that finds the logic
+busy) over 2000 frames of play, against the original's: stage 1 8 / 11, stage 3 11 / 22, stage 6
+10 / 10, stage `$0D` 12 / 13, stage `$10` 18 / 13, stage `$13` 0 / 0 at margin 128; 7, 10, 10,
+14, 12, 0 at margin 0 (`hack_lines`).
 
 ## 5. Checks
 
@@ -177,9 +185,12 @@ RAM is the original's but for `$33` (two more NMIs counted, from the boot's timi
 - Smooth scrolling: 839 of 839 moving frames at offset 0, at margin 128 and at margin 0.
 - Parity: section 4.
 - The Japanese build: every hook found, played with margins and enemies.
-- Not checked: the smooth y (the probe cannot see it), the crush with Invincible, every stage's
-  generators, the states made without the pack loaded with it (a state made with the pack runs
-  with it off, but it carries the pack).
+- A state made without the pack (frame 900 from power-on), loaded with it (default options,
+  margin 128): 1000 frames played, the margin asked for again, the enemies in both margins, a
+  death and the respawn.
+- The controllers with `no_slowdown` (the core's fix): no self-pause over 2000 frames of stage 1.
+- Not checked: the smooth y (the probe cannot see it), the crush (none reached by the probe),
+  every stage's generators.
 
 ### A. `src/wide.s`
 
@@ -298,9 +309,6 @@ WV_DREWM        = EXT + $268    ; the object being drawn placed sprites on the s
 WV_P2FIRST      = EXT + $269    ; its first sprite there
 WV_SPHI         = EXT + $26A    ; a special object's high byte (a margin)
 WV_SPSTART      = EXT + $26B    ; its first sprite on the main page
-WV_PAD          = EXT + $26C    ; the controllers read at the NMI's start (an overclock on)
-WV_PAD2         = EXT + $26D
-WV_PADOK        = EXT + $26E
 WV_TILE         = EXT + $26F    ; a margin sprite's tile
 WV_VIEWL        = EXT + $270    ; the wide view's left edge (2 bytes), camera - OM, 0 below 0
 WV_EDGE         = EXT + $272    ; scratch: the edge spawns' push
@@ -312,6 +320,8 @@ WV_HXL          = EXT + $278    ; a sleeper's place, for the shots' test
 WV_HX           = EXT + $279
 WV_HY           = EXT + $27A
 WV_AWAKEN       = EXT + $27B    ; a picture hit: its list entry, made again awake
+WV_NL           = EXT + $27C    ; hack_lines' sum (2 bytes: run in the NMI, which may interrupt the
+                                ; logic's own scratch)
 
 .segment "CODE"
 .org $2000
@@ -334,63 +344,11 @@ wide_boot:
     JMP      RESET_GO
 
 ; No slowdown (the component no_slowdown): the NMI's scroll write ($FD04, in place of
-; JSR $D855, every NMI): nearly a frame more of CPU time (overclock 255), the controllers read
-; (read_pads), then the game's call.
+; JSR $D855, every NMI): nearly a frame more of CPU time (overclock 255), then the game's call.
 wide_clock:
     LDA      #$FF
     STA      WIDE_OVERCLOCK
-    JSR      read_pads
     JMP      $D855
-
-; The game's controllers read at its NMI's end (no_slowdown: $FD3D, in place of JSR $D9D8): the
-; bytes read at the NMI's start, else the game's read.
-wide_pad:
-    LDA      WV_PADOK
-    BNE      pad_copy
-    JMP      $D9D8
-
-; The same in the far call itself (margin_enemies: $D9D8, in place of LDA #$00 / BEQ $D9FD):
-; the bytes read at the NMI's start under the margins' overclock, else the game's call.
-wide_pad_game:
-    LDA      WV_PADOK
-    BNE      pad_copy
-    JMP      $D9FD                  ; A = 0: bank 0's function 0, the controllers' read ($9B24)
-
-pad_copy:
-    LDA      WV_PAD
-    STA      PAD
-    LDA      WV_PAD2
-    STA      PAD + 1
-    LDA      #$00
-    STA      WV_PADOK
-    RTS
-
-; The controllers under an overclock. The game reads them at its NMI's end ($FD3D), which, in a
-; frame whose logic runs past the picture, falls in the overclock's extra lines; there Zaxnes holds
-; the APU's clock, so the strobe's reload of the controllers' registers never lands and the reads
-; return 1s (every button: the game paused itself, $AE0F). With an overclock the hack reads them
-; at the NMI's start instead (after the extra lines, before the logic), as the game's own routine
-; (bank 0 $9B24) does, and hands the bytes to the game at its own read: the logic gets the
-; controllers at the same frame as without the overclock.
-read_pads:
-    LDX      #$01
-    STX      $4016
-    LDA      #$00
-    STA      $4016
-    LDX      #$08
-:   LDA      $4016
-    AND      #$03
-    CMP      #$01
-    ROR      WV_PAD
-    LDA      $4017
-    AND      #$03
-    CMP      #$01
-    ROR      WV_PAD2
-    DEX
-    BNE      :-
-    LDA      #$01
-    STA      WV_PADOK
-    RTS
 
 ; Smooth scrolling (the component smooth_scroll): the NMI's end, its logic done ($FD35, in place
 ; of LDA $0701, its N kept for the BMI): the camera the next picture is scrolled to (the logic set
@@ -483,30 +441,113 @@ wide_nmi:
     LDA      WIDE_OPTIONS           ; with no_slowdown: its own 255 and read
     AND      #OPT_NO_SLOWDOWN
     BNE      @done
-    LDA      #$00                   ; without: in play (the object loop ran since the last NMI),
-    LDY      WV_PLAY                ; HACK_LINES with the objects' margin, HACK_LINES_0 without;
-    BEQ      :+                     ; 0 on the title, the cards and the loads (the hack's code
-    LDA      #HACK_LINES_0          ; barely runs there, and the game's own NMI timing stays)
-    LDY      WV_OM
-    BEQ      :+
-    LDA      #HACK_LINES
+    LDY      $34                    ; without: in play ($34 = 0, also at an NMI that finds the
+    BEQ      :+                     ; logic still busy) or when the object loop ran since the
+    LDA      #$00                   ; last NMI (a death, a stage's end), the lines the hack's work
+    LDY      WV_PLAY                ; of the frame takes (hack_lines); 0 on the title, the cards
+    BEQ      :++                    ; and the loads (the hack's code barely runs there, the
+:   JSR      hack_lines             ; game's timing stays)
 :   STA      WIDE_OVERCLOCK
     LDY      #$00
     STY      WV_PLAY
-    CMP      #$00
-    BEQ      @done
-    JSR      read_pads
 @done:
     JMP      NMI_CALL
 
-.ifndef HACK_LINES
-HACK_LINES      = 48            ; the scanlines of CPU time the margins' objects take at most
+; The scanlines of CPU time the hack's work takes in a frame (no_slowdown off), so that the game
+; lags as the original does, neither more nor less: a base (the frame's hooks), a part per enemy
+; slot taken (its hooks: the loop's calls, the draw, the sprites), and with the objects' margin a
+; part per enemy the original would not have: awake past the game's band (the game's own script,
+; collisions and draw run for it) and asleep or a picture (its draw), and the sweep's spawns near
+; the point where the camera's column moves on. First from the zone's instructions per frame
+; against the objects counted (stages 1, 3 and $0D, 1500 frames each: about 560 instructions a
+; frame, 96 per slot, 950 of the game's code per extra awake enemy, 360 per picture), then raised
+; until the frames missed (an NMI finding the logic busy) over 2000 frames matched the
+; original's in stages 1, 3, 6, $0D, $10 and $13 (the logic runs only part of a frame, so a frame
+; that lags is one whose work tops it; the averages were too low for those). Capped at 255.
+.ifndef LINES_BASE
+LINES_BASE      = 32
 .endif
-.ifndef HACK_LINES_0
-HACK_LINES_0    = 24            ; without the objects' margin: measured, 2400 frames from power-on
-                                ; with the same inputs, the logic frames $0431 the original's (0:
-                                ; 4 fewer, 8: 2 fewer)
+.ifndef LINES_SLOT
+LINES_SLOT      = 6
 .endif
+.ifndef LINES_AWAKE
+LINES_AWAKE     = 112
+.endif
+.ifndef LINES_ASLEEP
+LINES_ASLEEP    = 40
+.endif
+.ifndef LINES_SPAWN
+LINES_SPAWN     = 48
+.endif
+hack_lines:
+    LDA      #LINES_BASE
+    STA      WV_NL
+    LDA      #$00
+    STA      WV_NL + 1
+    LDX      #$17
+@slot:
+    LDA      OBJ_ACTIVE,X
+    BEQ      @next
+    LDA      #LINES_SLOT
+    JSR      @add
+    LDA      WV_OM
+    BEQ      @next
+    LDA      WV_SLEEP,X
+    BNE      @asleep
+    LDA      OBJ_X,X                ; past the game's right edge: the original would not have it
+    CMP      WV_ORIG
+    LDA      OBJ_XHI,X
+    SBC      WV_ORIG + 1
+    BCS      @awake
+    LDA      WV_ORIG + 3            ; left of the game's left edge (none when it wraps below 0)
+    BMI      @next
+    LDA      OBJ_X,X
+    CMP      WV_ORIG + 2
+    LDA      OBJ_XHI,X
+    SBC      WV_ORIG + 3
+    BCS      @next
+@awake:
+    LDA      #LINES_AWAKE
+    JSR      @add
+    JMP      @next
+@asleep:
+    LDA      #LINES_ASLEEP
+    JSR      @add
+@next:
+    DEX
+    CPX      #$04
+    BCS      @slot
+    LDA      WV_OM
+    BEQ      @done
+    LDA      CAM_X                  ; the camera near the point where $071C moves on (x 8 in a
+    AND      #$0F                   ; column, measured: the frames that lagged): the sweep may
+    CMP      #$04                   ; spawn the margins' columns in the coming frame (the game's
+    BCC      :+                     ; spawn, $CE45, twice)
+    CMP      #$0C
+    BCS      :+
+    LDA      #LINES_SPAWN
+    JSR      @add
+:   LDY      #RES_SIZE - 1          ; the pictures
+:   LDA      WV_RUSE,Y
+    BEQ      :+
+    LDA      #LINES_ASLEEP
+    JSR      @add
+:   DEY
+    BPL      :--
+@done:
+    LDA      WV_NL + 1
+    BEQ      :+
+    LDA      #$FF
+    RTS
+:   LDA      WV_NL
+    RTS
+@add:
+    CLC
+    ADC      WV_NL
+    STA      WV_NL
+    BCC      :+
+    INC      WV_NL + 1
+:   RTS
 
 ; OM: the host's margin, at most OM_MAX; 0 with margin_enemies off or no margin: the original.
 objects_margin:
@@ -1883,7 +1924,7 @@ SOURCE_CRC = 0xBCACBBF4         # Metal Storm (USA), data without the header
 # 9 moved by blocks (the hooks' bytes found at their new places, and the jumps' targets with them);
 # wide.s takes bank 5's and 7's tables and the walker's scan with -D JAPAN.
 JAPAN = {
-    0xFD27: 0xFD1B, 0xFD04: 0xFCF8, 0xFD3D: 0xFD31, 0xFD35: 0xFD29,
+    0xFD27: 0xFD1B, 0xFD04: 0xFCF8, 0xFD35: 0xFD29,
     (5, 0xA67C): (5, 0xA6DE), (9, 0xB303): (9, 0xB2CB),
     (5, 0xAF30): (5, 0xAF92), (5, 0xB07C): (5, 0xB0DE), (5, 0xAF18): (5, 0xAF7A),
     (7, 0xAB00): (7, 0xAAC0),
@@ -1925,13 +1966,12 @@ HOOKS = [
 # The enemies in the margins, a component of their own (applied only with margin_enemies on: with
 # it off no code of the pack runs in a frame; the other widescreen options' bits are read by its
 # code, and with no margin it gives the game's results): the frame's settings at each NMI
-# (JSR $D9F9), the controllers' read under its overclock ($D9D8), the object loop's band and the
+# (JSR $D9F9), the object loop's band and the
 # margins' spawns, each slot's band, the terrain lookup past the ring, the sprite build's start,
 # an object's draw, its sprites' x, the object counted as drawn, the special objects' draw, and
 # the object loop's calls (asleep enemies: margin_freeze and its tint).
 ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges', [
     (0xFD27, '20 f9 d9', lambda s: jsr(s['wide_nmi'])),
-    (0xD9D8, 'a9 00 f0 21', lambda s: jmp(s['wide_pad_game'])),
     (0xDCB0, 'ad 10 07 38 e9 40 85 77 ad 11 07 e9 00 85 78 ad 10 07 18 69 40 85 75 ad 11 07 69 01 85 76',
      lambda s: jsr(s['wide_band']) + jmp(0xDCCE)),
     (0xDA8F, 'a4 50 d0 1d bd c8 04',
@@ -1967,18 +2007,16 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
      lambda s: jsr(s['wide_edge_side']) + jmp(target(0xAB13))),
 ])
 # The game's code the hack relies on: (place, length): the reset's start, the spawn, the pair
-# switch, the lookup's answers, the controllers' far call, the sprite placers the hack follows
+# switch, the lookup's answers, the sprite placers the hack follows
 # for a margin's sprite ($F409-$F442, $F492-$F4BB).
 CHECKS = [(0xFC02, 0x04), (0xCE45, 0x1B), (0xD783, 0x2C), (0xEB19, 0x09), (0xEB26, 0x04),
-          (0xD9F9, 0x03), (0xDCCE, 0x08), (0xD9FD, 0x04), (0xF409, 0x3A), (0xF492, 0x2A)]
+          (0xD9F9, 0x03), (0xDCCE, 0x08), (0xF409, 0x3A), (0xF492, 0x2A)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     ENEMIES,
-    # No slowdown: the NMI's scroll write (JSR $D855, every NMI): the overclock and the
-    # controllers read there; the controllers' read at the NMI's end (JSR $D9D8) takes those.
+    # No slowdown: the NMI's scroll write (JSR $D855, every NMI): the overclock.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         (0xFD04, '20 55 d8', lambda s: jsr(s['wide_clock'])),
-        (0xFD3D, '20 d8 d9', lambda s: jsr(s['wide_pad'])),
     ]),
     # Smooth scrolling: the NMI's end, its logic done (LDA $0701).
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
