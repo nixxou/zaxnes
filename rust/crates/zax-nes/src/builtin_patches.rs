@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 161] = [
+const CATALOGUE: [BuiltinPatch; 162] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4784,6 +4784,27 @@ const CATALOGUE: [BuiltinPatch; 161] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
+    BuiltinPatch {
+        name: WILLOW_USA,
+        game: "Willow",
+        rom_name: "Willow (USA)",
+        source_crc: 0x103E_7E7F,
+        // A hack pack (`willowwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/willow.rs`: the screens left and right of the one in play, from the game's
+        // map data). The main loop waits for the NMI at $C131 (LDA $22 / BNE): the overclock ends
+        // at that wait.
+        bps: &[],
+        pack_file: "willow-widescreen.zxpk",
+        options: WILLOW_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC131, 0xC134)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5390,6 +5411,50 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Level select (Select in play clears the stage)",
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Willow (USA) widescreen patch.
+pub const WILLOW_USA: &str = "Willow (USA) widescreen";
+
+const WILLOW_USA_OPTIONS: &[HackOption] = &[
+    // The five additions to the life taken ($79: an enemy's touch and shots $D470 with the area's
+    // extra $D465, an enemy's grab bank 5 $ACBA, the poison tiles bank 6 $84B6, the hurting tiles
+    // bank 6 $8592) made nothing: the push back and the blinking stay the game's.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255) at the NMI's sound call ($C0EB): no lag
+    // frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera (the screen $42 / $43 and the scroll $25 / $24) reported at the play frame's and
+    // the screen scroll's wait for the NMI ($DF45, $DCE6): the scrolls from one screen to the
+    // next, across and down, made smooth.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling between screens (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} entre les \u{e9}crans (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Left or Right held and Select pressed in play (bank 6 $801C): the previous or next of the
+    // game's 8 restart places (bank 6 $B90C), through the continue's end ($DE44).
+    HackOption {
+        key: "level_select",
+        label: "Warp to places (hold Left / Right, press Select)",
+        label_fr: "T\u{e9}l\u{e9}portation (Gauche / Droite tenu, Select)",
         bit: 4,
         default: false,
     },
