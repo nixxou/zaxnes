@@ -160,6 +160,7 @@ until then.
 | `$501F` | W | with `$5007` bit 6, from the zone: bit 0, the hold kept through the game's code until cleared (the game's routines a hack runs for things the original game does not have) |
 | `$5020` | W | with `$5007` bit 6, from the zone: CPU cycles the machine stays held once the zone is left (a hook's own cycles over the code it stands in for) |
 | `$5021`-`$5022` | R | from the zone (`$500B` bit 6): the machine's CPU cycle count, the held cycles not counted, low byte at `$5021` (its read latches the high byte for `$5022`); a pack measures the game code it runs for objects the original does not have and owes that time back with `$5020` (Power Blade, lot WAG-POWERBLADE) |
+| `$5023` | W | with `$5007` bit 6, from the zone: as `$501E`, but write cycles of the game's code (a store's last cycle, a push): no DMA starts on them, one that wants the bus waits for the next read (lot WAG-POWERBLADE) |
 | `$500B` | R/W | execution zone: bit 7 on, bit 6 its data at `$3000`-`$3FFF`, bits 0-5 the page of the hack pack's code shown at `$2800`-`$3FFF` (`$2FFF` with bit 6) (below) |
 | `$5100`-`$51FF` | W | high byte of the x of sprite *n* = (address & `$FF`) / 4 |
 | `$5300`-`$53FF` | RAM | with `$5007` bit 2: a second page of 64 sprites, OAM format |
@@ -208,6 +209,13 @@ Details:
   bytes read as 0 at the fetches of dots 257-320, which still take place; the evaluation keeps the
   OAM index of each sprite it copies for that): a hardware PPU, which only knows the low byte,
   would draw a sprite at x = 298 at x = 42. Nor does such a sprite take one of the eight places of a line in the evaluation, or raise the overflow: the sprites on the screen all show.
+* **Interrupts and the timeless zone** (lot WAG-POWERBLADE). The zone's instructions take none
+  of the game's time, so their boundaries are none of the game's: a pending NMI or IRQ waits
+  (`CpuBus::defers_interrupt`) while the next instruction is the zone's, and at the boundary
+  right after the zone's last one, until the end of the game's next instruction, where the
+  original takes it (the line sampled one cycle late). An entry that still starts with the
+  program counter in the zone runs as the game's time (`CpuBus::interrupt_entry`).
+
 * **Overclock.** At the start of line 240 the PPU arms `$5006` x 114 CPU cycles
   (`arm_overclock()`). For each of them `NesBus::tick()` runs the CPU and the cartridge only
   (`take_stall_cycle()`): the PPU and the APU stay still, so the picture, the sound and their
