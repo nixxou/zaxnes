@@ -33,10 +33,16 @@ const LEVEL_BG: u16 = 0x007E;
 const LEVEL_ATTR: u16 = 0x0080;
 const LEVEL_TILES: u16 = 0x0082;
 const LEVEL_BANK: u16 = 0x0079;
+const AREA_INFO: u16 = 0x0039;
+const CUR_AREA: u16 = 0x0037;
 /// The playfield's nametable rows: 6 rows of 32 x 32 metatiles.
 const PLAYFIELD_ROWS: u8 = 24;
 /// How many of a row's 32 visible columns must show the area.
 const CENTRE_MATCHES: usize = 28;
+/// How many a row an object redrew in places must still show, in a frame of the area.
+const LOOSE_MATCHES: usize = 12;
+/// How many of the playfield's 24 rows must be the area's for its redrawn rows to count.
+const AREA_ROWS: usize = 10;
 
 impl MarginDecoder for BuckyOHare {
     fn decode_row(
@@ -54,25 +60,24 @@ impl MarginDecoder for BuckyOHare {
         let y = i32::from(row.coarse_y());
         let ring_left = i32::from(row.nametable_x()) * 32 + i32::from(row.coarse_x());
         let left = resolve_ring(ring_left, 64, camera_x >> 3);
-        // Blank sky tiles pass any check: besides most columns matching, most of the columns
-        // whose decoded tile is not the area's blank one must match too (REVIEW point 3).
-        let blank = area.blank(memory);
-        let mut matching = 0;
-        let mut solid = 0;
-        let mut solid_matching = 0;
-        for column in 0..32 {
-            let shown = (memory.nametable)(nametable_address(*row, column));
-            if let Some((tile, _)) = area.tile(memory, left + column, y) {
-                let hit = tile == shown;
-                matching += usize::from(hit);
-                if Some(tile) != blank {
-                    solid += 1;
-                    solid_matching += usize::from(hit);
-                }
+        // A row is the area's when most of its columns match; a row whose metatiles an object
+        // of the area redrew (Level 6's sliding walls, a broken block) when most of the
+        // playfield's rows are the area's (a title, a dialog or the stage select has none).
+        let matching = area.matching(memory, *row, left, y);
+        if matching < CENTRE_MATCHES {
+            if matching < LOOSE_MATCHES {
+                return true;
             }
-        }
-        if matching < CENTRE_MATCHES || solid_matching * 4 < solid * 3 {
-            return true;
+            let rows = (0..i32::from(PLAYFIELD_ROWS))
+                .filter(|&other| {
+                    let mut moved = *row;
+                    moved.v = (row.v & !0x03E0) | ((u16::try_from(other).unwrap_or(0) & 0x1F) << 5);
+                    area.matching(memory, moved, left, other) >= CENTRE_MATCHES
+                })
+                .count();
+            if rows < AREA_ROWS {
+                return true;
+            }
         }
         for column in columns {
             if let Some((tile, palette)) = area.tile(memory, left + column, y) {
@@ -88,7 +93,7 @@ impl MarginDecoder for BuckyOHare {
 
     fn minimum_rows(&self) -> usize {
         // A dialog or the stage select can have a row that happens to match the last area.
-        12
+        6
     }
 }
 
@@ -98,16 +103,35 @@ struct Area {
     tiles: u16,
     attributes: u16,
     bank: usize,
+    /// The area's first and last screens.
+    first: i32,
+    last: i32,
 }
 
 impl Area {
     fn of(memory: &DecoderMemory<'_>) -> Self {
         let pointer = |address: u16| u16::from(memory.ram(address)) | (u16::from(memory.ram(address + 1)) << 8);
+        // The area's entry in the level's area table (`LevelAreaInfoPointer` $39, in the fixed
+        // bank, 8 bytes an area at `CurArea` $37): its two entrances' screens at +1 and +5
+        // (`HandlePlayerMovementX_CheckWarp`, bank 0 `$954A`).
+        let info = pointer(AREA_INFO).wrapping_add(u16::from(memory.ram(CUR_AREA)));
+        let fixed = |address: u16| {
+            let offset = usize::from(address.checked_sub(0xC000)?);
+            let base = memory.prg_rom.len().checked_sub(0x4000)?;
+            memory.prg_rom.get(base + offset).copied()
+        };
+        let (a, b) = (fixed(info.wrapping_add(1)), fixed(info.wrapping_add(5)));
+        let (first, last) = match (a, b) {
+            (Some(a), Some(b)) => (i32::from(a.min(b)), i32::from(a.max(b))),
+            _ => (0, -1),
+        };
         Self {
             layouts: pointer(LEVEL_BG),
             tiles: pointer(LEVEL_TILES),
             attributes: pointer(LEVEL_ATTR),
             bank: usize::from(memory.ram(LEVEL_BANK) & 0x3E),
+            first,
+            last,
         }
     }
 
@@ -127,9 +151,10 @@ impl Area {
         if x < 0 || !(0..i32::from(PLAYFIELD_ROWS)).contains(&y) {
             return None;
         }
-        // `UpdateLevelScroll_Horiz`: a screen number past $7F is not drawn (its ASL sets carry).
+        // `UpdateLevelScroll_Horiz`: a screen number past $7F is not drawn (its ASL sets carry);
+        // the area's screens are those between its two entrances.
         let screen = x >> 5;
-        if screen >= 0x80 {
+        if screen >= 0x80 || screen < self.first || screen > self.last {
             return None;
         }
         let index = u16::try_from(screen * 2).ok()?;
@@ -145,9 +170,32 @@ impl Area {
         Some((tile, (attribute >> shift) & 3))
     }
 
-    /// The level's empty tile (metatile 0's first tile, the sky or the wall of most areas).
-    fn blank(&self, memory: &DecoderMemory<'_>) -> Option<u8> {
-        self.data(memory, self.tiles)
+    /// How many of the 32 visible columns of `row` (world tile column `left` at its left edge,
+    /// playfield row `y`) show the area's tile. Blank tiles pass any check: when fewer than
+    /// three in four of the columns whose decoded tile is not the area's blank one (metatile 0's
+    /// first tile, the sky or the wall of most areas) match, the row counts as none (REVIEW
+    /// point 3).
+    fn matching(&self, memory: &DecoderMemory<'_>, row: BackgroundRow, left: i32, y: i32) -> usize {
+        let blank = self.data(memory, self.tiles);
+        let mut matching = 0;
+        let mut solid = 0;
+        let mut solid_matching = 0;
+        for column in 0..32 {
+            let shown = (memory.nametable)(nametable_address(row, column));
+            if let Some((tile, _)) = self.tile(memory, left + column, y) {
+                let hit = tile == shown;
+                matching += usize::from(hit);
+                if Some(tile) != blank {
+                    solid += 1;
+                    solid_matching += usize::from(hit);
+                }
+            }
+        }
+        if solid_matching * 4 < solid * 3 && matching >= CENTRE_MATCHES {
+            0
+        } else {
+            matching
+        }
     }
 }
 
