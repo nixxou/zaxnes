@@ -95,29 +95,54 @@ their instruction sequences where their code is laid out otherwise (section 6).
   and the row above the first visible one is filled.
 - **The reset** (`wide_boot`, bank 0's vector `$FFFC`; the other banks' reset stubs at `$FFAF`
   map bank 0 and jump through it): the game's `SEI`, its stores to `$2000`/`$2001`, `CLD`,
-  `LDX #$FF / TXS`, then the margin asked for (248, the most the decoder fills) and the game's
-  first wait for the vertical blank (`$891A`). The wait polls `$2002` every 7 cycles; the path
-  takes 14 cycles more than the game's (the store 6, `NOP` 2, `BIT` 3, `JMP` 3), two polls
-  exactly, so the wait ends on the game's own cycle. It is the base's only hook: every other is
-  in its option's component (`margin_enemies` holds the frame's settings, the builder's and the
-  spawner's hooks, the make, the reserve's and the slotless records' hooks, the pause's and the
-  other screens', the handlers' call; `margin_edge_spawns` the generator's), so
-  with every option off no code of the hack runs after the reset.
+  `LDX #$FF / TXS`, then the margin asked for (248, the most the decoder fills), the hack's code
+  made timeless (`$5007` bit 6, below) and the game's first wait for the vertical blank
+  (`$891A`). The wait polls `$2002` every 7 cycles; the path takes 14 cycles more than the game's
+  (the two stores 8, two `LDA #` 4, `NOP` 2; the `JMP` after the layout's store is held), two
+  polls exactly, so the wait ends on the game's own cycle.
+- **The NMI** (`wide_nmi`, each bank's vector `$FFFA`, `$FF86`; `$FF8C` in Japan): an NMI taken
+  while the CPU runs the zone's code (a hook reached with the frame late) has its 7 entry cycles
+  run held, which the original spent: they are charged back (the interrupt's return address read
+  where it pushed it, nothing pushed, A and X kept). Taken anywhere else, the entry is timed as
+  the game's and the stub is held, so `$FF86` starts on the game's own cycle.
+- The reset and the NMI are the base's only hooks: every other is in its option's component
+  (`margin_enemies` holds the frame's settings, the builder's and the spawner's hooks, the make,
+  the reserve's and the slotless records' hooks, the pause's and the other screens', the
+  handlers' call; `margin_edge_spawns` the generator's), so with every option off the hack runs
+  nothing after the reset but the NMI's stub, which takes no time.
+- **The hack's time.** The hack's code runs from the execution zone with the machine held
+  (`$5007` bit 6: no PPU or APU time while the CPU fetches from the zone): none of it takes the
+  game's frame time. Each hook gives back the cycles of the game's code it stands in for, on the
+  path the game would take: `$501E` (CHARGE, the machine runs them at once) where the hook's own
+  timed instructions (its `JSR` or `JMP` at the patched place, the `NOP`s after it) are shorter,
+  `$5020` (DEBT, the machine stays held as long once the zone is left) where they are longer. The
+  band test (`$FA87`) charges the game's path for the high byte and the low byte it is given
+  (`band_cost`: 7 to 13 cycles less the `JMP`); the spawner's dispatches (`$EDC6`, `$EDCD`) the
+  game's `LDA`/`BEQ`/`JMP` path; the sprites' ends (`STY $68 / RTS`) 6; the make's `LDA $0700,Y /
+  ORA $AD` (debt 3), the spawner's start (debt 4), the wrap's hide (debt 3), the build's start
+  (debt 3), the state's dispatch (debt 3), the pause's letters (debt 2), the nearness test (debt
+  4), the generator's three places (debts 3 and 3, charge 14), the level select's test (debt 3)
+  and the area's load (debt 4). The hooks that replace a `JSR` by a `JSR` (`$8830`, `$8852`,
+  `$885C`, `$81B6`, `$8A20`) cost what the game's did: their `JMP` to the game's routine is held.
+  The game's routines the hack runs for what the original does not have run held too (`$501F`,
+  the hold kept through the game's code; a charge or a debt inside it is not taken): the
+  spawner's margin passes, the handlers of the list's enemies in the margins, the late pass and
+  the reserve's makes. So with an objects' margin of 0 every frame runs cycle for cycle as the
+  original's, and with one the margins' work takes no time before the status bar's split.
 - **The margin** is asked for again each playing frame (`wide_frame`, at the music's call
   `$8830`, component `margin_enemies`), which also sets the objects' margin.
 - **The enemies in the margins** (`margin_enemies`). The objects' margin OM is the host's margin,
-  at most 96 (a multiple of 8; the frame's time, below): the game's tests take high bytes `$FF`,
-  0 and 1 only. With OM:
-  - the spawner's passes (`$EDC6` across, `$EDCD` down) run with the camera moved by OM
-    (`wide_hspawn`, `wide_vspawn`): across, the column at camera + 272 + OM (or - 16 - OM) and the
-    game's own one on alternate passes (each every 4 frames; a cell is 128 pixels); down, the
-    rows from camera - 16 - OM to camera + 271 - OM and from camera - 16 + OM to camera + 271 +
-    OM, which cover the game's own row, not run again;
+  at most 128 (a multiple of 8; the band of the objects the game makes itself, below): the game's
+  tests take high bytes `$FF`, 0 and 1 only. With OM:
+  - the spawner's passes (`$EDC6` across, `$EDCD` down) run as the game's first, then, held,
+    with the camera moved by OM (`wide_hspawn`, `wide_vspawn`): across, the column at camera +
+    272 + OM (or - 16 - OM); down, the rows from camera - 16 - OM to camera + 271 - OM and from
+    camera - 16 + OM to camera + 271 + OM;
   - the sprite builder's band becomes `[-OM - 16, 256 + 16 + OM)` (`$FA87`, `wide_band`, its
     limits worked out once a frame in `wide_frame`); an object in the game's own band is drawn at
     once, one in a margin is deferred and drawn after the screen's objects, in a second pass
-    through the game's `$FA77` run after the status bar's split (`wide_late`, at the pad's call
-    `$81B6`, out of the time the frame has before the split; the page is sent at the next NMI), so
+    through the game's `$FA77` run held after the status bar's split (`wide_late`, at the pad's
+    call `$81B6`; the page is sent at the next NMI), so
     the margins' objects never push the screen's out of the 64-sprite page (the game alternates
     its slot order, `$F9CB`);
   - an object across an edge is drawn by the game's own loop for an object on the screen (`$FB3F`,
@@ -128,12 +153,16 @@ their instruction sequences where their code is laid out otherwise (section 6).
     back, or hidden past the margin; a 0-path sprite that wraps is drawn in the margin instead of
     hidden the same way;
   - the band of the objects the game makes itself (`$CFCF`, `[-128, 384)` of the camera) stays
-    the game's: it already holds the wide view and more (OM at most 96);
-  - in a heavy frame (17 objects alive or more in slots 1-29, counted in `wide_frame`), an object
-    in a margin waits: the object loop's call of its handler (`$8A20`, `wide_ai`) is skipped for
-    it that frame (never for Kuros and his item shot), the handlers being the frame's costliest
-    part; it goes on once the load is down.
-  Off, or with no margin, every path is the game's (OM = 0).
+    the game's: it holds the wide view (OM at most 128);
+  - the handlers of the list's enemies in the margins (slots `$13`-`$1A` outside `[-16, 272)`,
+    where the original has none) run held (`wide_ai` at the object loop's call `$8A20`: the
+    handler's return address on the stack swapped for the hack's, which ends the hold and goes
+    on to the loop at `$8A23`, the stack as deep as the game's). No object waits: every handler
+    runs each frame, as in the game. The late pass (the second pass and the slotless records'
+    draw, after the status bar's split, where the NMI is enabled again at `$819D`) is held too,
+    so the frame's work after the split (the pad, the sound queue, the logic `$81E0`-`$82F2`,
+    `$B781`) ends before the next NMI as in the game, with no overclock asked.
+  Off, or with no margin, every path is the game's (OM = 0), on the game's cycles.
 - **Asleep enemies** (`margin_freeze`, tint `margin_freeze_tint`). An entry of the list made
   outside the game's band (`[-16, 272)` of the true camera; `wide_made` at the make `$F24B`)
   waits: the object loop's call of its handler (`$8A20`, `wide_ai`) is skipped until it is inside
@@ -141,7 +170,9 @@ their instruction sequences where their code is laid out otherwise (section 6).
   extension's sprite flag).
 - **Slotless sleepers** (`margin_freeze_slotless`). An asleep enemy gives its slot back: its 16
   fields the make writes (`$0522` to `$04C8`) are kept in a record (8 at most) and the slot freed;
-  after the status bar's split (`wide_late`, `$81B6`) each record is drawn by the game's own
+  after the status bar's split (`wide_late`, `$81B6`, only on a frame whose sprite build ran:
+  not in the pause, whose letters and hidden sprites stay the game's) each record is drawn by
+  the game's own
   object draw (bank 3 `$FA56`) in a free slot lent for the draw alone; at the spawner's start
   (`$ED93`, `wide_spawner`) a record inside the band is put back in a free slot, its fields as
   they were, and woken; a record past the far band is dropped, its made flag cleared, as the
@@ -150,7 +181,8 @@ their instruction sequences where their code is laid out otherwise (section 6).
   game's own (`reserve_gate` in `wide_made`); when it cannot, it waits in the reserve (8 records:
   the entry and the high bytes of its place) and is tried again at each spawner's start, made at
   the latest in the game's own band. The records are dropped when the state leaves play, the level
-  changes or the camera jumps by 32 or more. Checked by a build where every margin spawn waits
+  changes or the camera jumps by 32 or more (and at once with no objects' margin; `records_drop`
+  works only while records are held, `WV_HASREC`). Checked by a build where every margin spawn waits
   (`RES_KEEP` 8): the forest's entries made as without the pack (9 of 9, none late).
 - **Edge spawns** (`margin_edge_spawns`). The generator's objects are made OM further out:
   camera + 280 + OM (`$A667`, `wide_gen_r`), camera - 24 - OM (`$A67A`, `wide_gen_l`), and across
@@ -165,19 +197,23 @@ their instruction sequences where their code is laid out otherwise (section 6).
   The difference is taken on 16 bits: more than one screen apart is far.
 - **CPU time.** The game runs its whole frame in the NMI and must reach the status bar's
   sprite-0 wait (`$8048`) before the split at line 183 (204 lines after the NMI's line 241), or
-  the status bar starts shifted. The overclock is armed at line 240, before that NMI, so it cannot
-  help the frame itself: the hack's cost there is what counts. It was cut: the band's limits once
-  a frame, the game's own sprite loop for objects across an edge, the vertical spawner passes two
-  instead of three, the reserve's and the slotless records' loops only with their options, the
-  game's own band kept for the objects it makes, the margins' drawing (second pass and slotless
-  records) moved after the split, the objects' margin capped at 96, and in heavy frames (17
-  objects alive or more) the margins' objects' handlers wait. Measured (lines from 241 to the
-  wait, margin 128, the judge's line probe with this hack's own input scripts): from each of the eight level starts, 2000
-  frames walking, and from power-on, 6000 frames of play, with the default options, `$001` and
-  `$003`: no frame reaches 204; the worst 198 (defaults, power-on, frame 2591), `$003` 187,
-  `$001` 185; the original's worst 178 on the power-on run. With `no_slowdown` the overclock runs
-  until the main loop's wait (`$82F5`, JMP `$82F5`; `$82CF` in Europe, `$8319` in Japan, `$82F8`
-  in the beta), where Zaxnes ends it; off, there is no overclock (`wide_frame` writes 0 lines).
+  the status bar starts shifted; after the split the NMI is enabled again (`$819D`) and the rest
+  of the frame must reach the main loop's wait (`$82F5`) before the next one. The hack's time is
+  held (above), so neither moves: at margin 0 the frames are the original's cycle for cycle (RAM
+  equal byte for byte, every frame, with each option on but the three that change the game by
+  design: `invincible`, `no_slowdown`, `level_select`), and at margin 128 the margins' work (the
+  spawner's margin passes, the margin enemies' handlers, the second pass, the records) adds no
+  line, and no object waits. Measured with the judge's line probe (lines from 241 to the split's
+  wait) and input scripts, margin 128: from power-on, 6000 frames, six seeds, with the default
+  options, `$003` and `$001`: no frame reaches the split after the sprite-0 rise and the NMI
+  never cuts the frame's work but where the original's does (its music in a lag frame, the
+  `$CF18` wait of a death); the worst 191.6 lines (`$001`, seed 6) against the original's 186.4
+  on the same seeds, the means within 10 lines of the original's. From the eight level starts,
+  2000 frames each: none late, the worst 170.4 against 168.6 at margin 0. Rev 1, Europe (its own
+  delay before the split kept, as the hack adds no time to it), Japan and the beta (seed 1,
+  defaults and `$001`): none late, none cut. At margin 0 (seeds 1 and 4, 6000 frames, each option
+  alone and the defaults without `no_slowdown`; seed 1 for the other builds) the RAM is the
+  original's every frame.
 - **No slowdown** (component `no_slowdown`, on): bank 2's frame call (`$8852`, `JSR $BC05`)
   becomes `JSR wide_clock`: overclock 255 first.
 - **The pause's letters** (`$B217`, `wide_pause`): the game writes them into sprites 1-16 itself,
@@ -212,7 +248,7 @@ their instruction sequences where their code is laid out otherwise (section 6).
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
-| `margin_enemies` | 0 | on | the enemies made, moving and drawn in the margins (up to 96 pixels) |
+| `margin_enemies` | 0 | on | the enemies made, moving and drawn in the margins (up to 128 pixels) |
 | `invincible` | 1 | off | nothing hurts Kuros, no drain of the life |
 | `no_slowdown` | 2 | on | extra CPU time each frame after the NMI's work (overclock 255, ended at the main loop's wait) |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
@@ -235,8 +271,16 @@ reset's path runs, ending on the game's own cycle: the game is the original byte
   bar with empty margins.
 - Parity from power-on: without the pack (every option off) and with it at margin 0 and every
   option off, the same inputs reaching play (start, walking, jumping, attacking, hit by enemies),
-  6000 frames: the whole RAM equal at every 500th frame, byte for byte, stack included. The same
-  for Rev 1, Europe, *Densetsu no Kishi Elrond* and *Tale-EnE*.
+  6000 frames: the whole RAM equal at every frame, byte for byte, stack included, at margins 0
+  and 128. The same for Rev 1, Europe, *Densetsu no Kishi Elrond* and *Tale-EnE*. With options
+  on at margin 0 (USA seeds 1 and 4: each option alone, the defaults without `no_slowdown`; the
+  other builds seed 1, the defaults without it): the RAM equal at every frame but the stack page
+  below the stack pointer (the hack's pushes); `no_slowdown`, `invincible` and `level_select`
+  change the game by design (a lag frame removed, no hurt, a level skipped).
+- The time: see "CPU time" above (split, main loop's wait, NMIs).
+- The pause: the game hides every sprite from 17 on (`$B217`, `LDY #$44 / JSR $CED4`), the
+  margins' ones with the screen's (OAM logged 60 frames into a pause at margin 128, defaults:
+  the 16 letters and sprite 0 alone shown, as in the original).
 - The enemies (margin 128, forest): the list's enemies made at a distance of 397 to 399 instead
   of 271, removed at -143; over 1500 frames the original's 9 entries all made, 2 more in the
   margins, none more than 30 frames late. In level 2, the same entries (one made and collected
@@ -331,6 +375,7 @@ name = value
 game_at G_880C, $880C           ; the playing frame (the NMI's handler of play)
 game_at G_8300, $8300           ; the pad's read
 game_at G_891A, $891A           ; the reset's first wait for the vertical blank
+game_at G_FF86, $FF86           ; the NMI's entry (each bank's vector)
 game_at G_8A40, $8A40           ; the object loop's call of a handler
 game_at G_B19B, $B19B           ; the NMI's table of the states' handlers
 game_at G_B1C1, $B1C1           ; the pause's handler
@@ -421,7 +466,12 @@ WIDE_LAYOUT     = EXT + $007    ; bit 5: the sprites' high bytes kept per sprite
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 WIDE_PAGE       = EXT + $00C    ; W: the sprite page built (its high bytes cleared)
 WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
+WIDE_CHARGE     = EXT + $01E    ; W: with the zone's hold, the machine runs that many CPU cycles now
+WIDE_HOLD       = EXT + $01F    ; W: bit 0, the hold kept through the game's code
+WIDE_DEBT       = EXT + $020    ; W: cycles the machine stays held once the zone is left
 WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n, its flags at +4n+1
+LAYOUT          = $60           ; WIDE_LAYOUT: bit 6 the zone's code timeless, bit 5 the sprites'
+                                ; high bytes kept per sprite page
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
@@ -436,9 +486,10 @@ OPT_SLOTLESS    = $04           ; bit 10: margin_freeze_slotless
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
-OM_MAX          = 96            ; the objects' margin at most (the frame's time: see the doc); the spawner's rows of cells, run
-                                ; with the camera moved by -OM and +OM, cover the wide view while
-                                ; OM <= 143 (each covers [-16, 272) of its camera)
+OM_MAX          = 128           ; the objects' margin at most: the band of the objects the game
+                                ; makes itself (CFCF, [-128, 384) of the camera); the spawner's rows
+                                ; of cells, run with the camera moved by -OM and +OM, cover the wide
+                                ; view while OM <= 143 (each covers [-16, 272) of its camera)
 
 ; The game.
 CAMERA_X        = R_0049 
@@ -462,11 +513,13 @@ ENEMY_END       = $1B
 ; The reset (bank 0's vector at $FFFC points here instead of $890D; the other banks' reset
 ; stubs, $FFAF, map bank 0 and jump through it): the game's SEI, its two stores of 0 to the PPU,
 ; CLD, LDX #$FF / TXS, the margin asked for (the most the decoder fills; the extension gives the
-; host's when it is less), then the game's first wait for the vertical blank ($891A). The wait
-; polls $2002 every 7 cycles (LDA 4, BPL 3); this path takes 14 cycles more than the game's (the
-; store 6, the JMP 3, NOP 2, BIT 3), two polls exactly: the wait ends on the same cycle and the
-; game runs as without the hack from there. No other code of the hack runs with every option
-; off: each hook is in its option's component.
+; host's when it is less), the hack's code made timeless ($5007 bit 6: from the store on, the
+; zone's code runs with the machine held, see "The hack's time" below), then the game's first
+; wait for the vertical blank ($891A). The wait polls $2002 every 7 cycles (LDA 4, BPL 3); this
+; path takes 14 cycles more than the game's (the two stores 8, LDA 2 twice, NOP 2; the JMP
+; held), two polls exactly: the wait ends on the same cycle and the game runs as without the
+; hack from there. No other code of the hack runs with every option off: each hook is in its
+; option's component.
 wide_boot:
     SEI
     LDA      #$00
@@ -478,8 +531,77 @@ wide_boot:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
     NOP
-    BIT      R_0000
+    LDA      #LAYOUT
+    STA      WIDE_LAYOUT
     JMP      G_891A
+
+; The NMI (each bank's vector at $FFFA points here instead of $FF86): an NMI taken while the CPU
+; runs the zone's code (inside a hook, the frame late) has its 7 entry cycles run held, which the
+; original spent; they are charged back here. Taken anywhere else, the entry is timed as the
+; game's and this code is held: the game's $FF86 starts on its own cycle. X and A kept, nothing
+; pushed (the interrupt's return address is read where it pushed it: $0103,S its high byte).
+WV_NA           = EXT + $2ED
+WV_NX           = EXT + $2EE
+wide_nmi:
+    STA      WV_NA
+    STX      WV_NX
+    TSX
+    LDA      $0103,X
+    CMP      #$20
+    BCC      @game
+    CMP      #$40
+    BCS      @game
+    LDA      #7
+    STA      WIDE_CHARGE
+@game:
+    LDX      WV_NX
+    LDA      WV_NA
+    JMP      G_FF86
+
+; ---------------------------------------------------------------------------------------------
+; The hack's time. Its code runs from the execution zone with the machine held (no PPU or APU
+; time): it takes none of the game's frame time. Each hook gives back the cycles of the game's
+; code it stands in for, on the path the game would have taken (CHARGE: the machine runs them
+; now; DEBT: the machine stays held as long once the zone is left, for a hook whose own timed
+; instructions, its JSR and the NOPs after it, are longer than the code it replaces). The game's
+; routines the hack runs for what the original does not have (the margins' spawner passes, the
+; handlers of the list's enemies in the margins, the margins' late sprites, the reserve's makes)
+; run held too (HOLD_ON .. HOLD_OFF; a charge or a debt inside such a hold is not taken). The
+; game keeps its own frame timing: at an objects' margin of 0 its frames run cycle for cycle as
+; the original's, and the margins' work costs none of the frame's time before the status bar's
+; split.
+.macro CHARGE n
+    PHP
+    PHA
+    LDA      #n
+    STA      WIDE_CHARGE
+    PLA
+    PLP
+.endmacro
+.macro DEBT n
+    PHP
+    PHA
+    LDA      #n
+    STA      WIDE_DEBT
+    PLA
+    PLP
+.endmacro
+.macro HOLD_ON
+    PHP
+    PHA
+    LDA      #$01
+    STA      WIDE_HOLD
+    PLA
+    PLP
+.endmacro
+.macro HOLD_OFF
+    PHP
+    PHA
+    LDA      #$00
+    STA      WIDE_HOLD
+    PLA
+    PLP
+.endmacro
 
 ; The frame's settings (the component margin_enemies; bank 0 $8830, in place of JSR $B700, each
 ; NMI of a playing frame and of the frames of the level's end and the shops): the margin asked
@@ -500,13 +622,20 @@ WV_LIML         = EXT + $2E0    ; the sprite builder's limits of the band (see w
 WV_LIMR         = EXT + $2E1
 WV_LIML1        = EXT + $2E2
 WV_LIMR1        = EXT + $2E3
-WV_HEAVY        = EXT + $2E4    ; this frame heavy: the margins' objects wait (wide_ai)
-HEAVY           = 17            ; objects alive from which a frame is heavy (measured: see the doc)
+WV_BUILT        = EXT + $2E6    ; the sprite build ran this frame (the late pass follows it)
+WV_HASREC       = EXT + $2E7    ; records (reserve, slotless) held: records_drop has work
+WV_SA           = EXT + $2E4    ; a hook's A and Y kept
+WV_SY           = EXT + $2E5
+WV_SX           = EXT + $2E8
 WV_PASS2        = EXT + $20B    ; the sprite build's second pass (the margins' objects)
 WV_NDEF         = EXT + $20C    ; the margins' objects deferred to it, and their slots
 WV_DEFER        = EXT + $2C0    ; (30 at most: $32C0-$32DD)
 
 wide_frame:
+    PHP                             ; the music's registers and flags kept
+    STA      WV_SA
+    STX      WV_SX
+    STY      WV_SY
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
     LDA      WIDE_OPTIONS
@@ -529,22 +658,12 @@ wide_frame:
     JSR      band_limits
     STA      WV_LIMR1
     STY      WV_LIML1
-    LDA      #0
-    STA      WIDE_OVERCLOCK
-    STA      WV_HEAVY
-    LDA      WV_OM                  ; the load: the objects alive (slots 1-29), against HEAVY
-    BEQ      @music
-    LDY      #0
-    LDX      #$1D
-:   LDA      R_04C8,X
-    BEQ      :+
-    INY
-:   DEX
-    BNE      :--
-    CPY      #HEAVY
-    BCC      @music
-    INC      WV_HEAVY
-@music:
+    LDA      #$00                   ; no overclock (the hack's time is held, no_slowdown's
+    STA      WIDE_OVERCLOCK         ; hook, later in the frame, asks for its own)
+    LDA      WV_SA
+    LDX      WV_SX
+    LDY      WV_SY
+    PLP
     JMP      MUSIC
 
 ; Y the margin: A $10 + it, Y $F0 less it.
@@ -583,7 +702,7 @@ wide_clock:
 ; margin) first, then the game's own (a margin's entry missed or refused there is made at the
 ; game's edge, as in the original), and widens the sprite builder's band by OM, the sprites of an
 ; object in a margin drawn there with their high bytes. CFCF, the band of the objects the game
-; makes itself ([-128, 384) of the screen), is widened by OM as well.
+; makes itself ([-128, 384) of the screen), stays the game's: it holds the wide view and more.
 
 ; OM for object X: 0 for Kuros' item shots (slot 1: $E6E7-$E74D) with kuros_attacks_4_3.
 slot_margin:
@@ -600,8 +719,13 @@ slot_margin:
 
 ; The sprite builder's band past the screen (bank 3 $FA87, in place of its tests of a distance
 ; whose high byte is not 0, its BEQ $FAA9 kept; A the high byte, Y the low byte): on to $FAA9
-; (drawn) or $FA9B (off the screen).
+; (drawn) or $FA9B (off the screen). The game's test's cycles charged (band_cost), on the path
+; it takes for this distance.
 wide_band:
+    STA      WV_SA
+    JSR      band_cost
+    STA      WIDE_CHARGE
+    LDA      WV_SA
     CPX      #$01                   ; Kuros' item shot: its own limits (kuros_attacks_4_3)
     BEQ      @shot
     CMP      #$01
@@ -622,10 +746,11 @@ wide_band:
 @margin:
     LDA      WV_PASS2               ; the second pass: the margins' objects drawn now
     BNE      @draw
-    TXA                             ; in a margin: drawn after the screen's objects
-    LDY      WV_NDEF
-    STA      WV_DEFER,Y
+    TXA                             ; in a margin: drawn after the screen's objects (the late
+    LDY      WV_NDEF                ; pass, held); the game's way off the screen charged
+    STA      WV_DEFER,Y             ; ($FA9B: LDA # 2, STA abs,X 5, RTS 6)
     INC      WV_NDEF
+    CHARGE   13
     RTS
 @draw:
     JMP      G_FAA9
@@ -646,18 +771,49 @@ wide_band:
     BCS      @off
     BCC      @margin
 
+; The cycles of the game's band test ($FA87-$FAA7, A the high byte in WV_SA, Y the low byte)
+; less the hook's JMP (3): A = 1, 11 drawn (Y below $10) or 13 off; A = $FF, 11 drawn (Y $F0
+; and up) or 12 off; any other high byte 7 (positive) or 8 (negative), off.
+band_cost:
+    LDA      WV_SA
+    BMI      @neg
+    CMP      #$01
+    BEQ      @one
+    LDA      #4
+    RTS
+@one:
+    LDA      #8
+    CPY      #$10
+    BCC      :+
+    LDA      #10
+:   RTS
+@neg:
+    CMP      #$FF
+    BEQ      @ff
+    LDA      #5
+    RTS
+@ff:
+    LDA      #8
+    CPY      #$F0
+    BCS      :+
+    LDA      #9
+:   RTS
+
 ; The sprite build's start (bank 3 $F9CB, in place of LDA $0A / AND #$01, its BEQ kept): the high
 ; bytes kept per sprite page, the page's cleared.
 wide_spr_start:
+    LDA      #1
+    STA      WV_BUILT
     LDA      #0
     STA      WV_NDEF
     STA      WV_PASS2
     STA      WV_BASEHI
     STA      WV_NWRAP
-    LDA      #$20
+    LDA      #LAYOUT
     STA      WIDE_LAYOUT
     LDA      #$02
     STA      WIDE_PAGE
+    DEBT     3                      ; LDA zp 3, AND # 2 against the JSR 6 and its NOP 2
     LDA      R_000A
     AND      #$01
     RTS
@@ -725,8 +881,9 @@ obj_start:
 
 ; The end of an object's sprites (bank 3 $FB67, $FB74, $FB84, flipped $FC58, $FC65, $FC75, in
 ; place of STY $68 / RTS): for an object across an edge, its sprites' high bytes (and the tint),
-; then the crossing ones'.
+; then the crossing ones'. The STY 3 and RTS 6 charged against the hook's JMP 3.
 wide_oend:
+    CHARGE   6
     STY      R_0068
     LDA      WV_BASEHI
     BNE      :+
@@ -796,6 +953,7 @@ wide_wrap_n:
     BCS      wrap_hide
     PLA
     PLA
+    CHARGE   1                      ; the game's hide 7 against the JSR 6
     LDA      WV_LO
     JMP      G_FB59
 
@@ -816,10 +974,12 @@ wide_wrap_f:
     BCS      wrap_hide
     PLA
     PLA
+    CHARGE   1
     LDA      WV_LO
     JMP      G_FC4A
 
-wrap_hide:
+wrap_hide:                          ; the game's hide (LDA # 2, STA abs,Y 5) against the
+    DEBT     3                      ; JSR 6 and its two NOPs 4
     LDX      WV_SLOT
     LDA      #$F8
     STA      R_01FE,Y
@@ -867,50 +1027,25 @@ wrap_test:
     SEC
     RTS
 
-; The band of the objects the game makes itself, across (bank 0 $CFFF, its BEQ $D011 kept, in
-; place of the tests of the x's distance to the camera; A its high byte, $5B its low byte): kept (A = 0, $D011)
-; within [-128 - OM, 384 + OM) of the camera, else far ($D014).
-wide_cfcf:
-    STA      WV_HI
-    JSR      slot_margin
-    STA      WV_OMS
-    LDA      WV_HI
-    BMI      @left
-    CMP      #$02                   ; 512 and past: far (OM <= 128)
-    BCS      @far
-    CMP      #$01
-    BNE      @keep
-    LDA      WV_OMS                 ; 256 + lo < 384 + OM: lo < 128 + OM
-    CLC
-    ADC      #$80
-    BCS      @keep
-    CMP      R_005B
-    BEQ      @far
-    BCC      @far
-@keep:
-    JMP      G_D011
-@left:
-    CMP      #$FF
-    BNE      @far
-    LDA      #$80                   ; lo >= 128 - OM
-    SEC
-    SBC      WV_OMS
-    BCC      @keep
-    CMP      R_005B
-    BEQ      @keep
-    BCC      @keep
-@far:
-    JMP      G_D014
-
-; The spawner's pass across (bank 2 $EDC6, in place of LDA $42 / BEQ $EDD4 / JMP $F024): with an
-; objects' margin, the edge's column with the camera moved out by OM (right: +OM; left: -OM,
-; below 0 nothing), then the game's.
+; The spawner's pass across (bank 2 $EDC6, in place of LDA $42 / BEQ $EDD4 / JMP $F024, $EDD4
+; JMP $F12A): the game's pass, its dispatch charged (LDA zp 3, then BEQ 2 and JMP 3 to $F024, or
+; BEQ 3 and the JMP 3 at $EDD4 to $F12A, against the hook's JMP 3: the pass's own RTS returns here
+; as it returned to the spawner's caller); then, with an objects' margin, the edge's column with
+; the camera moved out by OM (right: +OM; left: -OM), held: the game's own pass first, as in the
+; original, the margin's after it.
 wide_hspawn:
+    LDA      R_0042
+    BEQ      @right
+    CHARGE   5
+    JSR      G_F024
+    JMP      @margin
+@right:
+    CHARGE   6
+    JSR      G_F12A
+@margin:
     LDA      WV_OM
-    BEQ      @game
-    LDA      R_000A                 ; the margin's column and the game's one on alternate
-    AND      #$02                   ; passes (every 4 frames each: a cell is 128 pixels)
-    BEQ      @game
+    BEQ      @done
+    HOLD_ON
     JSR      camera_keep
     LDA      R_0042
     BNE      @left
@@ -921,7 +1056,7 @@ wide_hspawn:
     BCC      :+
     INC      CAMERA_X_HIGH
 :   JSR      G_F12A
-    JMP      @done
+    JMP      @back
 @left:
     LDA      CAMERA_X
     SEC
@@ -930,21 +1065,30 @@ wide_hspawn:
     BCS      :+
     DEC      CAMERA_X_HIGH
 :   JSR      G_F024
+@back:
+    JSR      camera_back
+    HOLD_OFF
 @done:
-    JMP      camera_back
-@game:
-    LDA      R_0042
-    BEQ      :+
-    JMP      G_F024
-:   JMP      G_F12A
+    RTS
 
 ; The spawner's pass down or up (bank 2 $EDCD, in place of LDA $43 / BEQ $EDEF / JMP $EF0C):
-; with an objects' margin, the edge's row with the camera moved by -OM (at 0 at least) and by
-; +OM (at the level's last camera, its width less a screen, at most), which together cover the
-; game's own (without a margin, the game's alone).
+; the game's pass, its dispatch charged (LDA zp 3, then BEQ 2 and JMP 3 to $EF0C or BEQ 3 to
+; $EDEF, against the hook's JMP 3); then, with an objects' margin, held, the edge's row with the
+; camera moved by -OM (at 0 at least) and by +OM (at the level's last camera, its width less a
+; screen, at most), which together cover the wide view.
 wide_vspawn:
+    LDA      R_0043
+    BEQ      @up
+    CHARGE   5
+    JSR      G_EF0C
+    JMP      @margin
+@up:
+    CHARGE   3
+    JSR      G_EDEF
+@margin:
     LDA      WV_OM
-    BEQ      @game
+    BEQ      @done
+    HOLD_ON
     JSR      camera_keep
     LDA      CAMERA_X               ; -OM, not below 0
     SEC
@@ -975,8 +1119,10 @@ wide_vspawn:
     LDA      #$00
     STA      CAMERA_X
 :   JSR      vspawn_game
-    JMP      camera_back            ; the two cover the game's own row ([-16, 272) of the
-@game:                              ; camera, OM <= 143): it is not run again
+    JSR      camera_back
+    HOLD_OFF
+@done:
+    RTS
 vspawn_game:
     LDA      R_0043
     BEQ      :+
@@ -1047,6 +1193,7 @@ wide_made:
     LDA      #$01
     STA      WV_SLEEP,X
 @done:
+    DEBT     3                      ; LDA abs,Y 4, ORA zp 3 against the JSR 6 and its two NOPs 4
     LDA      R_0700,Y
     ORA      R_00AD
     RTS
@@ -1089,27 +1236,55 @@ is_asleep:
     LDA      #$00
     RTS
 
-; The object loop's call of a handler (bank 0 $8A20, in place of JSR $8A40, X the slot): not run
-; while asleep; it wakes in the game's band. In a heavy frame (WV_HEAVY: as many objects alive as
-; the frame's time allows, see wide_frame), an object in a margin waits too: its handler, the
-; frame's costliest part, runs again once the load is down, so the frame reaches the status bar's
-; split in time (Kuros and his item shot, slots 0 and 1, always run).
+; The object loop's call of a handler (bank 0 $8A20, in place of JSR $8A40, X the slot; A, Y and
+; the flags kept for the handler): not run while asleep; it wakes in the game's band. The list's
+; enemies in the margins (slots $13-$1A outside the game's band, where the original has none)
+; run held: their handler's RTS comes back here (the return address on the stack swapped, the
+; stack as deep as the game's), the hold ended, then on to the loop ($8A23). Every other object
+; runs as in the game, on its cycles (the JSR's place, the JMP held).
+WV_SLOT2        = EXT + $2E9
+WV_RETL         = EXT + $2EA    ; the loop's return address (less 1), while a margin enemy runs
+WV_RETH         = EXT + $2EB
+WV_SP           = EXT + $2EC    ; ai_back's flags
 wide_ai:
+    PHP
+    STA      WV_SA
+    STY      WV_SY
+    HOLD_OFF                        ; a held handler that left by its own way: ended here
     LDA      WV_SLEEP,X             ; the fast way: not marked
     BNE      @marked
-    LDA      WV_HEAVY
-    BEQ      @run
-    CPX      #$02
+    CPX      #ENEMY_FIRST
     BCC      @run
-    LDA      OBJ_X,X                ; in a margin: it waits this frame
+    CPX      #ENEMY_END
+    BCS      @run
+    LDA      WV_OM
+    BEQ      @run
+    LDA      OBJ_X,X
     SEC
     SBC      CAMERA_X
     STA      WV_LO
     LDA      OBJ_XHI,X
     SBC      CAMERA_X_HIGH
     JSR      outside_band
-    BCC      @run
-    RTS
+    BCC      @run                   ; in the game's band: the game's way
+@held:
+    STX      WV_SLOT2               ; in a margin: the handler runs held, back to ai_back
+    TSX
+    LDA      $0102,X                ; (PHP's byte at $0101,X, the return address above it)
+    STA      WV_RETL
+    LDA      $0103,X
+    STA      WV_RETH
+    LDA      #<(ai_back - 1)
+    STA      $0102,X
+    LDA      #>(ai_back - 1)
+    STA      $0103,X
+    LDX      WV_SLOT2
+    HOLD_ON
+@run:
+    LDA      WV_SA
+    LDY      WV_SY
+    PLP
+    JMP      G_8A40
 @marked:
     LDA      WIDE_OPTIONS           ; margin_enemies off (its hooks gone): nothing asleep
     AND      #OPT_ENEMIES
@@ -1135,10 +1310,25 @@ wide_ai:
 @wake:
     LDA      #$00
     STA      WV_SLEEP,X
-@run:
-    JMP      G_8A40
+    JMP      @run
 @sleep:
     JSR      slotless_capture       ; a slotless sleeper: kept as a picture, its slot freed
+    PLP
+    RTS
+ai_back:                            ; a margin enemy's handler done (held): A and the flags as
+    STA      WV_SA                  ; it left them
+    PHP
+    PLA
+    STA      WV_SP
+    HOLD_OFF
+    LDA      WV_RETH
+    PHA
+    LDA      WV_RETL
+    PHA
+    LDA      WV_SP
+    PHA
+    LDA      WV_SA
+    PLP
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1148,8 +1338,9 @@ wide_ai:
 ; one (camera - 24, $A67A), or at the top or the bottom edge at a random x across the screen
 ; (camera + $04, $A60D). With the option, those are made OM further out (16-bit), at the wide
 ; view's edge: across, the right edge + OM or the left one - OM; at the top or the bottom, the x
-; across the wide view. The generators' objects keep the game's slack before their removal (CFCF
-; is widened by the same OM); their slots are the generators' own, as many as in the original.
+; across the wide view; their slots are the generators' own, as many as in the original. The
+; game's band for its objects (CFCF, [-128, 384) of the camera) stays the game's: a generator's
+; object made past it (OM over 104) is kept by it only once it flies in.
 
 ; E: OM with margin_edge_spawns on, 0 otherwise.
 edge_margin:
@@ -1165,6 +1356,7 @@ edge_margin:
 ; The right edge (bank 0 $A667, in place of LDA $49 / CLC / ADC #$18): A the low byte of
 ; camera + 280 + E, the carry for the game's LDA $4A / ADC #$01.
 wide_gen_r:
+    DEBT     3                      ; LDA zp 3, CLC 2, ADC # 2 against the JSR 6 and two NOPs 4
     JSR      edge_margin
     CLC
     ADC      #$18
@@ -1175,6 +1367,7 @@ wide_gen_r:
 ; The left edge (bank 0 $A67A, in place of LDA $49 / SEC / SBC #$18): camera - 24 - E, the
 ; carry for the game's LDA $4A / SBC #$00 (below 0: nothing, as the game's BMI).
 wide_gen_l:
+    DEBT     3                      ; LDA zp 3, SEC 2, SBC # 2 against the JSR 6 and two NOPs 4
     JSR      edge_margin
     CLC
     ADC      #$18
@@ -1188,7 +1381,8 @@ wide_gen_l:
 ; STA $03BA,X / LDA $4A / ADC #$00 / STA $048C,X): camera + $04, with E camera - E + $04, and
 ; + 2E more for half the draws ($05 bit 7): the wide view across.
 wide_gen_v:
-    JSR      edge_margin
+    CHARGE   14                     ; the game's 23 (LDA, ADC zp 3 each, CLC 2, the STA abs,X 5
+    JSR      edge_margin            ; twice, LDA 3, ADC # 2) against the JSR 6 and the JMP 3
     STA      WV_LO
     LDA      #$00
     STA      WV_HI
@@ -1310,6 +1504,8 @@ reserve_store:
     BPL      :-
     BMI      @done                  ; full: not kept (the game's pass makes it at its edge)
 @store:
+    LDA      #1
+    STA      WV_HASREC
     TYA
     STA      WV_REID,X
     LDA      R_00CB
@@ -1325,7 +1521,11 @@ reserve_store:
 ; entries made when the slots allow it; the slotless sleepers back in a slot in the game's band,
 ; dropped past the wide view. Then the game's.
 wide_spawner:
-    LDA      R_0003
+    LDA      WV_OM                  ; no objects' margin: the game's start, the records dropped
+    BNE      :+                     ; once (records_drop returns at once when none is held)
+    JSR      records_drop
+    JMP      @game0
+:   LDA      R_0003
     CMP      #$02
     BNE      @drop
     LDA      LEVEL
@@ -1366,6 +1566,8 @@ wide_spawner:
     STA      WV_LASTX
     LDA      CAMERA_X_HIGH
     STA      WV_LASTXH
+@game0:
+    DEBT     4                      ; LDA zp 3, EOR # 2, STA zp 3 against the JSR 6, 3 NOPs 6
     LDA      MADE_BIT
     EOR      #$FF
     STA      R_005B
@@ -1373,6 +1575,11 @@ wide_spawner:
 
 ; Every record dropped, its entry's made flag cleared as the game clears a removed enemy's.
 records_drop:
+    LDA      WV_HASREC              ; nothing held: nothing to do
+    BNE      :+
+    RTS
+:   LDA      #0
+    STA      WV_HASREC
     LDX      #RES_SIZE - 1
 :   LDA      #$00
     STA      WV_REID,X
@@ -1444,7 +1651,9 @@ reserve_retry:
     STA      WV_SAVEX
     LDA      CAMERA_X_HIGH
     STA      WV_SAVEXH
-    JSR      G_F23E                  ; the make ($F23E), Y the entry
+    HOLD_ON
+    JSR      G_F23E                 ; the make ($F23E), Y the entry, held
+    HOLD_OFF
     LDA      #$00
     STA      WV_WIDE
     JMP      @skip
@@ -1545,6 +1754,8 @@ slotless_capture:
     LDA      #$01
     RTS
 @keep:
+    LDA      #1
+    STA      WV_HASREC
     JSR      record_keep
     LDA      OBJ_ENTRY,X
     CLC
@@ -1601,12 +1812,20 @@ slotless_wake:
 ; under way, so the margins' own drawing waits until here, out of the time the frame has before
 ; the split (line 183): the second pass of the objects deferred by the band (WV_DEFER), then the
 ; slotless records, each drawn by the game's draw ($FA56, bank 3 mapped for it) in a free slot
-; lent for the draw. The page is DMA'd at the next NMI. Then the game's pad read.
+; lent for the draw. The page is DMA'd at the next NMI. All of it held (the original has none
+; of it); then the game's pad read, on its cycles (the JSR's place, the JMP held).
 wide_late:
+    HOLD_ON
     JSR      late_sprites
+    HOLD_OFF
     JMP      G_8300
 
 late_sprites:
+    LDA      WV_BUILT               ; only after a sprite build (not in the pause, the screens)
+    BNE      :+
+    RTS
+:   LDA      #0
+    STA      WV_BUILT
     LDA      WV_OM
     BNE      :+
     RTS
@@ -1690,7 +1909,14 @@ late_sprites:
 ; its low byte with the carry set (0 to 255 on) or clear (-256 to -1), or $80 and the carry set
 ; (far) when the high bytes are more than one apart.
 wide_near:
+    DEBT     4                      ; LDA abs,X 4, SEC 2, SBC abs 4 against the JSR 6, 4 NOPs 8
+    LDA      WV_OM                  ; no objects' margin: the game's own test (low bytes)
+    BNE      :+
     LDA      R_03BA,X
+    SEC
+    SBC      R_03BA
+    RTS
+:   LDA      R_03BA,X
     SEC
     SBC      R_03BA
     STA      WV_LO
@@ -1730,7 +1956,8 @@ wide_state:
 @clear:
     LDA      #2
     STA      WIDE_PAGE
-:   LDA      G_B19B,X
+:   DEBT     3                      ; LDX zp 3, LDA abs,X 4 against the JSR 6 and two NOPs 4
+    LDA      G_B19B,X
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1748,7 +1975,8 @@ wide_pause:
     DEX
     DEX
     BNE      :-
-    LDY      #$44
+    DEBT     2                      ; LDY # 2 and the JSR 6 against the JSR 6 and two NOPs 4 (the
+    LDY      #$44                   ; routine's RTS comes back before the NOPs)
     JMP      G_CED4
 
 ; ---------------------------------------------------------------------------------------------
@@ -1777,6 +2005,7 @@ wide_level:
     STA      R_00D9
     JMP      G_B843
 @start:
+    DEBT     3                      ; LDA zp 3, AND # 2 against the JSR 6 and its NOP 2
     LDA      R_0017
     AND      #$10
     RTS
@@ -1854,7 +2083,8 @@ wide_area:
 @set:
     STX      WV_LNO
 @done:
-    LDA      #$FF
+    DEBT     4                      ; LDA # 2, PHA 3, LDX # 2, JSR 6 against the JSR 6, PHA 3,
+    LDA      #$FF                   ; JSR 6 and the NOP 2 after it
     LDX      #$01
     RTS
 
@@ -1984,7 +2214,7 @@ ELROND_RAM = {0x003E: 0x003F, 0x0042: 0x0043, 0x0043: 0x0044, 0x0044: 0x0045, 0x
 ELROND_RAM.update({a: a + 0x14 for a in (0x037E, 0x03BA, 0x03D8, 0x03F6, 0x0414, 0x0432, 0x0450,
                                          0x048C, 0x04AA, 0x04C8, 0x04E6, 0x0504, 0x0522, 0x0540,
                                          0x055E, 0x057C)})
-ELROND_GAME = {0x8300: 0x8324, 0x880C: 0x888E, 0x891A: 0x89C4, 0x8A40: 0x8B3D, 0xB19B: 0xB34E, 0xB1C1: 0xB374,
+ELROND_GAME = {0xFF86: 0xFF8C, 0x8300: 0x8324, 0x880C: 0x888E, 0x891A: 0x89C4, 0x8A40: 0x8B3D, 0xB19B: 0xB34E, 0xB1C1: 0xB374,
                0xB700: 0xB804, 0xB843: 0xB944, 0xBC05: 0xBD14, 0xBC08: 0xBD17, 0xCED4: 0xCE45,
                0xCF81: 0xCEEF, 0xD011: 0xCF85, 0xD014: 0xCF88, 0xA61C: 0xA806, 0xC8BD: 0xC8DC,
                0xFA9B: 0xF75D, 0xFAA9: 0xF76B, 0xFB87: 0xF849, 0xFBCB: 0xF88D, 0xFC78: 0xF93A,
@@ -1994,6 +2224,8 @@ ELROND_MOVED = {
     (0, 0x81B6): ((0, 0x81D7), '20 24 83'),
     (0, 0x9EEC): ((0, 0xA040), 'bd ce 03 38 ed ce 03'),
     (0, 0xFFFC): ((0, 0xFFFC), 'b7 89'),
+    (0, 0xFFFA): ((0, 0xFFFA), '8c ff'), (1, 0xFFFA): ((1, 0xFFFA), '8c ff'),
+    (2, 0xFFFA): ((2, 0xFFFA), '8c ff'), (3, 0xFFFA): ((3, 0xFFFA), '8c ff'),
     (0, 0x8830): ((0, 0x88B2), '20 04 b8'),
     (3, 0xFA87): (3, 0xF749),
     (3, 0xF9CB): (3, 0xF68D),
@@ -2116,7 +2348,11 @@ HOOKS = [
     # Every other hook is in its option's component: with every option off, no code of the hack
     # runs after the reset.
     ((0, 0xFFFC), '0d 89', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
-]
+    # The NMI: each bank's vector to the hack's, which charges back the entry's cycles of an NMI
+    # taken in the zone's code (run held) and goes on to the game's $FF86; timed as the game's
+    # anywhere else.
+] + [((bank, 0xFFFA), '86 ff', lambda s: bytes([s['wide_nmi'] & 0xFF, s['wide_nmi'] >> 8]))
+     for bank in range(4)]
 # The options' components: (component, label, label_fr, hooks), applied when the option is on.
 OPTIONS = [
     # The objects in the margins: the frame's settings (the music's call, JSR $B700, of the
@@ -2145,7 +2381,7 @@ OPTIONS = [
         ((0, 0xB18C), 'a6 03 bd 9b b1', lambda s: jsr(s['wide_state'])),
         ((0, 0xB217), 'a0 44 20 d4 ce', lambda s: jsr(s['wide_pause'])),
         # The object loop's call of a handler (JSR $8A40): asleep enemies (margin_freeze, its
-        # bit read by the code) and, in heavy frames, the margins' objects wait.
+        # bit read by the code) wait; the list's enemies in the margins run held.
         ((0, 0x8A20), '20 40 8a', lambda s: jsr(s['wide_ai'])),
         # A handler's test of Kuros' nearness across (bank 0 $9EEC), on 16 bits.
         ((0, 0x9EEC), 'bd ba 03 38 ed ba 03', lambda s: jsr(s['wide_near'])),
@@ -2318,10 +2554,11 @@ def pack(data, out):
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for place, original, new in places:
             hook(group, place, original, new)
-    # Portable savestates: a state made with or without the hack goes on the same in the other
-    # mode. The hack's own records (the asleep marks) are lost going to the original, whose
-    # enemies then wake at once; the margins' enemies made ahead stay where they were.
-    result.states(to_off=True, to_on=True)
+    # Savestates: a state made without the hack goes on with it. One made with it is not offered
+    # without it: the slotless records and the reserve hold list entries whose made flags are
+    # set ($0700) with no object in a slot, so the original would never make them again (items
+    # lost), and the margins' asleep enemies would act at once, as TMNT II and III.
+    result.states(to_off=False, to_on=True)
     built = result.build(data, PRG_BANKS * 0x4000)
     open(out, 'wb').write(built)
     print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks)} hooks), '
