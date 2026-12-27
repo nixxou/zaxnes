@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 146] = [
+const CATALOGUE: [BuiltinPatch; 147] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4486,6 +4486,26 @@ const CATALOGUE: [BuiltinPatch; 146] = [
         zone_data: true,
         idle_loop: Some((0xC123, 0xC129)),
     },
+    BuiltinPatch {
+        name: TMNT2_USA,
+        game: "Teenage Mutant Ninja Turtles II - The Arcade Game",
+        rom_name: "Teenage Mutant Ninja Turtles II - The Arcade Game (USA)",
+        source_crc: 0xA921_7EA2,
+        // A hack pack (`tmnt2wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/tmnt2.rs`: every stage from the game's screen layouts). No idle loop: the
+        // game runs whole in its NMI and the main loop stirs the random number ($FDE7).
+        bps: &[],
+        pack_file: "tmnt2-widescreen.zxpk",
+        options: TMNT2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4618,6 +4638,44 @@ const BC_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Bionic Commando (Europe) widescreen patch.
 pub const BC_EUROPE: &str = "Bionic Commando (Europe) widescreen";
+
+/// Name of the TMNT II: The Arcade Game (USA) widescreen patch.
+pub const TMNT2_USA: &str = "TMNT II: The Arcade Game (USA) widescreen";
+
+const TMNT2_USA_OPTIONS: &[HackOption] = &[
+    // The players' health ($0568, $056A) refilled at each NMI ($FE6C).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($B4:$B1, fraction $AE) reported at the NMI's end ($FE75).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Paused in play, Select ends the stage as its last enemy beaten does (the NMI's hook).
+    HackOption {
+        key: "level_select",
+        label: "Level select (paused, Select: next stage)",
+        label_fr: "S\u{e9}lecteur de niveau (en pause, Select : niveau suivant)",
+        bit: 4,
+        default: false,
+    },
+];
 
 /// The options of the Kirby's Adventure pack.
 const KIRBY_OPTIONS: &[HackOption] = &[
