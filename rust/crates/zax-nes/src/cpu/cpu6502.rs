@@ -273,10 +273,6 @@ impl Cpu6502 {
 
         if self.jammed {
             self.read_code(bus, self.pc);
-        } else if (self.poll_nmi || self.poll_irq) && bus.defers_interrupt(self.pc) {
-            let opcode = self.read_pc(bus);
-            let opcode = bus.decode_opcode(opcode);
-            self.execute(bus, OpcodeTable::get(opcode));
         } else if self.poll_nmi {
             // Cleared before the sequence runs, so that an edge arriving during the seven
             // cycles of the handler entry is still latched for the next boundary.
@@ -396,7 +392,6 @@ impl Cpu6502 {
             // BRK has already consumed its opcode; it also skips the signature byte.
             self.read_pc(bus);
         } else {
-            bus.interrupt_entry(self.pc);
             self.read_code(bus, self.pc);
             self.read_code(bus, self.pc);
         }
