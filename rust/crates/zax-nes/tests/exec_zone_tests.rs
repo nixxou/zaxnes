@@ -540,3 +540,43 @@ fn the_cycle_count_reads_through_the_5000_window() {
     assert_eq!(cycles.to_le_bytes()[0], low, "held: the count stands still");
     assert_eq!(cycles.to_le_bytes()[1], high, "the high byte $5021 latched");
 }
+
+/// An NMI taken while the program counter is in the timeless zone: its seven entry cycles are
+/// the game's time, as the original's entry from the game's own code would be.
+#[test]
+fn an_interrupt_entry_from_the_timeless_zone_is_the_games_time() {
+    // The zone, at $2000: LDA #100 / STA $501E (100 cycles charged) / JMP $2002; the NMI handler
+    // at $8000 goes back there.
+    let code = [0xA9, 100, 0x8D, 0x1E, 0x50, 0x4C, 0x02, 0x20];
+    let (mut cpu, mut bus) = zone_machine(&[0x4C, 0x00, 0x20], &code, 0);
+    bus.write(0x5007, 0x40);
+    bus.write(0x2000, 0x80); // NMI at vertical blank.
+    let mut entries = 0;
+    for _ in 0..100_000 {
+        let in_zone = (0x2000..0x4000).contains(&cpu.pc);
+        let before = bus.cycle_count();
+        cpu.step(&mut bus);
+        if in_zone && cpu.pc == 0x8000 {
+            assert_eq!(7, bus.cycle_count() - before, "the entry's seven cycles");
+            assert!(!bus.ppu().wide().holding(), "no hold through the entry");
+            entries += 1;
+            if entries == 3 {
+                return;
+            }
+        }
+    }
+    panic!("no NMI taken from the zone");
+}
+
+/// The entry's dummy reads at a program counter in the zone read its code but run the machine;
+/// an instruction fetch there holds it.
+#[test]
+fn an_interrupt_entry_dummy_read_in_the_zone_runs_the_machine() {
+    let mut bus = held_zone_machine();
+    let before = bus.cycle_count();
+    assert_eq!(0xEA, bus.read_interrupt_dummy(0x2001), "the zone's code byte");
+    assert_eq!(before + 1, bus.cycle_count(), "the game's cycle");
+    assert!(!bus.ppu().wide().holding(), "the hold over");
+    bus.read_code(0x2001);
+    assert_eq!(before + 1, bus.cycle_count(), "a fetch: held again");
+}
