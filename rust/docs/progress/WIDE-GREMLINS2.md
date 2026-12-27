@@ -31,10 +31,22 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
   it up), then sleeps.
 - The level select uses Select (copied by the game to `$A8` bit 0, read nowhere).
 
+## Second pass (2026-12-27)
+
+- Japan (`0897021B`, FME-7) and the USA beta (`DCEC4A59`) ported: every place found by its
+  code's context; packs `gremlins2-japan-widescreen.zxpk`, `gremlins2-beta-widescreen.zxpk`;
+  both run to stage 2 with margins and asleep enemies.
+- The lag: the cost counting replaced by the timeless zone (brief item 23): every hook gives back
+  the game's cycles it stands in for, game calls for objects the original lacks run held, an
+  asleep enemy the game made is charged its class's measured handler, interrupts taken in the zone
+  get their 7 entry cycles back. Margin 0: the original's lag frames one for one in a heavy scene.
+- Core: the board's clocks stand still in a zone hold and its debt (the FME-7 split).
+- The game's latent crash (an NMI in a handler of another bank, `$E6`) avoided by the hack.
+
 ## Not checked in play
 
-- A shot of Gizmo's hitting an enemy in a margin (the attacks off): the shot was kept and drawn
-  in the margin, the hit test's 16-bit distance was not seen hitting.
-- A slotless record woken by the camera reaching it (records made and drawn in stage 2's start,
-  where Gizmo cannot move across).
-- Stages past 3, the bosses.
+- A shot of Gizmo's hitting an enemy in a margin (the attacks off): his shots live a few frames
+  near him, he stays in the screen's middle.
+- A slotless record woken by the camera reaching it (records made in stage 2; the camera stops
+  130 pixels before their band).
+- Margin 128 with the freeze off lags less than the original in the heavy scene (39 for 57).
