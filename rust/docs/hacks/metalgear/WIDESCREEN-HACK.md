@@ -26,13 +26,21 @@
 
 ## 3. The hack
 
-### 3.1 The frame (core)
+### 3.1 The frame (core and components)
+
+The core group is only the reset vector (`$FFFC`) and the checks: `wide_boot` asks for the most margin the decoder fills (248; the extension gives the host's when it is less) and goes on to the game's reset, its 21 cycles a multiple of the reset's `$2002` wait (7 cycles; Japan has no wait, 9 cycles, a multiple of the idle loop's 3). A state made without the pack gets the same ask from the host (`margin_at_reset`). Every hook that runs in a frame is its option's own component, applied only while the option is on, so with every option off no code of the hack runs in a frame and the game is the original byte for byte (5):
+
+- `margin_enemies`: the NMI's call of the frame's logic (`$C0AA`), after the sprite build and the pad's second read: `wide_draw` asks for the host's margin, builds the pictures once a room and writes the frame's overclock (255 with `no_slowdown`, 96 lines on a frame that builds the pictures, else 0).
+- `margin_edge_spawns`: the generator's last stores (bank 0 `$A7BA`), the play routine's call of the objects (`$D824`) and the NMI's release of its lock after the logic (`$C0AD`, `LDA #$00 / STA $13`): `wide_late` draws the walkers after the frame's work and writes the overclock again (the value of the guards' hook if it ran, else 0 or 255; 12 lines more a walker), so it is written every frame, 0 when nothing needs it; it also takes the pictures away if the guards' option went off.
+- `no_slowdown`: the NMI's call of the bank switch (`$C09E`): 255 each frame, the pictures and walkers taken away if their options are off.
+
+When an option is turned off the core clears the overclock (its hooks are gone).
 
 `wide_draw` takes the NMI's call of the frame's logic (`$C0AA`), after the sprite build and the pad's second read. With a margin of 0, or the guards' option off and nothing left to undo, it only goes on to the game's logic: 27 cycles, a multiple of 3, so the next NMI finds the idle loop (`JMP $C069`) at the same point; the pad reads keep their cycles, and the game stays the original (5). Otherwise it asks for the host's margin, builds the pictures, draws the walkers and sets the overclock (255 with `no_slowdown`, else none, 96 lines on a frame that builds the pictures, 12 a walker).
 
 ### 3.2 The margins (A1)
 
-The decoder (`wide_decode/metalgear.rs`) draws the rooms left and right of the room in play, from the game's own data as `$D930` builds them: their metatiles, tiles and attributes. A room beside is drawn only when the game has a walking exit there and its background's tiles and palette are the room in play's (CHR-RAM holds one set: 121 of the 134 left and right exits). The playfield's rows get margins only while the screen shows the room in play (320 of 384 tiles, every other column, the room's model against the nametable; a message box over a few rows still leaves them): a room being drawn, the title, the menus and the radio keep empty margins, and so does the status bar. A row-by-row test first gave the title's blank top row the margins of room 0's sky row. The decoder reads only the room `$30` and the ROM: the game keeps no room state in RAM that changes its tiles (only `$D930` writes `$0400`-`$06FF`).
+The decoder (`wide_decode/metalgear.rs`) draws the rooms left and right of the room in play, from the game's own data as `$D930` builds them: their metatiles, tiles and attributes. A room beside is drawn only when the game has a walking exit there and its background's tiles and palette are the room in play's (CHR-RAM holds one set: 121 of the 134 left and right exits). The playfield's rows get margins only while the screen shows the room in play (5 in 6 of the room's model tiles other than the blank `$00`, every other column, against the nametable; a message box over a few rows still leaves them; the blank tiles are left out because rooms `$2D` and `$2E` are 336 and 384 of 384 blank, and a blank screen between two rooms matched them): a room being drawn, the title, the menus and the radio keep empty margins, and so does the status bar. A row-by-row test first gave the title's blank top row the margins of room 0's sky row. The decoder reads only the room `$30` and the ROM: the game keeps no room state in RAM that changes its tiles (only `$D930` writes `$0400`-`$06FF`).
 
 ### 3.3 The guards of the rooms beside (A2, `margin_enemies`; A3's tint, `margin_freeze_tint`)
 
@@ -40,18 +48,18 @@ The decoder (`wide_decode/metalgear.rs`) draws the rooms left and right of the r
 
 ### 3.4 Edge spawns (A5, `margin_edge_spawns`)
 
-`wide_spawn` takes the generator's last stores (bank 0 `$A7BA`). A soldier the game made at the left (x below 9) or right edge (x from `$EF`) is held: his slot keeps the kind 8 (whose handler is the RTS `$DAD9`, and the generator sees the slot taken), out of play (y `$E0`, metasprite 0, as `$E382` takes an object away). `wide_objs` (the play routine's call of the objects, `$D824`, so they walk when the game's objects run) walks him in a pixel a frame (the soldiers' pace) from E pixels past the edge (E = the margin, 64 at most) and hands him back where the game made him (kind, y and metasprite put back); `walkers_draw` draws him walking (the game's soldier metasprites `$24`-`$27`) on the second page's sprites 40-63. All are handed back at once if the margin goes to 0 or the option off; another room's are forgotten (the game cleared its slots). The soldiers are the game's, made at its times: each enters later by E frames.
+`wide_spawn` takes the generator's last stores (bank 0 `$A7BA`). A soldier the game made at the left (x below 9) or right edge (x from `$EF`) is held: his slot keeps the kind 8 (whose handler is the RTS `$DAD9`, and the generator sees the slot taken), out of play (y `$E0`, metasprite 0, as `$E382` takes an object away). `wide_objs` (the play routine's call of the objects, `$D824`, so they walk when the game's objects run) walks him in a pixel a frame (the soldiers' pace) from E pixels past the edge (E = the margin, 64 at most) and hands him back where the game made him (kind, y and metasprite put back); `walkers_draw` draws him walking (the game's soldier metasprites `$24`-`$27`) on the second page's sprites 40-63. All are handed back at once if the margin goes to 0, or the option off while `no_slowdown` is on (its hook hands them back; without it, a soldier walking in when the option goes off stays out of play until the room changes, as with a state loaded without the pack); another room's are forgotten (the game cleared its slots). The soldiers are the game's, made at its times: each enters later by E frames.
 
 ### 3.5 The aids
 
-- **Invincible** (bytes only): the life kept at every damage of 2: the touch test's five instructions (`$EADA`: no instant kill, no `DEC $6D`), the bullet's `DEC $6D / BPL` made `JMP $F246` (its path for a life left), the two floors' and bank 3's `DEC $6D` made NOPs, bank 0's two traps' `STA $6D` made NOPs. The timer's end (`$BF62`) still ends the game: it is not damage.
-- **No slowdown**: the NMI's call of the bank switch (`$C09E`): overclock 255 each frame; the core keeps it while the option's bit is on.
+- **Invincible** (bytes only): the life kept at every damage of 2: the touch test's five instructions (`$EADA`: no instant kill, no `DEC $6D`), the bullet's `DEC $6D / BPL` made `JMP $F246` (its path for a life left), the two floors' and bank 3's `DEC $6D` made NOPs, bank 0's gas rooms (`$B487`, every 32 frames, rooms `$1D`, `$5E`, `$60`-`$62`, `$64`, `$65`, `$70`, `$72`, unless the gas mask `$3A` = `$0A` is worn) and its floors with sound `$27` (`$BA5E`, every 16 frames, rooms `$10`, `$25`, `$28`, `$6E`, `$74`): their `DEC $6D / BPL` made `LDA $6D / BPL` (the life kept path taken), bank 0's two traps' `STA $6D` made NOPs. The escape timer still kills: its end (`$BF62`) sets the life to 0, as the option's label says.
+- **No slowdown**: the NMI's call of the bank switch (`$C09E`): overclock 255 each frame.
 - **Warp** (`level_select`): the game has no stages, so a warp through the game's own room change: in play, with Left or Right held, Select pressed (newly pressed `$F5`, so one warp a press) goes to the next or previous of the five places the game itself starts Snake in (the new game's room 0, and its demos' rooms `$91`, `$2B`, `$43`, `$80` at their places): `$30`, `$35`/`$36` and the mode 8, as the demos' start does (`$D66D`), the play routine left as its own RTS would. Select alone still opens the equipment screen. The story's flags are not changed: a place reached early is as walked to.
 
 Not here, for this game:
 
 - **Guards awake in the margins** (`margin_freeze` off): the game runs one room at a time: at each room's entry it clears every slot (`$C673`, `$C67F`) and makes that room's objects anew at their start places (`$801C`). A guard of a room beside never acts in the original; awake, he would act in a room the game does not run, and be put back at his start when Snake walks in. The pictures are that room's guards as the game will make them: always still, so there is no `margin_freeze` bit to turn off.
-- **Snake's attacks reaching the margins** (`snake_attacks_4_3`): his shots are removed at the room's edges (`$F10C`, `$F126`), which are the screen's: past them is a room the game does not run, whose guards are pictures, and the held soldiers are out of play until they reach the room. There is nothing to hit there.
+- **Snake's attacks reaching the margins** (`snake_attacks_4_3`): his shots are removed at the room's edges (`$F10C`, `$F126`), which are the screen's: past them is a room the game does not run, whose guards are pictures, and the held soldiers are out of play until they reach the room. There is nothing to hit there. Live soldiers in the margins would take what the game has not: a 16-bit x for every object (its x, the guards' paths `$C82E` and the clamp `$DEC8` are 8-bit room coordinates), the hits and touches tested on it (`$EADA`, `$F10C`), and a second room's objects run beside the first.
 - **The reserve and the slotless sleepers** (`margin_reserve`, `margin_freeze_slotless`): the margins' guards take no game slot (pictures from the hack's records on the second page), so the game's own objects always get their slots; a held soldier keeps the one slot the generator gave him, as the original's soldier does (a free slot there would let the generator make one more).
 - **Smooth scrolling**: the screen never scrolls: x is 0, y `$F8`, a room change blanks the screen and draws the next one. The scroll moves only for a shake (bank 0 `$B40B`, y by a few lines) and the transition's row copy (bank 1 `$B7F0`); there is no camera to report.
 
@@ -64,7 +72,7 @@ A state saved while a held soldier walks in and loaded without the pack keeps th
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the guards and objects of the rooms beside drawn in the margins, still until Snake walks in |
-| `invincible` | 1 | off | Snake loses no life (touch, bullets, floors, traps) |
+| `invincible` | 1 | off | Snake loses no life (touch, bullets, floors, gas, traps); the escape timer still kills |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `level_select` | 4 | off | warp: Left / Right held, Select in play: the next / previous of the game's five start places |
 | `margin_freeze_tint` | 6 | on | the still guards of the margins drawn grey |
@@ -74,14 +82,14 @@ A state saved while a held soldier walks in and loaded without the pack keeps th
 
 - **The decoder**: 18 rooms (outdoor, buildings, the desert loop `$D0`, rooms `$80`-`$CF`) entered with the game's room change: the room in play's model against the nametable, 768 of 768 tiles and 48 of 48 attribute bytes in each; the margins continuous with the centre at 128 and 248 (rooms 0, 6, `$D0`), empty past a room with no exit.
 - **The pictures**: room `$D0` (four objects a side) at margins 128 and 248: each object in the margin of its x; room 0's right margin at 248 shows room 6's guard where the game makes him when Snake walks in, next to the truck. The second page's 32 sprites read back.
-- **Edge spawns**: room 3 with the alarm on: the three soldiers the game makes at x `$EF` held at x `$12F`, walking in a pixel a frame, handed back at `$EF` 64 frames later (kind 1, y `$28`); the soldiers made (`$07CB` = 3) and Snake's life the same with the option off; all handed back by frame 600.
-- **Invincible**: room 6 with the alarm on, 2400 frames: the life stays 5; without, it drops to 0 and the game ends (mode 6).
+- **Edge spawns**: room 3 with the alarm on: the three soldiers the game makes at x `$EF` held at x `$12F`, walking in a pixel a frame, handed back at `$EF` 64 frames later (kind 1, y `$28`); the soldiers made (`$07CB` = 3) and Snake's life the same with the option off; all handed back by frame 600. With the guards' option off and the edge spawns on (a state made without the pack), the walker is drawn in the margin.
+- **Invincible**: room 6 with the alarm on, 2400 frames: the life stays 5; without, it drops to 0 and the game ends (mode 6). The gas room `$1D` at margin 128: 5 kept to frame 600 (without: 0 by frame 300 and the game over); the floor room `$10`: 5 kept (without: 0 and the game over). The same in Europe and Japan (their places `$B487`/`$BA5E` and `$B692`/`$BC63`).
 - **Warp**: Right held, Select: room `$91` (Snake at x `$68`, y `$9E`), again: room `$2B`.
-- **Parity**: from power-on, 6000 frames with the pad (Start three times, then every direction, diagonals and B), the pack at margins 0 and 128 with every option off against the ROM without it: RAM identical at frames 2000, 4000 and 6000 but two stack bytes (`$01EB`/`$01EC`, the hooks' return addresses left below the stack). From the first room in play, 6000 frames without the pad: identical at margins 0 and 128 options off, and at 128 and 248 with the guards, the tint and the edge spawns on.
+- **Parity**: from power-on, 6000 frames with the pad (Start at frames 100, 250, 400 and 550, Right held from 700 to 1000, through the first room build and into room 6), the pack with every option off at margins 0 and 128 against the ROM without it: the whole RAM, stack included, identical at frames 783, 1000, 2000, 3000, 4000, 5000 and 6000 (USA); the same at 2000, 4000 and 6000 for Europe and Japan at margin 128. An earlier pack whose frame hook ran with its option off (27 cycles at `$C0AA`, 9 at `$D824`) put a lag frame in the first room build (`$12` one behind at frame 783) and 27 to 54 bytes apart every 1000 frames: every frame hook is now in its option's component.
 - **CPU time**: 2400 frames from power-on through rooms 0 and 6 at margin 248 with the pictures, no_slowdown off: the frame counter `$12` the original's at every 600 frames, also with no overclock of the hack's own (a build falls in the room change's slack). The walkers' draw cost two lag frames over 1050 frames of an alarm without overclock; with 12 lines a walker the counter is the original's at frames 600 and 1200.
-- **Europe**: every part found (16 core places, the aids' 9); the first room with its right margin and room 6's guard there at 248.
+- **Europe**: every part found (the reset vector, and every component's places); the first room with its right margin and room 6's guard there at 248.
 - **Japan**: every part found; room 0 with room 6 and its guard in the right margin at 248 (the room's model, with Japan's tables, matching the screen); the warp to room `$91`; room 3's alarm soldiers held at the wide edge and handed back at x `$EF`.
-- **The title and menus**: no margin pixel on the title at 248.
+- **The title and menus**: no margin pixel on the title at 248; room `$2D`'s blank transition gets no margins, the room in play does.
 
 Not checked: the remaining rooms' pictures one by one (the rule is the game's list for every room); the lifts' and doors' rooms beside (they have no walking exits); the owner's movies (none for this game).
 
@@ -115,6 +123,7 @@ Not checked: the remaining rooms' pictures one by one (the rule is the game's li
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: the margin the host offers on each side
 WIDE_REQ        = EXT + $003    ; W: the margin asked for
+MAX_MARGIN      = 248           ; the most the decoder fills on each side
 WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
 WIDE_LAYOUT     = EXT + $007    ; bit 2: the second sprite page shown; bit 1: sprites past 128
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
@@ -234,6 +243,17 @@ EXIT_LEFT       = 2
 EXIT_RIGHT      = 3
 SPR_PATCH       = $C5           ; sprite tiles from $C5 ($1C50) are the room's own patch
 PTR             = $96           ; the hack's pointer (zero page, saved and restored)
+NMI_LOCK        = $13           ; the NMI's lock, released at its end
+.if .defined(JAPAN)
+BANK_Y          = $C952         ; Metal Gear (Japan): maps bank Y ($27 the bank before)
+RESET_GO        = $C001         ; the reset (no wait for the PPU)
+.elseif .defined(EUROPE)
+BANK_Y          = $C952         ; Metal Gear (Europe): moved
+RESET_GO        = $C002         ; the reset after its CLD and SEI
+.else
+BANK_Y          = $C94C         ; maps bank Y ($27 the bank before)
+RESET_GO        = $C003         ; the reset after its CLD and SEI
+.endif
 .if .defined(JAPAN)
 GAME_LOGIC      = $C0F1         ; Metal Gear (Japan): moved
 .elseif .defined(EUROPE)
@@ -290,6 +310,8 @@ WV_HROOM        = EXT + $219    ; the room they are held in
 WV_BUSY         = EXT + $21A    ; WV_ON, WV_WSHOWN or WV_HOLDS: the core's hook has work
 WV_E            = EXT + $21B    ; how far out this soldier starts
 WV_WX           = EXT + $21C    ; the walker being drawn
+WV_CLKSET       = EXT + $21D    ; the guards' hook set the overclock this frame
+WV_BANK         = EXT + $21E    ; the bank mapped at the walkers' draw
 WV_ZP           = EXT + $220    ; $80-$97 kept while sprites are drawn
 WV_HK           = EXT + $240    ; per slot 0-3: the held soldier's kind (0: none)
 WV_HX           = EXT + $244    ; its x on 16 bits
@@ -303,71 +325,48 @@ WV_OAM          = EXT + $500    ; the game's OAM page kept while sprites are dra
 .segment "CODE"
 .org $2000
 
-; The frame's settings (core): the NMI's call of the frame's logic ($C0AA, in place of
-; JSR $C104), after the sprite build and the pad's second read ($FF26): the game reads the pad
-; twice a frame, and a read that meets the sound's sample fetches loses a bit, so the hack adds no
-; cycle before those reads. With nothing to do (a margin of 0, or the guards' option off, no
-; pictures shown and no soldier held) it only goes on to the game's logic, 27 cycles more than
-; the game's call, a multiple of 3 (made of reads only at a margin of 0): the NMI that follows finds the idle loop
-; (JMP $C069, 3 cycles) at the same point and starts on the same cycle as without the hack.
-; Otherwise the margin asked for, the pictures of the rooms beside (built once a room), the
-; walkers, the overclock (255 with no_slowdown, else none or the time of a build or of the
-; walkers), then the game's logic.
-wide_draw:
-    LDA      WIDE_HOST
-    BEQ      @zero
+; The reset (core: the vector at $FFFC points here instead of the game's reset): the margin
+; asked for once, the most the decoder fills (the extension gives the host's when it is less),
+; then the game's reset. The game's waits poll $2002 every 7 cycles: the hack's path takes 21
+; cycles more than the game's (a multiple of 7), so the waits end on the game's own cycle (the
+; Japanese build has no wait: 9 cycles, a multiple of the idle loop's 3), and the game runs as
+; without the hack from there. Nothing of the hack runs in a frame unless one of its options is
+; on: each option's code is its own component, applied only while it is on.
+wide_boot:
+.ifndef JAPAN
+    CLD
+    SEI
+.endif
+    LDA      #MAX_MARGIN
     STA      WIDE_REQ
-    LDA      WIDE_OPTIONS
-    AND      #OPT_ENEMIES
-    BNE      @play
-@idle:
-    LDA      WV_BUSY
-    BNE      @busy
-    JMP      GAME_LOGIC
-@zero:
-    NOP                             ; 27 cycles, as the path above
+.ifndef JAPAN
     NOP
     NOP
     NOP
-    BIT      $00
-    LDA      WV_BUSY
-    BNE      @busy
-    JMP      GAME_LOGIC
-@busy:
-    JSR      wide_busy
-    JMP      GAME_LOGIC
-@play:
+    NOP
+    NOP
+    NOP
+.endif
+    JMP      RESET_GO
+
+; The guards in the margins (the component margin_enemies): the NMI's call of the frame's logic
+; ($C0AA, in place of JSR $C104), after the sprite build and the pad's second read: the margin
+; asked for, the pictures of the rooms beside (built once a room) and the overclock (255 with
+; no_slowdown, else none or the time of a build), then the game's logic.
+wide_draw:
     JSR      wide_play
     JMP      GAME_LOGIC
 
-; The margin 0 or the guards' option off with work left: the pictures taken away, the walkers
-; drawn while soldiers are held (a margin), or taken away.
-wide_busy:
-    LDA      #$00
-    JSR      set_clock
-    LDA      WV_ON
-    BEQ      @walkers
-    LDA      #$00
-    STA      WV_ON
-    JSR      static_hide
-@walkers:
-    LDA      WIDE_HOST
-    BEQ      walk_none
-    LDA      WV_HOLDS
-    BEQ      walk_none
-    JSR      walk_lines
-    JSR      walkers_draw
-    JMP      set_layout
-walk_none:
-    JSR      walkers_hide
-    JMP      set_layout
-
-; The margin and the guards' option on: the pictures built for each room entered, the walkers.
 wide_play:
     LDA      WIDE_HOST
+    STA      WIDE_REQ
     STA      WV_M
     LDA      #$00
     JSR      set_clock
+    LDA      #$01
+    STA      WV_CLKSET
+    LDA      WV_M
+    BEQ      @off
     LDA      MODE
     CMP      #MODE_PLAY
     BNE      @off
@@ -382,23 +381,28 @@ wide_play:
     CMP      WV_BT
     BNE      @build
     LDA      WV_ON
-    BNE      @same
+    BNE      @done
 @build:
     LDA      #HACK_LINES
     JSR      set_clock
     JSR      wide_pictures
     LDA      #$01
     STA      WV_ON
-@same:
-    LDA      WV_HOLDS
-    BEQ      walk_none
-    JSR      walk_lines
-    JSR      walkers_draw
+@done:
     JMP      set_layout
 @off:
+    JSR      pictures_off
+    JMP      set_layout
+
+; The pictures taken away (their sprites hidden) if shown.
+pictures_off:
+    LDA      WV_ON
+    BEQ      @done
     LDA      #$00
     STA      WV_ON
-    JMP      walk_none
+    JSR      static_hide
+@done:
+    RTS
 
 ; The overclock A, or 255 with no_slowdown on (its own hook writes 255 earlier in the frame).
 set_clock:
@@ -411,9 +415,56 @@ set_clock:
 @done:
     RTS
 
-; The walkers' overclock: WALK_LINES scanlines for each (the time their draw takes), added to
-; a build's.
+; The alarm's soldiers walking in (the component margin_edge_spawns): the NMI's release of its
+; lock after the frame's logic ($C0AD, in place of LDA #$00 / STA $13): the overclock written for
+; the frame (the guards' hook's value if it ran, else none or 255; 12 lines more a walker), the
+; held soldiers drawn walking (bank 6 mapped for the metasprites, the game's bank put back) or
+; taken away out of play or in another room, the guards' pictures taken away if their option went
+; off, then the game's instructions.
+wide_late:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BNE      @clock
+    JSR      pictures_off
+@clock:
+    LDA      WV_CLKSET
+    BNE      @set
+    LDA      #$00
+    JSR      set_clock
+@set:
+    LDA      #$00
+    STA      WV_CLKSET
+    LDA      WIDE_HOST
+    BEQ      @none
+    STA      WV_M
+    LDA      WV_HOLDS
+    BEQ      @none
+    JSR      walk_lines
+    LDA      BANK_BEFORE
+    STA      WV_B27
+    LDA      $8000
+    STA      WV_BANK
+    JSR      BANK6
+    JSR      walkers_draw
+    LDY      WV_BANK
+    JSR      BANK_Y
+    LDA      WV_B27
+    STA      BANK_BEFORE
+    JMP      @layout
+@none:
+    JSR      walkers_hide
+@layout:
+    JSR      set_layout
+    LDA      #$00
+    STA      NMI_LOCK
+    RTS
+
+; The walkers' overclock: 12 scanlines for each (the time their draw takes), added to the frame's
+; (none with 255).
 walk_lines:
+    LDA      WIDE_OVERCLOCK
+    CMP      #$FF
+    BEQ      @done
     LDA      WV_HOLDS
     ASL      A
     ASL      A
@@ -424,6 +475,7 @@ walk_lines:
     CLC
     ADC      WIDE_OVERCLOCK
     STA      WIDE_OVERCLOCK
+@done:
     RTS
 
 ; The second page shown while it holds pictures or walkers; WV_BUSY kept.
@@ -1120,12 +1172,53 @@ wide_objs:
     JSR      busy_flag
     JMP      OBJECTS
 
-; No slowdown (the component no_slowdown): the NMI's call of the frame's logic ($C0AA, in place of
-; JSR $C104): nearly a frame more of CPU time (overclock 255, after the core's own value), then
-; the game's logic.
+; No slowdown (the component no_slowdown): the NMI's call of the bank switch to bank 6 ($C09E, in
+; place of JSR $C94A): nearly a frame more of CPU time (overclock 255; the other hooks keep it
+; while the option's bit is on), then the game's call. It also puts back what an option turned off
+; in play left: the guards' pictures, the walkers' sprites, the held soldiers (handed to the game).
 wide_clock:
     LDA      #$FF
     STA      WIDE_OVERCLOCK
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BNE      @edge
+    JSR      pictures_off
+@edge:
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_EDGE
+    BNE      @layout
+    JSR      walkers_hide
+    LDA      WV_HOLDS
+    BEQ      @layout
+    JSR      hand_all
+@layout:
+    JSR      set_layout
+    JMP      BANK6
+
+; Every held soldier handed to the game where it made him (his slot taken by the game: nothing).
+hand_all:
+    LDX      #$03
+@slot:
+    LDA      WV_HK,X
+    BEQ      @next
+    LDA      OBJ_KIND,X
+    CMP      #KIND_IDLE
+    BNE      @gone
+    LDA      WV_HK,X
+    STA      OBJ_KIND,X
+    LDA      WV_HY,X
+    STA      OBJ_Y,X
+    LDA      WV_HTILE,X
+    STA      OBJ_TILE,X
+@gone:
+    LDA      #$00
+    STA      WV_HK,X
+@next:
+    DEX
+    BPL      @slot
+    LDA      #$00
+    STA      WV_HOLDS
+    RTS
     JMP      GAME_LOGIC
 
 ; Level select (the component level_select): the play routine's test of Select ($D7FB, in place
@@ -1243,14 +1336,11 @@ MAPPERS = (2,)
 PRG_BANKS = 8                   # of 16 KiB
 
 # The widescreen's patches (core): (place, the game's bytes, the new bytes); a place is a CPU
-# address of the fixed bank, or (bank, address). The NMI's call of the frame's logic (after its sprite
-# build and its pad's second read): the frame's settings.
+# address of the fixed bank, or (bank, address). The reset vector only: the margin asked for once.
+# Every option's code is a component of its own (AIDS), applied only while its option is on, so
+# that with every option off no code of the hack runs in a frame.
 HOOKS = [
-    (0xC0AA, '20 04 c1', lambda s: jsr(s['wide_draw'])),
-    # The alarm's generator (bank 0): its last stores (STA $98,X / INC $07CB): edge spawns.
-    ((0, 0xA7BA), '95 98 ee cb 07', lambda s: jsr(s['wide_spawn'])),
-    # The play routine's call of the objects (JSR $DAB8): the held soldiers' walk.
-    (0xD824, '20 b8 da', lambda s: jsr(s['wide_objs'])),
+    (0xFFFC, '01 c0', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
 ]
 # The game's code the hack relies on: (place, length): the NMI's calls around the hooks; the
 # bank switches ($C942-$C957); the special rooms' extra sprites ($C9B5-$C9E9); the metasprite draw
@@ -1259,8 +1349,23 @@ HOOKS = [
 CHECKS = [(0xC09B, 0x12), (0xC942, 0x16), (0xC9B5, 0x35), (0xCA5F, 0xAE), (0xCB0D, 0xAE), (0xCBBB, 0x02),
           (0xCCBB, 0x02), ((4, 0x801C), 0xD6), ((4, 0x81F7), 0x30),
           ((0, 0xA765), 0x5F), (0xD81D, 0x10), (0xDAC9, 0x11), (0xDAEB, 0x1A)]
-# The aids: (component, label, label_fr, hooks).
+# The aids and the widescreen's options: (component, label, label_fr, hooks).
 AIDS = [
+    # The guards in the margins: the NMI's call of the frame's logic (JSR $C104, after its sprite
+    # build and its pad's second read): the margin, the pictures, the overclock.
+    ('margin_enemies', 'Guards of the rooms beside in the margins (still until Snake walks in)',
+     'Gardes des salles voisines dans les marges (immobiles jusqu\'\u00e0 l\'entr\u00e9e de Snake)', [
+        (0xC0AA, '20 04 c1', lambda s: jsr(s['wide_draw'])),
+    ]),
+    # Edge spawns: the alarm's generator (bank 0, its last stores STA $98,X / INC $07CB), the play
+    # routine's call of the objects (JSR $DAB8: the held soldiers' walk), the NMI's release of its
+    # lock (LDA #$00 / STA $13: the walkers drawn, the frame's overclock).
+    ('margin_edge_spawns', 'Alarm soldiers come in from the widescreen edge',
+     'Les soldats de l\'alerte arrivent du bord de l\'\u00e9cran large', [
+        ((0, 0xA7BA), '95 98 ee cb 07', lambda s: jsr(s['wide_spawn'])),
+        (0xD824, '20 b8 da', lambda s: jsr(s['wide_objs'])),
+        (0xC0AD, 'a9 00 85 13', lambda s: jsr(s['wide_late'])),
+    ]),
     # No slowdown: the NMI's call of the bank switch (JSR $C94A): the overclock first.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         (0xC09E, '20 4a c9', lambda s: jsr(s['wide_clock'])),
@@ -1268,20 +1373,26 @@ AIDS = [
     # Invincible: Snake's life $6D kept at every damage: an enemy's touch (and the kinds 2 and 4
     # that kill at once: CPY #$02 / BEQ / CPY #$04 / BEQ / DEC $6D / BMI), the bullets (DEC $6D /
     # BPL $F246: the life kept path taken), the two floors that hurt every 16 and 32 frames
-    # ($E61B, $E9E2), bank 3's hit ($B889) and bank 0's two traps that set it to 0 ($B6F5, $B97D).
-    ('invincible', 'Invincible (Snake loses no life)', 'Invincible (Snake ne perd pas de vie)', [
+    # ($E61B, $E9E2), bank 3's hit ($B889), bank 0's gas rooms (every 32 frames, $B487) and its
+    # floors with sound $27 (every 16 frames, $BA5E), both DEC $6D / BPL made LDA $6D (the BPL
+    # taken), and bank 0's two traps that set it to 0 ($B6F5, $B97D). The escape timer's end
+    # ($BF62) still ends the game: the label says so.
+    ('invincible', 'Invincible (Snake loses no life; the escape timer still kills)',
+     'Invincible (Snake ne perd pas de vie ; le compte \u00e0 rebours final tue toujours)', [
         (0xEADA, 'c0 02 f0 1b c0 04 f0 17 c6 6d 30 13', 'ea' * 12),
         (0xF231, 'c6 6d 10 11', lambda s: jmp(moved(0xF246)) + bytes([NOP])),
         (0xE61B, 'c6 6d', 'ea ea'),
         (0xE9E2, 'c6 6d', 'ea ea'),
         ((3, 0xB889), 'c6 6d', 'ea ea'),
+        ((0, 0xB487), 'c6 6d', 'a5 6d'),
+        ((0, 0xBA5E), 'c6 6d', 'a5 6d'),
         ((0, 0xB6F5), '85 6d', 'ea ea'),
         ((0, 0xB97D), '85 6d', 'ea ea'),
     ]),
     # Level select: the play routine's Select test (LDA $F5 / AND #$20): Left or Right held, a
     # warp to the next or previous of the game's five start places.
     ('level_select', 'Warp (hold Left / Right, press Select in play: the game\'s 5 start places)',
-     'Téléportation (Gauche / Droite tenu, Select en jeu : les 5 départs du jeu)', [
+     'T\u00e9l\u00e9portation (Gauche / Droite tenu, Select en jeu : les 5 d\u00e9parts du jeu)', [
         (0xD7FB, 'a5 f5 29 20', lambda s: jsr(s['wide_warp']) + bytes([NOP])),
     ]),
 ]
@@ -1293,7 +1404,7 @@ AIDS = [
 # the bytes around each, the operands that are addresses left out), for the hooks, the checks,
 # the hack's calls (src/wide.s -D EUROPE) and its jumps.
 EUROPE_PLACES = {
-    0xC09E: 0xC092, 0xC0AA: 0xC09E, 0xC09B: 0xC08C, 0xD824: 0xD812, 0xD7FB: 0xD7E9,
+    0xFFFC: 0xFFFC, 0xC09E: 0xC092, 0xC0AA: 0xC09E, 0xC0AD: 0xC0A1, 0xC09B: 0xC08C, 0xD824: 0xD812, 0xD7FB: 0xD7E9,
     0xEADA: 0xEAC8, 0xF231: 0xF21F, 0xF246: 0xF234, 0xE61B: 0xE609, 0xE9E2: 0xE9D0,
     0xC942: 0xC948, 0xC9B5: 0xC9B7, 0xCA5F: 0xCA5E, 0xCB0D: 0xCB0C, 0xCBBB: 0xCBBA,
     0xCCBB: 0xCCBA, 0xD81D: 0xD80B, 0xDAC9: 0xDAB7, 0xDAEB: 0xDAD9,
@@ -1306,13 +1417,13 @@ EUROPE_LENGTHS = {0xC09B: 0x15}  # the NMI's calls: one more there (the sprite 0
 # hack's calls and bank 4's tables by src/wide.s -D JAPAN, and the decoder's tables
 # (wide_decode/metalgear.rs, METALGEAR_JAPAN).
 JAPAN_PLACES = {
-    0xC0AA: 0xC097, 0xC09E: 0xC08B, 0xC09B: 0xC088, 0xD824: 0xD82F, 0xD7FB: 0xD806,
+    0xFFFC: 0xFFFC, 0xC0AA: 0xC097, 0xC0AD: 0xC09A, 0xC09E: 0xC08B, 0xC09B: 0xC088, 0xD824: 0xD82F, 0xD7FB: 0xD806,
     0xEADA: 0xEAE5, 0xF231: 0xF23C, 0xF246: 0xF251, 0xE61B: 0xE626, 0xE9E2: 0xE9ED,
     0xC942: 0xC948, 0xC9B5: 0xC9BB, 0xCA5F: 0xCA65, 0xCB0D: 0xCB13, 0xCBBB: 0xCBC1,
     0xCCBB: 0xCCC1, 0xD81D: 0xD828, 0xDAC9: 0xDAD4, 0xDAEB: 0xDAF6,
     (0, 0xA7BA): (0, 0xA816), (0, 0xA765): (0, 0xA7C1), (4, 0x801C): (4, 0x8051),
     (4, 0x81F7): (4, 0x822C), (3, 0xB889): (3, 0xBF84), (0, 0xB6F5): (0, 0xB900),
-    (0, 0xB97D): (0, 0xBB88),
+    (0, 0xB97D): (0, 0xBB88), (0, 0xB487): (0, 0xB692), (0, 0xBA5E): (0, 0xBC63),
 }
 
 
