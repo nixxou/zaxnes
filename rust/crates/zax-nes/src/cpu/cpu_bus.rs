@@ -59,4 +59,20 @@ pub trait CpuBus {
     fn dma_gave_back_at(&self) -> i64 {
         i64::MIN
     }
+
+    /// An interrupt's entry is about to start with the program counter at `pc` (not `BRK`). A
+    /// bus whose widescreen execution zone holds the machine for its own instructions counts
+    /// the entry's dummy fetches at a `pc` in the zone as the game's time: the interrupt came at
+    /// the end of the game's instruction, or of the zone's charge, that led there.
+    fn interrupt_entry(&mut self, pc: u16) {
+        let _ = pc;
+    }
+
+    /// Whether a pending interrupt waits at this boundary: the next instruction, at `pc`, is the
+    /// widescreen execution zone's, which takes none of the game's time, so the boundary is not
+    /// one of the game's. Asked only while an interrupt is pending.
+    fn defers_interrupt(&self, pc: u16) -> bool {
+        let _ = pc;
+        false
+    }
 }
