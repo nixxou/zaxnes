@@ -173,6 +173,60 @@ impl MarginDecoder for Tmnt {
             last: 14,
         })
     }
+
+    fn provides_terrain(&self) -> bool {
+        true
+    }
+
+    /// The terrain of world column `column` (16 pixels) as the game's collision ring `$0700`
+    /// would hold it once it has drawn that column (the column routine writes it, `$DE46`): 8
+    /// bytes a ring row (32 rows of 16 pixels on the two screens down, the row `y mod 480 / 16`
+    /// of the world's y), a nibble a column (`$C7C7`: byte `column / 2 & 7`, the high nibble
+    /// for an odd column). Handed back as 26 rows from the camera's top row (`$52:$51`), two a
+    /// byte (the first in the low nibble).
+    fn margin_terrain(&self, memory: &DecoderMemory<'_>, column: u16) -> Option<[u8; 13]> {
+        let column = i32::from(column);
+        let mut sandbox = Sandbox::new(memory.ram, memory.prg_rom);
+        let map =
+            u16::from_le_bytes([sandbox.peek_ram(LEVEL_MAP), sandbox.peek_ram(LEVEL_MAP + 1)]);
+        let width = i32::from(sandbox.peek(map));
+        if column >= width * 16 {
+            return None;
+        }
+        let x = column * 16;
+        sandbox.poke_ram(COLUMN_X, u8::try_from(x & 0xF0).ok()?);
+        sandbox.poke_ram(COLUMN_PAGE, u8::try_from(x >> 8).ok()?);
+        sandbox.poke_ram(QUEUE_END, 0);
+        sandbox.poke_ram(QUEUE, 0);
+        sandbox.poke_ram(SECOND_QUEUE_END, 0);
+        sandbox.poke_ram(TILE_COUNT, 0);
+        sandbox.bank = PLAY_BANK;
+        let entry = if sandbox.peek_ram(SIDE_VIEW) != 0 {
+            DRAW_SIDE
+        } else {
+            DRAW_OVERWORLD
+        };
+        if !sandbox.call(entry, 40_000) {
+            return None;
+        }
+        let camera_y = (u16::from(memory.ram(CAMERA_Y_PAGE)) << 8) | u16::from(memory.ram(CAMERA_Y));
+        let top = usize::from((camera_y % 480) >> 4);
+        let byte = u16::try_from((column >> 1) & 7).ok()?;
+        let high = column & 1 != 0;
+        let nibble = |row: usize| -> u8 {
+            let value = sandbox.peek_ram(0x0700 + u16::try_from(row % 30).unwrap_or(0) * 8 + byte);
+            if high {
+                value >> 4
+            } else {
+                value & 0x0F
+            }
+        };
+        let mut out = [0u8; 13];
+        for (k, slot) in out.iter_mut().enumerate() {
+            *slot = nibble(top + 2 * k) | (nibble(top + 2 * k + 1) << 4);
+        }
+        Some(out)
+    }
 }
 
 /// The game's four columns of world group `group` (32 pixels), drawn in the sandbox.
