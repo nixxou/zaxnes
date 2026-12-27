@@ -390,9 +390,8 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         }
         ng3::SOURCE_CRC | ng3::SOURCE_CRC_JAPAN => Some(&ng3::NinjaGaiden3),
         ninjagaiden::SOURCE_CRC => Some(&ninjagaiden::NinjaGaiden),
-        bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => {
-            Some(&bioniccommando::BionicCommando)
-        }
+        bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
+        bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
         superdodgeball::SOURCE_CRC => Some(&superdodgeball::SuperDodgeBall),
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
