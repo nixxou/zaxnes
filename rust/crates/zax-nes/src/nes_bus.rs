@@ -1725,6 +1725,10 @@ impl NesBus {
         if address < 0x4000 {
             // The extension's registers, as a read of `$5xxx` reaches them (no PPU catch-up).
             if let Some(register) = self.zone_data_address(address) {
+                if register == crate::wide::CLOCK_LOW {
+                    let cycles = self.cycles;
+                    return self.ppu.wide_mut().read_clock(cycles);
+                }
                 return match self.ppu.wide().read(register) {
                     Some(value) => value,
                     None => self.external_bus(),
