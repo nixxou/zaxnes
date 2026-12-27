@@ -207,7 +207,8 @@ overlap (same page) lets them hit the enemies there.
 - **Parity**: from a state made without the pack, 6000 frames holding right (and left), the pack at
   margin 0 options off, at margin 128 options off, and at margin 0 with the default options but
   `margin_enemies`: the RAM, the nametables equal the original's but the idle loop's RNG `$45` (its
-  cycles count differ, D11) and the stack. A change of the pads on a frame whose NMI runs past the
+  cycles count differ, D11) and the stack. From power-on the runs part at an area's start, where the
+  game picks `$55` from that RNG (`$CB43`): the parity runs start from a state. A change of the pads on a frame whose NMI runs past the
   frame shifts the pad read by a frame (the probe's input boundary), so the checks hold the pads.
 - **Invincible**: the Technodrome, 2000 frames into enemies: health `$80` kept, `$44` without.
 - **Level select**: from the overworld of area 1, five times Start then Select: `$48` 1, 2, 3, 4, 5
@@ -223,7 +224,7 @@ overlap (same page) lets them hit the enemies there.
 | Build | Data CRC | State |
 |---|---|---|
 | USA | `EE921D8E` | this pack |
-| Europe (*Teenage Mutant Hero Turtles*), Europe Virtual Console, Italy | `00AD1189`, `80107F84`, `6F27300B` | not done yet: PAL, the fixed bank's code moved (by `$1F` from `$EE00`, more before), the bank 5 loop's calls changed; a port of its own |
+| Europe (*Teenage Mutant Hero Turtles*), Europe Virtual Console, Italy | `00AD1189`, `80107F84`, `6F27300B` | done: `tmnt-widescreen-europe.zxpk` (PAL), the USA's code with the fixed bank's code moved from `$C460` by 29 bytes and from `$E300` by 31 (`build.py`: `europe_place`, `EUROPE_BYTES`, `-D EUROPE`), the decoder's routines at `$D847`/`$DB3C`; the three take the same pack by its signatures (49 of 49 parts found each), each run into the sewer of area 1 with its margins and enemies; the Europe build's parity from a state without the pack, 4000 frames held: RAM equal but `$45` and the stack |
 | Japan (*Gekikame Ninja Den*), its Virtual Console | `64A02715`, `AAE9E72F` | not done yet: the code differs in some 56 000 bytes, a port of its own |
 | USA prototype | `1FF251AE` | not done yet: code moved |
 | USA Virtual Console | `DC4DB09A` | no ROM here |
@@ -330,7 +331,25 @@ WV_S0           = EXT + $2A2    ; that slot's own bytes, kept: $0400, $0430, $04
 WV_PTR          = EXT + $2B0    ; a saved slot's bytes: pointer
 ; The game.
 SCROLL_COPY     = $C413         ; the NMI's last call
+SPRITE_ONE      = $C0C3         ; the sprite build of one object ($0C)
+SPRITE_REST     = $C1C6         ; the sprite build's last part
+.ifdef EUROPE
+; The European builds (Europe, its Virtual Console, Italy): the fixed bank's code from $C460 moved
+; by 29 bytes, from $E3xx by 31.
+CHR_BANK_PRG    = $CEC4
+TERRAIN_READ    = $C7E4
+OBJ_MOVE        = $EF22
+OBJ_CLEAR       = $EF67
+OBJ_CAMERA      = $F180
+NMI_CALL        = $F4A0
+.else
 CHR_BANK_PRG    = $CEA7         ; selects PRG bank A
+TERRAIN_READ    = $C7C7         ; the terrain at $00/$01 (screen), Y kept in $1A
+OBJ_MOVE        = $EF03         ; an object's speed applied
+OBJ_CLEAR       = $EF48         ; a slot cleared
+OBJ_CAMERA      = $F161         ; the camera's motion taken off an object
+NMI_CALL        = $F481         ; the NMI's call the no_slowdown hook goes on to
+.endif
 CAMERA_X        = $4F
 CAMERA_X_PAGE   = $50
 CAMERA_DX       = $40           ; the camera's motion this frame (signed)
@@ -409,7 +428,7 @@ wide_om_change:
 @next:
     LDA      XHI,X
     BEQ      :+
-    JSR      $EF48
+    JSR      OBJ_CLEAR
 :   LDA      #$00
     STA      XVAL,X
     DEX
@@ -624,7 +643,7 @@ wide_clear:
 wide_cam:
     LDA      WV_OM
     BNE      :+
-    JMP      $F161
+    JMP      OBJ_CAMERA
 :   JSR      wide_track
     LDA      STATUS_SPLIT
     BMI      @done
@@ -668,7 +687,7 @@ wide_act:
 @act:
     JSR      $8032
     JSR      $8049
-    JMP      $EF03
+    JMP      OBJ_MOVE
 @sleep:
     LDA      $0400,X                ; not drawn yet: its handler's first run sets its picture,
     BNE      :+                     ; the object kept where it is
@@ -703,7 +722,7 @@ wide_act:
     CLC
     ADC      #$01
     STA      REC_PIC,Y
-    JSR      $EF48
+    JSR      OBJ_CLEAR
 @kept:
     RTS
 
@@ -848,7 +867,7 @@ wide_terrain:
     CLC
     ADC      $01
     STA      $01
-    JMP      $C7C7
+    JMP      TERRAIN_READ
 ; Bank 5, the enemies' handlers: their compares of their x with the turtle's (in place of
 ; CMP $0480 after LDA $0480,X, to face or chase him) and their differences (in place of
 ; SBC $0480), on 16 bits: an object of the right margin is past him, one of the left margin
@@ -1097,7 +1116,7 @@ wide_loop:
 wide_pics:
     LDA      WV_OM
     BNE      :+
-    JMP      $C1C6
+    JMP      SPRITE_REST
 :
     LDX      #$0F
     CPX      $03E7
@@ -1108,7 +1127,7 @@ wide_pics:
 @next:
     LDA      $08
     BNE      :+
-    JMP      $C1C6
+    JMP      SPRITE_REST
 :   LDA      PIC_KIND,Y
     BNE      :+
     JMP      @skip
@@ -1143,7 +1162,7 @@ wide_pics:
     LDA      PIC_XV,Y
     STA      XVAL,X
     STX      $0C
-    JSR      $C0C3
+    JSR      SPRITE_ONE
     LDX      WV_K
     LDA      WV_S0
     STA      $0400,X
@@ -1165,7 +1184,7 @@ wide_pics:
     BMI      @done
     JMP      @next
 @done:
-    JMP      $C1C6
+    JMP      SPRITE_REST
 
 ; $EED7 (in place of STA $00 / INC $00, the game's search of a free slot from X to A): the
 ; game's own search, and when every slot is taken, in the game's own pass, the slot of an object
@@ -1210,7 +1229,7 @@ wide_find:
     LDA      #$02
     STA      PIC_KIND,Y
 @drop:
-    JSR      $EF48
+    JSR      OBJ_CLEAR
 @free:
     PLA
     PLA
@@ -1473,7 +1492,7 @@ wide_face:
 wide_clock:
     LDA      #$FF
     STA      WIDE_OVERCLOCK
-    JMP      $F481
+    JMP      NMI_CALL
 
 ; Smooth scrolling (the component smooth_scroll): $C44C, in the NMI's scroll copy (in place of
 ; LDA $FC / STA $03DB). The game keeps its scroll one frame in hand ($03DB/$03DC, $C434): the
@@ -1599,8 +1618,31 @@ are the decoder's (Zaxnes, wide_decode/tmnt.rs), drawn by the game's own column 
 
 NAME = 'Teenage Mutant Ninja Turtles (USA) widescreen'
 SOURCE_CRC = 0xEE921D8E         # Teenage Mutant Ninja Turtles (USA), data without the header
+# The builds: (name, region, European code). The European builds (Europe, its Virtual Console,
+# Italy) have the USA's code with the fixed bank's code moved from $C460 (29 bytes, 31 from
+# $E300): their places come from EUROPE_PLACE, the hooks' bytes that hold a moved address from
+# EUROPE_BYTES, and the pack is assembled with -D EUROPE.
 BUILDS = {
-    0xEE921D8E: (NAME, 'ntsc'),
+    0xEE921D8E: (NAME, 'ntsc', False),
+    0x00AD1189: ('Teenage Mutant Hero Turtles (Europe) widescreen', 'pal', True),
+    0x80107F84: ('Teenage Mutant Hero Turtles (Europe) (Virtual Console) widescreen', 'pal', True),
+    0x6F27300B: ('Teenage Mutant Ninja Turtles (Italy) widescreen', 'pal', True),
+}
+EUROPE = False
+
+
+def europe_place(place):
+    """A USA place in the European builds."""
+    if isinstance(place, tuple) or place < 0xC460:
+        return place
+    return place + (29 if place < 0xE300 else 31)
+
+
+EUROPE_BYTES = {
+    0xC001: 'a9 02 20 c4 ce',
+    0xC3F3: '20 a0 f4',
+    (5, 0x801D): '20 80 f1',
+    (5, 0x8020): '20 32 80 20 49 80 20 22 ef',
 }
 REGION = 'ntsc'
 MAPPERS = (1,)
@@ -1783,12 +1825,15 @@ def pack(data, out):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d] + (['EUROPE'] if EUROPE else [])
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     result = hackpack.Pack(NAME, code[:used], region=REGION, mappers=MAPPERS)
 
     def hook(group, address, original, new):
+        if EUROPE:
+            original = EUROPE_BYTES.get(address, original)
+            address = europe_place(address)
         original = bytes.fromhex(original)
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
@@ -1799,7 +1844,7 @@ def pack(data, out):
 
     core = result.component('widescreen').group('core', label='Base', label_fr='Base')
     for address, length in CHECKS:
-        core.check(*pack_place(address), length)
+        core.check(*pack_place(europe_place(address) if EUROPE else address), length)
     for address, original, new in HOOKS:
         hook(core, address, original, new)
     for component, label, label_fr, places in AIDS:
@@ -1819,10 +1864,10 @@ def main():
     image = open(sys.argv[1], 'rb').read()
     header = 16 if image[:4] == b'NES\x1a' else 0
     data = image[header:]
-    global NAME, REGION
+    global NAME, REGION, EUROPE
     crc = zlib.crc32(data)
     assert crc in BUILDS, 'not a known build of TMNT'
-    NAME, REGION = BUILDS[crc]
+    NAME, REGION, EUROPE = BUILDS[crc]
     if len(sys.argv) > 3 and sys.argv[2] == '--pack':
         pack(data, sys.argv[3])
         return

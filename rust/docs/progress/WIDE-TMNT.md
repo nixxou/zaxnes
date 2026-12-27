@@ -18,7 +18,7 @@ Branch `feat/wag-tmnt` (Zaxnes), `wag-tmnt` (packs, folder `tmntwide`). The hack
 | A9 smooth scrolling | done (x, fraction, y; checked with SMOOTHLOG) |
 | A10 level select | done (information screen, Select: next area) |
 | A11 parity | done: margin 0 and margin 128 options off, 6000 frames held: RAM equal but `$45` (idle RNG) and the stack |
-| A12 builds | not done yet: Europe/Italy/VCs (PAL, code moved), Japan (code differs), prototype; USA VC not found locally |
+| A12 builds | Europe, Europe VC, Italy done (PAL pack `tmnt-widescreen-europe.zxpk`, `-D EUROPE`, decoder `tmnt::EUROPE`); Japan and its VC (code differs in ~56 000 bytes) and the USA prototype not done yet; USA VC not found locally |
 | A13 | disassembly, doc, probes in `tmntwide` |
 
 ## Choices made without asking

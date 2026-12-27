@@ -31,11 +31,28 @@ use super::{
 };
 use crate::cpu::{Cpu6502, CpuBus};
 
-/// The decoder.
-pub struct Tmnt;
+/// The decoder of one build: the places of its two column routines.
+pub struct Tmnt {
+    side: u16,
+    overworld: u16,
+}
+
+/// The USA build.
+pub const USA: Tmnt = Tmnt {
+    side: 0xD82A,
+    overworld: 0xDB1F,
+};
+/// The European builds (Europe, its Virtual Console, Italy): the same routines and tables, the
+/// fixed bank's code from `$C460` moved by 29 bytes.
+pub const EUROPE: Tmnt = Tmnt {
+    side: 0xD847,
+    overworld: 0xDB3C,
+};
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xEE92_1D8E;
+/// The same of the European builds: Europe, Europe (Virtual Console), Italy.
+pub const EUROPE_CRCS: [u32; 3] = [0x00AD_1189, 0x8010_7F84, 0x6F27_300B];
 
 const CAMERA_X: u16 = 0x004F;
 const CAMERA_X_PAGE: u16 = 0x0050;
@@ -50,9 +67,7 @@ const QUEUE_END: u16 = 0x0022;
 const SECOND_QUEUE: u16 = 0x0360;
 const SECOND_QUEUE_END: u16 = 0x0023;
 const TILE_COUNT: u16 = 0x0071;
-/// The column routines, entered past their choice of the column.
-const DRAW_SIDE: u16 = 0xD82A;
-const DRAW_OVERWORLD: u16 = 0xDB1F;
+
 /// The bank at `$8000` while the camera code runs (it switches back to it).
 const PLAY_BANK: usize = 1;
 /// How many of the edge columns checked must match the nametables (of 6 each side).
@@ -123,7 +138,7 @@ impl MarginDecoder for Tmnt {
             let group = *cache
                 .groups
                 .entry(world >> 2)
-                .or_insert_with(|| draw_group(memory, world >> 2));
+                .or_insert_with(|| draw_group(memory, world >> 2, self.entry(memory)));
             let group = group?;
             let column = usize::try_from(world & 3).ok()?;
             let tile = group.tiles[column][plane_row]?;
@@ -201,12 +216,7 @@ impl MarginDecoder for Tmnt {
         sandbox.poke_ram(SECOND_QUEUE_END, 0);
         sandbox.poke_ram(TILE_COUNT, 0);
         sandbox.bank = PLAY_BANK;
-        let entry = if sandbox.peek_ram(SIDE_VIEW) != 0 {
-            DRAW_SIDE
-        } else {
-            DRAW_OVERWORLD
-        };
-        if !sandbox.call(entry, 40_000) {
+        if !sandbox.call(self.entry(memory), 40_000) {
             return None;
         }
         let camera_y = (u16::from(memory.ram(CAMERA_Y_PAGE)) << 8) | u16::from(memory.ram(CAMERA_Y));
@@ -229,8 +239,20 @@ impl MarginDecoder for Tmnt {
     }
 }
 
-/// The game's four columns of world group `group` (32 pixels), drawn in the sandbox.
-fn draw_group(memory: &DecoderMemory<'_>, group: i32) -> Option<Group> {
+impl Tmnt {
+    /// The column routine of the view in play (`$5C`), entered past its choice of the column.
+    fn entry(&self, memory: &DecoderMemory<'_>) -> u16 {
+        if memory.ram(SIDE_VIEW) != 0 {
+            self.side
+        } else {
+            self.overworld
+        }
+    }
+}
+
+/// The game's four columns of world group `group` (32 pixels), drawn in the sandbox by the
+/// column routine `entry`.
+fn draw_group(memory: &DecoderMemory<'_>, group: i32, entry: u16) -> Option<Group> {
     let mut sandbox = Sandbox::new(memory.ram, memory.prg_rom);
     // The area's width in screens: the first byte of its map (fixed bank).
     let map = u16::from_le_bytes([sandbox.peek_ram(LEVEL_MAP), sandbox.peek_ram(LEVEL_MAP + 1)]);
@@ -238,8 +260,6 @@ fn draw_group(memory: &DecoderMemory<'_>, group: i32) -> Option<Group> {
     if group < 0 || group >= width * 8 {
         return None;
     }
-    let side = sandbox.peek_ram(SIDE_VIEW) != 0;
-    let entry = if side { DRAW_SIDE } else { DRAW_OVERWORLD };
     let mut result = Group {
         tiles: [[None; 60]; 4],
         attributes: [None; 16],

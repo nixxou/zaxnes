@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 162] = [
+const CATALOGUE: [BuiltinPatch; 165] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4804,6 +4804,63 @@ const CATALOGUE: [BuiltinPatch; 162] = [
         zone_data: true,
         idle_loop: Some((0xC395, 0xC3A2)),
     },
+    BuiltinPatch {
+        name: TMNT_EUROPE,
+        game: "Teenage Mutant Hero Turtles",
+        rom_name: "Teenage Mutant Hero Turtles (Europe)",
+        source_crc: 0x00AD_1189,
+        // The USA pack's code, built for the European builds (PAL; their fixed bank's code from
+        // $C460 moved by 29 bytes, from $E300 by 31: `tmntwide/tools/build.py`, `-D EUROPE`); the
+        // three take the same pack by its signatures.
+        bps: &[],
+        pack_file: "tmnt-widescreen-europe.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
+    BuiltinPatch {
+        name: TMNT_EUROPE_VC,
+        game: "Teenage Mutant Hero Turtles",
+        rom_name: "Teenage Mutant Hero Turtles (Europe) (Virtual Console)",
+        source_crc: 0x8010_7F84,
+        // The USA pack's code, built for the European builds (PAL; their fixed bank's code from
+        // $C460 moved by 29 bytes, from $E300 by 31: `tmntwide/tools/build.py`, `-D EUROPE`); the
+        // three take the same pack by its signatures.
+        bps: &[],
+        pack_file: "tmnt-widescreen-europe.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
+    BuiltinPatch {
+        name: TMNT_ITALY,
+        game: "Teenage Mutant Hero Turtles",
+        rom_name: "Teenage Mutant Ninja Turtles (Italy)",
+        source_crc: 0x6F27_300B,
+        // The USA pack's code, built for the European builds (PAL; their fixed bank's code from
+        // $C460 moved by 29 bytes, from $E300 by 31: `tmntwide/tools/build.py`, `-D EUROPE`); the
+        // three take the same pack by its signatures.
+        bps: &[],
+        pack_file: "tmnt-widescreen-europe.zxpk",
+        options: TMNT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC395, 0xC3A2)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5417,6 +5474,13 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Teenage Mutant Ninja Turtles (USA) widescreen patch.
 pub const TMNT_USA: &str = "Teenage Mutant Ninja Turtles (USA) widescreen";
+
+/// Name of the Teenage Mutant Ninja Turtles (Europe) widescreen patch.
+pub const TMNT_EUROPE: &str = "Teenage Mutant Hero Turtles (Europe) widescreen";
+/// Name of the Teenage Mutant Ninja Turtles (Europe (Virtual Console)) widescreen patch.
+pub const TMNT_EUROPE_VC: &str = "Teenage Mutant Hero Turtles (Europe) (Virtual Console) widescreen";
+/// Name of the Teenage Mutant Ninja Turtles (Italy) widescreen patch.
+pub const TMNT_ITALY: &str = "Teenage Mutant Ninja Turtles (Italy) widescreen";
 
 const TMNT_USA_OPTIONS: &[HackOption] = &[
     // The side views' enemies made, moving and drawn in the margins (up to 128 pixels): the enemy
