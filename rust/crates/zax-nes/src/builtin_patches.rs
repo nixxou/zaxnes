@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 227] = [
+const CATALOGUE: [BuiltinPatch; 230] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5953,6 +5953,67 @@ const CATALOGUE: [BuiltinPatch; 227] = [
         zone_data: true,
         idle_loop: Some((0xFC35, 0xFC38)),
     },
+    BuiltinPatch {
+        name: GOONIES2_USA,
+        game: "The Goonies II",
+        rom_name: "Goonies II, The (USA)",
+        source_crc: 0x9995_77B6,
+        // A hack pack (`goonies2wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/goonies2.rs`: the ring of two nametables, limited to the area). The game's
+        // logic runs in its NMI; the main loop stirs a random number until the next one ($C072:
+        // LDA $02 / SEC / ADC $0F / STA $0F / JMP $C072): the overclock ends there.
+        bps: &[],
+        pack_file: "goonies2-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
+        name: GOONIES2_EUROPE,
+        game: "The Goonies II",
+        rom_name: "Goonies II, The (Europe)",
+        source_crc: 0x8897_A8F1,
+        // The USA pack built for the European code (PAL, `goonies2wide`, `tools/build.py`, -D
+        // EUROPE): banks 0 and 2 and the RAM the USA's, the fixed bank 7 bytes later from $C0BD
+        // on (the NMI's last call $C484, the camera's copy $E062, the pause test $E3C7). The main
+        // loop's wait at $C072, as in the USA build.
+        bps: &[],
+        pack_file: "goonies2-europe-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
+        name: GOONIES2_JAPAN,
+        game: "The Goonies II",
+        rom_name: "Goonies 2 - Fratelli Saigo no Chousen (Japan)",
+        source_crc: 0x92F0_4530,
+        // The USA pack built for the Japanese code (`goonies2wide`, `tools/build.py`, -D JAPAN):
+        // banks 0 and 2 and the RAM the USA's, the fixed bank $BA to $BE bytes earlier from $CE00
+        // on (the camera's copy $DF9D, the pause test $E302), bank 6's shots and blast $0A earlier
+        // ($91B6, $921B). The main loop's wait at $C072, as in the USA build.
+        bps: &[],
+        pack_file: "goonies2-japan-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7187,6 +7248,120 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Level select (Select in play clears the stage)",
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
+];
+/// Name of The Goonies II (USA) widescreen patch.
+pub const GOONIES2_USA: &str = "The Goonies II (USA) widescreen";
+
+/// Name of The Goonies II (Europe) widescreen patch.
+pub const GOONIES2_EUROPE: &str = "The Goonies II (Europe) widescreen";
+
+/// Name of the Goonies 2 (Japan) widescreen patch.
+pub const GOONIES2_JAPAN: &str = "Goonies 2 (Japan) widescreen";
+
+const GOONIES2_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies and things made, moving and drawn in the margins (up to 88 pixels): list
+    // A's window, list B's read-ahead and list C's window moved out, the removal band past the
+    // wide view, the sprites' high bytes. The pack's component of that name: every widescreen
+    // hook, so that off the game is the original.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the hack makes in a margin runs its first frame, then waits (its handler and
+    // animation not run, touching nothing) until its list entry reaches the place the game makes
+    // it, or it is hit (`wide_ai`).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies (and their pictures) drawn in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Mikey's slingshot stones and bombs removed at the screen's edges, an enemy off the
+    // screen untouchable, as in the original. Off: they fly on into the margins and hit the enemies
+    // there (16-bit distances, `wide_shot`, `wide_hitgate`, `wide_hitdx`).
+    HackOption {
+        key: "mikey_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The swooping enemy (type 7) waits past the wide view's right edge instead of 32 pixels past
+    // the screen's (`wide_edge7`).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Swooping enemies wait past the widescreen edge",
+        label_fr: "Ennemis plongeurs en attente au-del\u{e0} du bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's entry of list A waits while an entry of the game's window waits for its slot; an
+    // asleep margin's enemy gives its slot back to an entry the game makes; list B's entries
+    // refused for their slot at the wide edge are tried again up to the game's edge.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn by the game's own object draw in the
+    // spare sprites, made again where the game makes its entry.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's last call $C0BC): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll the next NMI writes ($12, $10 bit 0) and the camera's fraction $2E, reported at
+    // the play loop's copy of the camera ($E01B), in the side view only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Enemies, their touch and the hurting places harmless, a bomb's blast too (bank 0 $B175, bank 6
+    // $9225: the energy's loss made 0); the hurt still knocks Mikey back, a fall into a pit still
+    // loses the life.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // In the side view, Right or Left held and Select pressed: the next or previous area of the
+    // world, entered at its first restart point the way the game restarts an area ($E3C0).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Right / Left, press Select: next / previous area)",
+        label_fr: "Choix du niveau (Droite / Gauche tenu, Select : zone suivante / pr\u{e9}c\u{e9}dente)",
         bit: 4,
         default: false,
     },
@@ -10945,6 +11120,8 @@ pub fn patch_for(image: &[u8]) -> Option<&'static BuiltinPatch> {
 /// the next reset. `None` for the hacks that ask every frame.
 #[must_use]
 pub fn margin_at_reset(name: &str) -> Option<u8> {
+    // The Goonies II asks for 88 (its `MAX_MARGIN`: the objects' band on the other page).
+    const ASKED_88_AT_RESET: &[&str] = &[GOONIES2_USA, GOONIES2_EUROPE, GOONIES2_JAPAN];
     const ASKED_AT_RESET: &[&str] = &[
         TMNT2_USA,
         TMNT2_EUROPE,
@@ -10979,6 +11156,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         LITTLENEMO_EUROPE,
         LITTLENEMO_JAPAN,
     ];
+    if ASKED_88_AT_RESET.contains(&name) {
+        return Some(88);
+    }
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
 }
@@ -11358,6 +11538,10 @@ mod tests {
         }
         for name in [SUPERDODGEBALL_USA, ADVENTUREISLAND2_USA, KI_REV1, KI_REV1_VC] {
             assert_eq!(margin_at_reset(name), Some(248), "{name}");
+        }
+        for name in [GOONIES2_USA, GOONIES2_EUROPE, GOONIES2_JAPAN] {
+            assert!(by_name(name).is_some(), "{name} is in the catalogue");
+            assert_eq!(margin_at_reset(name), Some(88), "{name}");
         }
         // Ice Hockey asks every frame, from its NMI.
         assert_eq!(margin_at_reset(ICEHOCKEY_USA), None);
