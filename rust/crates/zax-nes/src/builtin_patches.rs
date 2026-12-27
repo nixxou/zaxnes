@@ -5206,6 +5206,32 @@ const RYGAR_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
+    // An object of the area's list made ahead (the columns past the game's, read by task 4's
+    // wrapper) waits, its routine not run (bank 5 $AF7A), until it reaches the place the game
+    // makes it at (x below 264, or -8 and up scrolling left).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // The area's timed generator (bank 6 $AB0F) makes its enemy at the wide view's edge (bank 6
+    // $AB7E) instead of the screen's, in a side view; the game's limit $31 kept.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255) and every task of the frame run (the tasks'
     // budget $C163 CMP #$68 made $FF): no frame skips a task.
     HackOption {
