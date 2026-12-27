@@ -15,7 +15,18 @@ Power Blade widescreen pack, branch feat/wag-powerblade (packs: wag-powerblade, 
   margin 0 with the options on the NMI's entry, the pads' read and the main loop are the
   original's at every frame of 6000, the RAM too (stack aside). The margins' game code owed back:
   lag equal to the original's frame by frame, overclock 0.
-- Not done yet: the objects' margin past 56 (a third page tracked, a band past 128, the terrain
-  from ROM past the ring: doc section 5), Power Blazer (Japan, mapper 33), GoodNES translations.
-- Not checked: deadly tiles with invincible, a boss room (where the original may lag).
+- Round 2 (agent 2): the whole margin. The pack keeps every object's page (-2 to 2) in hack RAM,
+  flipped at bank 11 `$BDB6`, `$A24C` and in the projectiles' move `$BD3F`; the band, the
+  distances, the gates' children, the sprites, the records and the blades on 16 bits; the terrain
+  past the game's collision map from the decoder's terrain port (`margin_terrain`, the column
+  builder's classes; checked cell for cell against the map); the shooters' and projectiles' 4:3
+  limits on 16 bits (a margin enemy's shot crosses the screen and hits Nova). At margin 248
+  objects live on all five pages, x from -312 to 648. Slotless records and the take-back moved to
+  the zone's page 1 (4 KiB shown at once).
+- `PLAIN` build (`WIDE_DEFINES=PLAIN`) for the core of feat/wide-new without `$5021`-`$5023`.
+- Boss rooms reached by setting `$4C` = 7 (doc section 5): the original has no lag frame in any of
+  the seven; the pack none at margins 0 and 128.
+- Not done yet: Power Blazer (Japan, mapper 33), GoodNES translations; the per-instruction charges
+  inside multi-instruction hooks (the interrupts' exact boundaries).
+- Not checked: deadly tiles with invincible; a scene where the original lags in play (none found).
 - Doc: docs/hacks/powerblade/WIDESCREEN-HACK.md.
