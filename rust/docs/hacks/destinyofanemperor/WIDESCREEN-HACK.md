@@ -86,15 +86,34 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
   the map under them.
 - **The widescreen itself** (component `widescreen`) is the reset vector alone (`$FFFC`,
   `wide_boot`): the game's `SEI` and MMC1 reset (`INC $FFD9`), the margin asked for (248, the
-  extension giving the host's when it is less), four `NOP`s, then the game's start (`$EFC9`). Those
-  14 cycles are two polls of the game's wait for the PPU (`$2002` every 7 cycles): the wait ends on
-  the same cycle. Nothing of the widescreen runs after that, so with every option off the game
+  extension giving the host's when it is less), a `NOP` and a `BIT` of the zero page, the zone's
+  hold, then the game's start (`$EFC9`), its `JMP` held. The 17 cycles before the hold, less the
+  game's own `JMP $EFC9` (3), are 14: two polls of the game's wait for the PPU (`$2002` every 7
+  cycles): the wait ends on the same cycle. Nothing of the widescreen runs after that, so with every option off the game
   runs as the original. A state made without the pack asks for the margin from the host
   (`builtin_patches::margin_at_reset`), as the reset would have.
 - **The frame's settings** (component `margin_enemies`, `wide_nmi`, `$EEE0`, in place of the NMI's
   `INC $33 / LDX #$0C`, every NMI): the margin again, the people's margin, the second sprite page's
-  mode (`$5007` bit 2, once the page is cleared), and the CPU time: without `no_slowdown`, 56 lines
-  after a frame the people were drawn in (the field), 0 otherwise (a battle, a map's change).
+  mode (`$5007` bit 2, once the page is cleared) with the zone's hold (bit 6), and no overclock
+  without `no_slowdown`.
+- **The hack's code takes no frame time** (the zone's hold, `$5007` bit 6, asked for by the reset
+  and by every NMI): the machine (the PPU, the APU) stands still while the CPU runs the zone's
+  code, from its first instruction to the game's code again; no overclock is asked for with
+  `no_slowdown` off (the NMI writes 0). A hook site's own `JSR` and its `NOP` run in the game's
+  time, so each path gives back the cycles of the game's code it replaces less those: a debt
+  (`$5020`: the machine held as long once the zone is left) where the site takes more, a charge
+  (`$501E`) where it takes less (none here). The NMI's count (`INC zp` / `LDX #`, 7 cycles; the
+  site 8): a debt of 1; a person's step (`LDA abs,X`, 4; the site 6): 2; the level select's test
+  (`LDA zp` / `AND #`, 5; the site 8): 3; `no_slowdown`'s test (`LDA zp` / `BMI`, 5, or 6 taken to
+  the split; the site 8, or 6 when the split is taken): 3, or none; the effect's start for an enemy
+  (`LDY zp` / `LDA #`, 5; the site 8): 3. The hooks in place of a call of the game's (the sprite
+  build, the menu's wait, the people made, the battle, the frame's wait, the damage's subtraction)
+  call the same routine, which runs in the game's time from its first instruction to its `RTS`:
+  even. The reset's own path is in section 3 (14 cycles, two of the game's polls). An interrupt
+  taken inside the zone would run its 7 entry cycles held: none is, since the hack asks for no
+  charge (the machine never runs while the CPU is in the zone, so the PPU raises no NMI there)
+  and the game takes no IRQ (MMC1 has none, the APU's frame IRQ is off from the reset, `$4017`
+  `$40` at `$EFF2`, and the code has no `CLI`).
 - **The people in the margins** (`margin_enemies`, labelled "People in the margins": the maps' only
   moving things are their people, the fights are on their own screen). The game's sprites, slots
   and logic stay the original's: the sprites of a person that are in a margin are drawn there on
@@ -189,7 +208,7 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the people of the maps drawn in the margins |
 | `invincible` | 1 | off | no soldiers lost by a party general: the battles' damage, the effect that takes one out, the halving event, the food run out and the hurting ground |
-| `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
+| `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames; off, the original's late frames (the hack's code runs in the zone's hold) |
 | `smooth_scroll` | 3 | off | the next picture's scroll, x and y in world pixels, reported at the field frame's wait |
 | `level_select` | 4 | off | in the field, B held and Select: the next place visited, through its door on the world map |
 | `margin_freeze` | 5 | on | a person of the margins (out of the original's window) keeps its place; it walks again once back in it |
@@ -234,16 +253,20 @@ PRG-RAM are the original's byte for byte (5, Parity).
   starting castle and the walk out): RAM (`$0000`-`$07FF`, the stack page included) and PRG-RAM
   the same byte for byte on frames 2000, 4000, 6000, 8000 and 9000, at margin 0 and at margin 128
   alike.
-- **Lag**: walking 1200 frames in town 7E (no pack: 1200 field frames, the field loop `$F13B`), with
-  the people on and `no_slowdown` off at margin 248: 1200 with the 56 lines, 1180 with none; the
-  people's drawing costs about 1640 instructions a frame there (some 51 lines). A battle with the
-  people on: no line given, RAM and PRG-RAM the same as without the pack but the stack's bytes over
-  1800 frames. Again with the people kept still and grey (options 0x61, `no_slowdown` off), nothing
-  pinned, 1200 frames walking left, up, right and down: town 7E 918 field frames without the pack,
-  950 at M = 128 and 950 at M = 248 (the game itself runs late there; the 56 lines given after a
-  frame of the people's drawing are a little more than it costs, so a few of the original's own
-  late frames go too: never slower than the original); the world map from the castle's region 705
-  without the pack, 705 at M = 128 and 705 at M = 248 (the same battle in each run).
+- **Lag** (`no_slowdown` off, nothing pinned; probe `probes/lagset.ps1`): from each state a warm
+  state (120 frames standing with the pack, so that its own settings ran), then the original and
+  the pack from it, 1200 frames walking left, up, right and down, the overclock ended at the idle
+  loop as in the app; compared frame by frame (which frames run the field loop, `$F13B`, `$F14A`
+  in the Japanese builds) and by RAM (the stack page left out) and PRG-RAM at frames 300, 600,
+  900 and 1200. With the people on (options 0x01), at margins 0, 128 and 248: town 7E (8 people,
+  then out to the world map and a battle), the world map (a battle from frame 250), town 6F (10
+  people, the most of the towns reached), in the USA build; town 7E and the world map in each
+  Japanese build: every frame the same and the RAM and PRG-RAM the same, the battles' frames
+  included. Longer: from power-on with the parity's inputs (9000 frames, the title to the walk
+  out of the castle's region) at margins 0, 128 and 248, and town 6F over 6000 frames at 248: every
+  frame the same. With the people kept still (0x61) the game itself does less (the still people take no
+  step and draw no random number: `$AC`-`$AF` differ from frame 300), so its frames are its own
+  from there; at margin 0 (nothing still) the same as the original.
 - **Smooth scrolling**: in town 7E walking left, the camera reported against the PPU's playfield on
   each of the 56 frames it moved, offset 0; walking down, the reported y moved 2 a frame with
   `$FC`.
@@ -332,9 +355,13 @@ EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
 WIDE_REQ        = EXT + $003    ; W: margin asked for
 WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
-WIDE_MODE       = EXT + $007    ; bit 2: the second sprite page
+WIDE_MODE       = EXT + $007    ; bit 2: the second sprite page; bit 6: the zone timeless
+WIDE_CHARGE     = EXT + $01E    ; W: in the hold, the machine runs that many CPU cycles now
+WIDE_DEBT       = EXT + $020    ; W: in the hold, cycles the machine stays held once the zone is left
+TIMELESS        = $40
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 OPT_ENEMIES     = $01           ; margin_enemies (the people)
+OPT_SLOW        = $04           ; no_slowdown
 OPT_FREEZE      = $20           ; margin_freeze (the people of the margins asleep)
 OPT_TINT        = $40           ; margin_freeze_tint (drawn grey)
 PAGE2           = EXT + $300    ; the second sprite page: 64 sprites, OAM format
@@ -365,16 +392,38 @@ WV_ATTR         = EXT + $21B    ; its attribute
 WV_K            = EXT + $21C    ; its sprite (0-3)
 WV_YS           = EXT + $21D    ; the sprite's y
 WV_SLOT         = EXT + $21E    ; the person's slot
-WV_RAN          = EXT + $21F    ; the people were drawn since the last NMI
 WV_GREY         = EXT + $220    ; the person being drawn is asleep and grey (the flags byte)
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
-.ifndef HACK_LINES
-HACK_LINES      = 56            ; the CPU time the people's drawing takes, without no_slowdown
-                                ; (measured: 1644 instructions a frame at M 248 in a town, ~51 lines)
-.endif
+
+; The CPU time. The zone's code runs held ($5007 bit 6, set by the reset and by every NMI): the
+; machine (the PPU, the APU) stands still while the CPU runs it, from its first instruction to the
+; game's code again, so the hack's own work takes none of the game's frame time and no overclock
+; is asked for with no_slowdown off. A hook site's own JSR (and a NOP after it) runs in the game's
+; time: each path gives back the cycles of the game's code it replaces less those, with a charge
+; ($501E: the machine runs them now) or, when the site takes more, a debt ($5020: the machine held
+; as long once the zone is left). A routine of the game a hook calls in place of the game's own
+; call (the sprite build, the menu's wait, the people made, the battle, the frame's wait) runs in
+; the game's time from its first instruction to its RTS, as the original's call: those hooks are
+; even. A and the flags kept.
+.macro CHARGE n
+    PHP
+    PHA
+    LDA      #n
+    STA      WIDE_CHARGE
+    PLA
+    PLP
+.endmacro
+.macro DEBT n
+    PHP
+    PHA
+    LDA      #n
+    STA      WIDE_DEBT
+    PLA
+    PLP
+.endmacro
 
 ; The game.
 NPC_FLAGS       = $0500         ; ,X: bit 7 in use, bit 6 flipped, bit 4 not drawn, bit 0 out of the window
@@ -440,11 +489,12 @@ DOOR_IN         = $BC67
 
 ; The reset (the vector at $FFFC points here instead of $FFD8): the game's SEI and its MMC1 reset
 ; (INC $FFD9), the margin asked for, the most the decoder fills (the extension gives the host's
-; when it is less), then the game's start. The game waits for the PPU at once ($EFC9: $2002
-; polled every 7 cycles); this path takes 14 cycles more than the game's (the load and store 6,
-; four NOPs 8), two polls exactly: the wait ends on the same cycle and the game runs as without
-; the hack from there. Nothing of the widescreen runs after this: the people's code and the
-; NMI's settings are the component margin_enemies'.
+; when it is less), the zone's hold, then the game's start. The game waits for the PPU at once
+; ($EFC9: $2002 polled every 7 cycles); this path takes 14 cycles more than the game's: the load
+; and store 6, a NOP 2, a BIT of the zero page 3, the hold's load and store 6 (17), and the JMP,
+; held, none of the game's JMP $EFC9's 3: two polls exactly, the wait ends on the same cycle and
+; the game runs as without the hack from there. Nothing of the widescreen runs after this: the
+; people's code and the NMI's settings are the component margin_enemies'.
 RESET_GO        = $EFC9
 MMC1_RESET      = $FFD9
 
@@ -454,13 +504,14 @@ wide_boot:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
     NOP
-    NOP
-    NOP
-    NOP
+    BIT      $00
+    LDA      #TIMELESS
+    STA      WIDE_MODE
     JMP      RESET_GO
 
 ; The NMI's count ($EEE0, in place of INC $33 / LDX #$0C, every NMI): the settings of the frame.
 wide_nmi:
+    DEBT     1                      ; INC zp / LDX # 7; the site's JSR 6 and its NOP 2
     LDA      WIDE_HOST
     CMP      #MAX_MARGIN
     BCC      :+
@@ -486,26 +537,20 @@ wide_nmi:
     CLC
     ADC      #$01
     STA      WV_LV
-    ; The second page, on once it is cleared.
-    LDA      #$00
+    ; The second page, on once it is cleared, with the zone's hold.
+    LDA      #TIMELESS
     LDX      WV_INIT
     CPX      #$A5
     BNE      :+
-    LDA      #$04
+    LDA      #TIMELESS | $04
 :   STA      WIDE_MODE
-    ; Without no_slowdown (its own 255, written after this): the lines that pay for the people's
-    ; drawing (Zaxnes ends them at the game's wait, $C003).
-    ; Only after a frame the people were drawn in (the field: not a battle, not a map's change).
-    LDA      #$00
-    LDX      WV_MO
-    BEQ      :+
-    LDX      WV_RAN
-    BEQ      :+
-    LDA      #HACK_LINES
-:   STA      WIDE_OVERCLOCK
-    LDA      #$00
-    STA      WV_RAN
-    INC      FRAMES                 ; the game's two instructions
+    ; Without no_slowdown (its own 255, written after this): no overclock, the hack costing no
+    ; frame time.
+    LDA      WIDE_OPTIONS
+    AND      #OPT_SLOW
+    BNE      :+
+    STA      WIDE_OVERCLOCK
+:   INC      FRAMES                 ; the game's two instructions
     LDX      #$0C
     RTS
 
@@ -518,8 +563,9 @@ wide_clock:
     STA      WIDE_OVERCLOCK
     LDA      $F0
     BMI      :+
+    DEBT     3                      ; LDA zp / BMI 5; the site's JSR 6 and its NOP 2
     RTS
-:   PLA
+:   PLA                             ; (LDA zp / BMI taken 6: the site's JSR 6)
     PLA
     JMP      SPLIT
 
@@ -590,7 +636,6 @@ people:
     STA      WV_N
     LDA      WV_MO
     BEQ      @end
-    STA      WV_RAN
     LDX      #$03
 @person:
     STX      WV_SLOT
@@ -833,6 +878,7 @@ asleep:
 ; otherwise the game's own test. X kept.
 NPC_TIMER       = $05B0
 wide_still:
+    DEBT     2                      ; LDA abs,X 4; the site's JSR 6
     JSR      asleep
     BCC      :+
     LDA      #$01
@@ -1067,7 +1113,8 @@ wide_kill:
     PLA
     PLA
     JMP      EFFECT_END
-:   LDY      TARGET
+:   DEBT     3                      ; LDY zp / LDA # 5; the site's JSR 6 and its NOP 2
+    LDY      TARGET
     LDA      #$00
     RTS
 
@@ -1086,6 +1133,7 @@ wide_halve:
 ; records of bank 7, $8000 / $8100; their parents, made by tools/build.py, set the map stack).
 ; Otherwise the game's own test.
 wide_level:
+    DEBT     3                      ; LDA zp / AND # 5; the site's JSR 6 and its NOP 2
     LDA      FRAMES
     SEC
     SBC      WV_SEEN
