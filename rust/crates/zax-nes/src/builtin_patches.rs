@@ -5091,6 +5091,22 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
+    // Enemies, their shots and rocks harmless, the energy not draining; pits and water still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select in play ends the stage the game's own way (walk off, bonus, stage cleared on the map).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in play clears the stage)",
+        label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
