@@ -46,6 +46,6 @@ worktrees the same day (`feat/wag-tmnt2`, packs `wag-tmnt2`).
 ## Commits
 
 - zaxnes_zxpksources (`wag-tmnt2`): `19ec087` (disassembly), `2a2b42b` (pack), `98c4105` (doc),
-  then the options lot (see the branch log).
+  then the options lot: `e6ecc88`, `5dc1a6b`, `ca4a434`, `0252108`, `2b57f31`.
 - Zaxnes (`feat/wag-tmnt2`): `0013cf8a` (decoder, pack, catalogue), `05f34c08` (doc), then the
-  options lot.
+  options lot: `14eb1a66`.
