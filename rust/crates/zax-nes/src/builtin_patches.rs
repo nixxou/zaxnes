@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 144] = [
+const CATALOGUE: [BuiltinPatch; 145] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4449,6 +4449,26 @@ const CATALOGUE: [BuiltinPatch; 144] = [
         // wait_nmi.
         idle_loop: Some((0xF1A0, 0xF1A4)),
     },
+    BuiltinPatch {
+        name: BC_USA,
+        game: "Bionic Commando",
+        rom_name: "Bionic Commando (USA)",
+        source_crc: 0xD257_4720,
+        // A hack pack (`bioniccommandowide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/bioniccommando.rs`: every area from the game's screen layouts). The main
+        // loop's wait for the NMI ($C123-$C128).
+        bps: &[],
+        pack_file: "bc-widescreen.zxpk",
+        options: BC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC123, 0xC129)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4553,6 +4573,28 @@ const NG_USA_OPTIONS: &[HackOption] = &[
         label: "Level select (pause, then Select: next area)",
         label_fr: "S\u{e9}lecteur de niveau (pause, puis Select : zone suivante)",
         bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Bionic Commando (USA) widescreen patch.
+pub const BC_USA: &str = "Bionic Commando (USA) widescreen";
+
+const BC_USA_OPTIONS: &[HackOption] = &[
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($B6:$B7 across, $B9:$BA down) reported at the main loop's end ($C145).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
         default: false,
     },
 ];
