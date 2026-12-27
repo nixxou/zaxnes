@@ -33,15 +33,60 @@
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder, MaskingSprites};
 
-pub struct ClashAtDemonhead;
+/// The decoder, with the places of a build's bank 1 tables.
+pub struct ClashAtDemonhead {
+    tables: Tables,
+}
 
-/// The decoder of Clash at Demonhead (USA).
-pub static CLASH_AT_DEMONHEAD: ClashAtDemonhead = ClashAtDemonhead;
+/// In bank 1: the screens' records; `$8F1D`'s tables, the rooms with a column covered after an
+/// event, their data screen, and per entry the first and end column (16 pixels), the tile, the
+/// count and the first tile row.
+struct Tables {
+    records: u16,
+    patch_rooms: u16,
+    patch_screens: u16,
+    patch_first: u16,
+    patch_end: u16,
+    patch_tile: u16,
+    patch_count: u16,
+    patch_row: u16,
+}
+
+/// The decoder of Clash at Demonhead (USA) and Dengeki - Big Bang! (Japan).
+pub static CLASH_AT_DEMONHEAD: ClashAtDemonhead = ClashAtDemonhead {
+    tables: Tables {
+        records: 0x95DF,
+        patch_rooms: 0x8FB2,
+        patch_screens: 0x8FBB,
+        patch_first: 0x8FC4,
+        patch_end: 0x8FCC,
+        patch_tile: 0x8FD4,
+        patch_count: 0x8FDC,
+        patch_row: 0x8FE4,
+    },
+};
+
+/// The decoder of Dengeki - Big Bang! (Japan) (Beta): the same map code and RAM, its bank 1
+/// shifted (the records at `$95BB`, `$8F1D`'s code at `$8EF9` and its tables `$24` bytes lower).
+pub static CLASH_AT_DEMONHEAD_BETA: ClashAtDemonhead = ClashAtDemonhead {
+    tables: Tables {
+        records: 0x95BB,
+        patch_rooms: 0x8F8E,
+        patch_screens: 0x8F97,
+        patch_first: 0x8FA0,
+        patch_end: 0x8FA8,
+        patch_tile: 0x8FB0,
+        patch_count: 0x8FB8,
+        patch_row: 0x8FC0,
+    },
+};
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x82AF_A828;
 /// Dengeki - Big Bang! (Japan): the same map, its tables and the RAM at the same places.
 pub const SOURCE_CRC_JAPAN: u32 = 0x23BF_0507;
+/// Dengeki - Big Bang! (Japan) (Beta).
+pub const SOURCE_CRC_JAPAN_BETA: u32 = 0x0C46_2638;
 
 const AXIS: u16 = 0x0039;
 const SCROLL_X: u16 = 0x0029;
@@ -54,17 +99,6 @@ const METATILES: u16 = 0x0042;
 const BLOCKS: u16 = 0x004A;
 const EVENTS: u16 = 0x057A;
 const EVENT_8: u16 = 0x0591;
-/// In bank 1: the screens' records.
-const RECORDS: u16 = 0x95DF;
-/// In bank 1 (`$8F1D`): the rooms with a column covered after an event, their data screen, and
-/// per entry the first and end column (16 pixels), the tile, the count and the first tile row.
-const PATCH_ROOMS: u16 = 0x8FB2;
-const PATCH_SCREENS: u16 = 0x8FBB;
-const PATCH_FIRST: u16 = 0x8FC4;
-const PATCH_END: u16 = 0x8FCC;
-const PATCH_TILE: u16 = 0x8FD4;
-const PATCH_COUNT: u16 = 0x8FDC;
-const PATCH_ROW: u16 = 0x8FE4;
 const SPRITES: u16 = 0x0200;
 const SCREEN_ROWS: i32 = 30;
 /// Of the 32 centre columns (the last one, drawn next, not counted), how many must show the
@@ -101,7 +135,7 @@ impl MarginDecoder for ClashAtDemonhead {
         let left = camera_column + (i32::from(row.coarse_x()) - camera_column + 16).rem_euclid(32) - 16;
         let matching = (0..31)
             .filter(|&column| {
-                tile(memory, left + column, tile_row).is_some_and(|(tile, palette)| {
+                tile(&self.tables, memory, left + column, tile_row).is_some_and(|(tile, palette)| {
                     (memory.nametable)(nametable_address(*row, column)) == tile
                         && nametable_palette(memory, *row, column) == palette
                 })
@@ -111,7 +145,7 @@ impl MarginDecoder for ClashAtDemonhead {
             return true;
         }
         for column in columns {
-            if let Some((tile, palette)) = tile(memory, left + column, tile_row) {
+            if let Some((tile, palette)) = tile(&self.tables, memory, left + column, tile_row) {
                 out.push(DecodedTile { column, tile, palette });
             }
         }
@@ -146,7 +180,7 @@ fn pointer(memory: &DecoderMemory<'_>, address: u16) -> u16 {
 
 /// The tile and sub-palette at world tile column `x`, tile row `y` (0-29) of the area across in
 /// play; none past its screens.
-fn tile(memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<(u8, u8)> {
+fn tile(tables: &Tables, memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<(u8, u8)> {
     if x < 0 || !(0..SCREEN_ROWS).contains(&y) {
         return None;
     }
@@ -158,7 +192,7 @@ fn tile(memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<(u8, u8)> {
     let column = u16::try_from(column16 & 15).ok()?;
     let screen = u16::try_from(screen).ok()?;
     let id = banked(memory, 1, pointer(memory, SCREEN_LIST).checked_add(screen)?)?;
-    let record = RECORDS + u16::from(id) * 4 + if column >= 8 { 2 } else { 0 };
+    let record = tables.records + u16::from(id) * 4 + if column >= 8 { 2 } else { 0 };
     let strips = pointer(memory, STRIPS);
     let block_of = |strip: u8| banked(memory, 1, strips.checked_add(u16::from(strip) * 8 + (column & 7))?);
     let metatile_row = y >> 1;
@@ -174,7 +208,7 @@ fn tile(memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<(u8, u8)> {
     )?;
     let corner = u16::try_from((y & 1) * 2 + (x & 1)).ok()?;
     let mut tile = banked(memory, 1, pointer(memory, METATILES).checked_add(u16::from(metatile & 0x3F) * 4 + corner)?)?;
-    if let Some(covered) = event_tile(memory, screen, column, y) {
+    if let Some(covered) = event_tile(tables, memory, screen, column, y) {
         tile = covered;
     }
     Some((tile, metatile >> 6))
@@ -182,10 +216,10 @@ fn tile(memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<(u8, u8)> {
 
 /// The tile `$8F1D` puts at data screen `screen`, 16-pixel column `column`, tile row `y` of the
 /// room in play once its event happened; none where it puts nothing.
-fn event_tile(memory: &DecoderMemory<'_>, screen: u16, column: u16, y: i32) -> Option<u8> {
+fn event_tile(tables: &Tables, memory: &DecoderMemory<'_>, screen: u16, column: u16, y: i32) -> Option<u8> {
     let room = memory.ram(ROOM);
-    let entry = (0..9u16).rev().find(|&e| banked(memory, 1, PATCH_ROOMS + e) == Some(room))?;
-    if u16::from(banked(memory, 1, PATCH_SCREENS + entry)?) != screen {
+    let entry = (0..9u16).rev().find(|&e| banked(memory, 1, tables.patch_rooms + e) == Some(room))?;
+    if u16::from(banked(memory, 1, tables.patch_screens + entry)?) != screen {
         return None;
     }
     let entry = if entry == 8 {
@@ -204,11 +238,11 @@ fn event_tile(memory: &DecoderMemory<'_>, screen: u16, column: u16, y: i32) -> O
         }
         entry
     };
-    let first = u16::from(banked(memory, 1, PATCH_FIRST + entry)?);
-    let end = u16::from(banked(memory, 1, PATCH_END + entry)?);
-    let count = i32::from(banked(memory, 1, PATCH_COUNT + entry)?);
-    let row = i32::from(banked(memory, 1, PATCH_ROW + entry)?);
-    ((first..end).contains(&column) && (row..row + count).contains(&y)).then(|| banked(memory, 1, PATCH_TILE + entry)).flatten()
+    let first = u16::from(banked(memory, 1, tables.patch_first + entry)?);
+    let end = u16::from(banked(memory, 1, tables.patch_end + entry)?);
+    let count = i32::from(banked(memory, 1, tables.patch_count + entry)?);
+    let row = i32::from(banked(memory, 1, tables.patch_row + entry)?);
+    ((first..end).contains(&column) && (row..row + count).contains(&y)).then(|| banked(memory, 1, tables.patch_tile + entry)).flatten()
 }
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row`.
