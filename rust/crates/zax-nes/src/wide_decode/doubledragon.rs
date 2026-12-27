@@ -29,6 +29,9 @@ pub static DOUBLE_DRAGON: DoubleDragon = DoubleDragon;
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x0F1C_C048;
+/// CRC-32 of the Japanese build's data (Double Dragon - Sou Setsu Ryuu): the same code and tables
+/// (its title screen's row table and CHR differ, which the decoder reads from the ROM as it is).
+pub const SOURCE_CRC_JAPAN: u32 = 0x6DCE_4B23;
 
 const MISSION: u16 = 0x003D;
 const AREA: u16 = 0x003E;
