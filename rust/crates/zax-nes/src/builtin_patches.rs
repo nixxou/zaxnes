@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 154] = [
+const CATALOGUE: [BuiltinPatch; 155] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4643,6 +4643,27 @@ const CATALOGUE: [BuiltinPatch; 154] = [
         zone_data: true,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: BLADESOFSTEEL_USA,
+        game: "Blades of Steel",
+        rom_name: "Blades of Steel (USA)",
+        source_crc: 0x8AB5_2A24,
+        // A hack pack (`bladesofsteelwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/bladesofsteel.rs`: the rink from what the screen showed). The main loop
+        // stirs the random number between NMIs: no idle loop, and the widescreen runs code only at
+        // the reset.
+        bps: &[],
+        pack_file: "bladesofsteel-widescreen.zxpk",
+        options: BLADESOFSTEEL_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4946,6 +4967,28 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The camera ($7C:$7B) reported at the NMI's last call ($F856), its logic done.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+];
+
+/// Name of the Blades of Steel (USA) widescreen patch.
+pub const BLADESOFSTEEL_USA: &str = "Blades of Steel (USA) widescreen";
+
+const BLADESOFSTEEL_USA_OPTIONS: &[HackOption] = &[
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll ($FD, $FF bit 0) reported at the NMI's last call ($C25A), its logic done.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
