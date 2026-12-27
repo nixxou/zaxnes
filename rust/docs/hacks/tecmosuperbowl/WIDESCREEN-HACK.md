@@ -95,20 +95,54 @@ every one of them).
   The game's logic is untouched: the players are the original's, at the original's positions,
   only drawn where they are.
 
-  Not here, for this game:
-  - asleep players (A3): the 22 players are made at the snap and play wherever they are; nothing
-    is made ahead;
-  - the attacks limited to 4:3 (A4): there are no attacks; tackles and catches are between the
-    players' world positions in the original too;
-  - edge spawns (A5): no generators;
-  - extra slots (A6): 22 players, a fixed number by the game's design, all drawn;
-  - invincible (A7): there is no life to lose; the injuries are the season's simulation, not
-    damage the player takes;
-  - level select (A10): the game's own menus choose the mode (preseason, season, Pro Bowl), the
-    teams and the quarter's length; there are no stages.
+  Not here, for this game (each reason read from the game's code):
+  - asleep players and their grey (A3, `margin_freeze`, `margin_freeze_tint`): nothing is made
+    ahead. The players' task (`UPDATE_PLAYERS_MAIN_LOOP`, `$DA7D`) runs every frame over the
+    same 22 records (`LDA #$16` at `$DA8A`, the records from `$039F`, `$20` bytes each), which the
+    formation code fills at the snap for the whole field whatever the camera; no record is made
+    or freed by a position, so there is no spawn to move out and none to put to sleep. A player in
+    a margin is a player the original also moves there, off its screen;
+  - the attacks limited to 4:3 (A4, `<hero>_attacks_4_3`): the original removes nothing at the
+    screen's edge. A pass goes to any eligible receiver, the target picked among them whatever
+    its screen position (`UPDATE_CURRENT_TARGET_AND_INDICATOR`, bank 20): a target past the
+    screen gets the edge arrow of the original (bank 20 `$A29C`, `$A2A9`), and the ball flies
+    to it in world coordinates (bank 23's ball animation). Tackles, blocks and catches compare
+    the players' world positions (`CHECK_IF_OFFENSE_COLLIDED`/`CHECK_IF_DEF_COLLIDED`, bank 21).
+    There is no band at the 4:3 edge for an option to keep;
+  - edge spawns (A5, `margin_edge_spawns`): no generators; nothing is made at the screen's edge
+    by a timer or a page, the 22 players are all there from the snap;
+  - extra slots and slotless sleepers (A6, `margin_reserve`, `margin_freeze_slotless`): the 22
+    records are the 22 players on the field, a fixed number by the game's design; the margins
+    take no record from the game, so no complement is needed.
 - **No slowdown** (`no_slowdown`, on): overclock 255, the game's tasks finish within the frame.
-  Off, the hack asks the lines its own code takes (24 with the players in the margins, 6 without):
-  it lags no more than the original.
+  Off, the hack asks the lines its own code takes (48 with the players in the margins, 12
+  without, measured: section 5): it lags no more than the original.
+- **Invincible** (component `invincible`, off): there is no life in this game; the only harm a
+  player takes is an injury (a season game's random check after a tackle, about 1 % a play, 3 %
+  on a return, the player out for the game and his weeks of recovery kept in the season's
+  save). `wide_injury1` and `wide_injury2` (bank 19 at `$8000`, `$9E6A` and `$9E82`, in place of
+  `LDA P1/P2_MAN_POS_ID_ICON_STATUS / AND #$1F`, where `P1/P2_CHECK_FOR_INJURY_NORM` and
+  `CHECK_INJURY_KR_PR_P1/P2` go on): when the side is played by a person (`TEAM_CONTROL_TYPES`
+  `$75`: MAN or COA), the check returns to its caller at once, as its `NO_INJURY_EXIT` does. A
+  side played by the computer (COM, SKP) keeps the game's check. The tackles are kept: they end
+  the down by the rules of football, the game itself; making the ball carrier untackleable
+  would not be an aid but the end of the game (every play a touchdown), as a battle engine's
+  cheat was left out of Final Fantasy. The game's own debug (Down pressed on the intro, seven
+  times: `SLOW_MOTION_PAUSE_DEBUG`, Select + A pauses, Select + B half speed, read by the NMI after `$C29E`) has no
+  invincibility.
+- **Level select** (component `level_select`, off): the game has no stages; its parts are the
+  quarters, its own menus choosing the mode, the teams and the quarters' length. `wide_quarter`
+  is the clock task's wait of one frame (`UPDATE_CLOCK_TASK`, bank 18 at `$A000`: `$A269`,
+  `$A274`, `$A296`, `$A2B3`, `$A2C7`, the `JSR DELAY_TASK` after `LDA #$01` made a `JSR` here):
+  Select newly pressed (`JOY_PRESS_BOTH` `$3A`, either pad) in quarters 1-4 sets the clock to
+  0:01, then the game's wait is entered by a `JMP`, so that the task waits with the game's own
+  return address (the option turned off while it waits resumes it in the game's code). The
+  clock's next second (`UPDATE_CURRENT_CLOCK_TIME` `$A2F9`) ends the quarter the game's own way:
+  the gunshot, `GAME_STATUS` bit 3, the play under way played out, then the next quarter, the
+  half time or the game's end. With the clock stopped (after an incomplete pass, at a quarter's
+  start), that second comes after the next snap. Overtime is sudden death: Select does nothing
+  there. The game uses Select in play only for its own debug above (armed, Select also pauses
+  or slows it as in the original).
 - **Smooth scrolling** (component `smooth_scroll`): where the field's scroll for the next picture
   is set (`$DCE5`, and after an injury bank 20 `$A2FE`, in place of `LDA $0054`), the camera
   (`$55:$54`) is reported.
@@ -124,9 +158,15 @@ every one of them).
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the players, their jump sprites and the markers drawn in the margins |
+| `invincible` | 1 | off | no injury to the players of a side a person plays |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no slowdown |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |
+| `level_select` | 4 | off | Select in a game: the clock goes to 0:01, the quarter ends |
 | `no_flicker` | 11 | off | the game's own sprite limiter off: no flicker |
+
+Not listed, for the reasons of section 3: `margin_freeze` (5), `margin_freeze_tint` (6), the
+attacks limited to 4:3 (7), `margin_edge_spawns` (8), `margin_reserve` (9),
+`margin_freeze_slotless` (10).
 
 With a margin of 0, or every option off, the game runs its own code: the hooks go back to the
 game's instructions and the hack asks the few lines of CPU time its hooks take. A played run's
@@ -147,9 +187,28 @@ lag frames: see section 5).
   the wide right edge; in a margin the marker is above its player.
 - No flicker: in a pass play's frame, one half hidden by the game's limiter without the option,
   none with it.
-- Smooth scrolling (the probe's `SMOOTHLOG`, a run play from the play select with Right held, 560
-  frames, M = 128): 79 moving frames, the reported camera against the PPU's field scroll a
-  constant +16 on all (the field's split is the camera less 16: harmless).
+- Smooth scrolling (the probe's `SMOOTHLOG`, 3500 frames from power-on through the menus, the
+  kickoff and a run play with Right held, at M = 128 and at M = 0): 408 moving frames each time,
+  the reported camera against the PPU's field scroll a constant +16 on all (the field's split is
+  the camera less 16: harmless); nothing reported on the menus and the play select.
+- Level select (a preseason game, BUF against IND, from power-on): Select at the play select of
+  the first down (clock 4:30, stopped) sets `$6B:$6A` to 0:01 (the write from the hook); after the
+  snap the clock's next second (`$A2F9`) makes 0:00, `GAME_STATUS` takes bit 3 (`$A2E9`), the play
+  is played out and `QUARTER` goes 0 to 1 (`$A0F6`), the clock 5:00: the play select of the
+  second quarter. The same in the Japanese build. A state saved with the option on, loaded with
+  it off while the clock task waits in it, goes on in the game's code (the clock ticks 4:30,
+  4:29...).
+- Invincible (a season game, BUF played by a person against MIA, from power-on, with a test build
+  whose injury chance is 255: every check injures): option off, the kickoff's returner is injured
+  (the member change screen, his name crossed); option on, the kickoff and a run play with no
+  injury, the game goes on to the second down.
+- No slowdown off (the game's frame counter `$30`, which the NMI counts only when the tasks are
+  done, against the ROM without the pack, every 100 frames from 2600 to 3599 of a run from
+  power-on through the menus, the kickoff and a run play, and at 1200 and 2400): with the first
+  values (24 lines with the players, 6 without) the pack fell 8 frames (players) and 1 frame
+  (margin 0) behind the original by 3599; with 48 and 12 it is never behind (players: 1 to 4
+  frames ahead; margin 0, options off: equal at 1200 and 2400, 1 to 2 frames ahead later). With
+  the option on (255) it is 12 frames ahead.
 - The other builds: Japan (*Tecmo Super Bowl (Japan)*, data CRC `022589B9`, NTSC) has the USA's
   code and field tables at the same places (every hook's bytes and check found by the builder):
   its own pack `tsb-japan-widescreen.zxpk` of the same code, the USA decoder. Played from power-on
@@ -157,12 +216,15 @@ lag frames: see section 5).
   yet: the USA beta (a prototype, data CRC `DB2D4F9D`): its field tables are 5 bytes earlier and
   the players' screen test and the NMI's call are not the release's bytes; it needs a port of its
   own.
-- Parity (margin 0, options off, against the ROM without the pack, 4400 frames from power-on
-  through the menus, a kickoff and two plays): the same code paths; the RAM the same at frames
-  1000 and 2000 but the frame counter (one frame: the zone's boot), the stack and the NMI's saved
-  registers (the hooks' return addresses); later the frame counter and the random numbers part
-  with the lag frames: with the 6 lines asked, the frame counter the original's at frames 1000,
-  2000 and 3000, two frames ahead (two lag frames fewer) at 3750 to 4399.
+- Parity (margin 0, options off, against the ROM without the pack, from power-on through the
+  menus, the kickoff and a run play): the same code paths. The random numbers (`$3B`-`$3D`) are
+  stirred by the NMI on each frame its tasks are done, so the lag frames the 12 lines spare part
+  them at once (frame 1000: only they differ); with them pinned (the probe's `PIN`), the RAM is
+  the original's at frame 1000 but the stack (the hooks' return addresses) and `$0300`-`$0304`
+  (the registers the NMI and the IRQ saved at the instant they came); at 2000 and 2999 the run
+  is a frame or two ahead of the original (the frame counter `$30`), the inputs, given at fixed
+  frames, falling that much earlier in the game: the field's animation and the clock out of step
+  by as much.
 
 ### A. `src/wide.s`
 
@@ -209,8 +271,12 @@ WV_SRC          = EXT + $205    ; the jump sprite's source x
 WV_T            = EXT + $206    ; scratch
 WV_T2           = EXT + $207    ; a marker's second sprite
 WV_HIGH         = EXT + $400    ; a copy of the sprites' high bytes (+ 4 n), the sorting's
-OBJECT_LINES    = 24            ; the time the objects' extra code takes (22 players)
-HACK_LINES      = 6             ; the time the hooks take without the objects' margin
+.ifndef OBJECT_LINES
+OBJECT_LINES    = 48            ; the time the objects' extra code takes (22 players, measured)
+.endif
+.ifndef HACK_LINES
+HACK_LINES      = 12            ; the time the hooks take without the objects' margin (measured)
+.endif
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
@@ -634,6 +700,72 @@ wide_smooth:
     LDA      CAMERA_X
     RTS
 
+; Level select (the component level_select): the clock task's waits of one frame (bank 18 at
+; $A000: $A269, $A274, $A296, $A2B3, $A2C7, the JSR DELAY_TASK after LDA #$01 made a JSR here).
+; Select newly pressed on either pad in quarters 1-4 sets the clock to 0:01: the clock task's
+; next second (UPDATE_CURRENT_CLOCK_TIME $A2F9) ends the quarter the game's own way (the gunshot,
+; GAME_STATUS bit 3, the play under way finished). Then the game's wait, entered by a JMP: the
+; task waits with the game's own return address on its stack, so that turning the option off
+; while it waits (the hook's bytes put back) resumes it in the game's code. The task's X (its
+; frame count) and Y are kept; A is 1 again for DELAY_TASK.
+DELAY_TASK      = $CC9A
+CLOCK_SECONDS   = $6A
+CLOCK_MINUTES   = $6B
+QUARTER         = $76
+JOY_PRESS_BOTH  = $3A
+SELECT_BUTTON   = $20
+wide_quarter:
+    LDA      JOY_PRESS_BOTH
+    AND      #SELECT_BUTTON
+    BEQ      @done
+    LDA      QUARTER
+    CMP      #$04                   ; overtime: sudden death, no clock to run out
+    BCS      @done
+    LDA      CLOCK_MINUTES
+    ORA      CLOCK_SECONDS
+    BEQ      @done                  ; already run out
+    LDA      #$00
+    STA      CLOCK_MINUTES
+    LDA      #$01
+    STA      CLOCK_SECONDS
+@done:
+    LDA      #$01
+    JMP      DELAY_TASK
+
+; Invincible (the component invincible): the injury check of a human side's player (bank 19 at
+; $8000: P1 $9E6A, P2 $9E82, in place of LDA P1/P2_MAN_POS_ID_ICON_STATUS / AND #$1F, reached
+; from P1/P2_CHECK_FOR_INJURY_NORM and CHECK_INJURY_KR_PR_P1/P2). When that side is played by a
+; person (TEAM_CONTROL_TYPES $75: MAN or COA), the check returns to its caller at once, as its
+; NO_INJURY_EXIT does: no injury. A computer side (COM, SKP) keeps the game's check.
+TEAM_CONTROL    = $75
+P1_ICON         = $88
+P2_ICON         = $89
+wide_injury1:
+    LDA      TEAM_CONTROL
+    AND      #$30
+    CMP      #$20
+    BCS      @game                  ; COM or SKP
+    PLA                             ; a person's side: back to the check's caller
+    PLA
+    RTS
+@game:
+    LDA      P1_ICON
+    AND      #$1F
+    RTS
+
+wide_injury2:
+    LDA      TEAM_CONTROL
+    AND      #$03
+    CMP      #$02
+    BCS      @game
+    PLA
+    PLA
+    RTS
+@game:
+    LDA      P2_ICON
+    AND      #$1F
+    RTS
+
 wide_end:
 ```
 
@@ -711,6 +843,10 @@ CHECKS = [(0xC46D, 0x03), (0xDBAD, 0x08), (0xDB5F, 0x19), (0xDB78, 0x35), ((SORT
 # The game's own sprite limiter (bank 23, four loops: a sprite past 8 in a band of 16 lines is
 # hidden, CMP #$09): the limit made one no band reaches.
 LIMITER = [(SORT_BANK, 0x913D), (SORT_BANK, 0x9163), (SORT_BANK, 0x9189), (SORT_BANK, 0x91AF)]
+# The clock task's waits of one frame (UPDATE_CLOCK_TASK, bank 17 of the file at $A000): the
+# wait for the snap, the clock check loop, the normal clock's loop, its wait for the snap, the
+# play select's loop.
+CLOCK_WAITS = [0xA269, 0xA274, 0xA296, 0xA2B3, 0xA2C7]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Smooth scrolling: the field's scroll for the next picture (LDA $0054 / SEC / SBC #$10 /
@@ -724,6 +860,19 @@ AIDS = [
     ('no_flicker', 'No flicker (the game hides no sprite past 8 in a band of 16 lines)',
      'Sans clignotement (le jeu ne cache plus de sprite au-delà de 8 par bande de 16 lignes)',
      [(place, 'c9 09', 'c9 ff') for place in LIMITER]),
+    # Level select: the clock task's waits of one frame (bank 17 of the file, the disassembly's
+    # 18, at $A000): Select sets the clock to 0:01, the quarter ends at its next second.
+    ('level_select', 'Level select (Select in a game: the clock goes to 0:01, the quarter ends)',
+     'Choix du niveau (Select en match : l\'horloge passe à 0:01, le quart-temps finit)',
+     [((0x11, place), 'a9 01 20 9a cc', lambda s: b'\xa9\x01' + jsr(s['wide_quarter']))
+      for place in CLOCK_WAITS]),
+    # Invincible: the injury check of a side a person plays (bank 18 of the file, the
+    # disassembly's 19, at $8000) returns at once.
+    ('invincible', 'Invincible (no injury to the players of a side a person plays)',
+     'Invincible (aucune blessure pour les joueurs d\'un camp joué par une personne)', [
+         ((0x12, 0x9E6A), 'a5 88 29 1f', lambda s: jsr(s['wide_injury1'])),
+         ((0x12, 0x9E82), 'a5 89 29 1f', lambda s: jsr(s['wide_injury2'])),
+     ]),
 ]
 
 # ---------------------------------------------------------------------------------------------
