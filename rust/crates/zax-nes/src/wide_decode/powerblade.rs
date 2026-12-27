@@ -30,6 +30,9 @@ pub struct PowerBlade;
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x5CF5_36F4;
 
+/// The European build's (PAL): the same tables at the same places.
+pub const SOURCE_CRC_EUROPE: u32 = 0xD0DF_525E;
+
 const SECTOR: u16 = 0x002A;
 const ROW: u16 = 0x002B;
 const CAMERA_X: u16 = 0x006A;
