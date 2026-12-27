@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 158] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4706,6 +4706,27 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
+    BuiltinPatch {
+        name: DRAGONWARRIOR4_USA,
+        game: "Dragon Warrior IV",
+        rom_name: "Dragon Warrior IV (USA)",
+        source_crc: 0x506E_259D,
+        // A hack pack (`dragonwarrior4wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core (in both fixed banks of the MMC1 SUROM halves where
+        // the code is shared). The margins are the margin decoder's (`wide_decode/dragonwarrior4.rs`:
+        // the town decoded in PRG-RAM, the overworld's runs in bank $0B). The main loop waits for the
+        // NMI at $FF77 (NOP / NOP / INC $12 / CMP $050C / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "dragonwarrior4-widescreen.zxpk",
+        options: DRAGONWARRIOR4_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF77, 0xFF7F)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5067,6 +5088,57 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+];
+
+/// Name of the Dragon Warrior IV (USA) widescreen patch.
+pub const DRAGONWARRIOR4_USA: &str = "Dragon Warrior IV (USA) widescreen";
+
+const DRAGONWARRIOR4_USA_OPTIONS: &[HackOption] = &[
+    // The people of the towns, castles and caves (the maps' only moving things: the fights are
+    // random, on their own screen) drawn in the margins on the extension's second sprite page, from
+    // their place and picture (bank 15 $E1D3), the game's own sprites and logic untouched.
+    HackOption {
+        key: "margin_enemies",
+        label: "People in the margins",
+        label_fr: "Habitants dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's free bytes $C1B9): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera of the field's object pass ($EC:$EA, $ED:$EB) reported at the field's wait
+    // ($CA08), the frame's work done: x and y with their fractions.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The stat subtraction (bank 16 $8460) takes nothing from a party member's hit points: the
+    // battles' hits and spells, the poison, the hurting floors.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no hit points lost)",
+        label_fr: "Invincible (aucun point de vie perdu)",
+        bit: 1,
+        default: false,
+    },
+    // In the field, Select (the party standing): the overworld at the next of 20 towns, through the
+    // game's own exit of a town ($CF8D); the story's flags unchanged.
+    HackOption {
+        key: "level_select",
+        label: "Level select (in the field, Select: the next town on the overworld)",
+        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, Select : la ville suivante, carte du monde)",
+        bit: 4,
         default: false,
     },
 ];
