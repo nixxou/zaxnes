@@ -101,6 +101,29 @@ impl MarginDecoder for PowerBlade {
         }
         true
     }
+
+    fn provides_terrain(&self) -> bool {
+        true
+    }
+
+    /// The collision classes of world column `column` (16 pixels) of the sector's row, as the
+    /// column writer (`$ED9A`-`$EE30`, `$EE6B`) puts them in the map `$0680`: a 16 x 16 cell's
+    /// class from the tile at its top left (the metatile's tile rows 0 and 2, its even tile
+    /// columns) against the sector's limits `$82`, `$83`, `$84` (below `$82` 0, below `$83` 1,
+    /// below `$84` 2, else 3). Answers 0-11 are the map's rows 0-11 (the playfield's 12 cells
+    /// down, 2 tile rows each), the 13th 0. `None` past the row's screens.
+    fn margin_terrain(&self, memory: &DecoderMemory<'_>, column: u16) -> Option<[u8; 13]> {
+        let sector = Sector::of(memory)?;
+        let limits = [memory.ram(0x0082), memory.ram(0x0083), memory.ram(0x0084)];
+        let x = i32::from(column) * 2;
+        let mut answer = [0; 13];
+        for (row, class) in answer.iter_mut().take(12).enumerate() {
+            #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)] // 0..12.
+            let (tile, _) = sector.tile(memory, x, row as i32 * 2)?;
+            *class = u8::try_from(limits.iter().take_while(|&&limit| tile >= limit).count()).unwrap_or(3);
+        }
+        Some(answer)
+    }
 }
 
 /// The sector in play, its row's screens and its tables.
