@@ -28,11 +28,25 @@
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct LittleSamson;
+/// The decoder, with where its build keeps the world map and the screens' sets.
+pub struct LittleSamson {
+    world_map: usize,
+    screen_sets: usize,
+}
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xB5E3_92E2;
+/// CRC-32 of the Europe build's data: the fixed bank's tables 20 bytes further.
+pub const EUROPE_CRC: u32 = 0x5B5A_B1F8;
+/// CRC-32 of the Japanese build (Seirei Densetsu Lickle): the fixed bank's tables 6 bytes further.
+pub const JAPAN_CRC: u32 = 0x0D34_82D7;
+
+/// The USA build.
+pub static USA: LittleSamson = LittleSamson { world_map: 0xFA50, screen_sets: 0xF818 };
+/// The Europe build.
+pub static EUROPE: LittleSamson = LittleSamson { world_map: 0xFA64, screen_sets: 0xF82C };
+/// The Japanese build.
+pub static JAPAN: LittleSamson = LittleSamson { world_map: 0xFA56, screen_sets: 0xF81E };
 
 const CAMERA_X: u16 = 0x002E;
 const CAMERA_X_HIGH: u16 = 0x002F;
@@ -42,9 +56,6 @@ const SCROLL_MODE: u16 = 0x0103;
 /// prologues, the title and the menus, laid out in the same world map beside other screens.
 const STAGE: u16 = 0x003F;
 const STAGES: u8 = 0x23;
-/// The world map and the screens' sets, in the fixed bank (the file's last 8 KiB bank at `$E000`).
-const WORLD_MAP: usize = 0xFA50;
-const SCREEN_SETS: usize = 0xF818;
 const MAP_WIDTH: i32 = 32;
 const MAP_ROWS: i32 = 31;
 /// Grid values from this one up are walls or the game's special cells, never a screen.
@@ -70,7 +81,7 @@ impl MarginDecoder for LittleSamson {
             // A stage scrolling down: nothing beside its screens in the map.
             return true;
         }
-        let world = World { prg: memory.prg_rom };
+        let world = World { prg: memory.prg_rom, world_map: self.world_map, screen_sets: self.screen_sets };
         let camera_x = i32::from(memory.ram(CAMERA_X)) | (i32::from(memory.ram(CAMERA_X_HIGH) & 0x1F) << 8);
         let screen_row = i32::from(memory.ram(SCREEN_ROW) & 0x1F);
         let y = i32::from(row.coarse_y());
@@ -99,6 +110,9 @@ impl MarginDecoder for LittleSamson {
 /// The game's world, from the ROM.
 struct World<'a> {
     prg: &'a [u8],
+    /// The world map and the screens' sets, in the fixed bank (the file's last 8 KiB bank at `$E000`).
+    world_map: usize,
+    screen_sets: usize,
 }
 
 impl World<'_> {
@@ -120,7 +134,7 @@ impl World<'_> {
             return None;
         }
         let index = usize::try_from(row * MAP_WIDTH + column).ok()?;
-        self.fixed(WORLD_MAP + index).filter(|&cell| cell < WALL)
+        self.fixed(self.world_map + index).filter(|&cell| cell < WALL)
     }
 
     /// The tile and palette at world tile column `x`, row `y` of screen row `row`, seen from the
@@ -137,7 +151,7 @@ impl World<'_> {
             at += step;
         }
         let screen = usize::from(self.cell(row, column)?);
-        let set = usize::from(self.fixed(SCREEN_SETS + screen)?);
+        let set = usize::from(self.fixed(self.screen_sets + screen)?);
         let cell = usize::try_from(((y >> 2) & 7) * 8 + ((x >> 2) & 7)).ok()?;
         let block = usize::from(self.bank(usize::from(screen >= 0x80), (screen & 0x7F) * 64 + cell)?);
         let quarter = usize::try_from(((y >> 1) & 1) * 2 + ((x >> 1) & 1)).ok()?;
