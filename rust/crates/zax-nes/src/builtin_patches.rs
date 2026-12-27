@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 158] = [
+const CATALOGUE: [BuiltinPatch; 159] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4726,6 +4726,28 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         zone_data: true,
         idle_loop: Some((0xC08F, 0xC092)),
     },
+    BuiltinPatch {
+        name: RYGAR_USA_REV1,
+        game: "Rygar",
+        rom_name: "Rygar (USA) (Rev 1)",
+        source_crc: 0x37C4_74D5,
+        // Rev 1: two bytes differ from the USA build (bank 3 $9DBE, the fixed bank's table $D04C),
+        // none of them in a hooked or checked place: the USA pack, taken by its signatures.
+        // A hack pack (`rygarwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/rygar.rs`: the game's strip routine $C1D4 run in a sandbox). The game runs
+        // everything in its NMI; the reset ends in JMP $C08F to itself: the overclock ends there.
+        bps: &[],
+        pack_file: "rygar-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5194,6 +5216,9 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Rygar (USA) widescreen patch.
 pub const RYGAR_USA: &str = "Rygar (USA) widescreen";
+
+/// Name of the Rygar (USA) (Rev 1) widescreen patch (the USA pack).
+pub const RYGAR_USA_REV1: &str = "Rygar (USA) (Rev 1) widescreen";
 
 const RYGAR_USA_OPTIONS: &[HackOption] = &[
     // The objects kept, moving and drawn in the margins (up to 88 pixels): their bands across

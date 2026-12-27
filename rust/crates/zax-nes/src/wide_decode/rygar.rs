@@ -39,6 +39,8 @@ pub struct Rygar;
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xB378_3F2A;
+/// The same of Rev 1: its strip routine and tables are the USA's (two bytes differ elsewhere).
+pub const SOURCE_CRC_REV1: u32 = 0x37C4_74D5;
 
 const CAMERA_Y_SCREEN: u16 = 0x0014;
 const CAMERA_X_SCREEN: u16 = 0x0015;
