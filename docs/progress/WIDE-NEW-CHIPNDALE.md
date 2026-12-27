@@ -95,3 +95,11 @@ the packs (zone A, margin 128):
   and the harness's show the wall at the same camera; the app logs "movie explorer: its
   checkpoint differs from the session's own" on the replay: some state is outside the savestate.
   Open; suspect a rollback or state load during the recording (owner asked).
+- mv5 (the lab inside zone A, row 0 of its grid): the brown square on the table and on the big
+  box was a crate taken away (metatile `$E0`, sub-palette 2) drawn over by the game with the wall
+  in sub-palette 3; the decoder took the nametable's tile with the map's sub-palette. Now the
+  nametable's sub-palette where its tile is not the map's. The junk columns at the lab's right
+  end were ring columns the game never drew for that place (their other instance off the map):
+  blank rows from an old clear matched the wall, the rule (4 matching rows, differences newer)
+  took them. Now 24 of 30 rows must match (Chip's column drawer writes a column in two halves,
+  frames 2261-2262 in the movie; a taken crate changes 2 rows).
