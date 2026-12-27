@@ -16,9 +16,12 @@
 //! The camera is `$CC:$CB` across and `$CE:$CD` down (world pixels); the PPU scroll the game
 //! keeps with it is `$57` and `$5A` with the nametable bits of `$54` (`$CC40`). The game keeps
 //! the scroll and the camera together: a nametable place is turned into the world's by their
-//! difference. The decoder checks itself against the centre: a row whose centre does not show
-//! the map (the status bar below the playfield, the title, the briefings and menus) keeps empty
-//! margins.
+//! difference. In the scrolling kind 2 (`$C0`, `$C7F7`: the snow fields) the band above the
+//! playfield is a second layer of the same map, its camera a quarter of the playfield's
+//! (`$D0:$CF`), drawn with the second scroll (`$58`, `$5B`, `$55`): a row is read with whichever
+//! of the two matches it. The decoder checks itself against the centre: a row whose centre does
+//! not show the map (the status bar below the playfield, the title, the briefings and menus)
+//! keeps empty margins.
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
@@ -36,13 +39,16 @@ const CAMERA_Y: u16 = 0x00CD;
 const SCROLL_X: u16 = 0x0057;
 const SCROLL_Y: u16 = 0x005A;
 const CONTROL: u16 = 0x0054;
+/// The layer above the playfield in the scrolling kind 2: its camera across and its scroll.
+const SKY_CAMERA_X: u16 = 0x00CF;
+const SKY_SCROLL_X: u16 = 0x0058;
+const SKY_SCROLL_Y: u16 = 0x005B;
+const SKY_CONTROL: u16 = 0x0055;
 const MAP_BANK: u16 = 0x007F;
 const SCREENS: u16 = 0x0082;
 const TILES: u16 = 0x0084;
 const ATTRIBUTES: u16 = 0x0086;
 const ROW_STRIDE: u16 = 0x008A;
-/// The game's mode: 1 while an area is played.
-const GAME_MODE: u16 = 0x006A;
 /// The breakable blocks' bits (`$0614`, two bytes a ring column) and the ring's first column
 /// and row.
 const BROKEN: u16 = 0x0614;
@@ -62,49 +68,56 @@ impl MarginDecoder for GiJoe {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        if memory.ram(GAME_MODE) != 1 {
-            return true;
-        }
         let Some(map) = Map::of(memory) else {
             return true;
         };
         let word = |a: u16| i32::from(memory.ram(a)) | (i32::from(memory.ram(a + 1)) << 8);
         let (camera_x, camera_y) = (word(CAMERA_X), word(CAMERA_Y));
-        let control = memory.ram(CONTROL);
-        // The nametable plane's place of the camera: 512 pixels across, 480 down.
-        let scroll_x = i32::from(memory.ram(SCROLL_X)) + i32::from(control & 1) * 256;
-        let scroll_y = i32::from(memory.ram(SCROLL_Y)) + i32::from((control >> 1) & 1) * 240;
+        // The playfield with the camera; in the scrolling kind 2 (`$C7F7`) the band above it is a
+        // layer of the same map at a quarter of the camera across (`$D0:$CF`), its scroll `$58`
+        // with `$55`'s nametable bits.
+        let layers = [
+            (camera_x, SCROLL_X, SCROLL_Y, CONTROL, true),
+            (word(SKY_CAMERA_X), SKY_SCROLL_X, SKY_SCROLL_Y, SKY_CONTROL, false),
+        ];
         // The row's left edge on the plane, and its tile row's top.
         let plane_x = (i32::from(row.nametable_x()) << 8) | (i32::from(row.coarse_x()) << 3);
         let plane_y = i32::from(row.nametable_y()) * 240 + i32::from(row.coarse_y()) * 8;
-        // Into the world, the nearest to the camera.
-        let left = camera_x + (plane_x - scroll_x + 256).rem_euclid(512) - 256;
-        let top = camera_y + (plane_y - scroll_y + 240).rem_euclid(480) - 240;
-        if left & 7 != 0 || top & 7 != 0 {
-            return true;
-        }
-        let (left_column, tile_row) = (left >> 3, top >> 3);
-        let matching = (0..32)
-            .filter(|&column| {
-                map.tile(memory, left_column + column, tile_row, camera_x, camera_y)
-                    .is_some_and(|(tile, _)| {
-                        (memory.nametable)(nametable_address(*row, column)) == tile
-                    })
-            })
-            .count();
-        if matching < CENTRE_MATCHES {
-            return true;
-        }
-        for column in columns {
-            if let Some((tile, palette)) =
-                map.tile(memory, left_column + column, tile_row, camera_x, camera_y)
-            {
-                out.push(DecodedTile {
-                    column,
-                    tile,
-                    palette,
-                });
+        for (layer_x, scroll_x, scroll_y, control, playfield) in layers {
+            let control = memory.ram(control);
+            // The nametable plane's place of the camera: 512 pixels across, 480 down.
+            let scroll_x = i32::from(memory.ram(scroll_x)) + i32::from(control & 1) * 256;
+            let scroll_y = i32::from(memory.ram(scroll_y)) + i32::from((control >> 1) & 1) * 240;
+            // Into the world, the nearest to the camera.
+            let left = layer_x + (plane_x - scroll_x + 256).rem_euclid(512) - 256;
+            let top = camera_y + (plane_y - scroll_y + 240).rem_euclid(480) - 240;
+            if left & 7 != 0 || top & 7 != 0 {
+                continue;
             }
+            let ring = playfield.then_some((camera_x, camera_y));
+            let (left_column, tile_row) = (left >> 3, top >> 3);
+            let matching = (0..32)
+                .filter(|&column| {
+                    map.tile(memory, left_column + column, tile_row, ring)
+                        .is_some_and(|(tile, _)| {
+                            (memory.nametable)(nametable_address(*row, column)) == tile
+                        })
+                })
+                .count();
+            if matching < CENTRE_MATCHES {
+                continue;
+            }
+            for column in &mut *columns {
+                if let Some((tile, palette)) = map.tile(memory, left_column + column, tile_row, ring)
+                {
+                    out.push(DecodedTile {
+                        column,
+                        tile,
+                        palette,
+                    });
+                }
+            }
+            return true;
         }
         true
     }
@@ -161,8 +174,7 @@ impl Map {
         memory: &DecoderMemory<'_>,
         x: i32,
         y: i32,
-        camera_x: i32,
-        camera_y: i32,
+        ring: Option<(i32, i32)>,
     ) -> Option<(u8, u8)> {
         if x < 0 || y < 0 {
             return None;
@@ -180,7 +192,11 @@ impl Map {
         let attribute = self.read(memory, self.attributes.checked_add(u16::from(metatile))?)?;
         let quadrant = u16::from(x & 1 != 0) | (u16::from(y & 1 != 0) << 1);
         let mut tile = self.read(memory, self.tiles.checked_add(u16::from(metatile) * 4 + quadrant)?)?;
-        if attribute & 0x0F == KIND_BREAKABLE && broken(memory, px >> 4, py >> 4, camera_x, camera_y) {
+        if attribute & 0x0F == KIND_BREAKABLE
+            && ring.is_some_and(|(camera_x, camera_y)| {
+                broken(memory, px >> 4, py >> 4, camera_x, camera_y)
+            })
+        {
             tile = 0;
         }
         Some((tile, attribute >> 6))
