@@ -5232,6 +5232,25 @@ const RYGAR_USA_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
+    // On: Rygar's weapon (slot 1) unseen past the screen's edge and never touching the objects
+    // past the original's band (bank 5 $AD0A). Off: drawn in the margins, it hits the objects of
+    // the margin it reaches.
+    HackOption {
+        key: "rygar_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The objects past the original's band are not counted in the area's limit (bank 6 $9114),
+    // and the hack's spawns (ahead, at the wide edge) leave three enemy slots to the game's own.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255) and every task of the frame run (the tasks'
     // budget $C163 CMP #$68 made $FF): no frame skips a task.
     HackOption {

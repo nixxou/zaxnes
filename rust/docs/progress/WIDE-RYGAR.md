@@ -1,32 +1,38 @@
 # WIDE: Rygar (USA)
 
-Night lot of 2026-12-27, game 9 of the list (`widescreen-nuit/PROMPT.md`).
+Night lot of 2026-12-27, game 9 of the list (`widescreen-nuit/PROMPT.md`); resumed 2026-12-27
+in its own worktrees (`feat/wag-rygar`, packs `wag-rygar`).
 
-## State: blocked on A1
+## State: partial (every option but the slotless sleepers; other builds not done)
 
-Done: the disassembly (`rygarwide/disasm/zaxnes-local`, rebuilt byte for byte, SHA-1
-`8D0DB0EE...`), the probe wrapper (`ryg.sh`), stage 1 reached and walked (Start once at the
-title; a second Start opens the status screen).
+| # | Point | State | Check |
+|---|---|---|---|
+| A1 | Margins | done: `wide_decode/rygar.rs` runs the game's strip routine `$C1D4` in a sandbox per margin column (side views and views from above) | margins against the centre of later frames: 97-100 % of pixels the same, the rest sprites |
+| A2 | `margin_enemies` | done: bands widened (bank 5 `$B107`), margin sprites drawn (bank 3), touches gated past the band, the area's list read ahead with a sweep (task 4 wrapper) | objects seen in both margins; spawn lists compared with and without |
+| A3 | `margin_freeze`, `margin_freeze_tint` | done: the read-ahead's objects asleep until the game's spawn place (bank 5 `$AF7A`) | sleepers in `WV_SLEEP` (`$5220`) seen and woken |
+| A4 | `rygar_attacks_4_3` | done: the Diskarmor (slot 1) as the game's / drawn and touching on its page | run with the option off without fault; reaching a margin needs an area's edge, not seen in a probe |
+| A5 | `margin_edge_spawns` | done: task 8's enemy at the wide edge (bank 6 `$AB7E`), not past the area's left end | spawns at 344 / -88 seen |
+| A6 | `margin_reserve` | done: margin objects not counted in `$31`, 3 slots left to the game | test build `RES_KEEP=14`: the original's spawns |
+| A6 | `margin_freeze_slotless` | **not done yet** | |
+| A7 | `invincible` | done: bank 5 `$AEAF` | `$CB` 6 kept, 0 without |
+| A8 | `no_slowdown` | done: overclock + the tasks' and enemies' budgets; 32/64 lines without | |
+| A9 | `smooth_scroll` | done: `$C135` | `SMOOTHLOG`: 448 of 448 at offset 0 |
+| A10 | `level_select` | done: Up/Down + Select, 16 areas through the doors' way | all 16 reached |
+| A11 | parity | timing only: RAM equal until play; in play the hooks' cycles move lag frames (the game is NMI-bound and chaotic) | |
+| A12 | other builds | **not done yet**: USA Rev 1, Europe (PAL), Japan in the Hackset `Rygar.7z` | |
+| A13 | disasm, doc, probes | done | |
 
-## What is known
+## Choices made without asking
 
-- UNROM, 8 banks of 16 KiB, CHR-RAM; the stage code in bank 6.
-- The camera: x = (`$15` & `$0F`) screens + `$17` pixels (`$17` is also the PPU's x scroll `$10`),
-  y = (`$14` & `$0F`) + `$16`; direction `$18`/`$19`.
-- The drawing goes through a task (`$C155` with `#$47`) and a software stack at `$0100,X`
-  (`$FF` its top): bank 6 `$91BC`-`$9234` pushes the strip to draw; the fixed bank's
-  `$C2A0`-`$C410` draws it:
-  - the strip's key (`$0A`/`$0B`) from the pushed coordinates;
-  - the area's element lists: the word at `$C922 + 4 x ($1C / 2)` (+2 for the other direction,
-    `$20` bit 0), 5 bytes of header (a count and the lists' pointers, copied to `$03`-`$07`), then
-    three parallel lists: a sorted coordinate (`($02)`, binary search `$C2F9`-`$C30C`), an extent
-    (`($04)`) and a block (`($06)`);
-  - the strip's block ids land in `$0378` (`$C345`), then each 8x8 tile is read through the
-    block pointer `$B000,X` (bank 6) and its quarter pages (`$C374`-`$C3CB`) into the queue
-    `$0330`, the PPU addresses into `$0320` (`$C3FE`), sent by the NMI (bank 6 `$8CA9`).
-- So a decoder has to rebuild a strip from the element lists (each element covers a run of the
-  strip from its coordinate over its extent), then the tiles from the block pointers.
+- Views from above: the margins show the area map's neighbouring cells (the game never scrolls
+  across there); kept, as the game's own data.
+- OM at most 88 pixels (9-bit screen x).
+- Parity judged as timing (see the doc, section "CPU time and parity").
 
-## Not started
+## Left
 
-The pack, the doc.
+- The slotless sleepers (records drawn through the sprite build in lent slots, made again from
+  their list entry where they wake).
+- A12: port to Rev 1, Europe (PAL pack), Japan.
+- The generator's push at an area's right end (the area's width).
+- A judge round against REVIEW.md.
