@@ -1157,6 +1157,8 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
+    // A margin spawn sleeps (the object loop $DCE7 skips its script, collisions and fall)
+    // until its list column reaches the game's own, or a shot reaches it.
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
@@ -1164,6 +1166,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         bit: 5,
         default: true,
     },
+    // The asleep enemies' sprites given the grey palette (the placers $F400 / $F489).
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
@@ -1171,6 +1174,8 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
+    // The zones' generators (bank 5 $AF30, $B07C, $AF18) and bank 7's edge entries ($AB00)
+    // placed at the wide view's edge.
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
@@ -1178,6 +1183,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
+    // The player's shots keep the game's band ($DA8F): removed at the 4:3 edge.
     HackOption {
         key: "gunner_attacks_4_3",
         label: "Attacks limited to 4:3",
@@ -1185,6 +1191,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         bit: 7,
         default: true,
     },
+    // A margin spawn leaves 4 of the 20 enemy slots free for the game's own, else waits.
     HackOption {
         key: "margin_reserve",
         label: "Extra room for the margins' enemies",
@@ -1192,6 +1199,8 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         bit: 9,
         default: true,
     },
+    // An asleep enemy is a record drawn by the game's draw ($F282, from $EBA6), its slot
+    // given back.
     HackOption {
         key: "margin_freeze_slotless",
         label: "Asleep enemies take no slot (pictures until they wake)",
@@ -1199,6 +1208,8 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         bit: 10,
         default: true,
     },
+    // Extra scanlines each frame ($FD04, the pads read at $FD3D): the game's logic ends in
+    // one frame.
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
@@ -1206,6 +1217,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // The camera ($0711:$0710, $0713) and its fraction reported each frame ($FD35).
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -1213,17 +1225,20 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
+    // The player's damage tests ($E5AF, bank 1 $BA1F and $B6EB) and the stage clock ($F5B4)
+    // skipped; the crush ($907B, no invincibility test in the game) still kills.
     HackOption {
         key: "invincible",
-        label: "Invincible",
-        label_fr: "Invincible",
+        label: "Invincible (being crushed still kills)",
+        label_fr: "Invincible (l'\u{e9}crasement tue toujours)",
         bit: 1,
         default: false,
     },
+    // Select in play (bank 1 $ADC5): the stage's end, its tally, then the next stage.
     HackOption {
         key: "level_select",
-        label: "Level select",
-        label_fr: "Choix du niveau",
+        label: "Level select (Select in play clears the stage)",
+        label_fr: "Choix du niveau (Select en jeu finit le stage)",
         bit: 4,
         default: false,
     },
