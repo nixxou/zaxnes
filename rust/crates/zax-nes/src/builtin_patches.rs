@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 159] = [
+const CATALOGUE: [BuiltinPatch; 161] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4747,6 +4747,44 @@ const CATALOGUE: [BuiltinPatch; 159] = [
         zone_data: true,
         idle_loop: Some((0x2000, 0x2002)),
     },
+    BuiltinPatch {
+        name: RCPROAM_USA_REV1,
+        game: "R.C. Pro-Am",
+        rom_name: "R.C. Pro-Am (USA) (Rev 1)",
+        source_crc: 0xAAED_295C,
+        // The pack ported to Rev 1 (MMC1, 32 KiB of PRG, CHR-ROM): its race frame rewritten
+        // (the sprite builder called directly at $9BF8, its lists by frame alone, $EE00/$EE6D),
+        // the hooks at their Rev 1 places; the decoder's `REV1` tables (the cells' halves
+        // inline, $DC7D).
+        bps: &[],
+        pack_file: "rcproam-rev1-widescreen.zxpk",
+        options: RCPROAM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x2000, 0x2002)),
+    },
+    BuiltinPatch {
+        name: RCPROAM_EUROPE_REV1,
+        game: "R.C. Pro-Am",
+        rom_name: "R.C. Pro-Am (Europe) (Rev 1)",
+        source_crc: 0x4693_1EA0,
+        // The Rev 1 pack built for the European Rev 1 (PAL, MMC1): 5 bytes further from $A0xx
+        // on; no_slowdown on the music's call (the bumps run before the split there).
+        bps: &[],
+        pack_file: "rcproam-europe-rev1-widescreen.zxpk",
+        options: RCPROAM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x2000, 0x2002)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5120,6 +5158,12 @@ pub const RCPROAM_USA: &str = "R.C. Pro-Am (USA) widescreen";
 
 /// Name of the R.C. Pro-Am (Europe) widescreen patch.
 pub const RCPROAM_EUROPE: &str = "R.C. Pro-Am (Europe) widescreen";
+
+/// Name of the R.C. Pro-Am (USA) (Rev 1) widescreen patch.
+pub const RCPROAM_USA_REV1: &str = "R.C. Pro-Am (USA) (Rev 1) widescreen";
+
+/// Name of the R.C. Pro-Am (Europe) (Rev 1) widescreen patch.
+pub const RCPROAM_EUROPE_REV1: &str = "R.C. Pro-Am (Europe) (Rev 1) widescreen";
 
 const RCPROAM_USA_OPTIONS: &[HackOption] = &[
     // The rival cars, the weapons and the track's objects drawn in the margins (up to 224
