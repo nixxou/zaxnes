@@ -5285,7 +5285,8 @@ const NINJAGAIDEN2_USA_OPTIONS: &[HackOption] = &[
     // The area's enemies and orbs made, living and drawn in the margins: the enemy list ($C56F) and
     // the orbs' list ($9F30) read up to M / 16 blocks ahead, the removal band ($D478, $D494) moved
     // out by M, the enemies that come from behind Ryu made at the wide view's edge, the behaviours
-    // translated and the ground read from the layout outside the screen (`wide_nmi`, WV_MO).
+    // translated and the ground read from the layout outside the screen (`wide_nmi`, WV_MO). The
+    // pack's component of that name: every widescreen hook, so that off the game is the original.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
