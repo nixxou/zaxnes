@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 203] = [
+const CATALOGUE: [BuiltinPatch; 206] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5485,6 +5485,64 @@ const CATALOGUE: [BuiltinPatch; 203] = [
         zone_data: true,
         idle_loop: Some((0xFF77, 0xFF7F)),
     },
+    BuiltinPatch {
+        name: BATTLEOFOLYMPUS_USA,
+        game: "The Battle of Olympus",
+        rom_name: "Battle of Olympus, The (USA)",
+        source_crc: 0x6B53_006A,
+        // A hack pack (`battleofolympuswide`, `tools/build.py --pack`): the code in the zone fantome,
+        // the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/battleofolympus.rs`: the room's map the game keeps in RAM at $0500). The main
+        // loop runs the frame's logic after its wait for the NMI at $D42B (LDA $20 / BEQ): the
+        // overclock ends at that wait.
+        bps: &[],
+        pack_file: "battleofolympus-widescreen.zxpk",
+        options: BATTLEOFOLYMPUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xD42B, 0xD42E)),
+    },
+    BuiltinPatch {
+        name: BATTLEOFOLYMPUS_EUROPE,
+        game: "The Battle of Olympus",
+        rom_name: "Battle of Olympus, The (Europe)",
+        source_crc: 0xA975_67A4,
+        // The USA pack's code for the European build (PAL), its fixed bank moved (`-D EUROPE`, the
+        // places in `tools/build.py`); the same margin decoder. Its wait for the NMI is at $D43F.
+        bps: &[],
+        pack_file: "battleofolympus-widescreen-europe.zxpk",
+        options: BATTLEOFOLYMPUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xD43F, 0xD442)),
+    },
+    BuiltinPatch {
+        name: BATTLEOFOLYMPUS_JAPAN,
+        game: "The Battle of Olympus",
+        rom_name: "Olympus no Tatakai (Japan)",
+        source_crc: 0x03D5_6CF7,
+        // The USA pack's code for the Japanese build (`-D JAPAN`): its fixed bank and bank 0 moved,
+        // its zero page from $75 up four bytes higher (the places in `tools/build.py`); the same
+        // margin decoder. Its wait for the NMI is at $D42A.
+        bps: &[],
+        pack_file: "battleofolympus-widescreen-japan.zxpk",
+        options: BATTLEOFOLYMPUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xD42A, 0xD42D)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -6723,6 +6781,99 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+/// Name of the Battle of Olympus (USA) widescreen patch.
+pub const BATTLEOFOLYMPUS_USA: &str = "The Battle of Olympus (USA) widescreen";
+
+/// Name of the Battle of Olympus (Europe) widescreen patch.
+pub const BATTLEOFOLYMPUS_EUROPE: &str = "The Battle of Olympus (Europe) widescreen";
+
+/// Name of the Olympus no Tatakai (Japan) widescreen patch.
+pub const BATTLEOFOLYMPUS_JAPAN: &str = "Olympus no Tatakai (Japan) widescreen";
+
+const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
+    // The room's enemies drawn in the margins (up to 248 pixels): the sprite helpers' column tests
+    // and the handlers' whole-object tests take the margins, the sprites' high bytes kept through
+    // the copy to the page; their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The game puts an enemy more than 256 pixels from Orpheus back in its first state, neither run
+    // nor drawn ($902C): on, such an enemy in its first state in the wide view is drawn there asleep,
+    // as the game left it, and wakes where the game wakes it (or when the fire hits it), one on its
+    // way stays awake; off, it is run awake in the wide view.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the Staff of Fennel's fire removed at the screen's edge as in the original ($8828). Off:
+    // it flies on in the margins and hits the enemies there.
+    HackOption {
+        key: "orpheus_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The flying enemies that come back from the screen's edge ($8058) come from 32 pixels past the
+    // wide view's edge instead, out of sight.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The playfield's scroll ($28 x 8 + $25) reported after the play frame's scroll update
+    // ($C0B5), with Orpheus' x fraction ($52) while the camera follows him.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The enemies' touch and their shots harmless (the game's own blinking after a hit, $66, seen
+    // by both touch tests); pits and the sea still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits and the sea still kill)",
+        label_fr: "Invincible (les trous et la mer tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // In play, Left or Right held and Select pressed: the previous or next of the areas 0-5,
+    // through the game's own change of area ($44, $C111); Select alone opens the menu.
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Left / Right, press Select: area warp)",
+        label_fr: "Choix du niveau (Gauche / Droite tenu, Select : t\u{e9}l\u{e9}portation de r\u{e9}gion)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// Name of the Dragon Warrior IV (USA) widescreen patch.
 pub const DRAGONWARRIOR4_USA: &str = "Dragon Warrior IV (USA) widescreen";
 /// Name of the Dragon Quest IV (Japan) widescreen patch.
