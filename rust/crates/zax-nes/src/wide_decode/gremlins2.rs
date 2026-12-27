@@ -33,6 +33,11 @@ pub const SOURCE_CRC_EUROPE: u32 = 0x2B20_B022;
 /// The Europe beta's (PAL): the Europe build's tables.
 pub const SOURCE_CRC_EUROPE_BETA: u32 = 0x8BDD_3D93;
 
+/// The Japanese build's (Gremlin 2: Shinshu Tanjou, FME-7): the collision read at `$C000` and
+/// bank 2's drawers at the USA's places, byte for byte, the same RAM (`$E7` the FME-7's
+/// `$A000` bank, written by the same code).
+pub const SOURCE_CRC_JAPAN: u32 = 0x0897_021B;
+
 /// The scroll the NMI writes across (`$FD`) and its screen (`$C6`), the render camera down
 /// (`$C9` screens of 240, `$CA` pixels in the screen).
 const SCROLL_X: u16 = 0x00FD;
