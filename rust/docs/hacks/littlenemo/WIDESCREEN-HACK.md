@@ -153,8 +153,10 @@ Japanese *Pajama Hero Nemo* (section 3, "The other builds").
   test, two slots more for the two-slot kinds, and a spawn that waits leaves the handler as the
   loop's own end. The other kinds of the list take one slot through `$D8FB` (a scan of the 96
   spawn handlers, `probes/multislot.py`; its other calls, bank 5 `$9897` and bank 6 `$9883` /
-  `$9A3A`, are handlers of awake objects). Checked by a build where every margin spawn waits
-  (section 5).
+  `$9A3A`, are handlers of awake objects). The animal's slot 1 (its finder `$D8CF`, the slot found
+  at `$D8DB`, `wide_slot_animal`): the game has one, so a margin's spawn never takes it (an asleep
+  animal there would make the game refuse the original's next animal entry) and leaves the handler
+  as the finder's own `$D8D8`. Checked by a build where every margin spawn waits (section 5).
 - **Edge spawns** (`margin_edge_spawns`). The objects the enemies' handlers make at the screen's
   edge rather than from the list: at the camera plus 256 (bank 5 `$B0E9`, the AI of kind `$18`;
   bank 6 `$B809`, `$BC2C`, `$BD27`, the kinds `$2C`, `$3B` and `$3C`) and at a random one of the
@@ -168,12 +170,14 @@ Japanese *Pajama Hero Nemo* (section 3, "The other builds").
   (the game's 16-bit test, `$DD9A`). The candy flies some 40 pixels and the scepter swings at
   Nemo's side, so they reach a margin only near the screen's edge.
 - **CPU time.** The hack's work runs in the play and sprite tasks. With `margin_enemies` on and
-  `no_slowdown` off, the sprite build asks for 20 lines of overclock without an objects' margin
+  `no_slowdown` off, the sprite build asks for 16 lines of overclock without an objects' margin
   (the hooks' own work, some 2000 cycles in a frame of many objects) and 128 with one (the scan's
   fourth screen, the margins' objects and sprites), which Zaxnes ends at the scheduler's wait
   (`$FC33`). Measured from power-on, Dream 1, the same inputs, 6000 frames, on the lag frames (a
   task still running at the frame's end): the original 19; margin 0, 0 lines 51, 12 lines 25, 16
-  lines 19 (other frames), 20 lines 14; margin 128, 64 lines 1820, 96 lines 68, 128 lines 16. With
+  lines 19 (other frames), 20 lines 14; margin 128, 64 lines 1820, 96 lines 68, 112 lines 34, 116
+  lines 29, 118 lines 30, 120 lines 28, 122 lines 21, 123 lines 22, 124 lines 1680 (the run on another
+  path), 125 lines 16, 126 lines 17, 128 lines 16: no value gives 19 exactly, 128 keeps clear of 124. With
   `margin_enemies` off no code runs and no line is asked for.
 - **No slowdown** (component `no_slowdown`, on): the NMI's start (`$F4E0`, `LDA $18 / AND #$7B`)
   becomes `JSR wide_clock`: overclock 255 first (and the margin asked for again).
@@ -225,7 +229,7 @@ Not here, for this game: nothing of the list.
 With the widescreen off, the game is the original (the pack's widescreen is not applied). With
 every option off, at any margin, it is the original byte for byte (no code runs in a frame). With
 `margin_enemies` on at margin 0 the game's logic is the original's but its timing is not: the
-hooks' work and their overclock lines are not cycle-exact, the lag frames differ (14 against 19
+hooks' work and their overclock lines are not cycle-exact, the lag frames differ (19 against 19, at other frames,
 on the run of section 5) and with them the random number stirred once per run of the sprite task
 (`$AD`-`$B0`, `$D0FE`); a movie recorded without the pack may lose sync there (section 5).
 
@@ -252,8 +256,11 @@ All with the probe (`probes/`), from power-on, margin 128 unless said.
   entries `$1D`, `$1E`, `$1F` at frames 3918, 4146, 4192 as the original's); with slotless on, the
   same build takes no record in 6000 frames of Dream 1 (before the fix: records of entries `$1C`,
   `$20`, `$21`, made through the kinds' own loops and while the record test skipped the rule), and
-  Dreams 2-8 make the original's entries (the same entries, a few first made earlier by the
-  animal's slot, which the reserve does not hold).
+  Dreams 2-8 make the original's entries, every one first made at the original's frame (before
+  the animal's slot was held: Dream 2 entry `$1E` at 2440 against 2626, Dream 8 entry `$07` at
+  1502 against 1626, an animal made in a margin through `$D8CF`). The original of these checks
+  is the run without the pack and with no option set: the probe applies a ROM's pack components
+  as aids even with its built-in patches off (`PATCH=0` with `OPTS` 7E1 runs `margin_enemies`).
 - The screen's wake test: Dream 1, a kind of `$D48B` made asleep in the right margin (x `$03C0`,
   frame 3900); from a state at frame 4100 (camera `$0258`), its x put at the camera plus 270 (in the
   original's band, off the screen) it stays asleep 40 frames; at the camera plus 200 it wakes at
@@ -277,7 +284,7 @@ All with the probe (`probes/`), from power-on, margin 128 unless said.
   at margin 0 and at margin 128 against no pack: RAM, PRG-RAM and nametables the same at frames
   1000 to 6000, stack included (the reset's two polls). The same for the European and Japanese
   builds (4000 frames). `margin_enemies` on at margin 0: the logic the original's, the lag frames
-  14 against 19 (section 4), the run then differs by its timing and the random number.
+  19 against 19 at other frames (section 4), the run then differs by its timing and the random number.
 - The other builds, each with its pack (every part found, 28 of 28 hooks and checks): Dream 2
   reached through the game's own code, its margins and enemies drawn (pictures); the made entries
   of Dreams 2 and 8 against the build's original over 4000 frames: none lost (Europe 4 and 1 more
@@ -340,14 +347,16 @@ OM_MAX          = 160           ; the objects' margin at most: the scan's window
 HACK_LINES      = 128           ; the scanlines of CPU time the margins' objects take (the scan's
 .endif                          ; fourth screen, the objects made in the margins, their sprites):
                                 ; measured from power-on, Dream 1, the same inputs, 6000 frames,
-                                ; margin 128: lag frames 1820 at 64 lines, 68 at 96, 16 at 128
-                                ; (19 without the pack)
+                                ; margin 128: lag frames 1820 at 64 lines, 68 at 96, 34 at 112,
+                                ; 29 at 116, 30 at 118, 28 at 120, 21 at 122, 22 at 123, 1680 at
+                                ; 124 (another path), 16 at 125, 17 at 126, 16 at 128; 19 without
+                                ; the pack. None gives 19 exactly; 128 keeps clear of 124.
 .ifndef HACK_LINES_0
-HACK_LINES_0    = 20            ; margin_enemies on, no objects' margin: the hooks' own work (their
+HACK_LINES_0    = 16            ; margin_enemies on, no objects' margin: the hooks' own work (their
 .endif                          ; JSRs, in a frame of many objects some 2000 cycles). Measured from
                                 ; power-on, Dream 1, the same inputs, 6000 frames, margin 0: lag
                                 ; frames 19 without the pack; with it 51 at 0 lines, 25 at 12, 19 at
-                                ; 16 (others), 14 at 20. margin_enemies off: no code, no lines.
+                                ; 16 (other frames), 14 at 20. margin_enemies off: no code, no lines.
 .ifndef RES_KEEP
 RES_KEEP        = 2             ; enemy slots a margin's spawn leaves free (a test build sets 12:
 .endif                          ; every margin spawn waits for the original's window)
@@ -639,6 +648,16 @@ wide_win_dx:
 ; An entry in a margin: the game's spawn, then its new slots asleep (margin_freeze), or kept as a
 ; record and their slot given back (margin_freeze_slotless). The reserve's rules run in $D8FB.
 wide_spawn:
+.ifdef DEBUG_WAKE
+    LDA      ENTRY                  ; a test build keeps the last spawn's entry, flag and place
+    STA      EXT + $2F7
+    LDA      WV_MARGIN
+    STA      EXT + $2F8
+    LDA      $2C
+    STA      EXT + $2F9
+    LDA      $2D
+    STA      EXT + $2FA
+.endif
     LDA      WV_MARGIN
     BNE      :+
     JMP      LIST_SPAWN
@@ -810,6 +829,25 @@ wide_inline_pair_g3:
     BCS      inline_wait
     LDA      #$03
     STA      OBJ_GROUP,X
+    RTS
+; The animal's slot found ($D8DB, in place of LDA #$01 / STA $04B0,X; its finder $D8CF takes slot
+; 1 alone): the game has one such slot, so a margin's spawn never takes it with margin_reserve
+; (an asleep animal there would make the game refuse the original's next animal): it waits, made
+; at the latest in the original's window.
+wide_slot_animal:
+    LDA      WV_INSPAWN
+    BEQ      :+
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_RESERVE
+    BNE      @wait
+:   LDA      #$01
+    STA      OBJ_GROUP,X
+    RTS
+@wait:
+    PLA                             ; out of the hook, of the finder and of the handler, as
+    PLA                             ; the finder's own $D8D8
+    PLA
+    PLA
     RTS
 inline_wait:
     PLA                             ; out of the hook, then of the handler
@@ -1676,11 +1714,11 @@ def moved_by(deltas):
 
 EUROPE = moved_by({
     0xF9C0: -5, 0xD35C: -4, 0xD3C5: -4, 0xD3F7: -4, 0xD44D: -4, 0xD49C: -4, 0xD5B9: -4,
-    0xD0F6: -4, 0xD41E: -4, 0xD599: -4, 0xD8B4: -5, 0xE038: -5, 0xDDB6: -5, 0xD8FB: -5,
+    0xD0F6: -4, 0xD41E: -4, 0xD599: -4, 0xD8B4: -5, 0xE038: -5, 0xDDB6: -5, 0xD8FB: -5, 0xD8DB: -5,
     0xF4E0: -5, 0xFC2F: -5, 0xE0BE: -5, 0xD424: -4, 0xD6C3: -5, 0xD90B: -5, 0xD8B9: -5})
 JAPAN = moved_by({
     0xF9C0: 2, 0xD35C: 3, 0xD3C5: 3, 0xD3F7: 3, 0xD44D: 3, 0xD49C: 3, 0xD5B9: 3,
-    0xD0F6: 3, 0xD41E: 3, 0xD599: 3, 0xD8B4: 2, 0xE038: 2, 0xDDB6: 2, 0xD8FB: 2,
+    0xD0F6: 3, 0xD41E: 3, 0xD599: 3, 0xD8B4: 2, 0xE038: 2, 0xDDB6: 2, 0xD8FB: 2, 0xD8DB: 2,
     0xF4E0: 2, 0xFC2F: 2, 0xE0BE: 2, 0xD424: 3, 0xD6C3: 2, 0xD90B: 2, 0xD8B9: 2,
     0xCA0A: 7, 0xCA1E: 7})
 BUILDS = {
@@ -1735,8 +1773,10 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     (0xE038, 'bd e0 05 29 08', lambda s: jsr(s['wide_touch_gate'])),
     (0xDDB6, 'bd e0 05 29 04', lambda s: jsr(s['wide_hit_gate'])),
     # The reserve (margin_reserve, its bit read by the code): the enemies' slot finder, and the
-    # slot found by the six kinds' own loops (their first store; kinds $3F and $24 take two).
+    # slot found by the six kinds' own loops (their first store; kinds $3F and $24 take two),
+    # and the animal's slot 1 ($D8CF, found at $D8DB): margin spawns never take it.
     (0xD8FB, '85 3c a2 02', lambda s: jsr(s['wide_slot_rule'])),
+    (0xD8DB, 'a9 01 9d b0 04', lambda s: jsr(s['wide_slot_animal'])),
     ((3, 0xBC51), 'a9 03 9d b0 04', lambda s: jsr(s['wide_inline_g3'])),
     ((4, 0xB67B), 'a9 00 9d 80 06', lambda s: jsr(s['wide_inline_680'])),
     ((6, 0xBE70), 'a9 03 9d b0 04', lambda s: jsr(s['wide_inline_g3'])),
