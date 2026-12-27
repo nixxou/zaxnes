@@ -81,6 +81,7 @@ mod willow;
 mod zelda1;
 mod zelda2;
 mod rcproam;
+mod darkwingduck;
 
 /// What a decoder may read once the frame has run.
 #[derive(Clone, Copy)]
@@ -555,6 +556,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         rcproam::EUROPE_CRC => Some(&rcproam::EUROPE),
         rcproam::REV1_CRC => Some(&rcproam::REV1),
         rcproam::EUROPE_REV1_CRC => Some(&rcproam::EUROPE_REV1),
+        darkwingduck::SOURCE_CRC => Some(&darkwingduck::DarkwingDuck),
         ghostsngoblins::SOURCE_CRC
         | ghostsngoblins::SOURCE_CRC_EUROPE
         | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
