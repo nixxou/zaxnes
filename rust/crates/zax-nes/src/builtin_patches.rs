@@ -4692,9 +4692,9 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         source_crc: 0x771C_8855,
         // A hack pack (`adventureisland2wide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/adventureisland2.rs`: the round's screens from the game's layouts). The main loop
-        // runs between NMIs: no idle loop, and the widescreen runs code only at
-        // the reset.
+        // (`wide_decode/adventureisland2.rs`: the round's screens from the game's layouts). The game's
+        // logic runs in its NMI; the main loop waits for it at $E0B5 (LDA $26 / BEQ) and runs the
+        // script engine once a frame: the overclock ends at that wait.
         bps: &[],
         pack_file: "adventureisland2-widescreen.zxpk",
         options: ADVENTUREISLAND2_USA_OPTIONS,
@@ -4704,7 +4704,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xE0B5, 0xE0B8)),
     },
 ];
 
@@ -5100,6 +5100,24 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
+    // The one object the game makes at the screen's edge (riding the mount $40) made at the wide
+    // view's edge instead.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // On: Higgins' axes and the dinosaurs' attacks unseen past the screen's edge, as the original's.
+    // Off: drawn in the margins, they hit the enemies there.
+    HackOption {
+        key: "higgins_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
     // A margin's spawn leaves two enemy slots free for the game's own, and waits when it cannot;
     // made at the latest where the game makes it.
     HackOption {
@@ -5107,6 +5125,15 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         label: "Extra room for the margins' enemies",
         label_fr: "Place en plus pour les ennemis des marges",
         bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn by the game's own draw in a slot lent
+    // for the draw alone, made again by the game's spawn where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
         default: true,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
