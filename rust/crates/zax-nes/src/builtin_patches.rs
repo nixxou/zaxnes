@@ -5163,21 +5163,23 @@ const DRAGONWARRIOR4_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
-    // The stat subtraction (bank 16 $8460), through which the battles take hit points, takes
-    // nothing from a party member's ($6002 + 30 n, the companions' $6110 and $6116).
+    // No hit point lost by a party member ($6002 + 30 n, the companions' $6110 and $6116): the
+    // battles' stat subtraction (bank 16 $8460), the status operation's death (bank 16 $96E4,
+    // Beat, Defeat), the field's damage (bank 30 $B20E: the poison, the hurting floors).
     HackOption {
         key: "invincible",
-        label: "Invincible (no hit points lost)",
-        label_fr: "Invincible (aucun point de vie perdu)",
+        label: "Invincible (no hit points lost, no instant death)",
+        label_fr: "Invincible (aucun point de vie perdu, pas de mort instantan\u{e9}e)",
         bit: 1,
         default: false,
     },
-    // In the field, Select (the party standing): the overworld at the next of 20 towns, through the
-    // game's own exit of a town ($CF8D); the story's flags unchanged.
+    // In the field, Select newly pressed (on foot, standing): the next place the party knows of
+    // the Return spell's, through the game's own Return (bank 30 functions 43 and 44: refused
+    // where the spell is, in a cave, a tower, during some events); the story's flags unchanged.
     HackOption {
         key: "level_select",
-        label: "Level select (in the field, Select: the next town on the overworld)",
-        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, Select : la ville suivante, carte du monde)",
+        label: "Level select (in the field, Select: the next Return destination)",
+        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, Select : la destination de Retour suivante)",
         bit: 4,
         default: false,
     },
