@@ -146,11 +146,30 @@ impl BackgroundRow {
 /// leftmost column of the 256-pixel picture), CHR tile `tile` of the row's background pattern
 /// table, in sub-palette `palette`: 0-3 the frame's background sub-palettes, 4-7 those of the
 /// decoder's margin palette ([`MarginDecoder::margin_palette`]; without one, 4-7 read as 0-3).
+/// A palette with [`FILLER_TILE`] set is a filler ([`DecodedTile::kept`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DecodedTile {
     pub column: i32,
     pub tile: u8,
     pub palette: u8,
+}
+
+/// The bit of [`DecodedTile::palette`] of a filler: a tile a decoder puts where the map has
+/// nothing (no screen there), so that the margin goes on instead of showing a black hole. Kept
+/// only while the pack's option on [`MARGIN_FILL_BIT`] is on.
+pub const FILLER_TILE: u8 = 0x80;
+
+/// The host option bit of a pack's `margin_fill` option (a pack that has fillers offers it on
+/// this bit; the ROM does not read it).
+pub const MARGIN_FILL_BIT: u8 = 11;
+
+impl DecodedTile {
+    /// Whether the tile goes into the picture under the host options `host_options`: a filler
+    /// only with `margin_fill` on.
+    #[must_use]
+    pub const fn kept(&self, host_options: u16) -> bool {
+        self.palette & FILLER_TILE == 0 || host_options & (1 << MARGIN_FILL_BIT) != 0
+    }
 }
 
 /// Sprites a game puts at one place only to hide the background under them, which the wide

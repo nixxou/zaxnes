@@ -81,3 +81,34 @@ the packs (zone A, margin 128):
 - Vertical scrolling not played through (the probes could not drive the camera up a shaft).
 - The second sprite page is not used: past 64 sprites the game's own flicker.
 - Bosses' own sprite routines not widened.
+
+## 2026-12-26/27: owner movies mv2 and mv3 (fix/chipndale-margins)
+
+- mv2 (zone A, the shaft): the black squares beside it are cells of screen 0, the shaft being
+  alone on its row of the map (row 4: `00 00 00 00 00 07 00`). The game's backdrop is black, its
+  sky block 1 (metatile 3, tile `$11`). The decoder now fills a place with no screen with the
+  block that fills most of that row of blocks on the camera's screen; option `margin_fill`
+  (host bit 11, `MARGIN_FILL_BIT`, on; fillers carry `FILLER_TILE`, dropped by the composers of
+  zax-nes and NesHawk while it is off). Zone A's start (off the grid on the left) gets the
+  fence/sky/pavement rows.
+- mv3 (ghost pole columns at the right edge, f394-f422): not reproduced. The app's own replay
+  and the harness's show the wall at the same camera; the app logs "movie explorer: its
+  checkpoint differs from the session's own" on the replay: some state is outside the savestate.
+  Open; suspect a rollback or state load during the recording (owner asked).
+- mv5 (the lab inside zone A, row 0 of its grid): the brown square on the table and on the big
+  box was a crate taken away (metatile `$E0`, sub-palette 2) drawn over by the game with the wall
+  in sub-palette 3; the decoder took the nametable's tile with the map's sub-palette. Now the
+  nametable's sub-palette where its tile is not the map's. The junk columns at the lab's right
+  end were ring columns the game never drew for that place (their other instance off the map):
+  blank rows from an old clear matched the wall, the rule (4 matching rows, differences newer)
+  took them. Now 24 of 30 rows must match (Chip's column drawer writes a column in two halves,
+  frames 2261-2262 in the movie; a taken crate changes 2 rows).
+- mv6 (the diner, zone 2, after a roll back; reproduced from the owner's own .ssauto turned into a
+  movie's start state, `--load-state` does not run the decoder): row 6 had lost five crates (10 of
+  32 columns differ) and was refused, black bars. The nametables' write times are 0 after a state
+  load (not in the savestate), so no column of it could be current either. Now the map's takeable
+  things (metatile terrain types 1 crate, $E flower box, $F lab crate: the high nibble of `$BEE0+m`)
+  count as the map's in the row check and in `column_is_current`; with unknown times a column is
+  current only if nothing else differs (a count alone let a wall column of another place through,
+  a gap in the counter). This also likely explains live-only defects (mv3): a roll back clears
+  the write times.

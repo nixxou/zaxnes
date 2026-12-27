@@ -174,7 +174,7 @@ pub fn decode_margins(
             column,
             tile,
             palette,
-        } in &tiles
+        } in tiles.iter().filter(|tile| tile.kept(wide.ext.host_options()))
         {
             let at = usize::from(tile) * 16;
             let mut plane0 = 0u64;
