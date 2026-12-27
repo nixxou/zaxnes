@@ -293,11 +293,6 @@ pub struct WideExtension {
     /// `$5020`: CPU cycles the machine stays held for once the zone's code is left (the game's
     /// time a hook took over and above the code it stands in for).
     debt: u32,
-    /// The debt's cycles left to run, the first ones of the stall after the hold: zone time, no
-    /// time for the board's clocks either (see [`WideExtension::timeless_cycle`]).
-    debt_run: u32,
-    /// The cycle [`WideExtension::take_stall_cycle`] last took was a hold's or a debt's.
-    timeless: bool,
 }
 
 impl Default for WideExtension {
@@ -341,8 +336,6 @@ impl WideExtension {
             held_stall: 0,
             explicit_hold: false,
             debt: 0,
-            debt_run: 0,
-            timeless: false,
         }
     }
 
@@ -931,7 +924,6 @@ impl WideExtension {
         self.stall = 0;
         self.held_stall = 0;
         self.debt = 0;
-        self.debt_run = 0;
         self.explicit_hold = false;
     }
 
@@ -952,13 +944,11 @@ impl WideExtension {
 
         if self.stall == HOLD {
             if zone_instruction || self.explicit_hold {
-                self.timeless = true;
                 return true;
             }
             // Back in the game's code: the overclock left, if any, goes on, and the cycles the
-            // hooks owe, first.
+            // hooks owe.
             self.stall = self.held_stall.saturating_add(self.debt);
-            self.debt_run = self.debt;
             self.held_stall = 0;
             self.debt = 0;
             if self.stall == 0 {
@@ -967,8 +957,6 @@ impl WideExtension {
         }
 
         self.stall -= 1;
-        self.timeless = self.debt_run > 0;
-        self.debt_run = self.debt_run.saturating_sub(1);
         true
     }
 
@@ -980,13 +968,6 @@ impl WideExtension {
             self.held_stall = self.stall;
             self.stall = HOLD;
         }
-    }
-
-    /// Whether the cycle [`WideExtension::take_stall_cycle`] last took was zone time (a hold's or
-    /// a debt's), no time for the machine at all, rather than the overclock's.
-    #[must_use]
-    pub const fn timeless_cycle(&self) -> bool {
-        self.timeless
     }
 
     /// Whether the zone's code holds the machine (`$5007` bit 6) at this moment.
@@ -1103,7 +1084,6 @@ impl WideExtension {
         self.held_stall = 0;
         self.explicit_hold = false;
         self.debt = 0;
-        self.debt_run = 0;
         self.zone = if with_zone { reader.read_u8()? } else { 0 };
         Ok(())
     }
@@ -1325,26 +1305,6 @@ mod tests {
         let held = std::iter::from_fn(|| wide.take_stall_cycle(false).then_some(())).count();
         assert_eq!(held, 3);
     }
-    #[test]
-    fn a_hold_and_its_debt_are_timeless_the_overclock_is_not() {
-        let mut wide = unlocked(0);
-        wide.write(0x5007, 0x40);
-        wide.write(0x5006, 1);
-        wide.arm_overclock();
-        assert!(wide.take_stall_cycle(false));
-        assert!(!wide.timeless_cycle(), "the overclock is the board's time");
-        wide.hold_for_zone();
-        assert!(wide.take_stall_cycle(true));
-        assert!(wide.timeless_cycle(), "the hold is no time");
-        wide.write(0x5020, 2);
-        assert!(wide.take_stall_cycle(false));
-        assert!(wide.timeless_cycle(), "the debt's first cycle");
-        assert!(wide.take_stall_cycle(false));
-        assert!(wide.timeless_cycle(), "the debt's last cycle");
-        assert!(wide.take_stall_cycle(false));
-        assert!(!wide.timeless_cycle(), "then the overclock left");
-    }
-
     #[test]
     fn overclock_holds_the_machine_for_whole_scanlines() {
         let mut wide = unlocked(0);
