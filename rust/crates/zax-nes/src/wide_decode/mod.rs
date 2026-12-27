@@ -558,7 +558,8 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         rcproam::EUROPE_REV1_CRC => Some(&rcproam::EUROPE_REV1),
         darkwingduck::SOURCE_CRC
         | darkwingduck::SOURCE_CRC_EUROPE
-        | darkwingduck::SOURCE_CRC_AFTERNOON => Some(&darkwingduck::DarkwingDuck),
+        | darkwingduck::SOURCE_CRC_AFTERNOON => Some(&darkwingduck::USA),
+        darkwingduck::SOURCE_CRC_GERMANY => Some(&darkwingduck::GERMANY),
         ghostsngoblins::SOURCE_CRC
         | ghostsngoblins::SOURCE_CRC_EUROPE
         | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
