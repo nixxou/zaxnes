@@ -5527,7 +5527,11 @@ const VICE_USA_OPTIONS: &[HackOption] = &[
     // view's edge columns ($EF02, a sweep at an area's start and after a jump), each once (an
     // entry the edge made is not made again at the game's column, $FEB3), their sprites drawn in
     // the margins on the second sprite page (bank 10 $80B2, $80C3, $81D9), an object in the wide
-    // view hurting from afar as on the screen ($F3A8). Off or margin 0: the original.
+    // view hurting from afar as on the screen ($F3A8), the children an object throws kept in the
+    // margins (bank 12 $8ABE). The game has no generators (every enemy is a list entry with its
+    // own slot; no code reads the camera to place one), so there are no edge spawns to move. The
+    // driving stages' road is the screen's width ($D3F7): no margins there. Off or margin 0: the
+    // original.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -5535,8 +5539,9 @@ const VICE_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
-    // The life's one subtraction made 0 ($FCD6: every hit, the hurting tiles, the crushing, the
-    // driving stages' cars) and the time's count kept at 1 ($FD7F). The pits still kill.
+    // The enemies' contact, the hurting tiles and the crushing tested as during the hit's blink
+    // ($FA53, $D24C, $DD28), the life's one subtraction made 0 for any other hit ($FCD6: shots,
+    // the driving stages' cars) and the time's count kept at 1 ($FD7F). The pits still kill.
     HackOption {
         key: "invincible",
         label: "Invincible (pits still kill; the time stops at 1)",
