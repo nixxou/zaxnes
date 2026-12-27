@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 220] = [
+const CATALOGUE: [BuiltinPatch; 222] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5824,6 +5824,43 @@ const CATALOGUE: [BuiltinPatch; 220] = [
         zone_data: true,
         idle_loop: Some((0xFE92, 0xFEA7)),
     },
+    BuiltinPatch {
+        name: DARKWINGDUCK_EUROPE,
+        game: "Darkwing Duck",
+        rom_name: "Darkwing Duck (Europe)",
+        source_crc: 0x66F6_A39E,
+        // The PAL build: the same code at every place the hack uses (bank 1's boss code, the
+        // sound banks and three PAL timings of the fixed bank differ), its own pack of the same
+        // sources (`BUILDS`).
+        bps: &[],
+        pack_file: "darkwingduck-europe-widescreen.zxpk",
+        options: DARKWINGDUCK_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFE92, 0xFEA7)),
+    },
+    BuiltinPatch {
+        name: DARKWINGDUCK_AFTERNOON,
+        game: "Darkwing Duck",
+        rom_name: "Darkwing Duck (World) (The Disney Afternoon Collection)",
+        source_crc: 0xEDC7_E8C6,
+        // The Disney Afternoon Collection's build: only bank 2's title text differs from the
+        // USA's, its own pack of the same sources (`BUILDS`).
+        bps: &[],
+        pack_file: "darkwingduck-afternoon-widescreen.zxpk",
+        options: DARKWINGDUCK_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFE92, 0xFEA7)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7069,6 +7106,11 @@ pub const GAUNTLET_USA_UNL: &str = "Gauntlet (USA) (Unl) widescreen";
 
 /// Name of the Darkwing Duck (USA) widescreen patch.
 pub const DARKWINGDUCK_USA: &str = "Darkwing Duck (USA) widescreen";
+/// Name of the Darkwing Duck (Europe) widescreen patch.
+pub const DARKWINGDUCK_EUROPE: &str = "Darkwing Duck (Europe) widescreen";
+/// Name of the Darkwing Duck (World) (The Disney Afternoon Collection) widescreen patch.
+pub const DARKWINGDUCK_AFTERNOON: &str =
+    "Darkwing Duck (World) (The Disney Afternoon Collection) widescreen";
 
 const DARKWINGDUCK_USA_OPTIONS: &[HackOption] = &[
     // The component margin_enemies: the stage list's scan widened to the margins (bank 4 $80DE,
