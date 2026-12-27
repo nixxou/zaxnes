@@ -7423,6 +7423,24 @@ const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
         bit: 7,
         default: true,
     },
+    // A margin's spawn leaves two of the list's ten slots free for the game's own spawns, and waits
+    // (tried again each frame) when it cannot; the game makes it at its own column at the latest.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a record (its entry, its place, its kept picture) drawn
+    // each frame, made again by the game's spawn from its entry where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
         key: "no_slowdown",
