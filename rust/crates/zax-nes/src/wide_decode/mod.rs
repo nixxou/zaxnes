@@ -438,6 +438,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | doubledragon::SOURCE_CRC_JAPAN
         | doubledragon::SOURCE_CRC_EUROPE
         | doubledragon::SOURCE_CRC_EUROPE_VC => Some(&doubledragon::DOUBLE_DRAGON),
+        doubledragon::SOURCE_CRC_BETA => Some(&doubledragon::DOUBLE_DRAGON_BETA),
         zelda1::SOURCE_CRC
         | zelda1::SOURCE_CRC_REV1
         | zelda1::SOURCE_CRC_COLLECTORS
