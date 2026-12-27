@@ -198,14 +198,29 @@ impl Map<'_, '_> {
         let Some(right) = left.checked_add(1) else {
             return false;
         };
-        (0..15).any(|meta_row| {
-            let open = |x: u8, column: u8| {
-                self.metatile_at(y, x, meta_row, column, 0x18)
-                    .and_then(|at| self.byte(3, at))
-                    == Some(0)
+        let metatile = |x: u8, row: u8, column: u8, pages: u8| {
+            self.metatile_at(y, x, row, column, pages)
+                .and_then(|at| self.byte(3, at))
+        };
+        if (0..15).any(|row| metatile(left, row, 15, 0x18) == Some(0) && metatile(right, row, 0, 0x18) == Some(0))
+        {
+            return true;
+        }
+        // A closed edge whose picture goes on: the two edge columns the same metatiles on at
+        // least 8 of their 15 rows, the edge not one kind of tile all along (a wall of trees or
+        // rock, which would match any other).
+        let mut same = 0;
+        let mut kinds: Vec<u8> = Vec::new();
+        for row in 0..15 {
+            let (Some(a), Some(b)) = (metatile(left, row, 15, 0), metatile(right, row, 0, 0)) else {
+                return false;
             };
-            open(left, 15) && open(right, 0)
-        })
+            same += usize::from(a == b);
+            if !kinds.contains(&a) {
+                kinds.push(a);
+            }
+        }
+        same >= 8 && kinds.len() >= 3
     }
 
     /// Whether screen (`y`, `x`) shows in the margins beside the screens `shown` (the left one
@@ -271,8 +286,16 @@ impl Map<'_, '_> {
                 break;
             }
         }
-        set == self.memory.ram(CHR_SET) && palette == self.memory.ram(PALETTE)
+        chr_set(set) == chr_set(self.memory.ram(CHR_SET)) && palette == self.memory.ram(PALETTE)
     }
+}
+
+/// The background CHR set `set` as the game keeps it across a change of screen: sets 0-2 are the
+/// one set the game cycles through while a wave of enemies is under way (`$55`: 0, 1, 0, 2 every 8
+/// frames, `$E117`-`$E137`), back to 0 when it ends (`$E105`), and `$DCF1` makes any of them 0 when
+/// Willow leaves the screen.
+fn chr_set(set: u8) -> u8 {
+    if set < 3 { 0 } else { set }
 }
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row`, on the plane
