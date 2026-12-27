@@ -7182,7 +7182,9 @@ pub const POWERBLADE_EUROPE: &str = "Power Blade (Europe) widescreen";
 const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
     // The sector's list makes its enemies at the wide view's edges and they live, move and are
     // drawn in the margins (up to 56 pixels: the game's 8-bit x and page bit, its collision map),
-    // their distances to Nova on 16 bits: the pack's `margin_enemies` component.
+    // their distances to Nova on 16 bits, their shots and children on their own page with
+    // margin_freeze off; the game code run for them owed back to the game's time (no lag of their
+    // own): the pack's `margin_enemies` component.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -7220,8 +7222,8 @@ const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
     // game's own edge finds them full, it takes back a slot the margins hold.
     HackOption {
         key: "margin_reserve",
-        label: "Extra room for the margins' enemies (the game's own spawns first)",
-        label_fr: "Place en plus pour les ennemis des marges (ceux du jeu d'abord)",
+        label: "Room kept for the screen's enemies (the margins leave two slots free)",
+        label_fr: "Place gard\u{e9}e pour les ennemis de l'\u{e9}cran (les marges laissent deux emplacements libres)",
         bit: 9,
         default: true,
     },
