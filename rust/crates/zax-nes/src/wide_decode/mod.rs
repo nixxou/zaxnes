@@ -59,6 +59,7 @@ mod megaman4;
 mod megaman5;
 mod megaman6;
 mod metalforce;
+mod metalgear;
 mod metroid;
 mod ng3;
 mod ninjagaiden;
@@ -397,6 +398,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         superdodgeball::SOURCE_CRC => Some(&superdodgeball::SuperDodgeBall),
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
         crc if bladesofsteel::OTHER_CRCS.contains(&crc) => Some(&bladesofsteel::BLADES_OF_STEEL),
+        metalgear::SOURCE_CRC => Some(&metalgear::METALGEAR),
         tmnt3::SOURCE_CRC => Some(&tmnt3::Tmnt3),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
