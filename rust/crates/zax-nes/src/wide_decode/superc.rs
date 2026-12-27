@@ -27,8 +27,17 @@
 
 use super::{megaman, resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct SuperC;
+/// The decoder: where the build keeps `level_graphic_bank_tbl` (its offset in the PRG-ROM).
+pub struct SuperC {
+    graphic_banks: usize,
+}
+
+/// Super C (USA) and the two World builds: the table at `$FF07`.
+pub static USA: SuperC = SuperC { graphic_banks: 0x1E000 + (0xFF07 - 0xE000) };
+/// Probotector II (Europe) and (World): the same tables, the fixed bank's at `$FF55`.
+pub static PROBOTECTOR: SuperC = SuperC { graphic_banks: 0x1E000 + (0xFF55 - 0xE000) };
+/// Super Contra (Japan): at `$FECB`.
+pub static JAPAN: SuperC = SuperC { graphic_banks: 0x1E000 + (0xFECB - 0xE000) };
 
 /// CRC-32 of Super C (USA)'s data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x305B_4E62;
@@ -36,6 +45,11 @@ pub const SOURCE_CRC: u32 = 0x305B_4E62;
 /// Series), their bank 0 title graphics aside.
 pub const SOURCE_CRC_WORLD: u32 = 0x6CA0_B45C;
 pub const SOURCE_CRC_WORLD_KCS: u32 = 0x6960_3DB7;
+/// Probotector II: Return of the Evil Forces (Europe) and (World) (its title's bytes differ).
+pub const SOURCE_CRC_PROBOTECTOR: u32 = 0x37A5_EB52;
+pub const SOURCE_CRC_PROBOTECTOR_WORLD: u32 = 0x54BC_F00C;
+/// Super Contra (Japan).
+pub const SOURCE_CRC_JAPAN: u32 = 0xB125_0D0C;
 
 const LAYOUT: u16 = 0x0030;
 const SCREENS: u16 = 0x0032;
@@ -49,8 +63,6 @@ const WIDTH: u16 = 0x0089;
 const Y_SCROLL: u16 = 0x00FC;
 const X_SCROLL: u16 = 0x00FD;
 
-/// `level_graphic_bank_tbl`, in the fixed bank (`$FF07`): its offset in the PRG-ROM.
-const GRAPHIC_BANKS: usize = 0x1E000 + (0xFF07 - 0xE000);
 const BANK_SIZE: usize = 0x2000;
 const LEVELS: u8 = 8;
 
@@ -114,7 +126,7 @@ impl MarginDecoder for SuperC {
         if level >= LEVELS {
             return false;
         }
-        let Some(&banks) = memory.prg_rom.get(GRAPHIC_BANKS + usize::from(level)) else {
+        let Some(&banks) = memory.prg_rom.get(self.graphic_banks + usize::from(level)) else {
             return false;
         };
         let first = usize::from(banks & 0x0F) * BANK_SIZE;
