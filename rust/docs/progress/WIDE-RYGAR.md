@@ -1,25 +1,27 @@
 # WIDE: Rygar (USA)
 
 Night lot of 2026-12-27, game 9 of the list (`widescreen-nuit/PROMPT.md`); resumed 2026-12-27
-in its own worktrees (`feat/wag-rygar`, packs `wag-rygar`).
+in its own worktrees (`feat/wag-rygar`, packs `wag-rygar`), twice.
 
-## State: partial (every option but the slotless sleepers; other builds not done)
+## State: done (every option; USA, Rev 1, Europe, Japan), awaiting the judge
 
 | # | Point | State | Check |
 |---|---|---|---|
-| A1 | Margins | done: `wide_decode/rygar.rs` runs the game's strip routine `$C1D4` in a sandbox per margin column (side views and views from above) | margins against the centre of later frames: 97-100 % of pixels the same, the rest sprites |
-| A2 | `margin_enemies` | done: bands widened (bank 5 `$B107`), margin sprites drawn (bank 3), touches gated past the band, the area's list read ahead with a sweep (task 4 wrapper) | objects seen in both margins; spawn lists compared with and without |
-| A3 | `margin_freeze`, `margin_freeze_tint` | done: the read-ahead's objects asleep until the game's spawn place (bank 5 `$AF7A`) | sleepers in `WV_SLEEP` (`$5220`) seen and woken |
-| A4 | `rygar_attacks_4_3` | done: the Diskarmor (slot 1) as the game's / drawn and touching on its page | run with the option off without fault; reaching a margin needs an area's edge, not seen in a probe |
-| A5 | `margin_edge_spawns` | done: task 8's enemy at the wide edge (bank 6 `$AB7E`), not past the area's left end | spawns at 344 / -88 seen |
+| A1 | Margins | done: `wide_decode/rygar.rs` runs the game's strip routine in a sandbox per margin column (`$C1D4`; Europe `$C1DA`) | margins against the centre of later frames: 97-100 % of pixels the same, the rest sprites |
+| A2 | `margin_enemies` | done: bands widened (bank 5 `$B107`), margin sprites drawn (bank 3), touches gated past the band, the area's list read ahead with a sweep | objects seen in both margins; spawn lists compared with and without |
+| A3 | `margin_freeze`, `margin_freeze_tint` | done: asleep until the game's place (x 256 / 0, the list's whole cells), drawn with the frame their first run gives (run on a copy, put back) | tint: 465 pixels differ in the right margin (area `$14`, frame 1730); margin 0: entries made at x 256 |
+| A4 | `rygar_attacks_4_3` | done: on, the game's (the Diskarmor drawn back at the screen's edges, bank 5 `$AC6D`); off, its x on 9 bits into the margins (`$AC6A`) | area `$0E`, long chain, thrown left at the wall: on back at -1, off to -9 drawn in the left margin |
+| A5 | `margin_edge_spawns` | done: task 8's enemy at the wide edge (bank 6 `$AB7E`), capped at the area's scroll ends (bank 5 stops' tables `$A5EF`) | spawns at 344 / -88; left capped at a screen's start; a test build forcing the end: right spawns at 256 |
 | A6 | `margin_reserve` | done: margin objects not counted in `$31`, 3 slots left to the game | test build `RES_KEEP=14`: the original's spawns |
-| A6 | `margin_freeze_slotless` | **not done yet** | |
+| A6 | `margin_freeze_slotless` | done: records in hack RAM drawn in lent slots (bank 3 `$803D`), made again by `$CD46` where they wake (task 9's word `$C1BA`) | slot dump at the hand-over (fresh bytes); wake places = margin 0's (1311/1313, 1392, 1423/1424) |
+| D31 | terrain | nothing to do: no object reads the terrain (only the player's code, slot 0) | searched every indexed read of `$0100` / `$0378` in banks 5 and 7 |
+| - | ropes (task 5) | done: a pass after the objects draws the margin cells of the decoration list's lines through the game's `$9D8D` | area `$14` frame 950: rope at x -56 drawn (absent without the pass); RAM equal with no_slowdown |
 | A7 | `invincible` | done: bank 5 `$AEAF` | `$CB` 6 kept, 0 without |
-| A8 | `no_slowdown` | done: overclock + the tasks' and enemies' budgets; 32/64 lines without | |
+| A8 | `no_slowdown` | done: overclock + the tasks' and enemies' budgets; without it 40 lines (80 with an objects' margin, 192 a picture's frame) | missed NMIs standing 2100 frames: original 76, pack 67 (margin 0) / 64 (margin 128), no_slowdown 63 |
 | A9 | `smooth_scroll` | done: `$C135` | `SMOOTHLOG`: 448 of 448 at offset 0 |
 | A10 | `level_select` | done: Up/Down + Select, 16 areas through the doors' way | all 16 reached |
-| A11 | parity | timing only: RAM equal until play; in play the hooks' cycles move lag frames (the game is NMI-bound and chaotic) | |
-| A12 | other builds | USA Rev 1 done (USA pack by signatures, catalogue `RYGAR_USA_REV1`, decoder CRC); **Europe (PAL) and Japan not done yet**: code moved, own ports needed | Rev 1 played into the first area at M128, every part found |
+| A11 | parity | timing only: RAM equal until play | |
+| A12 | other builds | done: Rev 1 (USA pack), Europe (PAL pack, fixed bank +6, no tasks' budget), Japan (own pack) | each played into the first area at M128, every part found |
 | A13 | disasm, doc, probes | done | |
 
 ## Choices made without asking
@@ -27,16 +29,18 @@ in its own worktrees (`feat/wag-rygar`, packs `wag-rygar`).
 - Views from above: the margins show the area map's neighbouring cells (the game never scrolls
   across there); kept, as the game's own data.
 - OM at most 88 pixels (9-bit screen x).
-- Parity judged as timing (see the doc, section "CPU time and parity").
+- The ropes' records stay the game's two (gameplay: the player hangs on them); only their drawing
+  reaches the margins.
+- The area's ends for the generator push: the camera's scroll range from the stops' tables (a
+  locked screen past it is a room the camera pans into whole).
+
+## Not checked
+
+- The right-side partial cap of the generator push in play (no generator fired near an end; the
+  left partial cap and the full cap were seen).
+- The Diskarmor touching a margin object with attacks off (drawing seen, no enemy in reach).
+- Europe and Japan beyond the first area.
 
 ## Left
 
-- The slotless sleepers (records drawn through the sprite build in lent slots, made again from
-  their list entry where they wake).
-- A12: Europe (PAL pack) and Japan ports.
-- Coordinator's round 2 (2026-12-27) not finished: slotless sleepers, D31 terrain check, the
-  area's right bound for the generator push, task 5 decorations in the margins, the Diskarmor in a
-  margin with attacks off, the no_slowdown lines measure. The tint was tried in play: the areas
-  tried make almost no sleepers drawn in a margin, so no pixel difference could be produced.
-- The generator's push at an area's right end (the area's width).
 - A judge round against REVIEW.md.
