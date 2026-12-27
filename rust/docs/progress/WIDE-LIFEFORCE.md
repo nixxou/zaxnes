@@ -17,7 +17,7 @@ missiles in the margins, Salamander (Japan). Full description:
 | A8 edge spawns | done (generators at x 240+OM, capped 3, 4 slots free) |
 | A9 reserve | done (3 slots kept, eviction of margin enemies for the game's spawns) |
 | A10 level select | done (pause + Select) |
-| A11 no slowdown, smooth, parity | done; without no_slowdown 48 extra lines (Salamander 80) keep the lag the original's; parity: RAM equal but `$2D` (RNG stirred by the main loop, hook cycles) and stack bytes |
+| A11 no slowdown, smooth, parity | done; without no_slowdown 48 extra lines (Salamander 80) keep the lag the original's; parity: every margin hook in the `margin_enemies` component (core = reset vector only), every option off: RAM (stack included) and PRG-RAM byte for byte the original's over 6000 frames, M0 and M128, USA, Europe, Salamander (reference PATCH=0 OPTS=0, nothing pinned) |
 | A12 other builds | Rev 1, Europe, Europe VC: packs + catalogue + decoder; Salamander (Japan, VRC3): ported by role (`SAL_HOOKS`), pack + catalogue + decoder, stage 1 played at M128 and M248 |
 | A13 | done (catalogue EN/FR, idle loops `$E761`-`$E76A`, Salamander `$E66E`-`$E677`) |
 
