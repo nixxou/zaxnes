@@ -16,14 +16,15 @@
 //! - a metatile byte `m` is the tiles `t = (m & $38) << 2 | (m & 7) << 1`, `t + 1` above, `t + $10`,
 //!   `t + $11` below (`$EF63`).
 //!
-//! A stage scrolling across ( `$0103` bit 0 clear) keeps the screens of its row in the two
+//! A stage scrolling across (`$0103` bit 0 clear) keeps the screens of its row in the two
 //! nametables side by side, rows 0-29 of a layout at rows 0-29 (the last half row unused), the
 //! camera down at 0. The decoder reads the map for the world column under each margin column, up
 //! to the first wall on each side, and keeps a row only when its visible columns are the stage's
-//! (the self-check against the centre: the title, the maps, the menus and the text keep empty
-//! margins). A stage scrolling down (`$0103` bit 0 set: the towers and shafts) has nothing beside
-//! its column of screens in the map (the cells there are the grid's filler): its margins stay
-//! empty.
+//! (the self-check against the centre). The story's screens, the map between the prologues, the
+//! title and the menus (`$3F` from `$23` up) keep empty margins: their screens sit in the map
+//! beside others they never scroll to. A stage scrolling down (`$0103` bit 0 set: the towers and
+//! shafts) has nothing beside its column of screens in the map (the cells there are the grid's
+//! filler): its margins stay empty.
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
@@ -37,6 +38,10 @@ const CAMERA_X: u16 = 0x002E;
 const CAMERA_X_HIGH: u16 = 0x002F;
 const SCREEN_ROW: u16 = 0x0033;
 const SCROLL_MODE: u16 = 0x0103;
+/// The stage in play: 0-$22 the stages; from $23 up the story's screens, the map between the
+/// prologues, the title and the menus, laid out in the same world map beside other screens.
+const STAGE: u16 = 0x003F;
+const STAGES: u8 = 0x23;
 /// The world map and the screens' sets, in the fixed bank (the file's last 8 KiB bank at `$E000`).
 const WORLD_MAP: usize = 0xFA50;
 const SCREEN_SETS: usize = 0xF818;
@@ -56,6 +61,9 @@ impl MarginDecoder for LittleSamson {
         out: &mut Vec<DecodedTile>,
     ) -> bool {
         if row.coarse_y() >= 30 {
+            return true;
+        }
+        if memory.ram(STAGE) >= STAGES {
             return true;
         }
         if memory.ram(SCROLL_MODE) & 1 != 0 {
