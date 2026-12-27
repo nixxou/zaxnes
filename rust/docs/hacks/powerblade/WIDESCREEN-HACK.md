@@ -269,7 +269,14 @@ original is `PATCH=0 OPTS=0`.
   tint, `nova_attacks_4_3`, `margin_reserve`, `margin_freeze_slotless`), 6000 frames:
   - the PPU's line and dot at the NMI's entry (`$F35A`), at the pads' read (`$F4AD`) and at the
     main loop's first pass (`$F1FF`), every frame (`tcmp.ps1`, the frame stepped by hand):
-    17 970 points, every one the original's (USA; Europe at `$F363`, `$F4B6`, `$F1FF`);
+    17 970 points, every one the original's (USA). Europe (at `$F363`, `$F4B6`, `$F1FF`): the
+    original's to frame 2679, where the IRQ under the status bar (`$F20A`) came while the list's
+    edge test (`wide_window`) stood in for the game's instructions: the original takes it at the
+    end of one of them, the pack at the end of the zone's exit and the next instruction, 27
+    cycles later; the handler re-arms the MMC3's counter then, the next split moves and `$22`
+    differs from frame 2700 (at frame 3000 in the RAM; the original's again from frame 3500).
+    The remedy, not made yet: the queued cycles run by the CPU as instructions of their own, one
+    per instruction of the game's they stand for, the interrupts polled between them;
   - the RAM every 500 frames: the original's at every point but the stack's bytes below its
     pointer (`$01E3`-`$01F7`: the hooks' return addresses and the stack's leftovers), the main
     loop's number `$22` included. `$22` is read as random by the enemies' steps (bank 10 `$94E2`,
@@ -430,6 +437,7 @@ WV_SA           = EXT + $288    ; the registers a step returned
 WV_SX           = EXT + $289
 WV_SY2          = EXT + $28A
 WV_MADE         = EXT + $2E0    ; per slot (19): made by a margin, not yet on the screen's page
+WV_EA           = EXT + $28D    ; the game's A at a hook's entry
 WV_T0           = EXT + $28B    ; a clock mark (low, high)
 WV_T1           = EXT + $28C
 
@@ -568,6 +576,8 @@ wide_boot:
 ; (again: a state made without the hack), the host's margin M and the objects' margin OM (at most
 ; OM_MAX, by 8), the CPU time, the sprites' high bytes kept per page; then the game's read.
 wide_nmi:
+    PHP                             ; the pads' read gets the game's A and flags
+    PHA
     LDA      #ZONE_TIMED            ; (a state made without the pack: from here on)
     STA      WIDE_ZONE
     LDA      #MAX_MARGIN
@@ -587,6 +597,8 @@ wide_nmi:
 @clocked:
     LDA      #$20
     STA      WIDE_LAYOUT
+    PLA
+    PLP
     JMP      PAD_READ
 
 ; ---------------------------------------------------------------------------------------------
@@ -862,6 +874,8 @@ wide_band:
 ; an object the original does not have now (is_extra), and given back (owe_time), so that the
 ; margins cost the game no time; the margin's child page (WV_CPAGE) is cleared around it.
 wide_ai:
+    PHP                             ; the step gets the game's A and flags
+    STA      WV_EA
     LDA      #$00
     STA      WV_CPAGE
     LDA      WV_SLEEP,X
@@ -887,13 +901,17 @@ wide_ai:
     LDA      #$00
     STA      WV_C1
     JSR      owe_time
-:   RTS
+:   LDA      WV_EA
+    PLP
+    RTS
 @wake:
     LDA      #$00
     STA      WV_SLEEP,X
 @run:
     JSR      is_extra
     BCS      @extra
+    LDA      WV_EA
+    PLP
     JSR      OBJ_AI                 ; (its RTS's last cycle is the zone's, the zone's RTS's the
     PHP                             ; game's: the original's six)
     PHA
@@ -907,6 +925,8 @@ wide_ai:
     STA      WV_C0
     LDA      WIDE_BAL
     STA      WV_C1
+    LDA      WV_EA
+    PLP
     JSR      OBJ_AI
     PHP
     STA      WV_SA
@@ -937,11 +957,17 @@ wide_ai:
 ; The object loop's move of slot X with the camera and its band (bank 10 $824B, in place of
 ; JSR $BD91): for an object the original does not have now, its time given back.
 wide_shift:
+    PHP
+    STA      WV_EA
     JSR      is_extra
     BCS      @extra
+    LDA      WV_EA
+    PLP
     JMP      SHIFT
 @extra:
     JSR      clock_mark
+    LDA      WV_EA
+    PLP
     JSR      SHIFT
     PHP
     STA      WV_SA
@@ -1118,6 +1144,8 @@ wide_slot:
     BNE      :-
     LDA      #122
     STA      WIDE_BAL
+    LDA      OBJ_TYPE + $0C         ; the game's last slot looked at, its compare's flags
+    CPX      #$0D
     SEC
     RTS
 @found:
@@ -1626,8 +1654,12 @@ blades_wide:
 wide_bspawn:
     GAME     1, 1                   ; STA abs,X: 4 reads, its write
     STA      OBJ_X,X
+    PHP
+    PHA
     LDA      #$00
     STA      WV_BHI,X
+    PLA
+    PLP
     JMP      BSPAWN_DONE
 
 ; A blade's move by its speed ($DFA7, in place of ADC $04E4,X / STA $04E4,X / TYA / ADC #$00 /
@@ -1743,7 +1775,8 @@ wide_bpage:
     BEQ      :+
     LDA      #$01
     STA      $08
-:   JMP      BPAGE_DONE
+:   LDA      $08
+    JMP      BPAGE_DONE
 
 ; Nova less a blade, for its homing ($DF54, in place of LDA $04E4 / SEC / SBC $04E4,X, its BEQ
 ; and BCS kept): from a margin, far (A $80) on its side (C set: Nova to the right).
@@ -1807,6 +1840,17 @@ wide_bhit:
 ; out another each frame.
 wide_spr:
     JSR      SPRITE_BUILD
+    PHP                             ; the registers the build leaves, the game's after it
+    STA      WV_SA
+    STX      WV_SX
+    STY      WV_SY2
+    JSR      spr_margins
+    LDY      WV_SY2
+    LDX      WV_SX
+    LDA      WV_SA
+    PLP
+    RTS
+spr_margins:
     LDA      #$02
     STA      WIDE_PAGE
     JSR      slotless_capture
@@ -2032,10 +2076,14 @@ free_entry:
 ; No slowdown: the NMI's bank switch of the CHR ($F39D, in place of JSR $F50E): nearly a frame
 ; more of CPU time (overclock 255), the margin asked for; then the game's call.
 wide_clock:
+    PHP
+    PHA
     LDA      #$FF
     STA      WIDE_OVERCLOCK
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
+    PLA
+    PLP
     JMP      CHR_BANKS
 
 ; Smooth scrolling: the NMI's last call ($F3BE, in place of JSR $C7FF), the frame's logic done:
@@ -2043,6 +2091,8 @@ wide_clock:
 ; reported in play only (the IRQ's mode $85 = 1: not the title, the map, the cut scenes). The
 ; camera moves by whole pixels ($EA9D, $EAF4): across, no fraction.
 wide_smooth:
+    PHP
+    PHA
     LDA      MODE
     CMP      #$01
     BNE      :+
@@ -2052,9 +2102,13 @@ wide_smooth:
     STA      REPORT + 2
     LDA      #$01                   ; x
     STA      REPORT
+    PLA
+    PLP
     JMP      FRAME_END
 :   LDA      #$00
     STA      REPORT
+    PLA
+    PLP
     JMP      FRAME_END
 
 ; Level select: the sector map's test of Start (bank 0 $9176, in place of LDA $48 / AND #$10, its
