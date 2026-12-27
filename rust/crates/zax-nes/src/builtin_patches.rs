@@ -7346,6 +7346,64 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 pub const GREMLINS2_USA: &str = "Gremlins 2: The New Batch (USA) widescreen";
 
 const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
+    // The stage list's entries of the margins' columns made, moving and drawn there (up to 160
+    // pixels each side; the pack's component margin_enemies).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An entry made in a margin sleeps (its handler not run, its first frame's picture drawn)
+    // until it reaches the 32 pixels past the screen's edges, where the game makes its entries.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll the next picture is drawn at ($C6:$FD across, $C9 x 240 + $FC down) and the
+    // render camera's fractions, reported at the main loop's wait ($C83C), in play only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The two DEC $AD that take a heart (a hit's knock-back's end, a fall's end) made LDA $AD.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (hits and falls cost no heart)",
+        label_fr: "Invincible (coups et chutes sans perte de c\u{153}ur)",
+        bit: 1,
+        default: false,
+    },
+    // Select in play ends the stage the game's way (the state a boss's end sets, $CD = $82).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in play: next stage)",
+        label_fr: "Choix du niveau (Select en jeu : stage suivant)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// Name of the Adventure Island II (USA) widescreen patch.
