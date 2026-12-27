@@ -26,6 +26,12 @@
 //! (but a dungeon's blocks 8-11). Its four tiles and palette are 5 bytes at bank 2's table of the
 //! map type (`$DEBD`), with the game's 8-bit index (`$DF4A`).
 //!
+//! Dragon Quest II (Japan), UNROM: the same engine, moved (the fixed bank 7), without PRG-RAM: a
+//! town's or a dungeon's map is read from bank 2 at the pointer `$23:$24` (`$DFC8`), a dungeon's
+//! block in bits 5-7 (times 4); its roofs are runs at `$25:$26` (`$E046`): a row's runs end with
+//! bit 7 set, each covers `(byte & mask) + 1` blocks (mask `$3F` in a town, `$0F` in a dungeon),
+//! the roof the bits above the mask (bits 6 or 4-6).
+//!
 //! The decoder checks itself against the PPU: a row of which too few columns show the map
 //! (the title, the menus' screen, the battles, the name screen) keeps empty margins. The game's
 //! windows sit over the map in the centre; the margins show the map under them.
@@ -34,20 +40,69 @@ use std::sync::Mutex;
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder: the overworld's blocks, decoded once.
+/// The decoder: the build's places, the overworld's blocks, decoded once.
 pub struct DragonWarrior2 {
+    layout: Layout,
     world: Mutex<Option<Vec<u8>>>,
+}
+
+/// The places of a build.
+struct Layout {
+    /// The fixed bank at `$C000`.
+    fixed_bank: usize,
+    /// The PRG-ROM's size.
+    prg_size: usize,
+    /// The word that holds the address of the overworld rows' pointers (bank 3).
+    world_rows: u16,
+    /// The block tables' pointers, by map type (bank 2).
+    block_tables: u16,
+    /// The shore tables: the neighbours' mask to a shore, its diagonal across and down, its block.
+    shore_index: u16,
+    shore_dx: u16,
+    shore_dy: u16,
+    shore_tile: u16,
+    /// The Japanese map storage: in bank 2 (`$23:$24`, the roofs' runs at `$25:$26`), not
+    /// PRG-RAM.
+    rom_maps: bool,
 }
 
 /// The decoder of Dragon Warrior II (USA).
 pub static DRAGON_WARRIOR_2: DragonWarrior2 = DragonWarrior2 {
+    layout: Layout {
+        fixed_bank: 15,
+        prg_size: 0x40000,
+        world_rows: 0xDF81,
+        block_tables: 0xDEBD,
+        shore_index: 0xE08C,
+        shore_dx: 0xE09C,
+        shore_dy: 0xE0A4,
+        shore_tile: 0xE0AC,
+        rom_maps: false,
+    },
+    world: Mutex::new(None),
+};
+
+/// The decoder of Dragon Quest II (Japan).
+pub static DRAGON_QUEST_2_JAPAN: DragonWarrior2 = DragonWarrior2 {
+    layout: Layout {
+        fixed_bank: 7,
+        prg_size: 0x20000,
+        world_rows: 0xDD9B,
+        block_tables: 0xDC6F,
+        shore_index: 0xDEA0,
+        shore_dx: 0xDEB0,
+        shore_dy: 0xDEB8,
+        shore_tile: 0xDEC0,
+        rom_maps: true,
+    },
     world: Mutex::new(None),
 };
 
 /// CRC-32 of the USA build's data (PRG-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x8C5A_784E;
+/// CRC-32 of the Japanese build's data.
+pub const SOURCE_CRC_JAPAN: u32 = 0x4834_9B0B;
 
-const FIXED_BANK: usize = 15;
 const WORLD_BANK: usize = 3;
 const BLOCK_BANK: usize = 2;
 
@@ -62,6 +117,7 @@ const WIDTH: u16 = 0x0021;
 const HEIGHT: u16 = 0x0022;
 const ROOFS: u16 = 0x0025;
 const ROOFS_HIGH: u16 = 0x0026;
+const MAP_POINTER: u16 = 0x0023;
 const PIXEL_X: u16 = 0x002A;
 const PIXEL_Y: u16 = 0x002C;
 const MAP_NUMBER: u16 = 0x0031;
@@ -73,12 +129,6 @@ const DOORS: u16 = 0x052A;
 const SHOALS: u16 = 0x05F8;
 const RHONE_CAVE: u16 = 0x05F9;
 
-const WORLD_ROWS: u16 = 0xDF81;
-const BLOCK_TABLES: u16 = 0xDEBD;
-const SHORE_INDEX: u16 = 0xE08C;
-const SHORE_DX: u16 = 0xE09C;
-const SHORE_DY: u16 = 0xE0A4;
-const SHORE_TILE: u16 = 0xE0AC;
 const NEAR_DX: [u8; 4] = [0x00, 0x01, 0x00, 0xFF];
 const NEAR_DY: [u8; 4] = [0xFF, 0x00, 0x01, 0x00];
 
@@ -106,7 +156,9 @@ impl MarginDecoder for DragonWarrior2 {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        if memory.prg_ram.len() < 0x2000 || memory.prg_rom.len() < 0x40000 {
+        let layout = &self.layout;
+        if (!layout.rom_maps && memory.prg_ram.len() < 0x2000) || memory.prg_rom.len() < layout.prg_size
+        {
             return true;
         }
         let map_type = memory.ram(MAP_TYPE);
@@ -117,10 +169,11 @@ impl MarginDecoder for DragonWarrior2 {
             return true;
         };
         if map_type == 0 && world.is_none() {
-            *world = Some(decode_world(memory));
+            *world = Some(decode_world(memory, layout));
         }
         let map = Map {
             memory,
+            layout,
             world: world.as_deref(),
             map_type,
         };
@@ -176,15 +229,17 @@ fn rom(memory: &DecoderMemory<'_>, bank: usize, address: u16) -> u8 {
         .unwrap_or(0)
 }
 
-fn fixed(memory: &DecoderMemory<'_>, address: u16) -> u8 {
-    rom(memory, FIXED_BANK, address)
+fn fixed(memory: &DecoderMemory<'_>, layout: &Layout, address: u16) -> u8 {
+    rom(memory, layout.fixed_bank, address)
 }
 
 /// The overworld's blocks, 256 x 256 (row first), as the game's run scan (`$E0C0`) gives them
 /// (every row's runs make 256 blocks, so the scan from either end, as the game does for x past
 /// `$80`, gives the same).
-fn decode_world(memory: &DecoderMemory<'_>) -> Vec<u8> {
-    let table = u16::from(fixed(memory, WORLD_ROWS)) | (u16::from(fixed(memory, WORLD_ROWS + 1)) << 8);
+fn decode_world(memory: &DecoderMemory<'_>, layout: &Layout) -> Vec<u8> {
+    let rows = layout.world_rows;
+    let table =
+        u16::from(fixed(memory, layout, rows)) | (u16::from(fixed(memory, layout, rows + 1)) << 8);
     let mut blocks = vec![0u8; 0x10000];
     for y in 0..256u16 {
         let entry = table.wrapping_add(y * 2);
@@ -215,6 +270,7 @@ fn decode_world(memory: &DecoderMemory<'_>) -> Vec<u8> {
 /// The map in play.
 struct Map<'a, 'b> {
     memory: &'a DecoderMemory<'b>,
+    layout: &'a Layout,
     world: Option<&'a [u8]>,
     map_type: u8,
 }
@@ -226,6 +282,15 @@ impl Map<'_, '_> {
 
     fn prg_ram(&self, offset: usize) -> u8 {
         self.memory.prg_ram.get(offset).copied().unwrap_or(0)
+    }
+
+    fn fixed(&self, address: u16) -> u8 {
+        fixed(self.memory, self.layout, address)
+    }
+
+    /// The Japanese build's map pointer (`$23:$24`, or the roofs' `$25:$26`), a bank 2 address.
+    fn pointer(&self, at: u16) -> u16 {
+        u16::from(self.ram(at)) | (u16::from(self.ram(at + 1)) << 8)
     }
 
     /// The CHR tile and palette at map tile `x`, `y` (the blocks' own coordinates, doubled).
@@ -241,8 +306,8 @@ impl Map<'_, '_> {
     /// `$DF4A`: a block's 5 bytes in bank 2, the game's 8-bit sums kept.
     fn block_tiles(&self, block: u8) -> u16 {
         let index = u16::from(self.map_type) * 2;
-        let low = fixed(self.memory, BLOCK_TABLES + index);
-        let high = fixed(self.memory, BLOCK_TABLES + index + 1);
+        let low = self.fixed(self.layout.block_tables + index);
+        let high = self.fixed(self.layout.block_tables + index + 1);
         let a1 = block << 1;
         let a2 = a1 << 1;
         let carry2 = u16::from(a1 >> 7);
@@ -299,12 +364,51 @@ impl Map<'_, '_> {
         {
             return 0;
         }
+        if self.layout.rom_maps {
+            return self.roof_run(x, y);
+        }
         self.town_byte(x, y) >> 5
+    }
+
+    /// The Japanese build's `$E046`: the roof runs of row `y` (bank 2 at `$25:$26`).
+    fn roof_run(&self, x: u8, y: u8) -> u8 {
+        let base = self.pointer(ROOFS);
+        let byte = |at: u8| rom(self.memory, BLOCK_BANK, base.wrapping_add(u16::from(at)));
+        let mask: u8 = if self.map_type < 2 { 0x3F } else { 0x0F };
+        let mut at: u8 = 0xFF;
+        for _ in 0..y {
+            for _ in 0..256 {
+                at = at.wrapping_add(1);
+                if byte(at) & 0x80 != 0 {
+                    break;
+                }
+            }
+        }
+        let mut end: u8 = 0xFF;
+        let mut value = 0;
+        for _ in 0..256 {
+            at = at.wrapping_add(1);
+            let run = byte(at);
+            end = end.wrapping_add((run & mask) + 1);
+            if end >= x {
+                value = run & 0x7F;
+                break;
+            }
+            if run & 0x80 != 0 {
+                break;
+            }
+        }
+        value >> mask.count_ones()
     }
 
     fn town_byte(&self, x: u8, y: u8) -> u8 {
         let row = usize::from(self.ram(WIDTH)) + 1;
         let offset = (usize::from(y) * row + usize::from(x)) & 0xFFFF;
+        if self.layout.rom_maps {
+            #[allow(clippy::cast_possible_truncation)] // The game's 16 bits.
+            let at = self.pointer(MAP_POINTER).wrapping_add(offset as u16);
+            return rom(self.memory, BLOCK_BANK, at);
+        }
         self.prg_ram(TOWN_MAP + offset)
     }
 
@@ -321,10 +425,12 @@ impl Map<'_, '_> {
         {
             return WATER;
         }
-        let mut value = self.town_byte(x, y) & 0x1F;
-        if self.map_type >= 2 {
-            value <<= 2;
-        }
+        let byte = self.town_byte(x, y);
+        let value = match (self.map_type >= 2, self.layout.rom_maps) {
+            (false, _) => byte & 0x1F,
+            (true, false) => (byte & 0x1F) << 2,
+            (true, true) => (byte & 0xE0) >> 3,
+        };
         let listed = |list: u16| {
             (0..8u16).any(|entry| {
                 self.ram(list + entry * 2) == x && self.ram(list + entry * 2 + 1) == y
@@ -379,19 +485,19 @@ impl Map<'_, '_> {
             }
         }
         #[allow(clippy::cast_possible_truncation)] // 0..16.
-        let shore = fixed(self.memory, SHORE_INDEX + mask as u16);
+        let shore = self.fixed(self.layout.shore_index + mask as u16);
         if shore & 0x80 != 0 {
             return WATER;
         }
         if shore >= 0x15 {
             return shore;
         }
-        let dx = fixed(self.memory, SHORE_DX + u16::from(shore));
-        let dy = fixed(self.memory, SHORE_DY + u16::from(shore));
+        let dx = self.fixed(self.layout.shore_dx + u16::from(shore));
+        let dy = self.fixed(self.layout.shore_dy + u16::from(shore));
         if self.world_raw(x.wrapping_add(dx), y.wrapping_add(dy), x, y) != WATER {
             return WATER;
         }
-        fixed(self.memory, SHORE_TILE + u16::from(shore))
+        self.fixed(self.layout.shore_tile + u16::from(shore))
     }
 }
 
