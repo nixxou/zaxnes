@@ -4737,9 +4737,10 @@ const CATALOGUE: [BuiltinPatch; 161] = [
         source_crc: 0x5B4B_6056,
         // A hack pack (`littlenemowide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/littlenemo.rs`: the dream's screens from the game's map). The game runs its
-        // logic in tasks; the scheduler waits for the NMI at $FC33 (LDA $13 / BEQ): the overclock
-        // ends at that wait.
+        // (`wide_decode/littlenemo.rs`: the dream's screens from the game's map). The core is the
+        // reset vector alone (the margin asked for once); every other part is an option's
+        // component. The game runs its logic in tasks; the scheduler waits for the NMI at $FC33
+        // (LDA $13 / BEQ): the overclock ends at that wait.
         bps: &[],
         pack_file: "littlenemo-widescreen.zxpk",
         options: LITTLENEMO_USA_OPTIONS,
@@ -5376,7 +5377,9 @@ pub const LITTLENEMO_JAPAN: &str = "Pajama Hero Nemo (Japan) widescreen";
 const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
     // The area's enemies made, moving and drawn in the margins (up to 160 pixels): the list's scan
     // ($D34A, four screens), its window, the pop-in tests and the removal band ($D5B9) moved out,
-    // the sprites' x of the build (bank 10 $812E); their bit read by the pack's code.
+    // the sprites' x of the build (bank 10 $812E), the margins' sprites on the second sprite page:
+    // a component of the pack (its code runs only with the option on), the options below read
+    // their bits in it.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -5386,7 +5389,7 @@ const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
     },
     // An enemy the list makes in a margin waits, its handler not run ($D599), touching neither
     // Nemo nor his candy and shots, until it reaches the place the game makes its enemies at (32
-    // pixels past the screen's edges).
+    // pixels past the screen's edges; on the screen for the kinds the game makes only there).
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
@@ -5419,9 +5422,9 @@ const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
-    // A margin's spawn leaves two enemy slots free for the game's own and never takes the CHR
-    // bank the game's enemies of another kind need ($D8FB): it waits, made at the latest where the
-    // game makes it.
+    // A margin's spawn (kept in its slot or as a record) leaves two enemy slots free for the
+    // game's own and never takes the CHR bank the game's enemies of another kind need ($D8FB and
+    // the six kinds' own slot loops): it waits, made at the latest where the game makes it.
     HackOption {
         key: "margin_reserve",
         label: "Extra room for the margins' enemies",
@@ -5456,11 +5459,11 @@ const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
     // An enemy's touch or its shot no longer costs life ($E0BE, the game's own skip while Nemo
-    // blinks); pits, spikes and the scrolling's squeeze still kill.
+    // blinks); pits, spikes and the scrolling's squeeze ($D66A) still kill.
     HackOption {
         key: "invincible",
-        label: "Invincible (pits and spikes still kill)",
-        label_fr: "Invincible (les trous et les pics tuent toujours)",
+        label: "Invincible (pits, spikes and the scrolling's squeeze still kill)",
+        label_fr: "Invincible (les trous, les pics et l\u{2019}\u{e9}crasement du d\u{e9}filement tuent toujours)",
         bit: 1,
         default: false,
     },
