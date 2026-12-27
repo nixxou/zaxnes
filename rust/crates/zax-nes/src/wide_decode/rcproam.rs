@@ -22,39 +22,78 @@
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
+/// Where a cell's two halves are.
+enum Halves {
+    /// A pointer per cell, its low and high bytes in two tables (the first builds).
+    Tables { low: u16, high: u16 },
+    /// Two bytes per cell from a base (Rev 1: `$064C`'s byte x 2 + the base, `$968D`).
+    Inline(u16),
+}
+
 /// The decoder of one build: where its track tables are (the RAM is the same in every build).
 pub struct RcProAm {
     map_rows: u16,
-    halves_low: u16,
-    halves_high: u16,
+    halves: Halves,
     blocks_low: u16,
     blocks_high: u16,
     tile_tables: u16,
+    /// The status bar's first line (the sprite 0 split under the track).
+    play_bottom: i32,
 }
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xDD06_2F9C;
 /// The European build (PAL, AxROM): the cells' tables 5 bytes further.
 pub const EUROPE_CRC: u32 = 0xE5A9_72BE;
+/// The USA's Rev 1 (MMC1, 32 KiB of PRG, CHR-ROM): the track code rewritten a little lower.
+pub const REV1_CRC: u32 = 0xAAED_295C;
+/// The European Rev 1 (PAL, MMC1).
+pub const EUROPE_REV1_CRC: u32 = 0x4693_1EA0;
 
 /// The USA build.
 pub const USA: RcProAm = RcProAm {
     map_rows: 0x9BC8,
-    halves_low: 0xE6FA,
-    halves_high: 0xE729,
+    halves: Halves::Tables {
+        low: 0xE6FA,
+        high: 0xE729,
+    },
     blocks_low: 0xE7B6,
     blocks_high: 0xE7F8,
     tile_tables: 0x9B1D,
+    play_bottom: 168,
 };
 
 /// The European build.
 pub const EUROPE: RcProAm = RcProAm {
     map_rows: 0x9BC8,
-    halves_low: 0xE6FF,
-    halves_high: 0xE72E,
+    halves: Halves::Tables {
+        low: 0xE6FF,
+        high: 0xE72E,
+    },
     blocks_low: 0xE7BB,
     blocks_high: 0xE7FD,
     tile_tables: 0x9B1D,
+    play_bottom: 168,
+};
+
+/// The USA's Rev 1.
+pub const REV1: RcProAm = RcProAm {
+    map_rows: 0x9717,
+    halves: Halves::Inline(0xDC7D),
+    blocks_low: 0xDCDB,
+    blocks_high: 0xDD1D,
+    tile_tables: 0x966B,
+    play_bottom: 179,
+};
+
+/// The European Rev 1.
+pub const EUROPE_REV1: RcProAm = RcProAm {
+    map_rows: 0x9717,
+    halves: Halves::Inline(0xDC82),
+    blocks_low: 0xDCE0,
+    blocks_high: 0xDD22,
+    tile_tables: 0x966B,
+    play_bottom: 182,
 };
 
 const GAME_MODE: u16 = 0x000D;
@@ -123,7 +162,7 @@ impl MarginDecoder for RcProAm {
     ) -> bool {
         // Such a row's nametable reads take the page the frame ended on (the status bar's): no
         // self-check, the race's mode instead (2: the race frame, the track on the screen).
-        if row.line >= PLAY_BOTTOM || row.coarse_y() >= 30 || memory.ram(GAME_MODE) != MODE_RACE {
+        if row.line >= self.play_bottom || row.coarse_y() >= 30 || memory.ram(GAME_MODE) != MODE_RACE {
             return false;
         }
         let Some(py) = row_line(memory, row) else {
@@ -146,9 +185,6 @@ impl MarginDecoder for RcProAm {
         true
     }
 }
-
-/// The status bar's first line (the sprite 0 split under the track).
-const PLAY_BOTTOM: i32 = 168;
 
 fn word(memory: &DecoderMemory<'_>, low: u16) -> i32 {
     i32::from(memory.ram(low)) | (i32::from(memory.ram(low + 1)) << 8)
@@ -182,7 +218,10 @@ impl RcProAm {
         let row_start = rom(memory, self.map_rows + u16::try_from(py >> 7).ok()?)?;
         let cell = row_start.wrapping_add(u8::try_from(px >> 8).ok()?);
         let cell = u16::from(memory.ram(MAP + u16::from(cell)));
-        let halves = rom_word(memory, self.halves_low + cell, self.halves_high + cell)?;
+        let halves = match self.halves {
+            Halves::Tables { low, high } => rom_word(memory, low + cell, high + cell)?,
+            Halves::Inline(base) => base.wrapping_add((cell * 2) & 0xFF),
+        };
         let half = u16::from(rom(memory, halves.wrapping_add(u16::try_from((px >> 7) & 1).ok()?))?);
         let blocks = rom_word(memory, self.blocks_low + half, self.blocks_high + half)?;
         let within = u16::try_from(((py >> 5) & 3) * 4 + ((px >> 5) & 3)).ok()?;
