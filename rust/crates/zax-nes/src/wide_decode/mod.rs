@@ -21,6 +21,7 @@ mod superdodgeball;
 mod battleofolympus;
 mod bladesofsteel;
 mod tmnt3;
+mod littlenemo;
 mod icehockey;
 mod gauntlet;
 mod maniacmansion;
@@ -421,6 +422,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&superdodgeball::SuperDodgeBall)
         }
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
+        littlenemo::SOURCE_CRC => Some(&littlenemo::USA),
+        littlenemo::SOURCE_CRC_EUROPE | littlenemo::SOURCE_CRC_JAPAN => {
+            Some(&littlenemo::EUROPE_JAPAN)
+        }
         crc if bladesofsteel::OTHER_CRCS.contains(&crc) => Some(&bladesofsteel::BLADES_OF_STEEL),
         metalgear::SOURCE_CRC | metalgear::SOURCE_CRC_EUROPE => Some(&metalgear::METALGEAR),
         metalgear::SOURCE_CRC_JAPAN => Some(&metalgear::METALGEAR_JAPAN),

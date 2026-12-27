@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 224] = [
+const CATALOGUE: [BuiltinPatch; 227] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5895,6 +5895,64 @@ const CATALOGUE: [BuiltinPatch; 224] = [
         zone_data: true,
         idle_loop: Some((0xE604, 0xE608)),
     },
+    BuiltinPatch {
+        name: LITTLENEMO_USA,
+        game: "Little Nemo - The Dream Master",
+        rom_name: "Little Nemo - The Dream Master (USA)",
+        source_crc: 0x5B4B_6056,
+        // A hack pack (`littlenemowide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/littlenemo.rs`: the dream's screens from the game's map). The core is the
+        // reset vector alone (the margin asked for once); every other part is an option's
+        // component. The game runs its logic in tasks; the scheduler waits for the NMI at $FC33
+        // (LDA $13 / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "littlenemo-widescreen.zxpk",
+        options: LITTLENEMO_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFC33, 0xFC36)),
+    },
+    BuiltinPatch {
+        name: LITTLENEMO_EUROPE,
+        game: "Little Nemo - The Dream Master",
+        rom_name: "Little Nemo - The Dream Master (Europe)",
+        source_crc: 0xE0FF_FBD2,
+        // The USA's pack ported (`littlenemowide`, BUILDS): PAL, the fixed bank's places 4 to 5 bytes
+        // down, the zero page one byte lower from $7B up; the scheduler's wait at $FC2E.
+        bps: &[],
+        pack_file: "littlenemo-europe-widescreen.zxpk",
+        options: LITTLENEMO_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFC2E, 0xFC31)),
+    },
+    BuiltinPatch {
+        name: LITTLENEMO_JAPAN,
+        game: "Little Nemo - The Dream Master",
+        rom_name: "Pajama Hero - Nemo (Japan)",
+        source_crc: 0x3BE9_1A23,
+        // The USA's pack ported (`littlenemowide`, BUILDS): the fixed bank's places 2 to 3 bytes up
+        // (the title's 7), the zero page one byte lower from $7B up; the scheduler's wait at $FC35.
+        bps: &[],
+        pack_file: "pajamahero-japan-widescreen.zxpk",
+        options: LITTLENEMO_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFC35, 0xFC38)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7133,6 +7191,119 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+/// Name of the Little Nemo: The Dream Master (USA) widescreen patch.
+pub const LITTLENEMO_USA: &str = "Little Nemo: The Dream Master (USA) widescreen";
+
+/// Name of the Little Nemo: The Dream Master (Europe) widescreen patch.
+pub const LITTLENEMO_EUROPE: &str = "Little Nemo: The Dream Master (Europe) widescreen";
+
+/// Name of the Pajama Hero Nemo (Japan) widescreen patch.
+pub const LITTLENEMO_JAPAN: &str = "Pajama Hero Nemo (Japan) widescreen";
+
+const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies made, moving and drawn in the margins (up to 160 pixels): the list's scan
+    // ($D34A, four screens), its window, the pop-in tests and the removal band ($D5B9) moved out,
+    // the sprites' x of the build (bank 10 $812E), the margins' sprites on the second sprite page:
+    // a component of the pack (its code runs only with the option on), the options below read
+    // their bits in it.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the list makes in a margin waits, its handler not run ($D599), touching neither
+    // Nemo nor his candy and shots, until it reaches the place the game makes its enemies at (32
+    // pixels past the screen's edges; on the screen for the kinds the game makes only there).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Nemo's candy and scepter shots (slots 14 and 15) unseen past the screen's edge and
+    // removed at the original's band. Off: drawn in the margins, they hit the enemies there.
+    HackOption {
+        key: "nemo_attacks_4_3",
+        label: "Nemo's candy and shots limited to 4:3",
+        label_fr: "Bonbons et tirs de Nemo limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The objects the enemies' handlers make at the screen's edge (banks 5 and 6: at the camera
+    // plus 256, or at a random edge) made past the wide view's edge instead.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's spawn (kept in its slot or as a record) leaves two enemy slots free for the
+    // game's own and never takes the CHR bank the game's enemies of another kind need ($D8FB and
+    // the six kinds' own slot loops): it waits, made at the latest where the game makes it.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a record of its slot's bytes, drawn by the game's own
+    // draw on a slot lent for the draw alone, put back in a slot where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($55:$56 across, $58:$59 down, their fractions) reported at the scheduler's end
+    // of the frame ($FC2F), every task done.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy's touch or its shot no longer costs life ($E0BE, the game's own skip while Nemo
+    // blinks); pits, spikes and the scrolling's squeeze ($D66A) still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits, spikes and the scrolling's squeeze still kill)",
+        label_fr: "Invincible (les trous, les pics et l\u{2019}\u{e9}crasement du d\u{e9}filement tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select on the title opens the game's own hidden dream select ($CA1E, which its code Up,
+    // Select, Left, Right, A, A, B opens): A picks the next dream, Start begins it.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select on the title: A picks the dream, Start)",
+        label_fr: "Choix du niveau (Select sur le titre : A choisit le r\u{ea}ve, Start)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// Name of the Double Dragon (USA) widescreen patch.
 pub const DOUBLEDRAGON_USA: &str = "Double Dragon (USA) widescreen";
 
@@ -10804,6 +10975,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         METALGEAR_USA,
         METALGEAR_EUROPE,
         METALGEAR_JAPAN,
+        LITTLENEMO_USA,
+        LITTLENEMO_EUROPE,
+        LITTLENEMO_JAPAN,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
