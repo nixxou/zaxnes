@@ -1725,6 +1725,13 @@ impl NesBus {
         if address < 0x4000 {
             // The extension's registers, as a read of `$5xxx` reaches them (no PPU catch-up).
             if let Some(register) = self.zone_data_address(address) {
+                if register == crate::wide::CLOCK_LOW {
+                    let cycles = self.cycles;
+                    return match self.ppu.wide_mut().read_clock(cycles) {
+                        Some(value) => value,
+                        None => self.external_bus(),
+                    };
+                }
                 return match self.ppu.wide().read(register) {
                     Some(value) => value,
                     None => self.external_bus(),
@@ -1996,6 +2003,13 @@ impl NesBus {
         if WideExtension::claims(address) && !self.ppu.wide().zone_data() {
             if let Some(value) = self.wide_window_read(address) {
                 return Some(value);
+            }
+            if address == crate::wide::CLOCK_LOW {
+                // The cycle count from a zone with its registers at $5000, as at $3021.
+                let cycles = self.cycles;
+                if let Some(value) = self.ppu.wide_mut().read_clock(cycles) {
+                    return Some(value);
+                }
             }
             if let Some(value) = self.ppu.wide().read(address) {
                 return Some(value);
