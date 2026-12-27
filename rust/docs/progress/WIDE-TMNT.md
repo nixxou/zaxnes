@@ -18,7 +18,7 @@ Branch `feat/wag-tmnt` (Zaxnes), `wag-tmnt` (packs, folder `tmntwide`). The hack
 | A9 smooth scrolling | done (x, fraction, y; checked with SMOOTHLOG) |
 | A10 level select | done (information screen, Select: next area) |
 | A11 parity | done: from power-on, pads changing, 6000 frames, every option off: RAM, nametables and stack equal to the original at margin 0 and 128, USA and Europe (the enemies' hooks a component, the reset the core's only); enemies on at margin 0: the original's timing to the cycle but where a DPCM fetch lands in a hook |
-| A12 builds | Europe, Europe VC, Italy done (PAL pack `tmnt-widescreen-europe.zxpk`, `-D EUROPE`, decoder `tmnt::EUROPE`); Japan, its VC and the USA prototype not ported, the reason in the hack doc's section 6 (banks re-laid, 22 / 16 places without a counterpart); USA VC not found locally |
+| A12 builds | Europe, Europe VC, Italy done (PAL pack `tmnt-widescreen-europe.zxpk`, `-D EUROPE`, decoder `tmnt::EUROPE`); Japan (Gekikame Ninja Den) and its VC done (NTSC pack `tmnt-widescreen-japan.zxpk`, `-D JAPAN`, places moved by pieces with `JAPAN_SHIFTS` and every moved byte checked, decoder `tmnt::JAPAN`); the USA prototype not done yet (hack doc section 6); USA VC not found locally |
 | A13 | disassembly, doc, probes in `tmntwide` |
 
 ## Choices made without asking
