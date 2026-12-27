@@ -495,7 +495,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         journeytosilius::SOURCE_CRC
         | journeytosilius::SOURCE_CRC_EUROPE
         | journeytosilius::SOURCE_CRC_JAPAN => Some(&journeytosilius::JourneyToSilius),
-        goonies2::SOURCE_CRC => Some(&goonies2::Goonies2),
+        goonies2::SOURCE_CRC => Some(&goonies2::USA),
+        goonies2::SOURCE_CRC_EUROPE => Some(&goonies2::EUROPE),
+        goonies2::SOURCE_CRC_JAPAN => Some(&goonies2::JAPAN),
         kungfu::SOURCE_CRC => Some(&kungfu::KungFu),
         gradius::SOURCE_CRC => Some(&gradius::GRADIUS),
         kage::SOURCE_CRC => Some(&kage::Kage),
