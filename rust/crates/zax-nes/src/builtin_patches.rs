@@ -5483,9 +5483,10 @@ pub const TMNT_EUROPE_VC: &str = "Teenage Mutant Hero Turtles (Europe) (Virtual 
 pub const TMNT_ITALY: &str = "Teenage Mutant Ninja Turtles (Italy) widescreen";
 
 const TMNT_USA_OPTIONS: &[HackOption] = &[
-    // The side views' enemies made, moving and drawn in the margins (up to 128 pixels): the enemy
-    // list read ahead out by the margin (a wide pass before the game's), the objects' x given a
-    // ninth bit, their band moved out, their sprites drawn there.
+    // The enemies made, moving and drawn in the margins (up to 128 pixels): the enemy lists read
+    // ahead out by the margin (a wide pass before the game's), the objects' x given a ninth bit,
+    // their band moved out, their sprites drawn there. A component: its hooks are applied only with
+    // the option on, and its code takes none of the game's frame time (the timeless zone).
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -5509,8 +5510,8 @@ const TMNT_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
-    // On: the turtle's thrown weapons (slots 1-4) removed at the original's band. Off: they fly on
-    // into the margins and hit the enemies there.
+    // On: the turtle's thrown weapons (slots 2-4) removed at the 4:3 edge, as the original's. Off:
+    // they fly on into the margins and hit the enemies there.
     HackOption {
         key: "turtle_attacks_4_3",
         label: "Attacks limited to 4:3",
