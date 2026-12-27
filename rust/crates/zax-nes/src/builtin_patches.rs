@@ -5092,7 +5092,8 @@ pub const BLADESOFSTEEL_EUROPE_VC: &str = "Blades of Steel (Europe) (Virtual Con
 
 const BLADESOFSTEEL_USA_OPTIONS: &[HackOption] = &[
     // The skaters and the puck drawn in the margins (their x on 16 bits, the game's own
-    // metasprites), their bit read by the pack's code at the culls $E0AF and $E736.
+    // metasprites): a component of the pack applied with the option on (the culls $E0AF and
+    // $E736, the sprite build's end $802A), so that with it off no code runs in a frame.
     HackOption {
         key: "margin_enemies",
         label: "Skaters and puck in the margins",
@@ -5108,7 +5109,8 @@ const BLADESOFSTEEL_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera ($41:$40) reported at the NMI's last call ($C25A), its logic done.
+    // The camera across ($41:$40) and down ($42) reported at the NMI's last call ($C25A), its
+    // logic done, in a game only.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -5120,8 +5122,8 @@ const BLADESOFSTEEL_USA_OPTIONS: &[HackOption] = &[
     // skater loses no fight.
     HackOption {
         key: "invincible",
-        label: "Invincible in fights (pad 1 takes no punch)",
-        label_fr: "Invincible aux bagarres (la manette 1 ne prend aucun coup)",
+        label: "Invincible (never loses a fight)",
+        label_fr: "Invincible (ne perd aucune bagarre)",
         bit: 1,
         default: false,
     },
