@@ -17,9 +17,10 @@
 //!   `7 - x / 2` is the metatile number's ninth bit;
 //! * the metatile, four block numbers at bank 9 `(256 * $D9B6[tileset]) + 4 * metatile`, the
 //!   tileset `$48` (0-2); the block `2 * (y & 1) + (x & 1)` of it;
-//! * block 1 is a chest: block 2 once opened, bank `$0C` lists ten places per map (`$8800`,
-//!   `$8880` + map `$47`: row, screen row, column, screen column), their bits in PRG-RAM
-//!   `$6600 + map`, the first place's the top bit (`$D964`).
+//! * block 1 is a chest: block 2 once opened, bank `$0C` lists eight places per map (`$8800`,
+//!   `$8880` + map `$47`: five bytes each, row, screen row, column, screen column and one the
+//!   test skips; `$D97C`, `CPY #$28`), their bits in PRG-RAM `$6600 + map`, the first place's
+//!   the top bit (`$D964`).
 //!
 //! A block's four tiles are at bank 9 `(256 * $F6BA[tileset]) + block + 256 * corner` (top left,
 //! top right, bottom left, bottom right), its palette at `(256 * $D9DF[tileset]) + block`
@@ -79,7 +80,9 @@ const CHANGED_SCREENS: usize = 0x0570;
 const CHESTS_OPENED: usize = 0x0600;
 const CHEST_LOW: u16 = 0x8800;
 const CHEST_HIGH: u16 = 0x8880;
-const CHESTS: usize = 10;
+const CHESTS: usize = 8;
+/// The bytes of a place in the list: the test reads four and steps over five (`$D99A`).
+const CHEST_STRIDE: u16 = 5;
 
 /// A block, in pixels.
 const BLOCK: i32 = 16;
@@ -234,8 +237,8 @@ impl Map<'_, '_> {
         let list = u16::from(rom(self.memory, CHEST_BANK, CHEST_LOW + u16::from(map)))
             | (u16::from(rom(self.memory, CHEST_BANK, CHEST_HIGH + u16::from(map))) << 8);
         for chest in 0..CHESTS {
-            #[allow(clippy::cast_possible_truncation)] // 0..10.
-            let at = list.wrapping_add(chest as u16 * 4);
+            #[allow(clippy::cast_possible_truncation)] // 0..8.
+            let at = list.wrapping_add(chest as u16 * CHEST_STRIDE);
             let place = [0u16, 1, 2, 3]
                 .map(|k| u16::from(rom(self.memory, CHEST_BANK, at.wrapping_add(k))));
             if place == [row, screen_y, column, screen_x] {
