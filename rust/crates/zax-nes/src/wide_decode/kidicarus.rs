@@ -44,6 +44,8 @@ pub const OTHER_CRCS: [u32; 2] = [0xD67F_D6A6, 0x654E_C7C0];
 /// The PRG bank the game's code runs from at `$8000`: 2 in a stage, 5 in a fortress.
 const CODE_BANK: u16 = 0x00BE;
 const STAGE_BANK: u8 = 2;
+/// The bank of world 3 (vertical) and of the sky world (horizontal).
+const SKY_BANK: u8 = 3;
 const FORTRESS_BANK: u8 = 5;
 /// The world (0-3): 0 and 2 are vertical, 1 horizontal, 3 the sky.
 const WORLD: u16 = 0x012F;
@@ -72,8 +74,10 @@ impl MarginDecoder for KidIcarus {
         }
         let world = memory.ram(WORLD);
         match memory.ram(CODE_BANK) {
-            STAGE_BANK if world == 0 || world == 2 => vertical(memory, row, columns, out),
-            STAGE_BANK if world == 1 => horizontal(memory, row, columns, out),
+            STAGE_BANK if world == 0 => vertical(memory, row, columns, out),
+            SKY_BANK if world == 2 => vertical(memory, row, columns, out),
+            STAGE_BANK if world == 1 => horizontal(memory, &WORLD_2, row, columns, out),
+            SKY_BANK if world == 3 => horizontal(memory, &SKY_WORLD, row, columns, out),
             FORTRESS_BANK => fortress(memory, row, columns, out),
             _ => {}
         }
@@ -214,31 +218,50 @@ fn nametable_address(row: &BackgroundRow, column: i32) -> u16 {
     0x2000 | (u16::from(row.nametable_y()) << 11) | ((plane >> 5) << 10) | (u16::from(row.coarse_y()) << 5) | (plane & 31)
 }
 
-/// The horizontal stages' tables, in bank 2.
-const H_STAGES: u16 = 0xBB04;
-const H_STRUCTURES: u16 = 0xBBE2;
-const H_TILES: u16 = 0xB930;
+/// A horizontal world's tables: its bank, the stages' screen lists, the structures, the metatiles'
+/// tiles, its last stage, and whether its screens loop (the sky world: `$B618` puts `$1B` back to
+/// 1 past screen 12 until `$C9` reaches `$32`).
+struct HorizontalWorld {
+    bank: u8,
+    stages: u16,
+    structures: u16,
+    tiles: u16,
+    last_stage: u16,
+    looping: bool,
+}
+
+/// World 2 (bank 2: `$AE24`, `$AEDB`, `$ACF4`).
+const WORLD_2: HorizontalWorld = HorizontalWorld { bank: STAGE_BANK, stages: 0xBB04, structures: 0xBBE2, tiles: 0xB930, last_stage: 2, looping: false };
+/// The sky world (bank 3: `$B866`, `$B91D`, `$B736`).
+const SKY_WORLD: HorizontalWorld = HorizontalWorld { bank: SKY_BANK, stages: 0xBE7C, structures: 0xBEC6, tiles: 0xBCA8, last_stage: 0, looping: true };
+/// The sky world's loop counter (`$B61E`).
+const SKY_LOOP: u16 = 0x00C9;
 
 /// A horizontal stage: the screens around, decoded from the ROM.
-fn horizontal(memory: &DecoderMemory<'_>, row: &BackgroundRow, columns: &mut dyn Iterator<Item = i32>, out: &mut Vec<DecodedTile>) {
-    let read = bank_reader(memory, usize::from(STAGE_BANK));
+fn horizontal(memory: &DecoderMemory<'_>, world: &HorizontalWorld, row: &BackgroundRow, columns: &mut dyn Iterator<Item = i32>, out: &mut Vec<DecodedTile>) {
+    let read = bank_reader(memory, usize::from(world.bank));
     let stage = u16::from(memory.ram(STAGE));
-    if stage > 2 {
+    if stage > world.last_stage {
         return;
     }
-    let list = u16::from(read(H_STAGES + stage * 2)) | (u16::from(read(H_STAGES + stage * 2 + 1)) << 8);
+    let looping = world.looping && memory.ram(SKY_LOOP) < 0x32;
+    let list = u16::from(read(world.stages + stage * 2)) | (u16::from(read(world.stages + stage * 2 + 1)) << 8);
     let camera = (i32::from(memory.ram(SCREEN_X)) - 1) * 256 + i32::from(memory.ram(SCROLL_X));
     // World screen s is on nametable (s + 1) & 1: world tile column t at plane column t + 32.
     let ring_left = (i32::from(row.nametable_x()) * 32 + i32::from(row.coarse_x()) + 32).rem_euclid(64);
     let left = resolve_ring(ring_left, 64, camera >> 3);
     let y = usize::from(row.coarse_y());
     let structure = |kind: u8| {
-        let at = H_STRUCTURES.wrapping_add(u16::from(kind) << 1);
+        let at = world.structures.wrapping_add(u16::from(kind) << 1);
         u16::from(read(at)) | (u16::from(read(at.wrapping_add(1))) << 8)
     };
     let mut screens: Vec<(i32, Option<Screen>)> = Vec::new();
     let mut tile_at = |x: i32| -> Option<(u8, u8)> {
-        let index = x >> 5;
+        let mut index = x >> 5;
+        // Looping, screen 13 is screen 1 again (screen 0 shows only at the start).
+        if looping && index > 12 {
+            index = (index - 1) % 12 + 1;
+        }
         if index < 0 || index > 0x7F {
             return None;
         }
@@ -251,7 +274,7 @@ fn horizontal(memory: &DecoderMemory<'_>, row: &BackgroundRow, columns: &mut dyn
         }
         let screen = screens.iter().find(|(i, _)| *i == index)?.1.as_ref()?;
         #[allow(clippy::cast_sign_loss)] // 0..32.
-        Some(screen.tile(&read, H_TILES, (x & 31) as usize, y))
+        Some(screen.tile(&read, world.tiles, (x & 31) as usize, y))
     };
     let matching = (0..32)
         .filter(|&column| tile_at(left + column).is_some_and(|(tile, _)| (memory.nametable)(nametable_address(row, column)) == tile))
