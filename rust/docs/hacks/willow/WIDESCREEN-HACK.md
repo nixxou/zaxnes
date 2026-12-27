@@ -81,9 +81,14 @@ down wraps at 240, `$DBE6`).
   when the PPU's nametable is its own, the one before it while scrolling right into it) and the
   screen row of the grid (the one in play, the one above or below it while the camera scrolls
   between two) whose tiles at least 24 of the centre's 32 columns show (the status box in the top
-  left covers 8). A neighbour shows only when the game would scroll to it in the same look: a
-  metatile row open (type 0) on both sides of the common edge, and the tables of `$9DC9` keeping
-  the CHR bank and the palette of the frame when Willow enters it. Past a closed edge (a cave's
+  left covers 8). A neighbour shows only when the game would scroll to it, or its picture goes on
+  across the edge, in the same look: a metatile row open (type 0) on both sides of the common edge,
+  or the two edge columns the same metatiles on at least 8 of their 15 rows (not one kind of tile
+  all along, a wall that would match anything: 11 closed edges of the map, cliffs and forests that
+  continue); and the tables of `$9DC9` keeping the CHR bank and the palette of the frame when
+  Willow enters it. The CHR banks 0-2 count as one: the game cycles them 0, 1, 0, 2 while a wave of
+  enemies is under way (`$55`, `$E117`-`$E137`) and `$DCF1` makes any of them 0 when Willow leaves
+  the screen. Past a closed edge (a cave's
   wall, a fence, a screen of the grid that belongs to another place), past a change of look and
   past the grid's edges the margin stays empty. Rows the centre does not match (the title, the
   menus, the map, the text boxes, the intro's pictures) keep empty margins.
@@ -116,12 +121,21 @@ down wraps at 240, `$DBE6`).
 Not here, for this game:
 
 - **Enemies in the margins** (A2), and with them **asleep enemies and their tint** (A3), **the
-  reserve and the slotless sleepers** (A6): the game is played screen by screen, as Zelda's
-  overworld. Every object belongs to the screen in play: at each change of screen `$DCF1` clears
-  the 24 slots (`$C394`) and `$DD31` makes the next screen's from its list; their positions are
-  bytes of that screen (`$0480`, `$04B0`, no page), and a piece that would fall past its edge is not
-  made (bank 5 `$A9BC`-`$A9DA`). The neighbouring screens the margins show hold nobody until Willow
-  walks in, so nothing lives, sleeps or waits there, and no slot is ever needed for them.
+  reserve and the slotless sleepers** (A6). This follows the owner's ruling for Zelda 1 (a game
+  played screen by screen: the margins show the neighbouring rooms, the enemies belong to the room
+  in play); it is a choice, not an impossibility, and these are the game's reasons for it:
+  - every object belongs to the screen in play: at each change of screen `$DCF1` clears the 24
+    slots (`$C394`) and `$DD31` makes the next screen's; their positions are bytes of that screen
+    (`$0480`, `$04B0`, no page), and a piece that would fall past its edge is not made (bank 5
+    `$A9BC`-`$A9DA`). The neighbouring screens hold nobody until Willow walks in;
+  - a screen's enemies are not made when it is entered but late, by spawners put at its border
+    (`$AF12`, places `$B028`) that count down (bank 5 `$95EF`-`$961A`) before making the formation
+    (`$880F`, `$8CF4`); and an entry with bit 7 is made only when the screen is entered on an odd
+    frame (`$AF41`-`$AF4B`). A margin showing a neighbour's enemies ahead would show enemies the
+    game may never make there, or not yet;
+  - what would be possible: previews of a neighbour's list, read as the game reads it (`$52` of the
+    map, bank 5 `$8B72` the lists, `$B028` the spawners' places, `$8CF4` the formations), drawn as
+    still pictures. They are not made, by the ruling above.
 - **Edge spawns** (A5): the spawners at the screen's border (`$AF12`, places `$B028`) are the
   screen's own list, made when it is entered and making its enemies at their places in it
   (`$880F`); pushed to the wide view's edge they would stand in the neighbouring screen, which
@@ -166,13 +180,16 @@ extension's registers before the game's read of the pads.
   4000 and 6000 frames of play (margin 0 and 128, every option off): the hack adds no lag, so no
   lines are asked for without `no_slowdown`. With it, 11 more frames finished in the first 2000 (the
   original's lag removed).
-- Off: from power-on, 6000 frames of play changing screens up, down, left and right (the enemies of
-  the screens made): RAM, PRG-RAM and nametables the same as the game without the pack at frames
-  2000, 4000 and 6000 with a margin of 0 or 128 and every option off, but for 5 stack bytes below
-  the stack pointer in some runs (`$01E3`-`$01E7`, the registers an interrupt pushed there two bytes
-  deeper; the game never reads them); with `smooth_scroll` alone, 2 more of them (`$01F9`-`$01FA`,
-  the address an interrupt left when it landed in the hack's code); with `level_select` on and
-  Select not pressed, the same as every option off.
+- Off: from power-on, 6000 frames (`probes/parity3.ps1`): a new game, a screen with an enemy list
+  (`$12`, `$0E`, its four enemies made by their spawners), four hits taken (the life 8, set by the
+  probe, down to 0 by 2 at frames 2112-2357), the death, the game over, the continue at `$1A`,
+  `$0E`, then play and the enemies' screen again: RAM, PRG-RAM and nametables the same as the game
+  without the pack at frames 2000, 2450, 3400, 4000, 5000 and 6000, with a margin of 0 and of 128
+  and every option off. An earlier run of screen changes only (`probes/parity2.ps1`) left up to 5
+  stack bytes below the stack pointer different in some runs (`$01E3`-`$01E7`, registers an
+  interrupt pushed two bytes deeper; the game never reads them); with `smooth_scroll` alone 2 more
+  (`$01F9`-`$01FA`, the address an interrupt left when it landed in the hack's code); with
+  `level_select` on and Select not pressed, the same as every option off.
 - The other builds: Europe and Japan from power-on into the village with their packs, every part
   found; the margins as the USA's.
 
@@ -529,11 +546,13 @@ def aids():
         ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
             (0xC0EB, '20 f5 c0', lambda s: jsr(s['wide_clock'])),
         ]),
-        ('smooth_scroll', 'Smooth scrolling', 'Défilement lissé', [
+        ('smooth_scroll', 'Smooth scrolling between screens (from game RAM)',
+         'Défilement lissé entre les écrans (RAM du jeu)', [
             (BUILD['frame_wait'], '20 2d c1', lambda s: jsr(s['wide_smooth'])),
             (BUILD['scroll_wait'], '20 2d c1', lambda s: jsr(s['wide_smooth'])),
         ]),
-        ('level_select', 'Level select', 'Choix du niveau', [
+        ('level_select', 'Warp to places (hold Left / Right, press Select)',
+         'Téléportation (Gauche / Droite tenu, Select)', [
             ((6, 0x801C), 'a5 29 29 20', lambda s: jsr(s['wide_level'])),
         ]),
     ]
