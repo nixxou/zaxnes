@@ -11843,6 +11843,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         TMNT_ITALY,
         TMNT_JAPAN,
         TMNT_JAPAN_VC,
+        CLASHATDEMONHEAD_USA,
+        CLASHATDEMONHEAD_JAPAN,
+        CLASHATDEMONHEAD_JAPAN_BETA,
     ];
     if ASKED_88_AT_RESET.contains(&name) {
         return Some(88);
@@ -12580,10 +12583,10 @@ const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
     // The list's entries of the margins stay asleep until their column reaches the screen, where the
     // game makes them (pictures, or objects whose handler is skipped, bank 5 $8083). Off: the hack
     // makes them at once and every object of the margins acts as on the screen: its handler runs
-    // after the split, shown at the screen's edge, its distance to the player, what it makes and
-    // its terrain from its true place (src/wide.s awake_pass); the objects' loop is given the
-    // time the original spends on it there when the original keeps it hidden (a measured cost
-    // per kind).
+    // at its place in the objects' loop, held, shown inside the screen, its distance to the
+    // player, what it makes and its terrain from its true place (src/wide.s run_inloop); the original's hidden path of it
+    // runs first on the game's time when the original keeps it, and the objects only the margins
+    // keep are held through the loop and the sprites' build.
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins (until their column reaches the screen)",
