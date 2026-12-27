@@ -864,6 +864,13 @@ impl WideExtension {
         self.overclock = 0;
     }
 
+    /// Drops the second sprite page and the per-page sprite high bytes (`$5007` bits 2 and 5):
+    /// the margin objects' code that set them is gone, so nothing would clear them, and the
+    /// last margin sprites would stay on screen. The next OAM DMA latches an empty page.
+    pub fn clear_margin_sprites(&mut self) {
+        self.layout &= !(4 | PAGED_SPRITES);
+    }
+
     /// Ends the overclock now: the game is waiting for the next frame (see
     /// `BuiltinPatch::idle_loop`), the cycles left would only run its wait loop.
     pub fn end_stall(&mut self) {
