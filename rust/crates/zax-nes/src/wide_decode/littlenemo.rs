@@ -21,6 +21,9 @@
 //! `$2000` and the same into rows 0-23 of `$2800` (the NMI, `$F51A`/`$F594`), whose rows 24-29 hold
 //! the status bar under the IRQ split; the mirroring is horizontal, the columns modulo 32.
 //!
+//! Only the area's screens are drawn: across `$69`-`$6A`, down `$6B`-`$6C` (the bounds of the
+//! camera and of the spawn scan, `$D36C`-`$D392`); the map past them is another area.
+//!
 //! The decoder reads the map for each margin column of a row, at the world row whose nametable row
 //! is the row's nearest the camera down, and keeps a row only when its visible columns are the
 //! dream's (the self-check against the centre: the title, the maps, the dialogues and the status
@@ -47,6 +50,12 @@ const MAP: u16 = 0x006D;
 const CHANGED_COUNT: u16 = 0x009D;
 const CHANGED_TILES: u16 = 0x009E;
 const CHANGED_LIST: u16 = 0x06A2;
+/// The area's screens: across `$69`-`$6A`, down `$6B`-`$6C` (the spawn scan's bounds,
+/// `$D36C`-`$D392`, and the camera's): the map past them is another area, never shown.
+const SCREEN_X_MIN: u16 = 0x0069;
+const SCREEN_X_MAX: u16 = 0x006A;
+const SCREEN_Y_MIN: u16 = 0x006B;
+const SCREEN_Y_MAX: u16 = 0x006C;
 /// The status bar's split is on (the IRQ, `$F826`): off on the title and the story screens.
 const SPLIT_ON: u16 = 0x0015;
 /// How many of a row's 32 visible columns must show the dream.
@@ -118,6 +127,8 @@ struct Dream {
     map: u16,
     rows: u16,
     bank: usize,
+    across: (u16, u16),
+    down: (u16, u16),
 }
 
 impl Dream {
@@ -128,6 +139,8 @@ impl Dream {
             map: pointer(MAP),
             rows: pointer(ROW_TABLE),
             bank: usize::from(memory.ram(BANK_8000)),
+            across: (u16::from(memory.ram(SCREEN_X_MIN)), u16::from(memory.ram(SCREEN_X_MAX))),
+            down: (u16::from(memory.ram(SCREEN_Y_MIN)), u16::from(memory.ram(SCREEN_Y_MAX))),
         }
     }
 
@@ -159,6 +172,11 @@ impl Dream {
         let y = u16::try_from(y).ok()?;
         let (x_high, y_high) = (x >> 8, y >> 8);
         if x_high > 31 || y_high > 15 {
+            return None;
+        }
+        if !(self.across.0..=self.across.1).contains(&x_high)
+            || !(self.down.0..=self.down.1).contains(&y_high)
+        {
             return None;
         }
         let index = ((((x_high >> 1) & 8) | y_high) << 4 | (x_high & 15)) & 0xFF;
