@@ -5471,8 +5471,9 @@ pub const WILLOW_JAPAN: &str = "Willow (Japan) widescreen";
 
 const WILLOW_USA_OPTIONS: &[HackOption] = &[
     // The five additions to the life taken ($79: an enemy's touch and shots $D470 with the area's
-    // extra $D465, an enemy's grab bank 5 $ACBA, the poison tiles bank 6 $84B6, the hurting tiles
-    // bank 6 $8592) made nothing: the push back and the blinking stay the game's.
+    // extra $D465, a hit an enemy's own code deals bank 5 $ACBA, the poison tiles bank 6 $84B6,
+    // the hurting places bank 6 $8592) made nothing: the push back and the blinking stay the
+    // game's. Nothing kills at once in Willow (the life at 0 is the only death).
     HackOption {
         key: "invincible",
         label: "Invincible",
