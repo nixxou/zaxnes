@@ -2933,3 +2933,6 @@ frame through run-ahead, an in-memory state or a savestate.
   `Advanced Background Evaluation / ALE + Read` fell too. After: 146 with OAMADDR write
   corruption (the D4 failure alone), 147 without it at 1, 113 and 3000 cycles. The standard
   core in slices was already 147.
+
+
+- **Widescreen zone hold: DMC steal inside a `` charge (2026-12-27, TMNT).** A charge runs its cycles with no bus pattern, and `charge_zone_cycles_as` lets a DMC halt land on any charged cycle. On the console the halt lands only on a read cycle (it waits through a `JSR`'s pushes, the last cycle of a `STA`, a read-modify-write's writes), so inside a charge the steal starts 1-2 cycles early and its 3-or-4-cycle alignment can shift. Effect: TMNT at margin 0 with the enemies in the margins on drifts from the original (RNG `` at frames 1154 and 1604); with them off margin 0 is exact. Exact fix: a charge format carrying each replaced instruction sequence's read/write pattern on every path, with the hook's own `JSR`/`RTS` on the original's cycles. Not done. Reference: `rust/docs/hacks/tmnt/WIDESCREEN-HACK.md`, checks section.
