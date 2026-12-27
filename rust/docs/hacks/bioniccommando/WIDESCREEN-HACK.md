@@ -149,7 +149,11 @@ this game (section 3, "Not here").
   byte not 0) takes a slot only while two of its pool are free, so that the screen's own find
   one; an asker on the screen, or a generator, finding none is given a slot whose object the
   margins kept past the game's removal (`$DC80` marks them, `WV_KEPT`), removed the game's way
-  (`$DAD7`): the original had removed it already.
+  (`$DAD7`): the original had removed it already. Only an object that has been inside [0, 256)
+  since it was made is marked (`WV_SEEN`, set by `wide_vis` and `wide_out`, cleared when a slot
+  is found, at the list's load and at the removal): an edge spawn pushed out to 240 + OM, or a
+  list object never on the screen, is not one the original removed, and is never recycled (an
+  earlier build marked them on their first frame and gave their slot away before they came in).
 - **Edge spawns** (`margin_edge_spawns`). The area generators' spawns at the screen's edge (x
   below 32 or from 224) are made OM pixels farther out (bank 3 `$AD60`, `wide_gen_hi`): at the
   wide view's edge, with the pixels the game leaves them before the removal (16 or 24). The flyer
@@ -178,7 +182,9 @@ this game (section 3, "Not here").
 - **Invincible** (component `invincible`), bytes only: each decrease of the life made a read of it
   (`DEC $0779` made `LDA $0779`: the same flags while the life is kept), at `$E7D7` (every hit),
   bank 13 `$AE72`-`$AE77` and `$9138`; the touch that kills at once keeps the life (`$F03C`: its
-  store made `NOP`s). The player is still knocked back. The fall off the area's bottom still
+  store made `NOP`s), and so does the countdown's time-out (type `$6F`, bank 14 `$BEFA`, its state
+  4 once the count reaches 0: `LDA #$FF` / `STA $0779` / `JSR $EF54`, the store at `$BF02` made
+  `NOP`s). The player is still knocked back. The fall off the area's bottom still
   kills (the label says so). The game's own blinking was not used: it also keeps the player from
   the arm's and the items' handling.
 - **Level select** (component `level_select`): on the map, the helicopter at a node (state 1 or
@@ -263,6 +269,17 @@ replayed from the frame the player lands (it takes him across area 1 and up to c
   `$073F`, `$0753`, the sprite pointer) hold the soldier's last values, as a slot the game frees
   holds its last object's, and the next frame the handler set the sprite pointer and `$060C` to
   the fresh spawn's (`$57`/`$92`, 4).
+- The reserve and edge spawns together (the judge's case: area 1 from the state above, a kind 1
+  generator poked in, `$07C7` 1, `$07D7` 0, `$07DB` 2): the spawn of slot 9 pushed to x 368 is
+  no longer marked kept (`WV_KEPT` 0 throughout) and no reserve takes it; at frame 627 it falls
+  off the area's bottom there (its y's high byte 1, the game's removal: no floor under x 368 in
+  that area, at 240 it lands), the same with `margin_reserve` off. Areas `$4C` 2 and 5 (level
+  select, Right held, 1500 frames) and the Japanese area 0: every slot's creation and removal the
+  same with `margin_reserve` on and off. Area 6's generator (camera screens from 3) was not
+  reached; areas `$16` and `$17` have no node on the map (no level select reaches them).
+- Invincible, the countdown: a type `$6F` object poked in at state 3 with a count of 1 (area 3):
+  at its time-out the life went to `$FF` then `$FE` without the option, untouched with it; the
+  same in the Japanese build (type `$8A`, bank 14 `$BF92`).
 - The margins while the area scrolls down and up (area 1's climb, frames 4900 and 5300 of the
   route): the top and bottom rows of both margins drawn, the rows the camera's line cuts
   continuous with the centre.
@@ -308,7 +325,7 @@ each pair read), and its RAM taken from them:
 | pools' search | `$DE08` (6-7, 8-10, 11-18) | `$DD41` (8-11, 12-14, 15-37) |
 | generators: search, spawn's x | bank 3 `$AD2C` (own search), `$AD60` (2 per area) | bank 11 `$A138` (through `$DD41`), `$A163` (5 per area, `$7CF8` up) |
 | flyer of type `$89` | bank 10 `$BF4F` | bank 10 `$BEED` |
-| life decreases, the touch that kills | `$E7D7`, bank 13 `$AE72`, `$9138`, `$F03C` | `$E77A`, bank 13 `$AE70`, `$925A`, `$EFB2` |
+| life decreases, the touch that kills, the countdown's time-out | `$E7D7`, bank 13 `$AE72`, `$9138`, `$F03C`, bank 14 `$BF02` (type `$6F`) | `$E77A`, bank 13 `$AE70`, `$925A`, `$EFB2`, bank 14 `$BF92` (type `$8A`) |
 | map: helicopter, its state, node, place, node table | bank 13 `$A493`, `$0491`, `$04B5`/`$4D`, `$0452`/`$0464`, `$A814` | bank 13 `$A46F`, `$7E63`, `$7E90`/`$51`, `$7E12`/`$7E24`, `$A7EE` |
 | area | `$4C` | `$50` |
 
@@ -452,6 +469,8 @@ WV_LIST         = EXT + $220    ; per slot: the area list's type + 1 (0: not mad
 WV_ASLEEP       = WV_LIST + SLOT_STRIDE     ; per slot: asleep in a margin this frame
 WV_INIT         = WV_ASLEEP + SLOT_STRIDE   ; per slot: frames given awake in a margin for a picture
 WV_KEPT         = WV_INIT + SLOT_STRIDE     ; per slot: kept in a margin past the game's removal
+WV_SEEN         = WV_KEPT + SLOT_STRIDE     ; per slot: inside [0, 256) since it was made (only
+                                            ; such an object the original would have removed)
 .ifdef JAPAN
 WV_SNAP         = EXT + $800    ; per field (40 apart) and slot: an asleep enemy's fields
 .else
@@ -730,6 +749,16 @@ is_attack_4_3:
     LDA      #$00
     RTS
 
+; Object X inside [0, 256) (both high bytes 0): seen on the screen since it was made (for the
+; reserve). Keeps X and Y.
+mark_seen:
+    LDA      OBJ_XHI,X
+    ORA      OBJ_YHI,X
+    BNE      :+
+    LDA      #$01
+    STA      WV_SEEN,X
+:   RTS
+
 ; The "on the screen" test ($DF8F, in place of LDY #$00 / LDA $055C,X): the game's band [8, 248),
 ; widened to [8 - OM, 248 + OM). An enemy of the area's list in a margin with margin_freeze stays
 ; as the game keeps one off the screen (its handler not run, out of the collisions), asleep, and
@@ -737,6 +766,7 @@ is_attack_4_3:
 ; it first acts) is let act for up to INIT_FRAMES frames first. The player's shots and arm keep
 ; the game's band with rad_attacks_4_3. Then the game's end ($DFA8) with Y.
 wide_vis:
+    JSR      mark_seen
     LDY      #$00
     LDA      OBJ_YHI,X
     BEQ      :+
@@ -1377,6 +1407,7 @@ wide_sx2:
 ; past the game's own removal is marked, for the reserve. The player's shots and arm keep the
 ; game's with rad_attacks_4_3.
 wide_out:
+    JSR      mark_seen
     LDA      #$00
     STA      WV_KEPT,X
     LDA      WV_OM
@@ -1401,9 +1432,9 @@ wide_out:
     CMP      WV_OM
     BCS      @remove
 @kept:
-    LDA      #$01
-    STA      WV_KEPT,X
-    LDA      #$00                   ; Z set: kept
+    LDA      WV_SEEN,X              ; past the game's removal only when it was on the screen:
+    STA      WV_KEPT,X              ; an edge spawn or a list object never there is no
+    LDA      #$00                   ; Z set: kept (the original's removal not reached yet)
 @rts:
     RTS
 @remove:
@@ -1509,6 +1540,7 @@ wide_kill:
     STA      WV_ASLEEP,X
     STA      WV_INIT,X
     STA      WV_KEPT,X
+    STA      WV_SEEN,X
     RTS
 
 ; The area list's load (bank 3, $AC10, in place of LDA $4C / ASL A / TAY): the list records
@@ -1520,6 +1552,7 @@ wide_list_start:
     STA      WV_ASLEEP,Y
     STA      WV_INIT,Y
     STA      WV_KEPT,Y
+    STA      WV_SEEN,Y
     DEY
     BPL      :-
     LDA      AREA
@@ -1536,6 +1569,7 @@ wide_listed:
     STA      WV_LIST,X
     LDA      #$00
     STA      WV_INIT,X
+    STA      WV_SEEN,X
     LDA      #$01
     STA      OBJ_ACTIVE,X
     RTS
@@ -1613,11 +1647,13 @@ wide_slot:
 @game:
     LDY      WV_FIRST
 :   LDA      OBJ_ACTIVE,Y
-    BEQ      @rts
+    BEQ      @found
     INY
     DEC      $17
     BPL      :-
-@rts:
+    RTS                             ; Z clear: none
+@found:
+    STA      WV_SEEN,Y              ; A 0: a new object, not seen yet; Z set
     RTS
 
 ; The area generators' search (bank 3, $AD2C: Y from slot 10 down, $07DB,X + 1 slots; the
@@ -1629,7 +1665,7 @@ wide_gen_slot:
     LDA      $07DB,X
     STA      $17
 :   LDA      OBJ_ACTIVE,Y
-    BEQ      @rts
+    BEQ      @found
     DEY
     DEC      $17
     BPL      :-
@@ -1646,7 +1682,9 @@ wide_gen_slot:
     JMP      take_kept
 @none:
     LDA      #$01                   ; Z clear
-@rts:
+    RTS
+@found:
+    STA      WV_SEEN,Y              ; A 0: a new object, not seen yet; Z set
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1815,12 +1853,15 @@ AIDS = [
     # same while the life is kept): the hurt of an enemy's touch or shot ($E7D7, in the routine
     # every hit goes through), the hurt that costs two more (bank 13 $AE72), the hits of the map's
     # top-down fights (bank 13 $9138); the touch that kills at once (its LDA #$FF / STA $0779
-    # made LDA #$FF and NOPs: hurt as by a touch). The fall off the area's bottom still kills.
+    # made LDA #$FF and NOPs: hurt as by a touch), and the countdown's time-out (type $6F, bank 14
+    # $BF02, its state 4 after the count reaches 0: the same). The fall off the area's bottom still
+    # kills.
     ('invincible', 'Invincible (falls still kill)', 'Invincible (les chutes tuent toujours)', [
         (0xE7D7, 'ce 79 07', 'ad 79 07'),
         ((13, 0xAE72), 'ce 79 07 ce 79 07', 'ad 79 07 ad 79 07'),
         ((13, 0x9138), 'ce 79 07', 'ad 79 07'),
         (0xF03C, 'a9 ff 8d 79 07', 'a9 ff ea ea ea'),
+        ((14, 0xBF02), 'a9 ff 8d 79 07', 'a9 ff ea ea ea'),
     ]),
     # Level select: Select on the map takes the helicopter to the next area (Left held: the
     # previous one), src/wide.s wide_map (bank 13, the helicopter's routine, LDA $0491).
@@ -1879,6 +1920,7 @@ JAPAN_AIDS = [
         ((13, 0xAE70), 'ce 86 7c ce 86 7c', 'ad 86 7c ad 86 7c'),
         ((13, 0x925A), 'ce 86 7c', 'ad 86 7c'),
         (0xEFB2, 'a9 ff 8d 86 7c', 'a9 ff ea ea ea'),
+        ((14, 0xBF92), 'a9 ff 8d 86 7c', 'a9 ff ea ea ea'),
     ]),
     ('level_select', 'Level select (map: Select next area, Left+Select previous)',
      'Choix du niveau (carte : Select zone suivante, Gauche+Select précédente)', [

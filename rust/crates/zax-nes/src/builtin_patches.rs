@@ -4474,7 +4474,9 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         game: "Bionic Commando",
         rom_name: "Bionic Commando (Europe)",
         source_crc: 0xFA7E_E642,
-        // Its own pack (PAL) of the USA's code, at the same places; the decoder the USA one.
+        // Its own pack (PAL) of the USA's code, at the USA's places but two in its fixed bank's
+        // $E1E3-$E9DF, moved $30 bytes down ($E80E to $E7DE, $E7D7 to $E7A7); the decoder the
+        // USA one.
         bps: &[],
         pack_file: "bc-europe-widescreen.zxpk",
         options: BC_USA_OPTIONS,
@@ -4911,7 +4913,8 @@ const BC_USA_OPTIONS: &[HackOption] = &[
     },
     // Each loss of life ($0779) made a read: an enemy's touch or shot ($E7D7), the hurt costing
     // two more (bank 13 $AE72), the map's top-down fights (bank 13 $9138), the touch that kills
-    // at once ($F03C). Falling off the area's bottom still kills.
+    // at once ($F03C) and the countdown's time-out (bank 14 $BF02). Falling off the area's bottom
+    // still kills.
     HackOption {
         key: "invincible",
         label: "Invincible (falls still kill)",
