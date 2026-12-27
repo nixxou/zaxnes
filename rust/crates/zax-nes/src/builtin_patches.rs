@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 228] = [
+const CATALOGUE: [BuiltinPatch; 229] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5964,6 +5964,25 @@ const CATALOGUE: [BuiltinPatch; 228] = [
         // main loop waits for the NMI at $FF28 (CMP $20 / BEQ): the overclock ends at that wait.
         bps: &[],
         pack_file: "clashatdemonhead-widescreen.zxpk",
+        options: CLASHATDEMONHEAD_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF28, 0xFF2B)),
+    },
+    BuiltinPatch {
+        name: CLASHATDEMONHEAD_JAPAN,
+        game: "Clash at Demonhead",
+        rom_name: "Dengeki - Big Bang! (Japan)",
+        source_crc: 0x23BF_0507,
+        // The USA hack built for the Japanese code (`clashatdemonheadwide`, `tools/build.py
+        // --pack`, -D JAPAN: the play loop, the route map and the new game moved; banks 4 and 5,
+        // the fixed bank's code the hack uses, the RAM and the map's tables as the USA's).
+        bps: &[],
+        pack_file: "clashatdemonhead-japan-widescreen.zxpk",
         options: CLASHATDEMONHEAD_USA_OPTIONS,
         after_other_way_state: None,
         advanced: false,
@@ -11706,6 +11725,8 @@ mod tests {
 
 /// Name of the Clash at Demonhead (USA) widescreen patch.
 pub const CLASHATDEMONHEAD_USA: &str = "Clash at Demonhead (USA) widescreen";
+/// Name of the Dengeki - Big Bang! (Japan) widescreen patch.
+pub const CLASHATDEMONHEAD_JAPAN: &str = "Dengeki - Big Bang! (Japan) widescreen";
 
 const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
     // The objects of the margins drawn on the second sprite page from their world place: the game's
