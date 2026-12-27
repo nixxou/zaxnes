@@ -5,7 +5,8 @@
 //! 255, follows the puck; never past either end). Its two ends are the rink's boards: there is
 //! nothing past them. So the margins are the rink's columns the screen does not show, read from
 //! the nametables where the game drew them (world column 0-63 is plane column 0-63), and nothing
-//! past the boards. Only in play (`$08` from `$0B`): the menus keep empty margins.
+//! past the boards. Only with the rink on screen (`$08` from 2: face-offs, play, goals, the periods'
+//! ends): the title, the menus and the line-ups (`$08` 0) keep empty margins.
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 

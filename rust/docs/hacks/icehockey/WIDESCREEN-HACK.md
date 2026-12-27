@@ -18,7 +18,7 @@ not for the positions the sprites are drawn from, section 2).
 | Source ROM | *Ice Hockey (USA)*, NROM, 32 KiB PRG, 8 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `AE64CA77` |
 | Pack | `icehockey-widescreen.zxpk` (format 2, NTSC, NROM) |
-| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), 15 places of the game patched by the widescreen and 6 by the aids; nothing in the game's free space |
+| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), 15 places of the game patched by the widescreen and 5 by the aids; nothing in the game's free space |
 
 ## 2. The game
 
@@ -31,7 +31,8 @@ not for the positions the sprites are drawn from, section 2).
   `JSR $F900` (`$8108`). The main loop (`$8050`-`$8058`) only clears `$07` and jumps to itself;
   an NMI that comes while `$07` is still set does nothing (`$805B`): the game's lag frames.
 - The pads (`$82F9`): bit 7 A, 6 B, 5 Select, 4 Start, then up, down, left, right; `$0F` and `$10`
-  the buttons newly pressed on pads 1 and 2 (`$14` set), `$15,X` each team's. `$00` bit 7 is the
+  pads 1 and 2, the buttons newly pressed while the debounce `$14` is set (the menus) and as held
+  once it is cleared (`$8C2F`, `$8F4D`, `$A353`: in play), `$15,X` each team's. `$00` bit 7 is the
   attract game, bit 0 a one-player game (pad 1 plays team `$06`, `$8342`).
 - The rink is 512 pixels wide, drawn whole in the two nametables side by side; the camera `$FD`
   (0-255) follows the puck (`$C606`) and never goes past either end. The state `$08` is 0 at the
@@ -118,8 +119,9 @@ not for the positions the sprites are drawn from, section 2).
   the puck. The game has no other damage. Fights and penalties stay the game's (a penalty is a rule
   of the match).
 - **Level select** (component `level_select`, off): at the period clock's head (`$CEB1`, in place
-  of `LDA $0412`, the game's `BNE` kept after the call), Select newly pressed on pad 1 (`$0F` bit 5;
-  the game reads Select nowhere in play) puts the clock at 0:00 (`$0436`-`$0438`), so the game ends
+  of `LDA $0412`, the game's `BNE` kept after the call), Select pressed on pad 1 (`$0F` bit 5, held
+  in play, so taken on its rising edge against last frame's bit kept in `WV_SELECT`: a held Select
+  ends one period; the game reads Select nowhere in play) puts the clock at 0:00 (`$0436`-`$0438`), so the game ends
   the period its own way at its next tick: the next period, or after the third the match's end or
   its penalty shots. A match has no stages; its periods are what this select chooses. Teams, speed
   and the period's length are chosen in the game's own menu.
@@ -180,10 +182,13 @@ menus (Start, the team, the line-up's End with down then A).
   times without the option, 0 with it (team 0's, the computer's, 47 times).
 - **Level select**: Select at a face-off: the clock 0:00, the period's end (state 6), the next
   period at 7:00 (`$0431` 0, 1, 2); the third: the penalty shots ("PS", state 7) after a 0-0 tie.
-  Without the option, Select in play changes no byte of the game's RAM.
+  Select held from frame 1300 to 2400 (and from power-on's play to frame 3000) ends one period
+  only (`$0431` 0 to 1); two presses end two. Without the option, Select in play changes no byte
+  of the game's RAM.
 - **Other builds** (A12): no other build of the game is on this machine. Ice Hockey (Europe)
   (`92924548`) and its Virtual Console build (`8C36176E`) are not done yet: their ROMs are not
-  here. The Japanese original is a Famicom Disk System game, not here either. *USA Ice Hockey in
+  here. The Japanese original (Famicom Disk System, which Zaxnes runs) is not done yet either: no
+  image of it here. *USA Ice Hockey in
   FC* and *Stick Hunter* are other games. The reference dumps hold a pirate copy of the USA ROM
   (`36BEF702`, `[p1]`: title graphics and text changed, `$DCF9`-`$DD89`, `$DDDE`, `$E450`,
   `$E746` and CHR `$1E00`-`$1FEF`): every place the pack patches is the USA's there, but it is
@@ -245,6 +250,7 @@ WV_X            = EXT + $206    ; X kept across wide_put
 WV_D4           = EXT + $207    ; the goalies' draw: the camera's half, the goalies' indices
 WV_GX           = EXT + $208
 WV_GX2          = EXT + $209
+WV_SELECT       = EXT + $20A    ; level select: last frame's Select ($20 held)
 
 ; The game.
 READ_PADS       = $82F9         ; the NMI's pad reading
@@ -644,12 +650,26 @@ wide_tough:
     JMP      $B233
 
 ; Level select (the component level_select): the period clock's head ($CEB1, in place of
-; LDA $0412, the game's BNE kept after the call). Select pressed on pad 1 ($0F, newly pressed:
-; the game uses Select nowhere in play) puts the clock at 0:00, so the game's own end of the
-; period follows ($CF1A): the next period, or the match's end after the last.
+; LDA $0412, the game's BNE kept after the call). Select on pad 1 ($0F bit 5; the game uses
+; Select nowhere in play) puts the clock at 0:00, so the game's own end of the period follows
+; ($CF1A): the next period, or the match's end after the last. The pad as held is $0F while the
+; debounce $14 is clear (in play: cleared at $8C2F, $8F4D, $A353) and $11 while it is set (then
+; $0F holds the new presses, $8319), so Select is read as held and taken on its rising edge only
+; (last call's Select kept in WV_SELECT): a held Select ends one period.
 wide_level:
-    LDA      $0F
-    AND      #$20
+    LDA      $14
+    BEQ      :+
+    LDA      $11
+    JMP      :++
+:   LDA      $0F
+:   AND      #$20
+    STA      WV_LO
+    EOR      WV_SELECT              ; set only where it changed
+    AND      WV_LO                  ; changed and now held: pressed this time
+    PHA
+    LDA      WV_LO
+    STA      WV_SELECT
+    PLA
     BEQ      :+
     LDA      #$00
     STA      $0436

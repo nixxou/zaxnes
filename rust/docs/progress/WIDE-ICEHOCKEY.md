@@ -18,7 +18,7 @@ Night lot of 2026-12-27, game 16 of the list (`widescreen-nuit/PROMPT.md`); fini
 | A9 smooth scrolling | done (`$8108`, x and y), 417 moving frames, offset 0 at margins 128 and 0 |
 | A10 level select | done (component): Select in play puts the clock at 0:00 (`$CEB1`), the game ends the period its own way |
 | A11 parity | done: margin 0/64/128/248 with no_slowdown off, game RAM identical to the ROM's after 2400 frames from power-on (menus and play) |
-| A12 | Europe (`92924548`) and its Virtual Console build (`8C36176E`): not done yet, no ROM on this machine; the Japanese original is FDS, not here; a pirate copy of the USA ROM (`36BEF702`) looked at, not a build |
+| A12 | Europe (`92924548`) and its Virtual Console build (`8C36176E`): not done yet, no ROM on this machine; the Japanese original (FDS, which Zaxnes runs): not done yet, no image here; a pirate copy of the USA ROM (`36BEF702`) looked at, not a build |
 | A13 | done: disassembly, doc, probes and accessors patch in `icehockeywide/` |
 
 ## Notes
