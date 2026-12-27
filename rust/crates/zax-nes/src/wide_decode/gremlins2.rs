@@ -38,6 +38,10 @@ pub const SOURCE_CRC_EUROPE_BETA: u32 = 0x8BDD_3D93;
 /// `$A000` bank, written by the same code).
 pub const SOURCE_CRC_JAPAN: u32 = 0x0897_021B;
 
+/// The USA beta's: its collision read at `$C000` the USA's byte for byte, the same map format
+/// and RAM (its row and column drawers reworked).
+pub const SOURCE_CRC_USA_BETA: u32 = 0xDCEC_4A59;
+
 /// The scroll the NMI writes across (`$FD`) and its screen (`$C6`), the render camera down
 /// (`$C9` screens of 240, `$CA` pixels in the screen).
 const SCROLL_X: u16 = 0x00FD;
