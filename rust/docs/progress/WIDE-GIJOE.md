@@ -14,10 +14,10 @@ Night lot of 2026-12-27 (`widescreen-nuit/PROMPT.md`, model crystaliswide, disas
 | A5 edge spawns | done (never asleep, never a record): kind `$39` fliers (bank `$07` `$AA71`) made at 256 + OM; checked by a RAM-made flier: x `$0180` at margin 128 with the option, `$0100` without |
 | A6 reserve, slotless | done: margin spawns leave 4 slots and wait as records (made at the game's span at the latest); slotless sleepers drawn after the object loop (`$E9F1`) with their first picture; checked with a 16-slot build: the 85 entries at the original's places |
 | A7 invincible | done: the game's debug constant `$E40E` (damage skipped) and the crush (bank `$0D` `$ABE2`); pits still kill |
-| A8 no slowdown | done (`$F016`); off: the overclock follows the frame's work (base + objects past the band + margin shots + margin sprites + pictures; without a margin, objects and boxes), costs measured in the probe and scaled on lag frames: six scripts, original 630, margin 0 682, margin 128 635, shots in the margins 717; 0 out of the play loop |
+| A8 no slowdown | done (`$F016`); off: the whole hack in the core's timeless zone (`$5007` bit 6): each hook gives back the game's cycles it replaced per path (`$501E` charges, `$5020` debts), margin work held (`$501F`), interrupt entries into the zone charged back, no overclock line. Six scripts, lag frames: original 630, margin 0 627 (one for one over the first 249 to 1642 play frames, then sub-instruction noise: interrupt service boundaries, OAM DMA parity), margin 128 801, shots in the margins 805 |
 | A9 smooth scrolling | done at the scroll latch (bank `$0C` `$8338`): x and y, offsets 0 / 256 |
 | A10 level select | done: Up held + Select in play: `$BF` = `$21` (the game's debug stage end) |
-| A11 parity | every option off, margin 0: RAM equal to the original's at every 100th frame to 6600 from power-on ($B8 included); `margin_enemies` on at margin 0 shifts lag frames (overclock) |
+| A11 parity | every option off, margins 0 and 128: RAM equal to the original's at every 100th frame to 6600 from power-on ($B8 and the stack included), two scripts; `margin_enemies` on at margin 0: the original's lag frames until the first sub-instruction flip |
 | A12 | the game had only the USA release; the 7 fan translations and 5 trainers of the Hackset archive take the pack (all parts found) and the decoder (their CRCs added); the mapper 238 pirate is refused |
 | A13 | done (doc `docs/hacks/gijoe/WIDESCREEN-HACK.md`) |
 
