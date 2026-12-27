@@ -27,6 +27,10 @@ pub struct DarkwingDuck;
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x5DCE_2EEA;
+/// Darkwing Duck (Europe): the same stage data and tables (its differences are code and sound).
+pub const SOURCE_CRC_EUROPE: u32 = 0x66F6_A39E;
+/// Darkwing Duck (World) (The Disney Afternoon Collection): only bank 2's title text differs.
+pub const SOURCE_CRC_AFTERNOON: u32 = 0xEDC7_E8C6;
 
 const CAMERA_X_HIGH: u16 = 0x00FD;
 const CAMERA_X: u16 = 0x00FC;
