@@ -28,6 +28,9 @@ pub struct MightyFinalFight;
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x3F78_037C;
+/// CRC-32 of the European build's data: the USA's code, tables and maps (it differs only in
+/// unused filler bytes and in the sound banks).
+pub const SOURCE_CRC_EUROPE: u32 = 0x7653_103A;
 
 const CAMERA_X: u16 = 0x00FC;
 const CAMERA_PAGE: u16 = 0x00F9;
