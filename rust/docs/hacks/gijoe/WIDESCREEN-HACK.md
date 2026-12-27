@@ -76,8 +76,9 @@ fan translations and trainers get the same pack (section 5).
 - **The margins** are Zaxnes' margin decoder for this game
   (`rust/crates/zax-nes/src/wide_decode/gijoe.rs`): each row is read from the stage's map, tried
   first as the playfield (camera `$CB`, scroll `$57`/`$5A`, nametable `$54`) and then as the sky
-  layer (`$CF`, `$58`/`$5B`, `$55`); a row is kept only when 24 of 32 of its centre tiles match the
-  screen, so the status bar, the menus and the briefings keep empty margins. The breakable blocks
+  layer (`$CF`, `$58`/`$5B`, `$55`); a row is kept only when 24 of 32 of its centre columns show the map's tile with the map's palette
+  (the attribute table's): the status bar's and the menus' empty rows show the sky's tile 0 too,
+  but not with its palette, so the status bar, the menus and the briefings keep empty margins. The breakable blocks
   come from the game's ring. The 4:3 edges' columns are redrawn from the map (the game writes them
   late).
 - **The margin** is asked for at the reset: the reset vector (`$FFFC`) points to `wide_boot`, which
@@ -95,7 +96,10 @@ fan translations and trainers get the same pack (section 5).
   - the sprite build keeps the x's true high byte (`$C6F8`, `$C776`); a sprite in a margin of OM is
     put in a buffer (`$C754`), which the extension's second sprite page takes at the page copy
     (bank `$0C` `$832D`): no sprite of the screen is pushed out of the game's 64. The page is hidden
-    at the pause (`$8089`) and at the loop's end (`$80F4`);
+    at the pause (`$8089`) and at the loop's end (`$80F4`), and cleared whole at its first copy (the
+    extension's RAM as at power-on, or after a state made without the pack: a ready byte), before
+    it is turned on. Past 64 margin sprites in a frame, one is overwritten from a place that moves
+    each frame: they take turns, as the game's own sprites past its page;
   - the graphics slots: the original draws nothing off the screen, so an object there holds no
     slot. The margins' sprites count apart (`$E9CB`, `$839A`, `$83CB`): a slot they use stays
     theirs from one frame to the next and two margin objects never take it from each other (which
@@ -124,13 +128,16 @@ fan translations and trainers get the same pack (section 5).
 - **Edge spawns** (`margin_edge_spawns`). The one kind the game puts at the screen's edge rather
   than where its entry is: the fliers of kind `$39` (bank `$07` handler `$AA3F`), whose first frame
   sets x to 256 (`$AA71`) and which then drift in from the right. With the option one starts past
-  the wide view's edge, 256 + OM, one at a time as the game makes them.
+  the wide view's edge, 256 + OM, one at a time as the game makes them. They never sleep and are
+  never records (`margin_freeze`, `margin_freeze_slotless`): a sleeper would jump to the edge when
+  it woke.
 - **The player's attacks in the margins** (`player_attacks_4_3`, on). On: the player's shots are
   the original's, unseen past the 4:3 edge and removed there. Off (with an objects' margin): the
   shots' table (`$05C0`, 14 shots; `$05CE` x and `$05DC` y on the screen, 8 bits) gets a ninth bit
   of x in the hack's RAM, set to 0 by the table's one allocator (`$DD0B`: every shot starts at the
   player) and carried through each change of x: the scroll's correction (bank `$0D` `$B475`), the
-  moves (`$B524`, `$B58D`, the bouncing shot's step `$B25C`). The edge tests (`$B48C`, `$B27C`,
+  moves (`$B524`, `$B58D`, the bouncing shot's step `$B25C`, the blast's `ADC #$08` at a block
+  `$B59B`). The edge tests (`$B48C`, `$B27C`,
   `$B524`) remove a shot past `[8 - OM, 248 + OM)` instead of `[8, 256)`. The loop (`$AF8B`) gives the
   high byte to the sprite build (`$21`), which draws the shot in the margin like any object; the
   sparks' single-sprite draw (`$C5DC`) puts theirs in the second page too. The background test
@@ -147,14 +154,35 @@ fan translations and trainers get the same pack (section 5).
 - **The enemies' shots** (`$0520`, made at `$DD21`): the original's off-screen enemies never fire
   (`$DD21` drops a shot whose parent is off the screen) and a margin enemy acts as the original's
   off the screen, so it holds its fire until it reaches the 4:3 screen, whatever the options.
-- **CPU time.** The hack's work is paid for by overclock lines written at the page copy with
-  `no_slowdown` off: 36 without an objects' margin, 100 with one, the fewest that keep the lag at
-  the original's, not under. Measured from power-on with three input scripts (walking right,
-  shooting every 8 frames, jumping every 40, 29 and 53 frames; 2400 play frames each, mission 1),
-  the default options without `no_slowdown`; the lag frames' sums (the scripts' gameplay
-  diverges with the timing, so single runs are noisy): the original 87 + 80 + 51 = 218. Margin 0:
-  32 lines 314, 36 lines 230, 38 lines 237, 44 lines 246 (24 lines alone: 108 against 87).
-  Margin 128: 88 lines 389, 96 lines 272, 100 lines 236, 104 lines 203 (under).
+- **CPU time.** With `no_slowdown` off, the overclock pays for the frame's work as it is done
+  (`work_pay`): each count below adds its cost in eighths of a scanline to the frame's total, and
+  the overclock is the frame's base plus the total so far, at least the last frame's whole work,
+  written at the page copy, after the object loop (`$E9F1`) and after the player's shots. The line
+  240 the extension arms it at falls in the frame's work only when the frame runs late, so the last
+  frame's work (a scene changes little from one frame to the next) is paid from the start. The
+  counts: with an objects' margin, a base, each object past the game's band `[-40, 297)`, each
+  shot in a margin, each margin sprite, each slotless picture; without one, a base, each object
+  run, each object past the band, each box tested.
+  - The costs were measured in the probe (a test-only cycle count of the zone's code, the hooks'
+    JSRs and padding NOPs, less the game's own instructions the hooks replace as measured in the
+    original, plus the game's own work the margins add: the handlers of the objects past the band
+    and the turns of the shots in a margin), per frame over light and busy play (3 + 3 scripts:
+    walking right, jumping every 40, 29, 53 frames and shooting every 8; or jumping every 33, 47,
+    61, shooting every 4, 6, 5, one turning back every 400), fitted by least squares: with a margin
+    4084 cycles per frame, 569 per object past the band, 909 per margin shot, 187 per margin
+    sprite, 499 per picture; without, 2437, 37 per object, 736 per object past the band, 375 per
+    box. The lag frames then set a scale (the work the hack adds is not only its own cycles: every
+    enemy's hit test meets the margin shots, and the game's frame time is near its whole frame):
+    x 1.5 with a margin, x 1.12 without, x 2.5 for the shots.
+  - The lag frames over the six scripts (2400 play frames each from power-on), the default options
+    without `no_slowdown`: the original 87 + 80 + 51 + 200 + 95 + 117 = 630; margin 0 175 + 134 +
+    55 + 166 + 60 + 92 = 682; margin 128 132 + 160 + 51 + 175 + 27 + 90 = 635; margin 128 with
+    `player_attacks_4_3` off 150 + 175 + 77 + 162 + 53 + 100 = 717. Each script's own count swings
+    with the gameplay (an enemy hit a frame later changes the rest of the run): the fixed lines of
+    the first version (36 without a margin, 100 with one) gave the light scripts the original's
+    count but the busy ones 40 % less, and 2 to 4 times the original with the shots in the margins.
+- Out of the play loop (its pause, a stage's end: the status screen, the briefings, the mission's
+  end) the overclock is 0 with `no_slowdown` off.
 - **No slowdown** (component `no_slowdown`, on): the NMI's call of the sound (`$F016`) becomes
   `JSR wide_clock`: overclock 255 first.
 - **Smooth scrolling** (component `smooth_scroll`): at the play loop's scroll latch (bank `$0C`
@@ -162,7 +190,8 @@ fan translations and trainers get the same pack (section 5).
   the play loops reach it: the menus report nothing. The camera moves by whole pixels.
 - **Invincible** (component `invincible`), bytes only: the game's own debug constant at `$E40E`
   made `LDA #$08`, so the damage routine skips every hit, and the auto-scrolling stages' crush
-  (bank `$0D` `$ABE2`) made `RTS`. The pits still kill (bank `$0C` `$94B0`; the label says so).
+  (bank `$0D` `$ABE2`) made `RTS`. The pits still kill (bank `$0C` `$94B0`) and so does the clock
+  run out (`$8409`); the label says both.
 - **Level select** (component `level_select`): hold Up and press Select in play (bank `$0C`
   `$9549`, the weapon change's test, `wide_level`): the stage ends the way the game's debug does
   (`$BF` = `$21`), the next stage follows. Its own edge from the held pad: held Select ends one
@@ -179,7 +208,7 @@ there).
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the enemies made, moving and drawn in the margins (up to 208 pixels) |
-| `invincible` | 1 | off | no damage, no crush in the auto-scrolling stages; pits still kill |
+| `invincible` | 1 | off | no damage, no crush in the auto-scrolling stages; pits and the clock still kill |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Up held and Select in play: the next stage |
@@ -223,6 +252,11 @@ pack may lose sync.
   without it 13, 9, 5 then a loss.
 - Level select: Up and Select in stage 1-1: `$B3` from 1 to 2, the next stage played.
 - Smooth scrolling (`SMOOTHLOG`): offsets 0 (and the whole screen of 256) at margins 128 and 0.
+- The second page's first frame (from power-on through the title, margin 128, the default
+  options, frames 3640 and 3700 of a play run; and the first frame after a state made without
+  the pack): nothing at the top left, where the second page's never-written entries showed tile 0.
+- The decoder's palette check: stage 1-1, 1-2 and mission 2's snow keep their margins (the sky
+  layer included), the status bar's rows empty.
 - Parity: from power-on, the same inputs (title, mission 1, 2400 play frames), margin 0, every
   option off: the RAM equal to the original's at each 100th frame up to 6600, the random byte
   `$B8` included (also with `$B8` pinned).
@@ -281,12 +315,6 @@ OM_MAX          = 208           ; the objects' margin at most: the removal band'
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 
-.ifndef HACK_LINES
-HACK_LINES      = 100           ; the scanlines of CPU time the margins' objects take (measured: see the doc)
-.endif
-.ifndef HACK_LINES_0
-HACK_LINES_0    = 36            ; margin_enemies on without the objects' margin (measured: see the doc)
-.endif
 
 ; The game.
 RESET_GO        = $EED4         ; the reset after its SEI and CLD
@@ -355,34 +383,183 @@ wide_boot:
 
 ; Each play frame, at its start (the page copy, wide_copy): the margin asked for, the second
 ; sprite page on, the overclock that pays for the hack's work (without no_slowdown, whose
-; component writes 255 in the NMI). Nothing is added to the NMI, whose time the game's boot and
-; menus count. The second page is hidden when the play loop pauses or ends.
+; component writes 255 in the NMI): the work of the last frame, counted as it was done (WV_ACC,
+; below), in scanlines. Nothing is added to the NMI, whose time the game's boot and menus count.
+; The second page is hidden when the play loop pauses or ends.
 frame_settings:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
     LDA      #$04
     STA      WIDE_LAYOUT
-    LDA      WIDE_OPTIONS
+    LDA      #$00                   ; the frame just done: its whole work, the next one's first
+    STA      WV_PREV                ; pay
+    STA      WV_PREV + 1
+    JSR      work_pay
+    LDA      WV_TT
+    STA      WV_PREV
+    LDA      WV_TT + 1
+    STA      WV_PREV + 1
+    LDA      #$00
+    STA      WV_ACC
+    STA      WV_ACC + 1
+    RTS
+
+; The overclock (A and the flags lost): the frame's base plus its work so far, at least the last
+; frame's whole work. The extension arms it at line 240, which falls in the frame's work only
+; when the frame runs late: so the last frame's (a scene changes little from one frame to the
+; next) is paid from the page copy, and more as it is done, after the object loop ($E9F1) and
+; after the player's shots (their loop's end). Nothing written with no_slowdown on (its 255).
+work_pay:
+    LDA      WV_OM
+    BEQ      @m0
+    LDA      #<WORK_BASE
+    CLC
+    ADC      WV_ACC
+    STA      WV_TT
+    LDA      #>WORK_BASE
+    JMP      @hi
+@m0:
+    LDA      #<WORK_BASE_0
+    CLC
+    ADC      WV_ACC
+    STA      WV_TT
+    LDA      #>WORK_BASE_0
+@hi:
+    ADC      WV_ACC + 1
+    STA      WV_TT + 1
+    LDA      WV_TT                  ; less than the last frame's: the last frame's
+    CMP      WV_PREV
+    LDA      WV_TT + 1
+    SBC      WV_PREV + 1
+    BCS      :+
+    LDA      WV_PREV
+    STA      WV_TT
+    LDA      WV_PREV + 1
+    STA      WV_TT + 1
+:   LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
-    BNE      :++
-    LDA      #HACK_LINES_0
-    LDY      WV_OM
-    BEQ      :+
-    LDA      #HACK_LINES
-:   STA      WIDE_OVERCLOCK
+    BNE      @keep
+    LDA      WV_TT + 1              ; the eighths of a line: 2048 and more, 255 lines
+    CMP      #$08
+    BCS      @max
+    STA      WV_T
+    LDA      WV_TT
+    LSR      WV_T
+    ROR      A
+    LSR      WV_T
+    ROR      A
+    LSR      WV_T
+    ROR      A
+    JMP      @set
+@max:
+    LDA      #$FF
+@set:
+    STA      WIDE_OVERCLOCK
+.ifdef DEBUG_PAY
+    STA      $07F8
+.endif
+@keep:
+    RTS
+
+; The hack's work, counted in eighths of a scanline as it is done, paid by the overclock
+; (work_pay). Measured in the probe: the cycles of the hack's code, its hooks' JSRs and NOPs, less
+; the game's own instructions the hooks replace (measured in the original), and the game's own
+; work the margins add (the handlers of the objects past the game's band, the turns of the shots
+; in a margin), per frame over busy and light play, fitted to the counts below (the cycles in the
+; comments): a frame's base, each object past the game's band, each shot in a margin, each margin
+; sprite, each picture; without an objects' margin, each object run and each box tested. The
+; fitted values are then scaled so that the lag frames match the original's over light and busy
+; play (the doc's section 3): x 1.5 with an objects' margin, x 1.12 without, x 2.5 for the shots
+; (their induced work: every enemy's hit test meets more live shots). Each count's own cost is in.
+.ifndef WORK_BASE
+WORK_BASE       = 430           ; an objects' margin: 4084 cycles
+.endif
+.ifndef WORK_BASE_0
+WORK_BASE_0     = 193           ; none: 2437 cycles
+.endif
+.ifndef W_HANDLER_0
+W_HANDLER_0     = 3             ; no objects' margin: an object run (37 cycles)
+.endif
+.ifndef W_OBJ
+W_OBJ           = 60            ; an object past the game's band (569 cycles)
+.endif
+.ifndef W_OBJ_0
+W_OBJ_0         = 58            ; the same without an objects' margin (736 cycles)
+.endif
+.ifndef W_SHOT
+W_SHOT          = 160           ; a shot in a margin (909 cycles)
+.endif
+.ifndef W_SPRITE
+W_SPRITE        = 20            ; a margin sprite (187 cycles)
+.endif
+.ifndef W_PICTURE
+W_PICTURE       = 52            ; a slotless sleeper's picture (499 cycles)
+.endif
+.ifndef W_BOX_0
+W_BOX_0         = 29            ; no objects' margin: a box tested (375 cycles)
+.endif
+
+; A eighths of a line added to the frame's work (A and the flags lost).
+work_add:
+    CLC
+    ADC      WV_ACC
+    STA      WV_ACC
+    BCC      :+
+    INC      WV_ACC + 1
 :   RTS
+
+; Object X about to run: its work counted.
+work_object:
+    LDA      WV_OM
+    BNE      :+
+    LDA      #W_HANDLER_0
+    JSR      work_add
+:   LDA      OBJ_XHI,X              ; past the game's band [-40, 297)?
+    BEQ      @in
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @out
+    LDA      OBJ_X,X
+    CMP      #$D8
+    BCS      @in
+    BCC      @out
+@right:
+    LDA      OBJ_X,X
+    CMP      #$29
+    BCC      @in
+@out:
+    LDA      WV_OM
+    BEQ      :+
+    LDA      #W_OBJ
+    JMP      work_add
+:   LDA      #W_OBJ_0
+    JMP      work_add
+@in:
+    RTS
 
 ; The play loop's pause (bank $0C $8089, in place of LDA #$A2 / JSR $C10F): the second page
 ; hidden while the status screen shows.
 wide_pause:
     JSR      page2_hide_all
+    JSR      clock_off
     LDA      #$A2
     JMP      $C10F
+
+; Out of the play loop (its pause, its end: the status screen, the briefings, the mission's end):
+; no overclock but no_slowdown's, which the menus' time does not need.
+clock_off:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_NO_SLOWDOWN
+    BNE      :+
+    STA      WIDE_OVERCLOCK
+:   RTS
 
 ; The play loop's end (bank $0C $80F4, in place of LDA #$00 / STA $07C1: a stage cleared, or the
 ; player dead): the second page hidden.
 wide_leave:
     JSR      page2_hide_all
+    JSR      clock_off
     LDA      #$00
     STA      $07C1
     RTS
@@ -823,10 +1000,9 @@ wide_store:
     CMP      WV_OM
     BCS      @out
 @put:
-    LDA      WV_N
-    CMP      #$40
-    BCS      @out                   ; the buffer full
     STY      WV_Y
+    JSR      buf_index              ; the buffer's entry (full: one overwritten, rotating)
+    STA      WV_BI
     ASL      A
     ASL      A
     TAY
@@ -842,7 +1018,7 @@ wide_store:
     STA      BUF + 2,Y
     LDA      $F1
     STA      BUF + 3,Y
-    LDY      WV_N
+    LDY      WV_BI
     LDA      WV_SXHI
     STA      BUF_HI,Y
     LDA      WV_TINT
@@ -855,8 +1031,7 @@ wide_store:
     TAX
     INC      WV_MUSE,X
     LDX      WV_X
-:   INC      WV_N
-    LDY      WV_Y
+:   LDY      WV_Y
 @out:
     PLA                             ; the hook's return: on to the game's next sprite
     PLA
@@ -872,7 +1047,14 @@ wide_copy:
     PHA
     TYA
     PHA
-    LDY      #$00
+    LDA      WV_READY               ; the first copy (the RAM as at power-on, or a state made
+    CMP      #READY                 ; without the pack): every entry past the buffer hidden
+    BEQ      :+
+    LDA      #READY
+    STA      WV_READY
+    LDA      #$40
+    STA      WV_PN
+:   LDY      #$00
     LDX      #$00
 @copy:
     CPX      WV_N
@@ -911,6 +1093,12 @@ wide_copy:
     STA      WV_PN
     LDA      #$00
     STA      WV_N
+    LDA      WV_ROT                 ; past 64 margin sprites, the ones overwritten rotate
+    STA      WV_OVF
+    CLC
+    ADC      #23
+    AND      #$3F
+    STA      WV_ROT
     JSR      objects_margin
     STA      WV_OM
     JSR      frame_settings
@@ -953,6 +1141,10 @@ wide_entry:
     LDA      WV_RETRY               ; a record being made: as the game
     BNE      @go
     LDA      WV_OM
+    BEQ      @go
+    LDY      #$03                   ; the kind $39 fliers come in from the edge on their first
+    LDA      ($1C),Y                ; frame ($AA71): made as the game makes them, never a record
+    CMP      #KIND_FLIER
     BEQ      @go
     LDY      #$02                   ; a record already
     LDA      ($1C),Y
@@ -1011,6 +1203,9 @@ wide_slot:
     STA      WV_EXL,X
     LDA      WV_EXHI
     STA      WV_EXH,X
+    LDA      $0400,X                ; the kind $39 fliers never sleep (they place themselves)
+    CMP      #KIND_FLIER
+    BEQ      @done
     LDA      WIDE_OPTIONS
     AND      #OPT_FREEZE
     BEQ      @done
@@ -1072,6 +1267,7 @@ span_test:
 ; moves with the camera, meets the band and shows its picture; it wakes in the game's span.
 wide_handler:
     STX      WV_CUR
+    JSR      work_object
     LDA      WV_SLEEP,X
     BEQ      @run
     LDA      WIDE_OPTIONS
@@ -1464,6 +1660,7 @@ records_run:
 
 ; After the object loop ($E9F1, in place of LDA $070B): the slotless sleepers' pictures.
 wide_pictures:
+    JSR      work_pay
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_SLOTLESS
     BEQ      @done
@@ -1490,6 +1687,8 @@ wide_pictures:
 ; less the kind's offsets, $DDD2), facing the player; nothing when its graphics are not in one
 ; of the three slots ($C143's, which it does not take). The game's bytes the draw uses are kept.
 draw_picture:
+    LDA      #W_PICTURE
+    JSR      work_add
     LDX      #$0F
 :   LDA      $20,X                  ; $20-$2F
     STA      WV_SAVE,X
@@ -1764,6 +1963,24 @@ wide_use_reset:
     BPL      :-
     RTS
 
+; A: the buffer's entry for the next margin sprite. Full (64), one is overwritten, from a place
+; that moves each frame (wide_copy): past 64 the margins' sprites take turns, as the game's own
+; past its page.
+buf_index:
+    LDA      #W_SPRITE
+    JSR      work_add
+    LDA      WV_N
+    CMP      #$40
+    BCS      :+
+    INC      WV_N
+    RTS
+:   LDA      WV_OVF
+    CLC
+    ADC      #$01
+    AND      #$3F
+    STA      WV_OVF
+    RTS
+
 ; Out of play: the second page's sprites hidden.
 page2_hide_all:
     LDA      #$F0
@@ -1800,6 +2017,15 @@ WV_NHI          = EXT + $6E1    ; a shot's new high byte
 WV_OFS          = EXT + $6E2    ; an offset added to a shot's x
 WV_SLO          = EXT + $6E3    ; a shot's new x
 WV_ST           = EXT + $6E4    ; scratch
+WV_BI           = EXT + $6E5    ; the buffer entry being written
+WV_READY        = EXT + $6E6    ; READY once the second page was cleared
+WV_ROT          = EXT + $6E7    ; the buffer's overwrite place of the next frame
+WV_OVF          = EXT + $6E8    ; the buffer's last overwritten entry
+READY           = $5A
+WV_ACC          = EXT + $6E9    ; the frame's work in eighths of a line (low, high)
+WV_PREV         = EXT + $6EB    ; the last frame's whole work, with its base
+WV_TT           = EXT + $6ED    ; the work to pay
+KIND_FLIER      = $39          ; the fliers placed at the edge by their first frame ($AA71)
 
 ; Z clear (A not 0) when the shots run on 16 bits: an objects' margin, player_attacks_4_3 off.
 shots_wide:
@@ -1831,6 +2057,9 @@ wide_shot_hi:
     LDA      SHOT_HI,X
     STA      $21
     STA      WV_BGHI
+    BEQ      :+
+    LDA      #W_SHOT
+    JSR      work_add
 :   RTS
 
 ; The loop's next shot (bank $0D $AFFB, in place of DEX / BMI $B001 / JMP $AF84): at its end,
@@ -1839,7 +2068,8 @@ wide_shot_next:
     DEX
     BMI      :+
     JMP      $AF84
-:   LDA      WV_BGHI
+:   JSR      work_pay
+    LDA      WV_BGHI
     BEQ      :+
     LDA      #$00
     STA      WV_BGHI
@@ -1979,6 +2209,21 @@ wide_shot_move2:
     PLP
     RTS
 
+; A shot turned into a blast at a block (bank $0D $B59B, in place of STA $05CE,X after its
+; ADC #$08): the carry into the high byte. (A shot in a margin meets no breakable block, and the
+; game's alignment $D716 keeps a blast on the screen below $F0: kept for any place.)
+wide_shot_x8:
+    STA      $05CE,X
+    BCC      :+
+    JSR      shots_wide
+    BEQ      :+
+    LDA      SHOT_HI,X
+    CLC
+    ADC      #$01
+    JSR      shot_set_hi
+    LDA      $05CE,X
+:   RTS
+
 ; The bouncing shot's step of 1 (bank $0D $B25C, in place of CLC / ADC $20 / STA $20; A +1 or
 ; -1).
 wide_shot_nudge:
@@ -2074,9 +2319,8 @@ wide_one:
     CMP      WV_OM
     BCS      @hide
 @put:
-    LDA      WV_N
-    CMP      #$40
-    BCS      @hide
+    JSR      buf_index
+    STA      WV_BI
     ASL      A
     ASL      A
     TAY
@@ -2088,14 +2332,13 @@ wide_one:
     STA      BUF + 2,Y
     LDA      $0203,X
     STA      BUF + 3,Y
-    LDY      WV_N
+    LDY      WV_BI
     LDA      WV_NHI
     STA      BUF_HI,Y
     LDA      #$00
     STA      BUF_FLAGS,Y
     LDA      #$FF
     STA      BUF_SLOT,Y
-    INC      WV_N
 @hide:
     LDA      WV_ST
     STA      $0200,X
@@ -2120,7 +2363,11 @@ wide_shot_on:
 ; screen (x high byte not 0, nor $FF reaching the screen) is tested against the shots on 16
 ; bits; on the screen, or reaching it, the game's own tests.
 wide_box:
-    LDA      $25
+    LDA      WV_OM
+    BNE      :+
+    LDA      #W_BOX_0
+    JSR      work_add
+:   LDA      $25
     BNE      :+
     JMP      $E1D2
 :   CMP      #$FF
@@ -2282,6 +2529,7 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     ((0x0D, 0xB27C), 'a5 20 c9 08', lambda s: jsr(s['wide_shot_edge'])),
     ((0x0D, 0xB524), 'c9 08 b0 03 4c 46 b5', lambda s: jmp(s['wide_shot_move'])),
     ((0x0D, 0xB58D), '9d ce 05', lambda s: jsr(s['wide_shot_move2'])),
+    ((0x0D, 0xB59B), '9d ce 05', lambda s: jsr(s['wide_shot_x8'])),
     ((0x0D, 0xB25C), '18 65 20 85 20', lambda s: jsr(s['wide_shot_nudge'])),
     (0xD17C, 'a5 cc 69 00', lambda s: jsr(s['wide_bg_hi'])),
     (0xD1B8, '20 e3 d7', lambda s: jsr(s['wide_bg_map'])),
@@ -2317,7 +2565,8 @@ AIDS = [
     # AND #$08 / BEQ, the constant made $08: every hit, touch and shot returns at once), and the
     # auto-scrolling stages' deaths pinned at the screen's edge (bank $0D $ABE2, its first byte
     # an RTS: the player stays pinned). Pits still kill, the clock still runs out.
-    ('invincible', 'Invincible (pits still kill)', 'Invincible (les trous tuent toujours)', [
+    ('invincible', 'Invincible (pits and the clock still kill)',
+     'Invincible (les trous et le chrono tuent toujours)', [
         (0xE40E, 'a9 00', 'a9 08'),
         ((0x0D, 0xABE2), 'a4 d6', '60 d6'),
     ]),
