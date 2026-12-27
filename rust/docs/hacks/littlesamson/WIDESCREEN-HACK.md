@@ -1,0 +1,1881 @@
+# Little Samson (USA): the widescreen hack
+
+This document describes completely the modification of *Little Samson (USA)* that Zaxnes ships
+as a built-in hack pack. The appendices hold the new code and the build script, which writes every
+hook after checking the bytes it replaces.
+
+Studied from the local disassembly in `littlesamsonwide/disasm/zaxnes-local` (`SOURCE.txt`: made
+from the ROM by its own disassembler and rebuilt byte for byte; its `HANDOFF.md` and `ram.inc`
+are first notes, partly wrong: this section 2 wins where they differ). The banks mapped at `$A000`
+are disassembled at `$8000` (their labels are off by `$2000`); the code they leave as data was
+read from the ROM's bytes with a 6502 disassembler, at the addresses this document gives.
+
+**Partial: the USA build only.** Every option of the list is here; the Europe and Japan builds
+(A12) are not done yet (section 3, "Not here").
+
+---
+
+## 1. Identity
+
+| | |
+|---|---|
+| Source ROM | *Little Samson (USA)*, MMC3, 256 KiB PRG, 128 KiB CHR-ROM |
+| Source data (iNES header excluded) | CRC-32 `B5E392E2` |
+| Pack | `littlesamson-widescreen.zxpk` (format 2, NTSC, MMC3) |
+| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed banks and in banks 14 and 18 (and the heroes' banks for invincible); nothing in the game's free space |
+
+## 2. The game
+
+- MMC3 in PRG mode 0: the last two 8 KiB banks fixed at `$C000`/`$E000`. The reset is at `$E000`
+  (`SEI` / `CLD`, then waits for the PPU at `$E010`).
+- **The frame.** The logic runs in the main loop: the play loop `$E214`-`$E30D` (the boss stages'
+  own loop `$E371`-`$E429`) maps bank 18 at `$8000` and 19 at `$A000` for the objects
+  (`JSR $8000`, `$E2D1`), reads the stage's list ahead (`JSR $9003`, `$E2D9`), builds the sprites
+  (`JSR $E654`) and waits for the NMI at `$E6FD` (`$E701`: `LDA $12 / BNE`, the idle loop). The NMI
+  (`$E0BE`) does the sprites' DMA from `$0200` and the scroll only when the loop waits (`$12`
+  set); otherwise its short path `$E170`.
+- **The camera.** Across `$2F:$2E` (screen, pixels), fraction `$2D`; down `$33:$32` (screens of
+  240), fraction `$31`; `$4D` the camera's move this frame in whole pixels, signed (`$ECBC`).
+  `$0103` bit 0 set: a stage scrolling down (horizontal mirroring). The pad: held `$25`, new
+  presses `$29` (A `$80`, B `$40`, Select `$20`, Start `$10`).
+- **The world.** One map of 32 x 31 screens at `$FA50` (fixed bank), `$FA50 + 32 x row + column`;
+  the stages are runs of screens in it closed by walls (`$FB`-`$FF`, `$ED19`: the camera stops
+  there; `$FD` leads to the stage's next area, `$EABD`). A screen's layout: 64 bytes of 8 x 8
+  blocks of 32 x 32 pixels in bank 0 or 1; its set `$F818 + screen`; a block's four metatiles in
+  bank `2 + (set >> 3 & 3)`, its attribute in bank 5 (`$EF63`, `$F308`). The stage `$3F` (0-`$22`
+  the stages, `$23` up the story's screens, the map between the prologues, the title), its area
+  `$0100` (headers of bank `$0F`, `$F66B`).
+- **The objects.** 16 slots, `$0500,X` the flags (bit 7 active; bit 0: the game itself pages the
+  object's x in `$0560`), `$0520` the kind, `$0640` y, `$0660` x: **8 bits, on the screen**.
+  Slots 0-3 are the heroes' attacks (Samson's bells, Kikira's fire, Gamm's punches, K.O.'s bombs:
+  bank 14 `$83F5` tests only them against the enemies), 4-15 everything else (the spawns'
+  search, `$9110`, `$8920`). Each frame bank 18's loop (`$8007`) moves each object with the scroll
+  (`$85DE`: `x -= $4D`) and runs its script (`JSR $A001` at `$806F`, the kind's bank at `$A000`:
+  16, 17, 13 or 11). The scroll and the moves (`$8805`, `$8829`) **remove an object as soon as its
+  x crosses the screen's edge** (`$87B5`: free, its list entry free again).
+- **The stage's list.** Entries of 4 bytes (page and flags, x, kind, y) at `($A8)` from `$AC`
+  (`$9015`); each frame the camera moves, `$9028` makes the entry at the 8-pixel column passing the
+  screen's edge, camera + `$F8` scrolling right (made at x `$F8`), + `$10` left (made at x 8), one a
+  frame, unless made already (`$03C0`, 5 made). Entries with flags (bits 5-7) change the palette,
+  the CHR bank or start a generator (`$915B`, `$917A`).
+- **The generators.** `$AD` set by a list entry runs one of bank 18's timed spawners (`$8073`):
+  walkers and fliers sent from the screen's edge (x `$F8` or `$08`: `$81B0`, `$82F9`, `$8319`,
+  `$835E`, `$83DA`), capped by the game (`$81EB` counts its kind).
+- **The sprites.** `$E654` builds them: bank 14 `$8000` draws each object (`$80B5`), each sprite at
+  the object's x plus its offset, skipped when that crosses the screen's edge (`$81D1`-`$81DF`).
+- **The collisions.** In the object draw: the player's touch (`$80BA`: `JSR $8201`, the box test
+  `$84C9`, the damage `$8263`: `$0097,Y -= $0540,X`) and the attacks' hits (`$80C9`: `JSR $83F5`,
+  the box test `$8496`); all on 8-bit screen x's. The terrain a script reads: `$FF21` -> `$C1D6`
+  -> `$F7C2` (the world x of a screen x `$44`: `$2E + $44`, `$2F`), `$F7B2` with the status bar's
+  split.
+- **The heroes.** `$50` the hero (0 Samson, 1 Kikira, 2 Gamm, 3 K.O.), his code in bank 1A, 1B
+  (Kikira and Gamm), 1C, or 0D on the fourth stage (`$E6BF`); his life `$0097,Y`, the lives `$91`.
+  The hurting tiles cost life in each hero's bank (`$9AD4`, `$8E85`, `$9792`, `$974E`: `SBC $06`),
+  Kikira's own `$9E5E` (`SBC #$10`); a fall below y `$E0` kills (bank 0E `$8594`). A death
+  restarts the stage at `$E1D2` (`$E4C3`, the hero's tune `$50 + 2`).
+- **The game's debug.** None found: no debug flags nor stage menu in the code; the password screen
+  and the continue (`$E51A`, the story's progress per stage from the table `$E541`) are the game's
+  only ways to a stage.
+
+## 3. The hack
+
+The core holds the reset vector only: the reset goes through `wide_boot` (the margin asked for,
+21 cycles more than the game's: three turns of its 7-cycle wait, which then ends on the game's own
+cycle). Every option's code is a component applied only while its option is on; the options 5-10
+are parts of `margin_enemies`' component, their bits read by its code.
+
+### The margins (A1)
+
+The decoder `wide_decode/littlesamson.rs` reads the world map for the world column under each
+margin column, the screens' layouts, blocks and attributes exactly as the column drawer `$EE2E`
+does, up to the first wall on each side; a row is kept only when 28 of its 32 visible columns are
+the stage's (title, menus and text stay empty). The story's screens and the map between the
+prologues (`$3F` from `$23`) sit in the map beside other screens and keep empty margins. A stage
+scrolling down has nothing beside its column of screens in the map (the cells there are the grid's
+filler): its margins stay empty, and its objects stay the game's (below).
+
+### Enemies in the margins (`margin_enemies`, bit 0)
+
+The hack gives each slot a page (`WV_PG`: 1 right of the screen, `$FF` left), the high byte of a
+16-bit x, so that an object lives on across the screen's edge within the objects' margin OM (the
+host's, at most 192) plus 32, and is removed past it as the game removes it (`remove`, as `$87B5`):
+
+- the scroll (`wide_scroll`, bank 18 `$85EB`) and the moves across (`wide_movex`, `$8833`) carry
+  the page; the game's own paths for an object it pages itself and without a margin;
+- the sprites (`wide_sprx`, bank 14 `$81D1`): a sprite on the screen is the game's; one in a
+  margin is kept in hack RAM and written after all the screen's sprites (`wide_append`, the
+  build's ends `$E68A`, `$E6BB`), so that the margins never push a screen sprite out of the page;
+  the page's high bytes are kept per sprite page and cleared at each build (`wide_frame`, `$E654`);
+- the scripts (`wide_ai`, `$806F`): an object in a margin runs its script put at x 128 of page 0,
+  the player put at his place from it (clamped to 0-255), so that every distance and side the
+  script works out on 8 bits is right (D22): within 127 pixels exactly, beyond as far away. The
+  terrain it reads is shifted back to its place (`wide_terrain`, `$F7C2`, `$F7B2`), and its x and
+  the x of anything it made are taken back to their 16-bit places afterwards;
+- the collisions: an object in a margin never touches the player (`wide_touch`, `$80BA`); the
+  attacks' distance across is the 16-bit one (`wide_hitx`, `$84B7`);
+- the list (`wide_ahead`, `$902D`) is read twice: first at the wide edge (camera + `$F8` + OM,
+  made at x `$F8` + OM; + `$10` - OM left), objects only (the palette, bank and generator entries
+  wait for the game's own column, `wide_entry` `$9108`), then at the game's own column, which makes
+  what the wide pass did not (a stage or area begun, a death's restart, the camera jumping, the
+  slots short) but not an entry the wide pass made (`WV_DONE`, `wide_match` `$90B8`: an enemy
+  killed in a margin is not made again where the game would have made it; cleared at each list
+  start, `wide_list_start` `$9015`);
+- any object made (`wide_newend`, `$9236`) takes the page of the object that made it;
+- a boss's fight (`$40` bit 0, its arena closed at `$EAFB`; bit 5, the boss stages' loop) and a
+  stage scrolling down keep the game's objects: no margin there (D33);
+- two enemy slots are always left free for the game's own spawns: a margin object (an asleep one
+  first) is given up when they are short (`sweep`).
+
+### Enemies asleep (`margin_freeze`, bit 5) and their tint (`margin_freeze_tint`, bit 6)
+
+An enemy the wide pass makes (past the game's place, x `$F8` or 8) sleeps (`WV_SLEEP`, its side):
+its script is not run and it is out of the collisions both ways, until it reaches the place the
+game makes it at (x `$F8` down scrolling right, 8 up scrolling left); it moves with the scroll and
+is removed past the band. With the tint its sprites are greyed (`WIDE_SPRHI + 1`).
+
+### The heroes' attacks (`samson_attacks_4_3`, bit 7)
+
+On (default): slots 0-3 take no page, so the heroes' attacks are removed at the screen's edge and
+unseen past it, as in the original, whichever hero throws them. Off: they fly on into the margins
+(their own scripts run as above) and hit the enemies there, the hit test across taking the two
+16-bit x's.
+
+### Edge spawns (`margin_edge_spawns`, bit 8)
+
+While the generators run (`wide_gen`, `$8004`), an object they put at the screen's edge (x `$F8`
+or 8) is put at the wide view's edge instead (x `$F8` + OM, or 8 - OM), the same 8 pixels of
+slack before the band as the game leaves it (D26); the generators' own caps hold.
+
+### Room for the game's spawns (`margin_reserve`, bit 9)
+
+A margin's spawn leaves two enemy slots free for the game's own; when it cannot, it waits for the
+game's own column, where it is made as in the original. A test build with every margin spawn
+waiting (`RES_KEEP=12`) makes the original's entries at the original's frames (section 4).
+
+### Asleep enemies take no slot (`margin_freeze_slotless`, bit 10)
+
+An asleep enemy gives its slot back at once: its picture (flags, animation, y, 16-bit x) is kept in
+one of 8 records, its list entry left free (WV_DONE keeps the game's column from making it again;
+the wide column does not while it is a record). Each frame the records move with the scroll, are
+drawn by the game's own object draw in a free slot lent for the draw alone (`wide_objects`, the
+draws `$E687`, `$E6B0`), dropped past the band, and made by the game's own spawn from their list
+entry (`$910E`) when they reach the place the game makes its enemies at: the object made then is
+the one the original makes at that column.
+
+### The aids
+
+- **No slowdown** (`no_slowdown`, bit 2): overclock 255 at the NMI's test of the loop's wait
+  (`$E0C6`). Without it, the margins' objects get 192 lines (the game's own work for the objects the
+  margins keep alive, and the hack's), 8 without an objects' margin (the sprites' hook, about 25
+  cycles a sprite): measured, section 4.
+- **Smooth scrolling** (`smooth_scroll`, bit 3): the camera reported at the play loop's wait
+  (`$E30A`), the frame's scroll final: `$2F:$2E` and `$2D`; in a stage scrolling down, also
+  `$33 x 240 + $32` and `$31`; nothing while the menus' scroll is shown (`$40` bit 5).
+- **Invincible** (`invincible`, bit 1), bytes only: the touch of an enemy or its shot (bank 14
+  `$8269`, `SBC $0540,X` made `SBC #$00`), the hurting tiles of each hero (banks 1A `$9AD4`, 1B
+  `$8E85`, 1C `$9792`, 0D `$974E`: `SBC $06` made `SBC #$00`), Kikira's `$9E5E` (`SBC #$10` made
+  `SBC #$00`): the life is never taken. The pits still kill (bank 0E `$8594`, below y `$E0`): the
+  label says so.
+- **Level select** (`level_select`, bit 4): Select (edge-detected from the held buttons `$25`) in
+  play, where the game would open its heroes' menu (its gates `$E21A`-`$E242`), at the play
+  loops' test of Start (`$E214`, `$E371`), starts the next stage (0-`$22` in turn, then 0) from its
+  beginning the way the game restarts a stage after a death (the hero's tune, `$E1D2`). Its
+  story's progress `$A2` is the one the game's continue gives that stage (`$E541`); a prologue
+  (stages 0-3) is played by its own hero (`$50`), a later stage with the four heroes in the party
+  (`$A3`, as after the prologues). The lives and the life are kept.
+
+### Not here, for this game
+
+- **A true reserve of extra slots (A6).** An object's state spans 22 tables of 16 (`$0500`-`$06BF`,
+  the spawn's own init writes `$0500`, `$0510`, ... per kind at `$91F8`): the fallback is the one
+  REQUIREMENTS.md names, slots kept for the game's own (two), with the slotless records for the
+  asleep ones.
+- **Margins in the stages scrolling down and in the boss fights.** The map has nothing beside a
+  shaft or a tower (filler cells, never shown); the boss fights run with their arena closed and
+  spawners off the screen (D33): the objects there are the game's. (With pages there, the boss
+  stage `$16` once crashed into RAM, its cause not found: the rule also keeps that away.)
+- **Other builds (A12): not done yet.** *Little Samson (Europe)* (PAL, CRC `5B5AB1F8`) has banks
+  14 and 18 the same but its fixed banks and the heroes' banks 1A and 1C rewritten (3000 to 6900
+  bytes differ each); *Seirei Densetsu Lickle (Japan)* (CRC `0D3482D7`) differs in bank 18 too and
+  in the fixed banks, its map banks changed. Each needs a port of its places and of the decoder's
+  tables; listed as not done yet.
+
+## 4. Checks
+
+- **Parity.** Every option off at margin 0 against the game without the pack (`PATCH=0 OPTS=0`),
+  6000 frames from power-on with the same inputs through the title, the intro and stage 0 (scrolls,
+  hits, a death, an area change): RAM and nametables equal at 11 points, nothing pinned. The same
+  at margin 128 with every option off (the decoder alone); with margin_enemies and its options on
+  at margin 0, RAM equal but 3 or 4 bytes of the stack (the hooks' return addresses).
+- **Lag.** Stage 1, 2000 frames from a state, the same inputs: the original 2 lag frames (`$11`
+  not counted); the pack with every widescreen option on and no_slowdown off at margin 128: 58 with
+  32 lines, 27 with 128, 12 with 160, 3 with 192 (kept); at margin 0, 2 with 8 lines (and with 0).
+- **Objects made.** Stage 1, 900 frames: the list entries made are the same set with and without
+  the margins (`$03C0`), the wide ones earlier; with every margin spawn waiting (`RES_KEEP=12`)
+  the original's entries at the original's frames (102, 124, 349, 410, 650, 704, 725).
+- **Margins.** Stages 0, 1 and 5 at margin 128: the decoded columns continue the screen; the
+  walls' sides blank; the story's map screen blank.
+- **Objects in the margins.** Stage 1: enemies made at the wide edge, asleep and greyed until x
+  `$F8`, the left margin's enemies after the camera passed them; the heroes' attacks removed at
+  the edge (on) or flying on into the margins (off).
+- **Smooth scrolling.** `SMOOTHLOG`, stage 1: 433 moving frames, the camera reported equal to the
+  picture's scroll on all of them (margin 128), 298 of 298 at margin 0; stage 0's shaft: the y
+  reported `$33 x 240 + $32`.
+- **Invincible.** Stage 1, 1200 frames into the enemies: Kikira's life 8 kept, 8 down to 2 without;
+  a pit still kills.
+- **Level select.** Select from stage 1: stages 2, 3, 4, 5 in turn, each from its beginning with
+  its hero; from the boss of stage `$16` to `$17`; a tour of every stage 1-`$22` with every option
+  on at margin 128 without a hang.
+
+### What is not checked
+
+The owner's movies (none for this game); every stage's every entry against the original (stage
+1 only); the heroes Gamm and K.O.'s attacks with `samson_attacks_4_3` off (Samson's bells and
+Kikira's fire checked).
+
+### A. `src/wide.s`
+
+```asm
+; Little Samson (USA) widescreen hack: the code the patched places call.
+;
+; Assembled for $2000: the zone fantome, which Zaxnes shows to instruction fetches only from
+; power-on, the extension unlocked; the game's data reads there still reach the PPU, so the code
+; reads no data of its own (immediates, the extension's RAM, the game's ROM). Its registers and
+; RAM are at $3000-$3FFF. Talks to the Zaxnes widescreen extension
+; (rust/docs/WIDESCREEN-EXTENSION.md).
+;
+; The margins are the decoder's (rust/crates/zax-nes/src/wide_decode/littlesamson.rs): the stage's
+; screens beside the camera's, from the game's world map.
+;
+; The game's logic runs in its main loop (bank 18 at $8000 for the objects, $E2C7); the loop
+; waits for the NMI at $E701 (LDA $12 / BNE). The core holds the reset vector only: the margin
+; asked for once. Every option's code is a component applied only while its option is on, so
+; that with every option off no code of the hack runs in a frame.
+
+EXT             = $3000
+WIDE_HOST       = EXT + $002    ; R: the margin the host offers on each side
+WIDE_REQ        = EXT + $003    ; W: the margin asked for
+WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
+WIDE_LAYOUT     = EXT + $007    ; bit 5: the sprites' high bytes kept per sprite page
+WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
+WIDE_PAGE       = EXT + $00C    ; W: the sprite page built (its high bytes cleared)
+WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
+WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n, its flags at +4n+1
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
+
+.ifndef MAX_MARGIN
+MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
+.endif
+
+OPT_ENEMIES     = $01           ; bit 0: margin_enemies
+OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
+OPT_FREEZE      = $20           ; bit 5: margin_freeze
+OPT_TINT        = $40           ; bit 6: margin_freeze_tint
+OPT_ATTACKS     = $80           ; bit 7: samson_attacks_4_3
+OPT_EDGE        = $01           ; bit 8 (the second byte): margin_edge_spawns
+OPT_RESERVE     = $02           ; bit 9: margin_reserve
+OPT_SLOTLESS    = $04           ; bit 10: margin_freeze_slotless
+
+; The game.
+RESET_GO        = $E002         ; the reset after its SEI and CLD
+OAM_CLEAR       = $E6D5         ; the sprite build's first call: every sprite hidden
+PLAYER_DRAW     = $A006         ; bank $1D: the player's sprites
+CAMERA_X        = $2E           ; the camera across: pixels, the screen ($2F), the fraction ($2D)
+CAMERA_SCREEN   = $2F
+SCROLL          = $4D           ; the camera's move this frame, signed pixels
+SCROLL_MODE     = $0103         ; bit 0: the stage scrolls down (horizontal mirroring)
+PLAYER_X        = $5B           ; the player's x on the screen
+OAM_NEXT        = $1F           ; the sprite build's next sprite (4 n)
+OBJ_FLAGS       = $0500         ; per object slot 0-15 (0-3 the player's attacks, 4-15 the rest):
+                                ; bit 7 active, bit 0 its x paged by the game ($0560)
+OBJ_LIST        = $05F0         ; its list entry ($80 up: none)
+OBJ_X           = $0660         ; its x on the screen (8 bits)
+LIST_STATE      = $03C0         ; per list entry: 5 made, 0 to make
+
+; The hack's RAM ($5200 up outside the zone).
+WV_LO           = EXT + $200    ; scratch: a 16-bit x
+WV_HI           = EXT + $201
+WV_OM           = EXT + $202    ; the objects' margin of this frame (0: the original game)
+WV_BAND         = EXT + $203    ; the removal band: OM + 32 on the right
+WV_BANDL        = EXT + $204    ; and 256 - (OM + 32) on the left
+WV_T            = EXT + $205    ; scratch
+WV_OAMX         = EXT + $206    ; the sprite build's place, kept
+WV_TINTF        = EXT + $207    ; the sprite being drawn is greyed
+WV_NS           = EXT + $208    ; the margins' sprites kept for the end of the build (4 n)
+WV_VIRT         = EXT + $209    ; 1 while a margin object's script runs (see wide_ai)
+WV_DLO          = EXT + $20A    ; its shift: its x - 128
+WV_DHI          = EXT + $20B
+WV_P5B          = EXT + $20C    ; the player's x, kept
+WV_SLOT         = EXT + $20D    ; the object whose script runs
+WV_PASS         = EXT + $20E    ; the read-ahead's pass: 1 the wide column, 2 the game's own, 0 alone
+WV_SPG          = EXT + $20F    ; the page of the spawn being made
+WV_HITF         = EXT + $210    ; 1 while the attacks' hit test runs (its other slot in $B8)
+WV_GEN          = EXT + $211    ; 1 while the generators run
+WV_Y            = EXT + $212    ; scratch: Y kept
+WV_FREE         = EXT + $213    ; scratch: the free enemy slots
+WV_PG           = EXT + $220    ; per slot: the x's high byte (0 the screen, 1 right, $FF left)
+WV_SLEEP        = EXT + $230    ; per slot: asleep, made ahead on the right (1) or the left ($FF)
+WV_WAS          = EXT + $240    ; per slot: active before a margin object's script
+WV_DONE         = EXT + $280    ; per list entry (64): made by the wide column
+SPR_Y           = EXT + $400    ; the margins' sprites (40 of 4 bytes each, + 4 n)
+SPR_N           = 40
+SPR_HI          = EXT + $500    ; their high bytes and flags (+ 4 n, + 4 n + 1)
+
+.ifndef OM_MAX
+OM_MAX          = 192           ; the objects live within [-224, 480): one page each side
+.endif
+SLACK           = 32            ; the band past the objects' margin
+.ifndef RES_KEEP
+RES_KEEP        = 2             ; enemy slots a margin's spawn leaves free (a test build sets 12)
+.endif
+.ifndef HACK_LINES
+HACK_LINES      = 192           ; the margins' objects (the game's own work for them and the hack's):
+                                ; measured, 2000 frames of stage 1 from a state, 3 lag frames as the
+                                ; original's 2 (160: 12, 128: 27, 32: 58)
+.endif
+.ifndef HACK_LINES_0
+HACK_LINES_0    = 8             ; the hooks' own time without an objects' margin (the sprites' x,
+                                ; about 25 cycles each): 2 lag frames there as the original's
+.endif
+
+.segment "CODE"
+.org $2000
+
+; The reset (the vector at $FFFC points here instead of $E000): the game's SEI and CLD, the margin
+; asked for, then the game's reset. Its waits for the PPU poll $2002 every 7 cycles (BIT 4,
+; BPL 3); this path takes 21 cycles more than the game's (the store 6, the jump 3, six NOP 12): the
+; wait ends on the same cycle, and the game runs as without the hack from there.
+wide_boot:
+    SEI
+    CLD
+    LDA      #MAX_MARGIN
+    STA      WIDE_REQ
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    JMP      RESET_GO
+
+; ---------------------------------------------------------------------------------------------
+; Enemies in the margins (the component margin_enemies).
+;
+; The game keeps an object's x on 8 bits, on the screen ($0660): the scroll moves it (bank 18
+; $85DE) and its moves ($8805, $8829) carry it; either removes it as soon as it crosses the
+; screen's edge ($87B5), the stage's list making its objects at the column passing the screen's
+; edge (bank 18 $9028: x $F8 scrolling right, $08 left). The hack gives each slot a page in its
+; RAM (WV_PG: 1 right, $FF left), so that an object lives on across the edge, within the objects'
+; margin OM plus 32: the scroll and the moves carry the page, the sprites of a margin are drawn
+; there, the list's read-ahead makes the objects at the wide edge.
+
+; The objects' margin of this frame, the band and the overclock, the high bytes of the sprite
+; page cleared, the band swept (the sprite build's first call $E654, in place of JSR $E6D5).
+wide_frame:
+    LDA      #MAX_MARGIN
+    STA      WIDE_REQ
+    LDA      #$20
+    STA      WIDE_LAYOUT
+    LDA      #$02                   ; the page built: its high bytes start from 0
+    STA      WIDE_PAGE
+    LDA      #$00
+    STA      WV_NS
+    LDA      SCROLL_MODE            ; a stage scrolling down: no margins of its own (the decoder's
+    LSR      A                      ; are empty there), the objects the game's
+    LDA      #$00
+    BCS      @om
+    LDA      $40                    ; a boss's fight (its arena closed, $EAFB: bit 0; the boss
+    AND      #$21                   ; stages' own loop, $E1E5: bit 5): the game's objects, no
+    BNE      @none                  ; margin spawns (D33)
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BEQ      @om
+    LDA      WIDE_HOST
+    CMP      #OM_MAX
+    BCC      :+
+    LDA      #OM_MAX
+:   AND      #$F8
+    JMP      @om
+@none:
+    LDA      #$00
+@om:
+    STA      WV_OM
+    CLC
+    ADC      #SLACK
+    STA      WV_BAND
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    STA      WV_BANDL
+    LDA      WIDE_OPTIONS           ; without no_slowdown (its own 255), the lines that pay for
+    AND      #OPT_NO_SLOWDOWN       ; the hack's work (Zaxnes ends them at the game's wait)
+    BEQ      :+
+    LDA      #$FF
+    BNE      :++
+:   LDA      #HACK_LINES_0
+    LDY      WV_OM
+    BEQ      :+
+    LDA      #HACK_LINES
+:   STA      WIDE_OVERCLOCK
+    JSR      sweep
+    JSR      records_frame
+    JMP      OAM_CLEAR
+
+; The band swept: an object past it (the host's margin made smaller), or any paged object with
+; no objects' margin, removed; then two enemy slots kept free for the game's own objects, a margin
+; object (an asleep one first) given up when they are short.
+sweep:
+    LDX      #$0F
+@slot:
+    LDA      OBJ_FLAGS,X
+    BPL      @next
+    LDA      WV_PG,X
+    BEQ      @next
+    STA      WV_HI
+    LDA      OBJ_X,X
+    STA      WV_LO
+    LDA      WV_OM
+    BEQ      @remove
+    JSR      in_band
+    BCC      @next
+@remove:
+    JSR      remove
+@next:
+    DEX
+    BPL      @slot
+    LDA      WV_OM
+    BEQ      @done
+    JSR      free_slots
+    CMP      #RES_KEEP
+    BCS      @done
+    LDX      #$0F                   ; an asleep one
+:   LDA      OBJ_FLAGS,X
+    BPL      :+
+    LDA      WV_SLEEP,X
+    BNE      @give
+:   DEX
+    CPX      #$04
+    BCS      :--
+    LDX      #$0F                   ; any in a margin
+:   LDA      OBJ_FLAGS,X
+    BPL      :+
+    LDA      WV_PG,X
+    BNE      @give
+:   DEX
+    CPX      #$04
+    BCS      :--
+@done:
+    RTS
+@give:
+    JMP      remove
+
+; The free enemy slots (4-15), in A.
+free_slots:
+    LDY      #$00
+    LDX      #$0F
+:   LDA      OBJ_FLAGS,X
+    BMI      :+
+    INY
+:   DEX
+    CPX      #$04
+    BCS      :--
+    TYA
+    RTS
+
+; Is WV_HI:WV_LO within the band? Carry clear when it is.
+in_band:
+    LDA      WV_HI
+    BEQ      @in
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @out
+    LDA      WV_LO
+    CMP      WV_BANDL
+    BCC      @out
+@in:
+    CLC
+    RTS
+@right:
+    LDA      WV_LO
+    CMP      WV_BAND
+    BCC      @in
+@out:
+    SEC
+    RTS
+
+; Removes object X as the game does ($87B5): free, its list entry made again at its column.
+remove:
+    LDA      #$00
+    STA      OBJ_FLAGS,X
+    STA      WV_PG,X
+    STA      WV_SLEEP,X
+    LDY      OBJ_LIST,X
+    BMI      :+
+    STA      LIST_STATE,Y
+:   RTS
+
+; Does object X take a page? Z clear when it does: an objects' margin, not paged by the game
+; itself, and not one of the player's attacks (slots 0-3) while they keep to 4:3.
+paged:
+    LDA      WV_OM
+    BEQ      @no
+    LDA      OBJ_FLAGS,X
+    AND      #$01
+    BNE      @no0
+    CPX      #$04
+    BCS      @yes
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS
+    BNE      @no0
+@yes:
+    LDA      #$01
+    RTS
+@no0:
+    LDA      #$00
+@no:
+    RTS
+
+; Sets object X's x to WV_HI:WV_LO when it is within the band (carry clear), else removes it
+; (carry set).
+set_x:
+    JSR      in_band
+    BCS      @out
+    LDA      WV_LO
+    STA      OBJ_X,X
+    LDA      WV_HI
+    STA      WV_PG,X
+    CLC
+    RTS
+@out:
+    JSR      remove
+    SEC
+    RTS
+
+; The scroll's move of object X (bank 18 $85EB, in place of LDA $4D / BEQ / BMI): its 16-bit x
+; less the camera's move; the game's own path for an object it pages ($0560) or without a page.
+wide_scroll:
+    LDA      SCROLL
+    BNE      :+
+    RTS
+:   JSR      paged
+    BEQ      @game
+    LDA      OBJ_X,X
+    SEC
+    SBC      SCROLL
+    STA      WV_LO
+    LDA      SCROLL
+    BMI      :+
+    LDA      WV_PG,X
+    SBC      #$00
+    JMP      @set
+:   LDA      WV_PG,X
+    SBC      #$FF
+@set:
+    STA      WV_HI
+    JMP      set_x
+@game:                              ; the game's code ($85EF-$862D)
+    LDA      SCROLL
+    BMI      @left
+    LDA      OBJ_X,X
+    SEC
+    SBC      SCROLL
+    STA      OBJ_X,X
+    BCS      @done
+    LDA      OBJ_FLAGS,X
+    AND      #$01
+    BEQ      @gone
+    LDA      $0560,X
+    SBC      #$00
+    STA      $0560,X
+    RTS
+@gone:
+    JMP      $87B5
+@left:
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    CLC
+    ADC      OBJ_X,X
+    STA      OBJ_X,X
+    BCC      @done
+    LDA      OBJ_FLAGS,X
+    AND      #$01
+    BEQ      @gone
+    LDA      $0560,X
+    ADC      #$00
+    STA      $0560,X
+@done:
+    RTS
+
+; An object's move across (bank 18 $8833, in place of LDA $9F00,Y and on; the fraction's carry
+; live): its 16-bit x plus the move, carry set when it left the band (removed); the game's own
+; (carry set when it crossed the screen's edge) without a page.
+wide_movex:
+    PHP
+    JSR      paged
+    BEQ      @game
+    PLP
+    LDA      $9F00,Y
+    BMI      :+
+    ADC      OBJ_X,X
+    STA      WV_LO
+    LDA      WV_PG,X
+    ADC      #$00
+    JMP      @set
+:   ADC      OBJ_X,X
+    STA      WV_LO
+    LDA      WV_PG,X
+    ADC      #$FF
+@set:
+    STA      WV_HI
+    JMP      set_x
+@game:
+    PLP
+    LDA      $9F00,Y
+    BMI      :+
+    ADC      OBJ_X,X
+    STA      OBJ_X,X
+    RTS
+:   ADC      OBJ_X,X
+    STA      OBJ_X,X
+    BCC      :+
+    CLC
+    RTS
+:   SEC
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; The sprites. The object draw (bank 14 $80B5, the slot in $B9) puts each sprite at the object's
+; x plus its offset and skips it when that crosses the screen's edge ($81D1). The hack takes the
+; 16-bit x: a sprite on the screen is the game's, one in a margin of OM is kept in hack RAM and
+; written after every sprite of the screen (the end of the build), so that the screen's sprites
+; keep their places in the page; past it, it is skipped as the game skips one.
+
+; A sprite's x (bank 14 $81D1, in place of CLC / ADC $B3 / STA $0203,X and the tests): A the
+; offset, X the place in the page; carry set to skip the sprite.
+wide_sprx:
+    STA      WV_T
+    LDA      WV_OM
+    BNE      @wide
+    LDA      WV_T                   ; the game's
+    CLC
+    ADC      $B3
+    STA      $0203,X
+    LDA      WV_T
+    BMI      :+
+    RTS                             ; carry set: past the right edge
+:   BCC      @skip
+    CLC
+    RTS
+@skip:
+    SEC
+    RTS
+@wide:
+    STX      WV_OAMX
+    LDX      $B9
+    LDA      #$00
+    STA      WV_TINTF
+    LDA      WV_SLEEP,X
+    BEQ      :+
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      :+
+    LDA      #$01
+    STA      WV_TINTF
+:   LDA      WV_T
+    CLC
+    ADC      $B3
+    STA      WV_LO
+    LDA      #$00
+    BIT      WV_T
+    BPL      :+
+    LDA      #$FF
+:   ADC      WV_PG,X
+    STA      WV_HI
+    CPX      #$04                   ; the player's attacks while they keep to 4:3: the screen's
+    BCS      :+                     ; only, as the game's
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS
+    BEQ      :+
+    LDA      WV_HI
+    BNE      @cull
+:   LDX      WV_OAMX
+    LDA      WV_HI
+    BEQ      @screen
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @cull
+    LDA      WV_LO                  ; left: x >= -OM
+    CLC
+    ADC      WV_OM
+    BCS      @keep
+@cull:
+    LDX      WV_OAMX
+    SEC
+    RTS
+@right:
+    LDA      WV_LO                  ; right: x - 256 < OM
+    CMP      WV_OM
+    BCS      @cull
+@keep:
+    STY      WV_Y                   ; kept for the end of the build (Y the sprite's data, kept)
+    LDY      WV_NS
+    CPY      #SPR_N * 4
+    BCS      @full
+    LDY      WV_NS
+    LDA      $0200,X
+    STA      SPR_Y,Y
+    LDA      $0201,X
+    STA      SPR_Y + 1,Y
+    LDA      $0202,X
+    STA      SPR_Y + 2,Y
+    LDA      WV_LO
+    STA      SPR_Y + 3,Y
+    LDA      WV_HI
+    STA      SPR_HI,Y
+    LDA      WV_TINTF
+    STA      SPR_HI + 1,Y
+    INY
+    INY
+    INY
+    INY
+    STY      WV_NS
+@full:
+    LDY      WV_Y
+    SEC
+    RTS
+@screen:
+    LDA      WV_LO
+    STA      $0203,X
+    LDA      WV_TINTF
+    BEQ      :+
+    STA      WIDE_SPRHI + 1,X
+:   CLC
+    RTS
+
+; The end of the build (in place of JMP $E6BE at $E68A, and after the player's sprites drawn last
+; at $E6BB): the margins' sprites written after the screen's, as long as the page has room.
+wide_last:
+    JSR      PLAYER_DRAW
+wide_append:
+    LDX      OAM_NEXT
+    LDY      #$00
+@next:
+    CPY      WV_NS
+    BCS      @done
+    LDA      SPR_Y,Y
+    STA      $0200,X
+    LDA      SPR_Y + 1,Y
+    STA      $0201,X
+    LDA      SPR_Y + 2,Y
+    STA      $0202,X
+    LDA      SPR_Y + 3,Y
+    STA      $0203,X
+    LDA      SPR_HI,Y
+    STA      WIDE_SPRHI,X
+    LDA      SPR_HI + 1,Y
+    STA      WIDE_SPRHI + 1,X
+    INY
+    INY
+    INY
+    INY
+    INX
+    INX
+    INX
+    INX
+    BNE      @next
+@done:
+    STX      OAM_NEXT
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; The collisions. The object draw tests the player's touch (bank 14 $80BA, JSR $8201) and the
+; attacks' hits (bank 14 $80C9, JSR $83F5) on 8-bit screen x's. An object in a margin or asleep
+; never touches the player (the player is on the screen); the attacks' hit test across takes the
+; two 16-bit x's (wide_hitx), so that an attack in a margin hits only what is there.
+
+; The player's touch of object X (bank 14 $80BA, in place of JSR $8201).
+wide_touch:
+    LDA      WV_PG,X
+    BNE      :+
+    LDA      WV_SLEEP,X
+    BNE      :+
+    JMP      $8201
+:   RTS
+
+; The attacks' hits on object X (bank 14 $80C9, in place of JSR $83F5): none on an asleep one.
+wide_hits:
+    LDA      WV_SLEEP,X
+    BNE      :+
+    LDA      #$01
+    STA      WV_HITF
+    JSR      $83F5
+    LDA      #$00
+    STA      WV_HITF
+:   RTS
+
+; The hit test's distance across (bank 14 $84B7, in place of LDA $B5 / SEC / SBC $0660,X / ...
+; / CMP $B7 / BNE / CLC / RTS): in the attacks' test, |the attack's 16-bit x - object X's|
+; against the boxes' width $B7 (carry clear: a hit); the game's otherwise.
+wide_hitx:
+    LDA      WV_HITF
+    BEQ      @game
+    LDY      $B8
+    LDA      $B5
+    SEC
+    SBC      OBJ_X,X
+    STA      WV_LO
+    LDA      WV_PG,Y
+    SBC      WV_PG,X
+    BEQ      @low
+    CMP      #$FF
+    BNE      @far
+    LDA      WV_LO
+    BEQ      @far
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    JMP      @cmp
+@low:
+    LDA      WV_LO
+@cmp:
+    CMP      $B7
+    BNE      :+
+    CLC
+:   RTS
+@far:
+    SEC
+    RTS
+@game:
+    LDA      $B5
+    SEC
+    SBC      OBJ_X,X
+    BCS      :+
+    EOR      #$FF
+    ADC      #$01
+:   CMP      $B7
+    BNE      :+
+    CLC
+:   RTS
+
+; ---------------------------------------------------------------------------------------------
+; The scripts. The object loop runs each object's script (bank 18 $806F, JSR $A001) with its
+; 8-bit x, beside the player's ($5B), the terrain read at the screen's x (FF21 -> $F7C2). For an
+; object in a margin, the script is run with the object put at x 128 and the player at his place
+; from it (clamped to the screen): every distance and side the script works out is right within
+; 127 pixels, and far beyond; the terrain reads are shifted back (wide_terrain), and after the
+; script the object's x, and the x of any object it made, are taken back to their 16-bit places.
+; An asleep enemy's script is not run until it reaches the place the game makes its enemies at.
+
+wide_ai:
+    LDA      WV_SLEEP,X
+    BEQ      @awake
+    BMI      @left
+    LDA      WV_PG,X                ; made ahead on the right: awake from x $F8 down
+    BNE      @sleep
+    LDA      OBJ_X,X
+    CMP      #$F9
+    BCS      @sleep
+    BCC      @wake
+@left:
+    LDA      WV_PG,X                ; on the left: awake from x 8 up
+    BNE      @sleep
+    LDA      OBJ_X,X
+    CMP      #$08
+    BCC      @sleep
+@wake:
+    LDA      #$00
+    STA      WV_SLEEP,X
+@awake:
+    LDA      WV_PG,X
+    BNE      @margin
+    JMP      $A001
+@sleep:
+    RTS
+@margin:
+    STX      WV_SLOT
+    LDA      OBJ_X,X                ; the shift: x - 128
+    SEC
+    SBC      #$80
+    STA      WV_DLO
+    LDA      WV_PG,X
+    SBC      #$00
+    STA      WV_DHI
+    LDA      PLAYER_X
+    STA      WV_P5B
+    SEC                             ; the player from it: his x - the shift, within 0-255
+    SBC      WV_DLO
+    STA      WV_LO
+    LDA      #$00
+    SBC      WV_DHI
+    BEQ      @near
+    BMI      :+
+    LDA      #$FF
+    BNE      @put
+:   LDA      #$00
+    BEQ      @put
+@near:
+    LDA      WV_LO
+@put:
+    STA      PLAYER_X
+    LDA      #$80                   ; the object at x 128 of page 0 while its script runs
+    STA      OBJ_X,X
+    LDA      #$00
+    STA      WV_PG,X
+    LDY      #$0F                   ; the slots in use before the script
+:   LDA      OBJ_FLAGS,Y
+    STA      WV_WAS,Y
+    DEY
+    BPL      :-
+    LDA      #$01
+    STA      WV_VIRT
+    JSR      $A001
+    LDA      #$00
+    STA      WV_VIRT
+    LDA      WV_P5B
+    STA      PLAYER_X
+    LDX      #$0F                   ; the object and what it made taken back
+@back:
+    LDA      OBJ_FLAGS,X
+    BPL      @skip
+    CPX      WV_SLOT
+    BEQ      @shift
+    LDA      WV_WAS,X
+    BMI      @skip
+@shift:
+    LDA      OBJ_X,X                ; its x from the script's frame (a page if it crossed its
+    CLC                             ; edges) plus the shift
+    ADC      WV_DLO
+    STA      WV_LO
+    LDA      WV_PG,X
+    ADC      WV_DHI
+    STA      WV_HI
+    JSR      set_x
+@skip:
+    DEX
+    BPL      @back
+    LDX      WV_SLOT
+    RTS
+
+; The terrain's read at a screen x (fixed bank $F7C2, in place of LDA $2E / ... / STA $00): the
+; world x; in a margin object's script, shifted back by its shift.
+wide_terrain:
+    LDA      CAMERA_X
+    CLC
+    ADC      $44
+    STA      $44
+    LDA      CAMERA_SCREEN
+    ADC      #$00
+    STA      $00
+    JMP      terrain_shift
+
+; The same with the status bar's split ($F7B2, in place of LDA $00 / ... / STA $00).
+wide_terrain_split:
+    LDA      $00
+    CLC
+    ADC      $44
+    STA      $44
+    LDA      $01
+    ADC      #$00
+    STA      $00
+terrain_shift:
+    LDA      WV_VIRT
+    BEQ      :+
+    LDA      $44
+    CLC
+    ADC      WV_DLO
+    STA      $44
+    LDA      $00
+    ADC      WV_DHI
+    AND      #$1F
+    STA      $00
+:   RTS
+
+; ---------------------------------------------------------------------------------------------
+; The stage's list (bank 18 $9028): each frame the camera moves, the entries at the column passing
+; the screen's edge (camera + $F8 scrolling right, + $10 left) are made there, one a frame, unless
+; made already (LIST_STATE). The hack runs it twice: first at the wide edge (camera + $F8 + OM,
+; + $10 - OM: the objects only; the palette and generator entries wait for the game's own column),
+; then at the game's own column, which makes what the wide pass did not (a stage begun, the
+; camera jumping, slots short), but not an entry the wide pass made (WV_DONE: an enemy killed in
+; a margin is not made again where the game would have made it).
+
+; The read-ahead across (bank 18 $902D, in place of LDA $0103 / LSR A / BCS $905D).
+wide_ahead:
+    LDA      #$00
+    STA      WV_PASS
+    LDA      SCROLL_MODE
+    LSR      A
+    BCC      :+
+    JMP      $905D                  ; down: the game's
+:   LDA      WV_OM
+    BNE      :+
+    JMP      $9033
+:   LDA      #$01
+    STA      WV_PASS
+    LDA      SCROLL
+    BMI      @left
+    LDA      #$F8                   ; right: the column at camera + $F8 + OM, made at x $F8 + OM
+    CLC
+    ADC      WV_OM
+    STA      $04
+    LDA      #$00
+    ADC      #$00
+    STA      WV_SPG
+    LDA      CAMERA_X
+    CLC
+    ADC      $04
+    STA      $AA
+    LDA      CAMERA_SCREEN
+    ADC      WV_SPG
+    STA      $AB
+    JMP      @run
+@left:
+    LDA      #$08                   ; left: the column at camera + $10 - OM, made at x 8 - OM
+    SEC
+    SBC      WV_OM
+    STA      $04
+    LDA      #$00
+    SBC      #$00
+    STA      WV_SPG
+    LDA      CAMERA_X
+    CLC
+    ADC      #$10
+    STA      WV_LO
+    LDA      CAMERA_SCREEN
+    ADC      #$00
+    STA      WV_HI
+    LDA      WV_LO
+    SEC
+    SBC      WV_OM
+    STA      $AA
+    LDA      WV_HI
+    SBC      #$00
+    STA      $AB
+    BCC      @own                   ; before the stage's start
+@run:
+    JSR      $9091
+@own:
+    LDA      #$02
+    STA      WV_PASS
+    LDA      #$00
+    STA      WV_SPG
+    JMP      $9033
+
+; An entry at the column (bank 18 $90B8, in place of LDA $03C0,X / BEQ $9107 / RTS): made unless
+; it is there already, or (the game's own column) the wide pass made it.
+wide_match:
+    LDA      LIST_STATE,X
+    BNE      @no
+    LDA      WV_PASS
+    CMP      #$02
+    BEQ      @own
+    STY      WV_Y                   ; the wide pass: not an entry a record holds
+    STX      WV_T
+    INC      WV_T
+    LDY      #REC_N - 1
+:   LDA      REC_E,Y
+    CMP      WV_T
+    BEQ      @no
+    DEY
+    BPL      :-
+    LDY      WV_Y
+    JMP      $9107
+@own:
+    CPX      #$40
+    BCS      @make
+    LDA      WV_DONE,X
+    BNE      @no
+@make:
+    JMP      $9107
+@no:
+    RTS
+
+; The entry's kind (bank 18 $9108, in place of LDA $02 / AND #$E0 / BNE $915B): an object made in
+; a slot; the palette, the bank and generator entries at the game's own column only. The wide
+; pass leaves RES_KEEP enemy slots free (margin_reserve): a spawn that cannot waits for the game's
+; own column.
+wide_entry:
+    LDA      $02
+    AND      #$E0
+    BEQ      @object
+    LDA      WV_PASS
+    CMP      #$01
+    BEQ      @wait
+    JMP      $915B
+@object:
+    LDA      WV_PASS
+    CMP      #$01
+    BNE      @make
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_RESERVE
+    BEQ      @make
+    STX      WV_T
+    STY      WV_Y
+    JSR      free_slots
+    LDX      WV_T
+    LDY      WV_Y
+    CMP      #RES_KEEP + 1
+    BCC      @wait
+@make:
+    JMP      $910E
+@wait:
+    RTS
+
+; The entry made in slot X (bank 18 $9120, in place of LDY $03 / LDA #$05): its page; made by the
+; wide pass, its entry marked, and asleep past the game's place with margin_freeze.
+wide_spawned:
+    LDA      #$00
+    STA      WV_SLEEP,X
+    STA      WV_PG,X
+    LDA      WV_PASS
+    CMP      #$03
+    BNE      :+
+    LDA      WV_SPG                 ; a slotless sleeper made where it wakes: awake there
+    STA      WV_PG,X
+    JMP      @done
+:   CMP      #$01
+    BNE      @done
+    LDA      WV_SPG
+    STA      WV_PG,X
+    LDY      $03
+    CPY      #$40
+    BCS      :+
+    LDA      #$01
+    STA      WV_DONE,Y
+:   LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      @done
+    LDA      WV_PG,X                ; past the screen's edge: asleep on its side
+    BEQ      @done
+    STA      WV_SLEEP,X
+    LDA      WIDE_OPTIONS_HI        ; slotless: its picture kept, its slot given back, its entry
+    AND      #OPT_SLOTLESS          ; left free (the game's store at $9124 writes 0): a state
+    BEQ      @done                  ; restored without the hack makes it at its column
+    JSR      capture
+    BEQ      @done
+    LDY      $03
+    LDA      #$00
+    RTS
+@done:
+    LDY      $03
+    LDA      #$05
+    RTS
+
+; The stage begun (bank 18 $9015, the list's pointers set; in place of LDX $0100 / LDA $A050,X):
+; the wide pass's marks cleared.
+wide_list_start:
+    LDA      #$00
+    LDX      #$3F
+:   STA      WV_DONE,X
+    DEX
+    BPL      :-
+    JSR      records_clear
+    LDX      $0100
+    LDA      $A050,X
+    RTS
+
+; Any object made (bank 18 $9236, the end of $91F8; in place of LDX $0F / RTS; X the new slot,
+; $0F the caller's X): awake; on the page of the object that made it ($0F), or (the generators)
+; at the wide edge with margin_edge_spawns when the game puts it at the screen's edge.
+wide_newend:
+    STY      WV_Y
+    LDA      #$00
+    STA      WV_SLEEP,X
+    LDA      WV_GEN
+    BNE      @gen
+    CPX      $0F
+    BEQ      @done                  ; the object's own slot (its explosion): its place kept
+    LDY      $0F
+    CPY      #$10
+    BCS      @zero
+    LDA      WV_PG,Y
+    STA      WV_PG,X
+    JMP      @done
+@gen:
+    LDA      #$00
+    STA      WV_PG,X
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_EDGE
+    BEQ      @done
+    LDA      WV_OM
+    BEQ      @done
+    LDA      OBJ_FLAGS,X
+    AND      #$01
+    BNE      @done
+    LDA      OBJ_X,X
+    CMP      #$F8
+    BEQ      @right
+    CMP      #$08
+    BNE      @done
+    SEC                             ; left: x 8 - OM
+    SBC      WV_OM
+    STA      OBJ_X,X
+    LDA      #$00
+    SBC      #$00
+    STA      WV_PG,X
+    JMP      @done
+@right:
+    CLC                             ; right: x $F8 + OM
+    ADC      WV_OM
+    STA      OBJ_X,X
+    LDA      #$00
+    ADC      #$00
+    STA      WV_PG,X
+    JMP      @done
+@zero:
+    LDA      #$00
+    STA      WV_PG,X
+@done:
+    LDY      WV_Y
+    LDX      $0F
+    RTS
+
+; The generators (bank 18 $8004, in place of JSR $8073; A their kind): marked while they run.
+wide_gen:
+    PHA
+    LDA      #$01
+    STA      WV_GEN
+    PLA
+    JSR      $8073
+    LDA      #$00
+    STA      WV_GEN
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; Slotless sleepers (margin_freeze_slotless). An enemy the wide pass makes asleep gives its slot
+; back at once: its picture (the draw's bytes: flags $0500, animation $0530, $0620, $0630, y
+; $0640, its 16-bit x) is kept in a record, its list entry still marked made. Each frame the
+; records move with the scroll and are drawn by the game's own object draw (bank 14 $80B5) in a
+; free slot lent for the draw alone; a record past the band is dropped (its entry free again, as
+; the game frees one, $87B5); one that reaches the place the game makes its enemies at (x $F8, or
+; 8 scrolling left) is made there by the game's own spawn from its list entry ($910E), as the
+; original makes it at that column.
+
+REC_N           = 8
+REC_E           = EXT + $340    ; the records: the list entry plus 1 (0: free),
+REC_F           = EXT + $348    ; the flags,
+REC_A           = EXT + $350    ; the animation and its two counters,
+REC_C0          = EXT + $358
+REC_C1          = EXT + $360
+REC_Y           = EXT + $368    ; the y,
+REC_XL          = EXT + $370    ; the 16-bit x,
+REC_XH          = EXT + $378
+REC_S           = EXT + $380    ; the side it sleeps on (1 right, $FF left)
+WV_RIX          = EXT + $215    ; the record being handled
+WV_LEND         = EXT + $216    ; the slot lent
+
+; Keeps object X (asleep, just made by the wide pass) as a record and frees its slot; Z set when
+; no record was free (it stays an asleep object). The entry is left free (WV_DONE keeps the
+; game's column from making it; the wide column does not while it is a record).
+capture:
+    LDY      #REC_N - 1
+:   LDA      REC_E,Y
+    BEQ      @found
+    DEY
+    BPL      :-
+    LDA      #$00
+    RTS
+@found:
+    LDA      $03
+    CLC
+    ADC      #$01
+    STA      REC_E,Y
+    LDA      OBJ_FLAGS,X
+    STA      REC_F,Y
+    LDA      $0530,X
+    STA      REC_A,Y
+    LDA      $0620,X
+    STA      REC_C0,Y
+    LDA      $0630,X
+    STA      REC_C1,Y
+    LDA      $0640,X
+    STA      REC_Y,Y
+    LDA      OBJ_X,X
+    STA      REC_XL,Y
+    LDA      WV_PG,X
+    STA      REC_XH,Y
+    LDA      WV_SLEEP,X
+    STA      REC_S,Y
+    LDA      #$00                   ; the slot freed
+    STA      OBJ_FLAGS,X
+    STA      WV_PG,X
+    STA      WV_SLEEP,X
+    LDA      #$01
+    RTS
+
+; The records cleared (a stage begun).
+records_clear:
+    LDA      #$00
+    LDY      #REC_N - 1
+:   STA      REC_E,Y
+    DEY
+    BPL      :-
+    RTS
+
+; Each frame (the sprite build's start, bank 18 still at $8000): the records moved with the
+; scroll, dropped past the band, made where the game makes its enemies.
+records_frame:
+    LDX      #REC_N - 1
+@record:
+    LDA      REC_E,X
+    BEQ      @next
+    STX      WV_RIX
+    LDA      WV_OM
+    BEQ      @drop                  ; no objects' margin: dropped
+    LDA      SCROLL_MODE
+    LSR      A
+    BCS      @placed
+    LDA      REC_XL,X               ; the scroll's move
+    SEC
+    SBC      SCROLL
+    STA      REC_XL,X
+    STA      WV_LO
+    LDA      SCROLL
+    BMI      :+
+    LDA      REC_XH,X
+    SBC      #$00
+    JMP      :++
+:   LDA      REC_XH,X
+    SBC      #$FF
+:   STA      REC_XH,X
+    STA      WV_HI
+    JSR      in_band
+    BCS      @drop
+@placed:
+    LDX      WV_RIX
+    LDA      REC_S,X                ; at the game's place: made
+    BMI      @left
+    LDA      REC_XH,X
+    BNE      @next
+    LDA      REC_XL,X
+    CMP      #$F9
+    BCS      @next
+    BCC      @wake
+@left:
+    LDA      REC_XH,X
+    BNE      @next
+    LDA      REC_XL,X
+    CMP      #$08
+    BCC      @next
+@wake:
+    JSR      record_spawn
+    JMP      @next
+@drop:
+    LDX      WV_RIX
+    LDY      REC_E,X                ; its entry made again at its column
+    LDA      #$00
+    STA      LIST_STATE - 1,Y
+    STA      REC_E,X
+@next:
+    LDX      WV_RIX
+    DEX
+    STX      WV_RIX
+    BPL      @record
+    RTS
+
+; Record WV_RIX made by the game's spawn from its list entry (its x the record's), if a slot is
+; free; it stays a record otherwise.
+record_spawn:
+    LDA      REC_XL,X
+    STA      $04
+    LDA      REC_XH,X
+    STA      WV_SPG
+    LDA      REC_E,X
+    TAX
+    DEX
+    TXA
+    ASL      A
+    ASL      A
+    TAY
+    INY
+    INY                             ; the entry's kind, as at $912C
+    LDA      #$03
+    STA      WV_PASS
+    JSR      $910E
+    LDA      #$00
+    STA      WV_PASS
+    LDX      WV_RIX
+    LDY      REC_E,X
+    LDA      LIST_STATE - 1,Y
+    BNE      :+
+    RTS                             ; no slot: still a record
+:   LDA      #$00
+    STA      REC_E,X
+    RTS
+
+; The game's objects drawn (bank 14 $8000, in place of JSR $8000 at $E687 and $E6B0), then the
+; records, each in a free slot lent for the draw alone.
+wide_objects:
+    JSR      $8000
+    LDA      WV_OM
+    BEQ      @done
+    LDX      #REC_N - 1
+@record:
+    LDA      REC_E,X
+    BEQ      @next
+    STX      WV_RIX
+    LDY      #$0F                   ; a free slot
+:   LDA      OBJ_FLAGS,Y
+    BPL      @lend
+    DEY
+    CPY      #$04
+    BCS      :-
+    BCC      @done
+@lend:
+    STY      WV_LEND
+    LDA      REC_F,X
+    STA      OBJ_FLAGS,Y
+    LDA      #$00
+    STA      $0510,Y                ; no collisions
+    STA      $0600,Y
+    LDA      REC_A,X
+    STA      $0530,Y
+    LDA      REC_C0,X
+    STA      $0620,Y
+    LDA      REC_C1,X
+    STA      $0630,Y
+    LDA      REC_Y,X
+    STA      $0640,Y
+    LDA      REC_XL,X
+    STA      OBJ_X,Y
+    LDA      REC_XH,X
+    STA      WV_PG,Y
+    LDA      REC_S,X
+    STA      WV_SLEEP,Y
+    LDX      WV_LEND
+    STX      $B9
+    JSR      $80B5
+    LDX      WV_RIX
+    LDY      WV_LEND
+    LDA      $0620,Y                ; its animation goes on
+    STA      REC_C0,X
+    LDA      $0630,Y
+    STA      REC_C1,X
+    LDA      #$00
+    STA      OBJ_FLAGS,Y
+    STA      WV_PG,Y
+    STA      WV_SLEEP,Y
+@next:
+    DEX
+    BPL      @record
+@done:
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; The aids.
+
+; No slowdown (the component no_slowdown): the NMI's test of the main loop's wait ($E0C6, in
+; place of LDA $12 / BNE $E0CD / JMP $E170): nearly a frame more of CPU time (overclock 255),
+; then the game's test.
+wide_clock:
+    LDA      #$FF
+    STA      WIDE_OVERCLOCK
+    LDA      $12
+    BNE      :+
+    PLA                             ; the loop not waiting: the NMI's short path, as the game's
+    PLA
+    JMP      $E170
+:   RTS
+
+; Smooth scrolling (the component smooth_scroll): the play loop's wait for the NMI ($E30A, in
+; place of JSR $E6FD), the frame's logic done and its scroll final: the camera the next picture
+; is scrolled to. Across $2F:$2E and its fraction $2D; in a stage scrolling down, down too, the
+; world's y $33 x 240 + $32 and its fraction $31. Nothing while the menus' scroll is shown ($40
+; bit 5).
+wide_smooth:
+    LDA      $40
+    AND      #$20
+    BNE      @wait
+    LDA      CAMERA_X
+    STA      REPORT + 1
+    LDA      CAMERA_SCREEN
+    AND      #$1F
+    STA      REPORT + 2
+    LDA      $2D
+    STA      REPORT + 3
+    LDA      #$03                   ; x and its fraction
+    STA      WV_T
+    LDA      SCROLL_MODE
+    LSR      A
+    BCC      @report
+    LDA      $33                    ; y = $33 x 240 + $32 = $33 x 256 - $33 x 16 + $32
+    AND      #$1F
+    STA      REPORT + 5
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_LO                  ; $33 x 16, low byte ($33 below 32: its high byte $33 >> 4)
+    LDA      $33
+    AND      #$1F
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    STA      WV_HI
+    LDA      #$00
+    SEC
+    SBC      WV_LO
+    STA      REPORT + 4
+    LDA      REPORT + 5
+    SBC      WV_HI
+    STA      REPORT + 5
+    LDA      REPORT + 4
+    CLC
+    ADC      $32
+    STA      REPORT + 4
+    LDA      REPORT + 5
+    ADC      #$00
+    STA      REPORT + 5
+    LDA      $31
+    STA      REPORT + 6
+    LDA      #$0F                   ; x, y and their fractions
+    STA      WV_T
+@report:
+    LDA      WV_T
+    STA      REPORT
+@wait:
+    JMP      $E6FD
+
+; Level select (the component level_select): the play loop's test of Start ($E214, in place of
+; LDA $29 / AND #$10). Select pressed (edge-detected from the held buttons $25) where the game
+; would open its characters' menu (the same gates, $E21A-$E242: no menu nor clock stopped, the
+; player standing in play, no stage transition) starts the next stage (0-$22 in turn, then 0)
+; from its beginning the way the game restarts a stage after a death ($E4C3: the hero's tune,
+; then $E1D2, the stage loaded from $3F). The story's progress $A2 is the one the game's continue
+; gives that stage (its table $E541, $E537); a prologue (stages 0-3) is played by its own hero
+; ($50 = the stage), a later stage with the four heroes in the party ($A3, as after the
+; prologues). The lives and the life are kept.
+WV_SELECT       = EXT + $214    ; Select held last frame
+wide_level:
+    LDA      $25
+    AND      #$20
+    TAX
+    EOR      WV_SELECT
+    STX      WV_SELECT
+    AND      WV_SELECT              ; pressed now, not held before
+    BEQ      @game
+    LDA      $40                    ; the game's gates of its menu
+    AND      #$01
+    BNE      @game
+    LDX      #$00
+:   LDA      $0500,X
+    BMI      @game
+    INX
+    CPX      #$04
+    BNE      :-
+    LDA      $67
+    AND      #$02
+    BNE      @game
+    LDA      $52
+    CMP      #$04
+    BCC      @game
+    LDA      $6F
+    CMP      #$3C
+    BCS      @game
+    LDA      $54
+    AND      #$08
+    BNE      @game
+    LDA      $011F                  ; no stage transition nor death under way
+    AND      #$C0
+    BNE      @game
+    LDY      $3F                    ; the next stage
+    INY
+    CPY      #$23
+    BCC      :+
+    LDY      #$00
+:   STY      $3F
+    LDA      $E541,Y                ; its progress, as the continue gives it
+    STA      $A2
+    CPY      #$04
+    BCS      :+
+    STY      $50                    ; a prologue: its own hero
+    BCC      @go
+:   LDA      $A3                    ; the four heroes in the party
+    ORA      #$0F
+    STA      $A3
+@go:
+    LDX      #$FF                   ; the restart's own stack, as at $E495
+    TXS
+    LDA      $50                    ; the hero's tune, then the stage from its start ($E4C3)
+    CLC
+    ADC      #$02
+    JSR      $E7BD
+    JMP      $E1D2
+@game:
+    LDA      $29
+    AND      #$10
+    RTS
+
+wide_end:
+```
+
+### B. `tools/build.py`
+
+```python
+"""Builds the Little Samson (USA) widescreen hack pack.
+
+Usage: python -I tools/build.py <Little Samson (USA).nes> --pack <out.zxpk>
+
+A Zaxnes hack pack, format 2, written by Zaxnes' shared builder (tools/hackpack.py of Zaxnes, its
+folder in the environment variable ZAXNES_TOOLS): NTSC, MMC3 (256 KiB of PRG in 8 KiB banks, PRG
+mode 0: the file's bank 30 fixed at $C000, 31 at $E000). A hook's place is written here as an
+8 KiB bank of the file and a CPU address, or a CPU address of the fixed banks; the pack counts in
+16 KiB banks, of which only the low 14 bits of the address are the offset. Each hook carries the
+game's bytes it replaces, checked by Zaxnes before it applies them, with checks of the game's
+code the hack relies on. src/wide.s is assembled (ca65 + ld65, run through WSL when not on the
+PATH) for $2000: the zone fantome, which Zaxnes shows to instruction fetches from power-on, the
+extension unlocked, its registers and RAM at $3000-$3FFF. Nothing goes in the game's free space
+and the ROM keeps its size. The margins are the decoder's (Zaxnes, wide_decode/littlesamson.rs).
+"""
+
+NAME = 'Little Samson (USA) widescreen'
+SOURCE_CRC = 0xB5E392E2         # Little Samson (USA), data without the header
+# The builds: (name, region, places moved from the USA's).
+BUILDS = {
+    0xB5E392E2: (NAME, 'ntsc', {}),
+}
+BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
+MAPPERS = (4,)
+PRG_BANKS = 16                  # of 16 KiB
+FIXED = 0x1F                    # the last 8 KiB bank, at $E000 (the one before it at $C000)
+OBJECTS = 0x18                  # bank 18: the objects' engine, at $8000 while it runs
+SPRITES = 0x14                  # bank 14: the objects' sprites, at $8000 while they are built
+
+# The widescreen's core: the reset vector only (the margin asked for once, the reset's wait ending
+# on the game's own cycle). Every option's code is a component of its own (AIDS), applied only
+# while its option is on, so that with every option off no code of the hack runs in a frame.
+HOOKS = [
+    (0xFFFC, '00 e0', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
+]
+# The game's code the hack relies on or jumps into: (place, length). The reset's start; bank 18's
+# remove ($87B5) and the scroll's code around its hook; the list's read-ahead ($9033-$9107, its
+# entry made at $910E and $915B); the object draw around its hooks (bank 14); the player's draw.
+CHECKS = [((OBJECTS, 0x87B5), 0x0E), ((OBJECTS, 0x85DE), 0x0D), ((OBJECTS, 0x9028), 0x05),
+          ((OBJECTS, 0x9033), 0x2A), ((OBJECTS, 0x905D), 0x34), ((OBJECTS, 0x9091), 0x27),
+          ((OBJECTS, 0x910E), 0x12), ((OBJECTS, 0x915B), 0x03), ((OBJECTS, 0x91F8), 0x0E),
+          ((SPRITES, 0x81E1), 0x10), ((SPRITES, 0x8201), 0x02), ((SPRITES, 0x83F5), 0x02),
+          (0xE002, 0x08), (0xE6BE, 0x01), (0xE6D5, 0x0E), (0xF7CF, 0x02)]
+
+
+def bcs(at, target):
+    offset = target - (at + 2)
+    assert -128 <= offset <= 127
+    return bytes([0xB0, offset & 0xFF])
+
+
+# The aids and the widescreen's options: (component, label, label_fr, hooks).
+AIDS = [
+    # The enemies in the margins, with every part that has no option of its own and the parts the
+    # options margin_freeze, margin_freeze_tint, samson_attacks_4_3, margin_edge_spawns and
+    # margin_reserve gate (their bits read by the code): bank 18's scroll of an object, its move
+    # across, its script, the generators, the list's read-ahead (its column, an entry at it, its
+    # kind, its spawn, its start), any object made; bank 14's sprite x, the player's touch, the
+    # attacks' hits and their distance; the fixed bank's sprite build (its start, its two ends)
+    # and the terrain's reads.
+    ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges', [
+        ((OBJECTS, 0x85EB), 'a5 4d f0 3e 30 1f', lambda s: jmp(s['wide_scroll'])),
+        ((OBJECTS, 0x8833), 'b9 00 9f', lambda s: jmp(s['wide_movex'])),
+        ((OBJECTS, 0x806F), '20 01 a0', lambda s: jsr(s['wide_ai'])),
+        ((OBJECTS, 0x8004), '20 73 80', lambda s: jsr(s['wide_gen'])),
+        ((OBJECTS, 0x902D), 'ad 03 01 4a b0 2a', lambda s: jmp(s['wide_ahead'])),
+        # Its RTS kept: the list's searches branch to it ($90C6, $90D5).
+        ((OBJECTS, 0x90B8), 'bd c0 03 f0 4a 60', lambda s: jmp(s['wide_match']) + bytes.fromhex('ea ea 60')),
+        ((OBJECTS, 0x9108), 'a5 02 29 e0 d0 4d', lambda s: jmp(s['wide_entry'])),
+        ((OBJECTS, 0x9120), 'a4 03 a9 05', lambda s: jsr(s['wide_spawned'])),
+        ((OBJECTS, 0x9015), 'ae 00 01 bd 50 a0', lambda s: jsr(s['wide_list_start'])),
+        ((OBJECTS, 0x9236), 'a6 0f 60', lambda s: jmp(s['wide_newend'])),
+        ((SPRITES, 0x81D1), '18 65 b3 9d 03 02 a5 b4 30 04 90 04 b0 12 90 10',
+         lambda s: jsr(s['wide_sprx']) + bcs(0x81D4, 0x81F1) + jmp(0x81E1)),
+        ((SPRITES, 0x80BA), '20 01 82', lambda s: jsr(s['wide_touch'])),
+        ((SPRITES, 0x80C9), '20 f5 83', lambda s: jsr(s['wide_hits'])),
+        ((SPRITES, 0x84B7), 'a5 b5 38 fd 60 06 b0 04 49 ff 69 01 c5 b7 d0 01 18 60',
+         lambda s: jmp(s['wide_hitx'])),
+        (0xE654, '20 d5 e6', lambda s: jsr(s['wide_frame'])),
+        (0xE687, '20 00 80', lambda s: jsr(s['wide_objects'])),
+        (0xE6B0, '20 00 80', lambda s: jsr(s['wide_objects'])),
+        (0xE68A, '4c be e6', lambda s: jmp(s['wide_append'])),
+        (0xE6BB, '20 06 a0', lambda s: jsr(s['wide_last'])),
+        (0xF7C2, 'a5 2e 18 65 44 85 44 a5 2f 69 00 85 00',
+         lambda s: jsr(s['wide_terrain']) + jmp(0xF7CF)),
+        (0xF7B2, 'a5 00 18 65 44 85 44 a5 01 69 00 85 00',
+         lambda s: jsr(s['wide_terrain_split']) + jmp(0xF7CF)),
+    ]),
+    # No slowdown: the NMI's test of the main loop's wait (LDA $12 / BNE / JMP $E170): the overclock
+    # first.
+    ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
+        (0xE0C6, 'a5 12 d0 03 4c 70 e1', lambda s: jsr(s['wide_clock']) + jmp(0xE0CD)),
+    ]),
+    # Smooth scrolling: the play loop's wait for the NMI (JSR $E6FD), its logic done.
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
+        (0xE30A, '20 fd e6', lambda s: jsr(s['wide_smooth'])),
+    ]),
+    # Invincible, bytes only: the touch of an enemy or its shot (bank 14, SBC $0540,X made
+    # SBC #$00), the hurting tiles of each hero's code (banks 1A Samson, 1B Kikira and Gamm, 1C
+    # K.O., 0D the fourth stage: SBC $06 made SBC #$00) and Kikira's own fall ($9E5E, SBC #$10).
+    # The life is never taken; the pits still kill (bank 0E $8594: below y $E0).
+    ('invincible', 'Invincible (pits still kill)', 'Invincible (les trous tuent toujours)', [
+        ((SPRITES, 0x8269), 'fd 40 05', 'e9 00 ea'),
+        ((0x1A, 0x9AD4), 'e5 06', 'e9 00'),
+        ((0x1B, 0x8E85), 'e5 06', 'e9 00'),
+        ((0x1B, 0x9E5E), 'e9 10', 'e9 00'),
+        ((0x1C, 0x9792), 'e5 06', 'e9 00'),
+        ((0x0D, 0x974E), 'e5 06', 'e9 00'),
+    ]),
+    # Level select: the play loops' test of Start (LDA $29 / AND #$10): Select starts the next
+    # stage the way the game restarts one after a death (src/wide.s wide_level).
+    ('level_select', 'Level select (Select in play: the next stage)',
+     'Choix du niveau (Select en jeu : le stage suivant)', [
+        (0xE214, 'a5 29 29 10', lambda s: jsr(s['wide_level'])),
+        # The boss stages' loop's own test of Start ($E371).
+        (0xE371, 'a5 29 29 10', lambda s: jsr(s['wide_level'])),
+    ]),
+]
+# ---------------------------------------------------------------------------------------------
+# The builder (MMC3: places in 8 KiB banks, the pack's in 16 KiB ones).
+
+import os
+import shutil
+import subprocess
+import sys
+import zlib
+
+
+PACK_START = 0x2000
+PACK_SIZE = 0x1000
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NOP = 0xEA
+
+
+def jsr(target):
+    return bytes([0x20, target & 0xFF, target >> 8])
+
+
+def jmp(target):
+    return bytes([0x4C, target & 0xFF, target >> 8])
+
+
+def bank8k(place):
+    """A place as (8 KiB bank, CPU address): a CPU address alone is of the fixed banks ($C000
+    and $E000, PRG mode 0)."""
+    if not isinstance(place, tuple):
+        assert place >= 0xC000, hex(place)
+        place = (FIXED - 1 if place < 0xE000 else FIXED, place)
+    return place
+
+
+def pack_place(place):
+    """The pack's place: the 16 KiB bank and an address whose low 14 bits are the offset."""
+    bank, address = bank8k(place)
+    return bank >> 1, 0x8000 | ((bank & 1) << 13) | (address & 0x1FFF)
+
+
+def offset_of(place):
+    bank, address = bank8k(place)
+    return bank * 0x2000 + (address & 0x1FFF)
+
+
+def new_bytes(value, sym):
+    """A hook's new bytes: bytes, a hex string, or a function of the symbols."""
+    if callable(value):
+        value = value(sym)
+    if isinstance(value, str):
+        value = bytes.fromhex(value)
+    return bytes(value)
+
+
+def tool(name):
+    return [name] if shutil.which(name) else ['wsl', '-e', name]
+
+
+def wsl_path(path):
+    if shutil.which('ca65'):
+        return path
+    drive, rest = os.path.splitdrive(os.path.abspath(path))
+    return '/mnt/' + drive[0].lower() + rest.replace('\\', '/')
+
+
+def assemble(defines=()):
+    build = os.path.join(ROOT, 'build')
+    os.makedirs(build, exist_ok=True)
+    cfg = os.path.join(build, 'wide.cfg')
+    open(cfg, 'w', newline='\n').write(
+        f'MEMORY {{ CODE: start = ${PACK_START:04X}, size = ${PACK_SIZE:04X}, '
+        'fill = yes, fillval = $FF, file = %O; }\n'
+        'SEGMENTS { CODE: load = CODE, type = ro; }\n')
+    obj = os.path.join(build, 'wide.o')
+    binary = os.path.join(build, 'wide.bin')
+    labels = os.path.join(build, 'wide.labels')
+    subprocess.run(tool('ca65') + ['-g'] + [a for d in defines for a in ('-D', d)]
+                   + [wsl_path(os.path.join(ROOT, 'src', 'wide.s')), '-o', wsl_path(obj)], check=True)
+    subprocess.run(tool('ld65') + ['-C', wsl_path(cfg), '-o', wsl_path(binary), '-Ln',
+                                   wsl_path(labels), wsl_path(obj)], check=True)
+    sym = {}
+    for line in open(labels):
+        parts = line.split()
+        if len(parts) >= 3 and parts[0] == 'al':
+            sym[parts[2].lstrip('.')] = int(parts[1], 16)
+    return open(binary, 'rb').read(), sym
+
+
+def pack(data, out):
+    tools = os.environ.get('ZAXNES_TOOLS')
+    if not tools or not os.path.isfile(os.path.join(tools, 'hackpack.py')):
+        sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
+    sys.path.insert(0, tools)
+    import hackpack
+    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    code, sym = assemble(extra)
+    used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
+    name, region, moved = BUILD
+    result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
+
+    def hook(group, place, original, new):
+        original = bytes.fromhex(original)
+        new = new_bytes(new, sym)
+        new = new + bytes([NOP]) * (len(original) - len(new))
+        assert len(new) == len(original), place
+        place = moved.get(place, place)
+        at = offset_of(place)
+        assert data[at:at + len(original)] == original, f'{place}: not the expected bytes'
+        group.hook(*pack_place(place), original, new)
+
+    core = result.component('widescreen').group('core', label='Base', label_fr='Base')
+    for place, length in CHECKS:
+        core.check(*pack_place(moved.get(place, place)), length)
+    for place, original, new in HOOKS:
+        hook(core, place, original, new)
+    for component, label, label_fr, places in AIDS:
+        group = result.component(component).group(component, label=label, label_fr=label_fr)
+        for place, original, new in places:
+            hook(group, place, original, new)
+    # Portable savestates: a state made with or without the hack goes on the same in the other
+    # mode. Going to the original, an object in a margin is left where its 8-bit x puts it (the
+    # game removes it at the next scroll past the edge).
+    result.states(to_off=True, to_on=True)
+    built = result.build(data, PRG_BANKS * 0x4000)
+    open(out, 'wb').write(built)
+    print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks)} hooks), '
+          f'pack CRC {zlib.crc32(built):08X}')
+
+
+def main():
+    image = open(sys.argv[1], 'rb').read()
+    header = 16 if image[:4] == b'NES\x1a' else 0
+    data = image[header:]
+    global BUILD
+    crc = zlib.crc32(data)
+    assert crc in BUILDS, f'not a known build of {NAME[:-11]}'
+    BUILD = BUILDS[crc]
+    if len(sys.argv) > 3 and sys.argv[2] == '--pack':
+        pack(data, sys.argv[3])
+        return
+    sys.exit('usage: build.py <rom> --pack <out.zxpk>')
+
+
+if __name__ == '__main__':
+    main()
+```
