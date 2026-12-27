@@ -31,6 +31,9 @@ pub struct NinjaGaiden2;
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0xB780_521C;
+/// The Virtual Console's and the January 1990 sample's: their layouts, area tables and fixed
+/// banks are the USA's.
+pub const OTHER_CRCS: [u32; 2] = [0x75CE_6EE2, 0x7D5F_149B];
 
 const AREA: u16 = 0x007E;
 const CAMERA_LOW: u16 = 0x003A;
