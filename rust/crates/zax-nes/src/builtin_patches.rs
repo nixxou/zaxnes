@@ -4806,6 +4806,97 @@ const CATALOGUE: [BuiltinPatch; 162] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
+    BuiltinPatch {
+        name: RIVERCITYRANSOM_USA,
+        game: "River City Ransom",
+        rom_name: "River City Ransom (USA)",
+        source_crc: 0xE9C3_87EC,
+        // A hack pack (`rivercityransomwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/rivercityransom.rs`: the section's screens from the game's records). The
+        // play loop runs on a 30 Hz beat and waits for it at $F2C9 (LDA $010B / CMP #$02 / BCC):
+        // the overclock ends at that wait.
+        bps: &[],
+        pack_file: "rcr-widescreen.zxpk",
+        options: RIVERCITYRANSOM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF2C9, 0xF2CF)),
+    },
+    BuiltinPatch {
+        name: STREETGANGS_EUROPE,
+        game: "River City Ransom",
+        rom_name: "Street Gangs (Europe)",
+        source_crc: 0xF5A1_B8FB,
+        // The USA build's pack in PAL (`BUILDS` of `rivercityransomwide/tools/build.py`): the same code
+        // and tables at every place the hack uses, the text translated.
+        bps: &[],
+        pack_file: "rcr-europe-widescreen.zxpk",
+        options: RIVERCITYRANSOM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF2C9, 0xF2CF)),
+    },
+    BuiltinPatch {
+        name: STREETGANGS_EUROPE_VC,
+        game: "River City Ransom",
+        rom_name: "Street Gangs (Europe) (Virtual Console)",
+        source_crc: 0x3CEE_FAD6,
+        // The Virtual Console dump of the European build: the same pack.
+        bps: &[],
+        pack_file: "rcr-europe-widescreen.zxpk",
+        options: RIVERCITYRANSOM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF2C9, 0xF2CF)),
+    },
+    BuiltinPatch {
+        name: DOWNTOWN_NEKKETSU_JAPAN,
+        game: "River City Ransom",
+        rom_name: "Downtown - Nekketsu Monogatari (Japan)",
+        source_crc: 0x2A3C_A509,
+        // The Japanese original's own pack (`-D JAPAN`): the sprite tests, the scroll call and the
+        // Select test moved in the fixed bank, the calls the hooks replace to moved routines.
+        bps: &[],
+        pack_file: "rcr-japan-widescreen.zxpk",
+        options: RIVERCITYRANSOM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF2C9, 0xF2CF)),
+    },
+    BuiltinPatch {
+        name: DOWNTOWN_NEKKETSU_JAPAN_VC,
+        game: "River City Ransom",
+        rom_name: "Downtown - Nekketsu Monogatari (Japan) (Virtual Console)",
+        source_crc: 0x39A1_8397,
+        // The Virtual Console dump of the Japanese build (bank 5 and the CHR differ): the same pack.
+        bps: &[],
+        pack_file: "rcr-japan-widescreen.zxpk",
+        options: RIVERCITYRANSOM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF2C9, 0xF2CF)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5490,6 +5581,98 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Level select (Select in play clears the stage)",
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the River City Ransom (USA) widescreen patch.
+pub const RIVERCITYRANSOM_USA: &str = "River City Ransom (USA) widescreen";
+
+/// Name of the Street Gangs (Europe) widescreen patch.
+pub const STREETGANGS_EUROPE: &str = "Street Gangs (Europe) widescreen";
+
+/// Name of the Street Gangs (Europe) (Virtual Console) widescreen patch.
+pub const STREETGANGS_EUROPE_VC: &str = "Street Gangs (Europe) (Virtual Console) widescreen";
+
+/// Name of the Downtown Nekketsu Monogatari (Japan) widescreen patch.
+pub const DOWNTOWN_NEKKETSU_JAPAN: &str = "Downtown Nekketsu Monogatari (Japan) widescreen";
+
+/// Name of the Downtown Nekketsu Monogatari (Japan) (Virtual Console) widescreen patch.
+pub const DOWNTOWN_NEKKETSU_JAPAN_VC: &str =
+    "Downtown Nekketsu Monogatari (Japan) (Virtual Console) widescreen";
+
+const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
+    // The gang members, the weapons, the people and the bosses drawn in the margins (the sprite
+    // build's x tests, $EF2B); a running gang member removed past the margin instead of at the
+    // screen's edge ($967F of bank 12), a walking one turned back 10 pixels past it ($93A1).
+    HackOption {
+        key: "margin_enemies",
+        label: "Gang members and objects in the margins",
+        label_fr: "Membres des gangs et objets dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The gang spawner's spawn points ($BC16 of bank 9): the first one off the wide view instead
+    // of off the screen, the game's own test when none is.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Gang members arrive from past the widescreen edge",
+        label_fr: "Membres des gangs arrivant d'au-del\u{e0} du bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // The game's two gates that hold an object off the screen until it is 16 to 240 pixels into it
+    // (a boss's wait for its fight, $B4AC of bank 9; a gang member's come-in mark, $9BF0 of bank
+    // 12): on, kept on the 4:3 view (a boss starts its fight on the screen); off, widened to the wide
+    // view (it starts in the margin). Not tinted: a waiting boss has no sprites.
+    HackOption {
+        key: "margin_freeze",
+        label: "Bosses start their fight only on the 4:3 screen",
+        label_fr: "Les chefs ne commencent leur combat qu'\u{e0} l'\u{e9}cran 4:3",
+        bit: 5,
+        default: true,
+    },
+    // The hit loop's boxes (bank 8, $82DC): on, the game's (0 <= x - camera < 256: no hit in the
+    // margins); off, the wide view's (punches and thrown weapons hit there).
+    HackOption {
+        key: "alex_attacks_4_3",
+        label: "Attacks limited to 4:3 (no hits in the margins)",
+        label_fr: "Attaques limit\u{e9}es au 4:3 (pas de coups dans les marges)",
+        bit: 7,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255) from the play NMI's first call ($F16D).
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($DD:$DC less $3B) reported at the play loop's scroll for the next picture
+    // ($F2A2).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A hit (bank 8, $8CF1) or a grab (bank 13, $A8C6) takes no stamina from a player.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Select with Down or Up held ($F7AC) goes to the next or previous district's start (the
+    // game's respawn points, $F49A), through its own change of section.
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Down / Up, press Select: next / previous district)",
+        label_fr: "Choix du niveau (Bas / Haut tenu, Select : quartier suivant / pr\u{e9}c\u{e9}dent)",
         bit: 4,
         default: false,
     },
