@@ -5532,12 +5532,12 @@ const DOUBLEDRAGON_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
-    // On: a weapon Billy throws is removed at the screen's edge, as in the original ($DE00). Off: it
-    // flies on into the margins and hits the enemies there.
+    // On: a knife Billy throws is removed at the screen's edge, as in the original ($DE00; the other
+    // weapons fly past it in the original). Off: it flies on into the margins and hits the enemies there.
     HackOption {
         key: "billy_attacks_4_3",
-        label: "Billy's thrown weapons stop at the 4:3 edge",
-        label_fr: "Les armes lanc\u{e9}es par Billy s'arr\u{ea}tent au bord du 4:3",
+        label: "Billy's thrown knives stop at the 4:3 edge",
+        label_fr: "Les couteaux lanc\u{e9}s par Billy s'arr\u{ea}tent au bord du 4:3",
         bit: 7,
         default: true,
     },
@@ -5567,13 +5567,23 @@ const DOUBLEDRAGON_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
     // Right on the mode menu moves the starting mission on (1 to 4), Left back ($E2C9); a new game
-    // starts there ($E7AB).
+    // starts there (the players' records written at $E32F).
     HackOption {
         key: "level_select",
         label: "Level select (Right on the mode menu: next starting mission)",
         label_fr: "Choix du niveau (Droite sur le menu des modes : mission de d\u{e9}part suivante)",
         bit: 4,
         default: false,
+    },
+    // While the section's list has enemies to come ($041E), an enemy leaves at the original's band
+    // (bank 6 $8C1D, its removal): its slot frees when the original frees it and the list's next
+    // enemy comes at the original's moment ($91EC). Off: it lives on in the margins.
+    HackOption {
+        key: "margin_reserve",
+        label: "Next enemies on time (margin enemies leave while more are to come)",
+        label_fr: "Ennemis suivants \u{e0} l'heure (ceux des marges partent tant que d'autres doivent venir)",
+        bit: 9,
+        default: true,
     },
 ];
 
@@ -5587,6 +5597,7 @@ const DOUBLEDRAGON_BETA_OPTIONS: &[HackOption] = &[
     DOUBLEDRAGON_USA_OPTIONS[5],
     DOUBLEDRAGON_USA_OPTIONS[6],
     DOUBLEDRAGON_USA_OPTIONS[7],
+    DOUBLEDRAGON_USA_OPTIONS[8],
 ];
 
 /// The options of the Kirby's Adventure pack.
