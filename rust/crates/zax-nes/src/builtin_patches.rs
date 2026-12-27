@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 233] = [
+const CATALOGUE: [BuiltinPatch; 234] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6072,6 +6072,28 @@ const CATALOGUE: [BuiltinPatch; 233] = [
         zone_data: true,
         idle_loop: Some((0xFB83, 0xFB85)),
     },
+    BuiltinPatch {
+        name: IRONSWORD_USA,
+        game: "IronSword - Wizards & Warriors II",
+        rom_name: "IronSword - Wizards & Warriors II (USA)",
+        source_crc: 0x2328_046E,
+        // A hack pack (`ironswordwide`, `tools/build.py --pack`): the code in the zone fantome,
+        // the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/ironsword.rs`: the room's map as the game's drawers read it). The game
+        // runs its whole frame from its NMI (bank 0 $BA66, then $87B5, the status bar's split in
+        // bank 1 $8BFF); it then waits for the next one at bank 0 $87F1 (JMP $87F1): the
+        // overclock ends there.
+        bps: &[],
+        pack_file: "ironsword-widescreen.zxpk",
+        options: IRONSWORD_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x87F1, 0x87F3)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -8671,6 +8693,104 @@ const KIRBY_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
+];
+
+/// Name of the IronSword: Wizards & Warriors II (USA) widescreen patch.
+pub const IRONSWORD_USA: &str = "IronSword: Wizards & Warriors II (USA) widescreen";
+
+const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
+    // IRONSWORD_OPTIONS_BEGIN
+    // The room's list read for the margins (bank 0 $EB19: its objects, the treasures, keys and
+    // items, made within [-48 - OM, 304 + OM) of the camera; $EB7B: its spawn points, the
+    // enemies' sources, registered within [-OM, 256 + OM)), and their sprites drawn in the
+    // margins by a second pass after the status bar's split (bank 0 $87EA).
+    HackOption {
+        key: "margin_enemies",
+        label: "Treasures and enemies in the margins",
+        label_fr: "Tr\u{e9}sors et ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An object of the list made in a margin, or an enemy born at a spawn point registered from
+    // a margin, waits, its handler not run (bank 7 $A9CB) and the spells passing it (bank 0
+    // $8E3F), until it reaches the game's band (the point on the screen).
+    HackOption {
+        key: "margin_freeze",
+        label: "Treasures and enemies asleep in the margins",
+        label_fr: "Tr\u{e9}sors et ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep ones drawn in grey (the sprite flags of the extension).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep ones in grey",
+        label_fr: "Endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // Kuros' spells (slots 1-2, they end on a timer) unseen past the screen's edge, as in the
+    // original; off, drawn in the margins.
+    HackOption {
+        key: "kuros_attacks_4_3",
+        label: "Kuros' spells shown in 4:3 only",
+        label_fr: "Sorts de Kuros visibles en 4:3 seulement",
+        bit: 7,
+        default: true,
+    },
+    // The generators' flying enemies (bank 0 $F3E1, bank 4 $F9DD) made at the wide view's edge
+    // rather than 32 pixels past the screen's.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge enemies come in at the widescreen edge",
+        label_fr: "Ennemis des bords n\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's object of the list leaves two item slots free for the game's own; else it
+    // waits and is made later, never lost (bank 0 $EB75).
+    HackOption {
+        key: "margin_reserve",
+        label: "Margin objects leave room for the game's",
+        label_fr: "Les objets des marges laissent de la place au jeu",
+        bit: 9,
+        default: true,
+    },
+    // An asleep object of the list takes no slot: a picture drawn from the list until the game
+    // makes it in its band (bank 0 $EB75, the second pass).
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep objects take no slot",
+        label_fr: "Objets endormis sans case",
+        bit: 10,
+        default: true,
+    },
+    // Extra CPU time each frame (overclock 255, bank 0 $87BE), ended at the game's wait.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera reported to Zaxnes where the next picture's scroll is decided (bank 0 $87C8).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A testing aid, bytes only: every hurt of the life $6A (bank 0, eleven SBC) made a
+    // subtraction of 0; the knock-back stays.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (hits still push Kuros back)",
+        label_fr: "Invincible (les coups repoussent toujours Kuros)",
+        bit: 1,
+        default: false,
+    },
+    // IRONSWORD_OPTIONS_END
 ];
 
 /// Name of the Former Dawn hack of the host (lot FD-SMOOTH).
