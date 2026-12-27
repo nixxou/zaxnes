@@ -28,6 +28,8 @@ pub struct TecmoSuperBowl;
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x179A_0D57;
+/// The same of the Japanese build: its field tables at the same places.
+pub const SOURCE_CRC_JAPAN: u32 = 0x0225_89B9;
 
 /// The camera across, world pixels (`CURR_X_SCROLL`).
 const CAMERA_X: u16 = 0x0054;
@@ -119,8 +121,6 @@ fn nametable_address(row: BackgroundRow, column: i32) -> u16 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     /// The tables at the offsets the decoder reads them: the strip's first entries and the
     /// first metatile's bytes, as the disassembly gives them (checked with the ROM by the
     /// ignored tests; here the layout's arithmetic).

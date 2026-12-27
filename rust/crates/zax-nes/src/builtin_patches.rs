@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 136] = [
+const CATALOGUE: [BuiltinPatch; 137] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4292,10 +4292,34 @@ const CATALOGUE: [BuiltinPatch; 136] = [
         // sorting) never waits.
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: TSB_JAPAN,
+        game: "Tecmo Super Bowl",
+        rom_name: "Tecmo Super Bowl (Japan)",
+        source_crc: 0x0225_89B9,
+        // Its own pack (`tools/build.py`, its BUILDS): the Japanese build has the USA's code and
+        // field tables where the hack hooks and the decoder reads.
+        bps: &[],
+        pack_file: "tsb-japan-widescreen.zxpk",
+        options: TSB_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // The extension at $3000-$3FFF of the zone fantome.
+        zone_data: true,
+        // No idle loop (the USA's).
+        idle_loop: None,
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
 pub const TSB_USA: &str = "Tecmo Super Bowl (USA) widescreen";
+
+/// Name of the Tecmo Super Bowl (Japan) widescreen patch.
+pub const TSB_JAPAN: &str = "Tecmo Super Bowl (Japan) widescreen";
 
 const TSB_USA_OPTIONS: &[HackOption] = &[
     // The 22 players past the screen (the game keeps them all, it only hides their sprites past
