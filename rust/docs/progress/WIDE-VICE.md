@@ -30,6 +30,12 @@ Branch `feat/wag-vice`, packs from `vicewide` (branch `wag-vice` of the packs' s
   margins (update, draw, overlap tests, the wide edge's spawns) runs held ($501F), the NMI and IRQ
   vectors run the 7 entry cycles an interrupt taken in the zone had held. Merged feat/wide-new
   (c69b4508, 9aa2740b).
+- Fifth review: JMP-shaped patches and per-instruction charges (an interrupt taken where the
+  original takes it); the margins' objects also held in the draw, contact, hit, mover and fall
+  loops' slot tests (free-slot cycles charged) and through a touch's or hit's handling; the
+  handover charges the original's spawn path; a refused game entry is no longer reserved; objects
+  kept past the original band stay the margins' (WV_GONE: the galleries' end no longer waits);
+  cold code in the zone's page 1; wide_frame keeps X and Y.
 - Not here (code reasons in the hack doc): margin_edge_spawns (no generators), driving stages'
   margins (road = screen width), climbing stages' margins, smooth scrolling in the parallax modes.
 
@@ -39,12 +45,12 @@ Branch `feat/wag-vice`, packs from `vicewide` (branch `wag-vice` of the packs' s
 - Entries: ENTRYLOG build, 10 stages, 2000 frames: all made with the defaults plus invincible; with
   the defaults alone one entry of 8-1 waits in the reserve for a slot its live in-band holder
   never frees (the plays differ: the original's player stalls and dies elsewhere).
-- Lag at margin 0 (margin_enemies on, no_slowdown off): walk1 2000 frames, USA 1-1, 3-1, 8-1, 9-1
-  and Japan 2-1, 3-1, 8-1, 9-1: the original's lag frames frame for frame; RAM equal every 20th
-  frame but single scratch bytes of a few frames that end mid-logic (an interrupt taken inside a
-  hook's patch).
-- Lag at margins 64 and 128, matched cameras in the first life: 1-1, 3-1, 7-1, 9-1 equal; 8-1
-  17/13, 63/66, 83/97 (an enemy made ahead hits Quinn); 64 and 128 give the same frames.
+- Lag at margin 0 (margin_enemies on, no_slowdown off): walk1 and walk2, 2000 frames, USA 1-1,
+  3-1, 8-1, 9-1 and Japan 2-1, 3-1, 8-1, 9-1: the original's lag frames frame for frame in all 16;
+  RAM equal in 1596 of 1600 snapshots, the 4 others one scratch byte (a charge's last-cycle poll,
+  the core's to settle).
+- Lag at margins 64 and 128, matched cameras in the first life: 1-1, 3-1, 7-1, 8-1, 9-1 equal;
+  whole runs 128/128/128, 34/33/69, 151/150/150, 124/115/115. Galleries' end equal (2560).
 - Aids checked in the probe (level select, invincible, time, smooth report).
 
 ## Not checked
