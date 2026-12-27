@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 195] = [
+const CATALOGUE: [BuiltinPatch; 203] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4861,6 +4861,52 @@ const CATALOGUE: [BuiltinPatch; 195] = [
         idle_loop: Some((0x8050, 0x8059)),
     },
     BuiltinPatch {
+        name: MANIACMANSION_USA,
+        game: "Maniac Mansion",
+        rom_name: "Maniac Mansion (USA)",
+        source_crc: 0x0D9F_5BD1,
+        // A hack pack (`maniacmansionwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core, all in the options' components (the
+        // core none: every option off, the original cycle for cycle). The margins are the margin
+        // decoder's (`wide_decode/maniacmansion.rs`: the room the game keeps whole in its two
+        // nametables, black past its ends). The main loop's wait for its next tick ($C126-$C12C: LDA $B8 /
+        // CMP $6119 / BCC).
+        bps: &[],
+        pack_file: "maniacmansion-widescreen.zxpk",
+        options: MANIACMANSION_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC126, 0xC12D)),
+    },
+    BuiltinPatch {
+        name: MANIACMANSION_USA_BETA,
+        game: "Maniac Mansion",
+        rom_name: "Maniac Mansion (USA) (Beta)",
+        source_crc: 0xDE0C_29A9,
+        // The pack of Maniac Mansion (USA): its hooks find their bytes in the beta too (its code
+        // is the USA's at every place; its scripts and texts differ).
+        bps: &[],
+        pack_file: "maniacmansion-widescreen.zxpk",
+        options: MANIACMANSION_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC126, 0xC12D)),
+    },
+    maniacmansion_europe(MANIACMANSION_EUROPE, "Maniac Mansion (Europe)", 0xF59C_FC3D, "maniacmansion-europe-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_FRANCE, "Maniac Mansion (France)", 0xF4B7_0BFE, "maniacmansion-france-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_GERMANY, "Maniac Mansion (Germany)", 0x60EA_98A0, "maniacmansion-germany-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_ITALY, "Maniac Mansion (Italy)", 0xDC52_9482, "maniacmansion-italy-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_SPAIN, "Maniac Mansion (Spain)", 0xF5B2_AFCA, "maniacmansion-spain-widescreen.zxpk"),
+    maniacmansion_europe(MANIACMANSION_SWEDEN, "Maniac Mansion (Sweden)", 0x3F2B_DA65, "maniacmansion-sweden-widescreen.zxpk"),
+    BuiltinPatch {
         name: TMNT3_USA,
         game: "Teenage Mutant Ninja Turtles III - The Manhattan Project",
         rom_name: "Teenage Mutant Ninja Turtles III - The Manhattan Project (USA)",
@@ -6220,6 +6266,101 @@ const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+];
+
+/// Name of the Maniac Mansion (USA) widescreen patch.
+pub const MANIACMANSION_USA: &str = "Maniac Mansion (USA) widescreen";
+/// Name of the Maniac Mansion (USA) (Beta) widescreen patch.
+pub const MANIACMANSION_USA_BETA: &str = "Maniac Mansion (USA) (Beta) widescreen";
+/// Names of the European builds' Maniac Mansion widescreen patches.
+pub const MANIACMANSION_EUROPE: &str = "Maniac Mansion (Europe) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_FRANCE: &str = "Maniac Mansion (France) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_GERMANY: &str = "Maniac Mansion (Germany) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_ITALY: &str = "Maniac Mansion (Italy) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_SPAIN: &str = "Maniac Mansion (Spain) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_SWEDEN: &str = "Maniac Mansion (Sweden) widescreen";
+
+/// A European build of Maniac Mansion (PAL; English, French, German, Italian, Spanish, Swedish):
+/// a later version of the engine, the same RAM, its code moved; a pack each, built by
+/// `maniacmansionwide/tools/build.py` from the build's places. The main loop's wait for its next
+/// tick, scaled for 50 Hz ($C2E9-$C2FD).
+const fn maniacmansion_europe(
+    name: &'static str,
+    rom_name: &'static str,
+    source_crc: u32,
+    pack_file: &'static str,
+) -> BuiltinPatch {
+    BuiltinPatch {
+        name,
+        game: "Maniac Mansion",
+        rom_name,
+        source_crc,
+        bps: &[],
+        pack_file,
+        options: MANIACMANSION_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC2E9, 0xC2FE)),
+    }
+}
+
+const MANIACMANSION_USA_OPTIONS: &[HackOption] = &[
+    // The room's characters (the kids, the Edisons, the tentacles...) drawn in the margins: the
+    // actors' visibility test (bank 0 $97DE), their screen x ($F377) and each sprite's x
+    // ($ED2F) widened to 16 bits: the pack's component of this key (off: the game's own code),
+    // its bit also read by the code. Every actor of the room has its slot from the room's entry
+    // and acts off the screen: only the drawing changes.
+    HackOption {
+        key: "margin_enemies",
+        label: "Characters in the margins",
+        label_fr: "Personnages dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The script opcode putActorInRoom ($CFD4) puts no kid (actors 1-7) in the dungeon (room 4):
+    // the Edisons' capture. The puzzles' deaths are the game's.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no kid locked in the dungeon; the puzzles' deaths remain)",
+        label_fr: "Invincible (aucun enfant enferm\u{e9} au cachot ; les morts des \u{e9}nigmes restent)",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's $E37F): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The playfield's scroll ($07) reported after the NMI's split ($E3E0) and again where the main
+    // loop stores a new one ($E4B5, STA $07), the picture the next frame shows; in a room.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // In the pause menu, Select moves the kid played to the next room of the house (Left +
+    // Select the previous one), loaded on "Back to the Mansion" ($F7B1, the keys' read).
+    HackOption {
+        key: "level_select",
+        label: "Room select (pause, Select: next room, Left + Select: previous; then Back to the Mansion)",
+        label_fr: "Choix de la pi\u{e8}ce (pause, Select : pi\u{e8}ce suivante, Gauche + Select : pr\u{e9}c\u{e9}dente ; puis Back to the Mansion)",
+        bit: 4,
         default: false,
     },
 ];
