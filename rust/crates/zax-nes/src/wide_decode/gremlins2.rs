@@ -27,6 +27,12 @@ pub struct Gremlins2;
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x0ED9_6F42;
 
+/// The Europe build's (PAL): the same map tables, read through the same RAM.
+pub const SOURCE_CRC_EUROPE: u32 = 0x2B20_B022;
+
+/// The Europe beta's (PAL): the Europe build's tables.
+pub const SOURCE_CRC_EUROPE_BETA: u32 = 0x8BDD_3D93;
+
 /// The scroll the NMI writes across (`$FD`) and its screen (`$C6`), the render camera down
 /// (`$C9` screens of 240, `$CA` pixels in the screen).
 const SCROLL_X: u16 = 0x00FD;
