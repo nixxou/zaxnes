@@ -242,6 +242,9 @@ pub struct NesBus {
     /// data accesses at `$3000`-`$3FFF` reach the extension when the zone holds its data there
     /// (`WideExtension::zone_data`), the game's still reach the PPU.
     zone_instruction: bool,
+    /// An interrupt's entry runs from a program counter in the execution zone: its dummy fetches
+    /// there do not hold the machine (`CpuBus::interrupt_entry`).
+    zone_interrupt: bool,
     /// The Game Genie's patches (lot CHEATS), `None` without any. Boxed and last, and read on
     /// the [`PatchedBoard`](crate::cartridges::PatchedBoard) path only: the frame takes that path
     /// while there are some, so no other path holds a test for them.
@@ -327,6 +330,7 @@ impl NesBus {
             fast_limit: i64::MAX,
             apu_quiet: 0,
             zone_instruction: false,
+            zone_interrupt: false,
             rom_patches: None,
         }
     }
@@ -1682,6 +1686,10 @@ impl NesBus {
         if address < 0x4000 {
             // The extension's registers, as a read of `$5xxx` reaches them (no PPU catch-up).
             if let Some(register) = self.zone_data_address(address) {
+                if register == crate::wide::CLOCK_LOW {
+                    let cycles = self.cycles;
+                    return self.ppu.wide_mut().read_clock(cycles);
+                }
                 return match self.ppu.wide().read(register) {
                     Some(value) => value,
                     None => self.external_bus(),
@@ -2557,6 +2565,13 @@ impl NesBus {
     #[inline(always)]
     fn cpu_read_code_as<K: BoardKind>(&mut self, address: u16) -> u8 {
         let zone = self.ppu.wide().zone_offset(address);
+        if zone.is_some() {
+            if !self.zone_interrupt {
+                self.ppu.wide_mut().enter_zone();
+            }
+        } else if self.zone_instruction {
+            self.leave_zone_as::<K>(address);
+        }
         self.zone_instruction = zone.is_some();
         if let Some(offset) = zone {
             self.zone_read_cycle_as::<K>(address);
@@ -2565,6 +2580,26 @@ impl NesBus {
             return value;
         }
         self.cpu_read_as::<K>(address)
+    }
+
+    /// The CPU's first fetch out of the execution zone: the machine runs again, then for the
+    /// cycles the zone's balance gives with the CPU halted (`WideExtension::leave_zone`).
+    #[cold]
+    fn leave_zone_as<K: BoardKind>(&mut self, address: u16) {
+        self.zone_interrupt = false;
+        let Some(charge) = self.ppu.wide_mut().leave_zone() else {
+            return;
+        };
+        for (write, cycles) in charge.entries() {
+            for _ in 0..cycles {
+                if write {
+                    self.tick_as::<K>();
+                } else {
+                    // A read the game's own instruction made here: a DMA may start on it.
+                    let _ = self.cpu_read_as::<K>(address);
+                }
+            }
+        }
     }
 
     fn cpu_write_as<K: BoardKind>(&mut self, address: u16, value: u8) {
@@ -2783,6 +2818,13 @@ impl CpuBus for NesBus {
     fn dma_gave_back_at(&self) -> i64 {
         self.dma_gave_back
     }
+
+    fn interrupt_entry(&mut self, pc: u16) {
+        self.zone_interrupt = (0x2000..0x4000).contains(&pc);
+        if self.zone_interrupt {
+            self.ppu.wide_mut().suspend_zone();
+        }
+    }
 }
 
 /// The bus as the CPU steps it for one board kind (lot CORE-2, `docs/design/CORE-TIERS.md`): the
@@ -2852,6 +2894,14 @@ impl<K: BoardKind> CpuBus for KindBus<'_, K> {
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
     }
+
+    fn interrupt_entry(&mut self, pc: u16) {
+        self.bus.zone_interrupt = (0x2000..0x4000).contains(&pc);
+        if self.bus.zone_interrupt {
+            self.bus.ppu.wide_mut().suspend_zone();
+            self.bus.fast_left = self.bus.fast_horizon();
+        }
+    }
 }
 
 /// The bus as the Fidélité+ frame loop steps it (`docs/design/HALF-CYCLE.md`, part A): the board
@@ -2913,6 +2963,14 @@ impl<K: BoardKind> CpuBus for FidelityBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
+    }
+
+    fn interrupt_entry(&mut self, pc: u16) {
+        self.bus.zone_interrupt = (0x2000..0x4000).contains(&pc);
+        if self.bus.zone_interrupt {
+            self.bus.ppu.wide_mut().suspend_zone();
+            self.bus.fast_left = self.bus.fast_horizon();
+        }
     }
 }
 
@@ -3305,7 +3363,13 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
             bus.fast_left = bus.fast_horizon();
             return value;
         }
-        self.bus.zone_instruction = false;
+        if self.bus.zone_instruction {
+            let bus = &mut *self.bus;
+            bus.flush_fast_as::<K>();
+            bus.leave_zone_as::<K>(address);
+            bus.zone_instruction = false;
+            bus.fast_left = bus.fast_horizon();
+        }
         self.read(address)
     }
 
@@ -3352,6 +3416,14 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
+    }
+
+    fn interrupt_entry(&mut self, pc: u16) {
+        self.bus.zone_interrupt = (0x2000..0x4000).contains(&pc);
+        if self.bus.zone_interrupt {
+            self.bus.ppu.wide_mut().suspend_zone();
+            self.bus.fast_left = self.bus.fast_horizon();
+        }
     }
 }
 
