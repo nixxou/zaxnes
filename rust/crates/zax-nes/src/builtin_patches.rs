@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 239] = [
+const CATALOGUE: [BuiltinPatch; 240] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6183,6 +6183,27 @@ const CATALOGUE: [BuiltinPatch; 239] = [
         zone_data: true,
         idle_loop: Some((0xFB20, 0xFB2A)),
     },
+    BuiltinPatch {
+        name: GREMLINS2_USA,
+        game: "Gremlins 2 - The New Batch",
+        rom_name: "Gremlins 2 - The New Batch (USA)",
+        source_crc: 0x0ED9_6F42,
+        // A hack pack (`gremlins2wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/gremlins2.rs`: the stage's screens from the game's map). The main loop
+        // waits for the NMI at $C303 (JSR $C1C7, the random number stirred, / LDA $F0 / BMI): the
+        // overclock ends at that wait.
+        bps: &[],
+        pack_file: "gremlins2-widescreen.zxpk",
+        options: GREMLINS2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC303, 0xC308)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7319,6 +7340,12 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: false,
     },
+];
+
+/// Name of the Gremlins 2: The New Batch (USA) widescreen patch.
+pub const GREMLINS2_USA: &str = "Gremlins 2: The New Batch (USA) widescreen";
+
+const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
 ];
 
 /// Name of the Adventure Island II (USA) widescreen patch.
@@ -11538,6 +11565,7 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         SUPERDODGEBALL_JAPAN,
         SUPERDODGEBALL_JAPAN_VC,
         ADVENTUREISLAND2_USA,
+        GREMLINS2_USA,
         DRAGONWARRIOR4_USA,
         DRAGONQUEST4_JAPAN,
         DRAGONQUEST4_JAPAN_REV1,
