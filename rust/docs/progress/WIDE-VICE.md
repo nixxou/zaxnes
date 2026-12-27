@@ -52,6 +52,15 @@ Branch `feat/wag-vice`, packs from `vicewide` (branch `wag-vice` of the packs' s
 - Lag at margins 64 and 128, matched cameras in the first life: 1-1, 3-1, 7-1, 8-1, 9-1 equal;
   whole runs 128/128/128, 34/33/69, 151/150/150, 124/115/115. Galleries' end equal (2560).
 - Aids checked in the probe (level select, invincible, time, smooth report).
+- Round 6: the game's entry finding its slot held by an object kept past the original's band now
+  or since (`WV_GONE`) removes it, as the original did (9-1 `$941D` slot 12 at frame 444 again,
+  was 1720); every original entry made on its frame or before at margin 128 from 8 stage starts,
+  `$6E5`/`$6E7` (`entrychk`). The NMI vector goes through `wide_nmi`: a state made without the
+  hold (PATCH=0) gets `$5007` before the game's NMI code: gallery from such a state, margin 0,
+  lag 21/21 frame for frame, RAM equal at 37 snapshots. `break_x` refuses both sides past the
+  ring (`c - 14` to `c + 22`). Gallery end at margin 128 now 2869 (the original 2566): the game's
+  `$9C4A`, refused by the original for its slot, is made in the right margin and the end waits for
+  it.
 
 ## Not checked
 
