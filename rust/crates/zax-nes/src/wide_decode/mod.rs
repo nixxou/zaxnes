@@ -63,6 +63,7 @@ mod metalforce;
 mod metroid;
 mod ng3;
 mod ninjagaiden;
+mod ninjagaiden2;
 mod shatterhand;
 mod shadow_of_the_ninja;
 mod smb1;
@@ -392,6 +393,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         }
         ng3::SOURCE_CRC | ng3::SOURCE_CRC_JAPAN => Some(&ng3::NinjaGaiden3),
         ninjagaiden::SOURCE_CRC => Some(&ninjagaiden::NinjaGaiden),
+        ninjagaiden2::SOURCE_CRC => Some(&ninjagaiden2::NinjaGaiden2),
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
         bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
@@ -422,6 +424,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&rivercityransom::JAPAN)
         }
         crc if ninjagaiden::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden::NinjaGaiden),
+        crc if ninjagaiden2::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden2::NinjaGaiden2),
         batman::SOURCE_CRC | batman::SOURCE_CRC_EUROPE => Some(&batman::USA),
         batman::SOURCE_CRC_JAPAN => Some(&batman::JAPAN),
         shatterhand::SOURCE_CRC => Some(&shatterhand::USA),
@@ -543,6 +546,13 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         }
         crate::builtin_patches::NG3_USA | crate::builtin_patches::NG3_JAPAN => {
             Some(&ng3::NinjaGaiden3)
+        }
+        crate::builtin_patches::NINJAGAIDEN2_USA
+        | crate::builtin_patches::NINJAGAIDEN2_VC
+        | crate::builtin_patches::NINJAGAIDEN2_SAMPLE
+        | crate::builtin_patches::NINJAGAIDEN2_EUROPE
+        | crate::builtin_patches::NINJAGAIDEN2_JAPAN => {
+            Some(&ninjagaiden2::NinjaGaiden2)
         }
         crate::builtin_patches::BATMAN_USA | crate::builtin_patches::BATMAN_EUROPE => {
             Some(&batman::USA)
