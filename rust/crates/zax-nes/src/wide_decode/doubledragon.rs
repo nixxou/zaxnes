@@ -95,6 +95,12 @@ impl MarginDecoder for DoubleDragon {
         }
         true
     }
+
+    /// The game hides the leftmost 8 pixels (`$FE` = `$18`) and keeps there the column it draws
+    /// next when scrolling right.
+    fn decodes_masked_column(&self) -> bool {
+        true
+    }
 }
 
 /// A byte of the fixed bank (`$C000`-`$FFFF`).
