@@ -7516,8 +7516,8 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
-    // Nearly a frame more of CPU time (overclock 255, the NMI's sound bank switch $C0C6): no lag
-    // frames.
+    // Nearly a frame more of CPU time (overclock 255, the NMI's sound bank switch $C0C6): far
+    // fewer lag frames.
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
