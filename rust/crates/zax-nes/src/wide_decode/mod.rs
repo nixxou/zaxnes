@@ -396,6 +396,8 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         }
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
         dragonwarrior3::SOURCE_CRC => Some(&dragonwarrior3::DRAGON_WARRIOR_3),
+        dragonwarrior3::JAPAN_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN),
+        dragonwarrior3::JAPAN_REV1_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN_REV1),
         superdodgeball::SOURCE_CRC => Some(&superdodgeball::SuperDodgeBall),
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
         tmnt3::SOURCE_CRC => Some(&tmnt3::Tmnt3),
