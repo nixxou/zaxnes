@@ -3,7 +3,7 @@
 Night lot of 2026-12-27, game 17 of the list (`widescreen-nuit/PROMPT.md`), agent worktree
 `feat/wag-dragonwarrior4` (packs: `wag-dragonwarrior4`, folder `dragonwarrior4wide`).
 
-## State: done (USA, Japan, Japan Rev 1), judge's first round fixed
+## State: done (USA, Japan, Japan Rev 1), judge's rounds 1 and 2 fixed
 
 | Point | State |
 |---|---|
@@ -17,7 +17,7 @@ Night lot of 2026-12-27, game 17 of the list (`widescreen-nuit/PROMPT.md`), agen
 | A8 no slowdown | done: `$C1B9` overclock 255; without it 64 lines while the people are drawn |
 | A9 smooth scrolling | done: `$CA08`, the object pass's camera x and y with fractions |
 | A10 level select | done: Select newly pressed in the field (a menu or a battle between: held only), on foot, standing, unscripted: the game's Return test, its next known place, its warp (bank 30 functions 43, 44); refused in a cave (checked), during the flags `$62A0`-`$62A7` (checked) |
-| A11 parity | checked: 6000 frames from power-on, options off, against no pack: the party, map and story the same; the random numbers, the people's moves, `$3C` (one field frame in about 6000 ends past a vblank) and `$050C` during the title differ (doc 5) |
+| A11 parity | checked: 6000 frames from power-on, every option off against `PATCH=0 OPTS=0`: RAM (stack included) and PRG-RAM byte for byte, margins 0 and 128, USA and both Japanese builds; the widescreen is the reset vector alone, the people's NMI and pass hooks the component `margin_enemies` |
 | A12 builds | Japan and Japan Rev 1 (`2DD71ACB`, `0794F2A5`): one pack `dragonquest4-japan-widescreen.zxpk` (`JAPAN_PLACES`, `-D JAPAN`), decoder `DRAGON_QUEST_4_JAPAN` (widths `$D2D6`); both run from power-on to the throne room, margins, people and level select checked; invincible and smooth scrolling not run there (same bytes and places as the USA's) |
 | A13 | disassembly (TheAnsarya, d57050b) with `SOURCE.txt`, doc, probes and the accessors patch in `dragonwarrior4wide/` |
 
@@ -39,6 +39,7 @@ Night lot of 2026-12-27, game 17 of the list (`widescreen-nuit/PROMPT.md`), agen
 
 ## Not checked
 
-- Chapters 2-5 (no state): the ship, the balloon, a cave with the wagon parked, towers, the
+- Chapters 2-5 (no state; the chapter and story flags not identified, only `$0515` poked: Select
+  refused): the ship, the balloon, a cave with the wagon parked, towers, the
   places the later chapters know; the Japanese builds' invincible run.
 - Worlds 1-3 seen only through warps the probe made (Return records 24, 27, 29, `$65` 2).
