@@ -29,4 +29,11 @@ Power Blade widescreen pack, branch feat/wag-powerblade (packs: wag-powerblade, 
 - Not done yet: Power Blazer (Japan, mapper 33), GoodNES translations; the per-instruction charges
   inside multi-instruction hooks (the interrupts' exact boundaries).
 - Not checked: deadly tiles with invincible; a scene where the original lags in play (none found).
+- Round 3 (started): commit 24874438 had taken in the core files of feat/wide-new (staged by a
+  test's `git checkout <ref> --`); restored by 9cbac225. Per-instruction trace (probes
+  `pctrace.ps1`, `pcdiff3.py`): at margin 0 with the options on, the first timing difference is
+  frame 1806, an IRQ asserted inside `wide_bdx`'s charge, taken by the core's
+  `defers_interrupt` two cycles after the console's boundary (D, rejected by the core judge).
+  Left: the plain core's trace, per-instruction charges for window, spawned, aim, dtarget, dvel,
+  bmove and bstep, lag on slowed ROM copies, the unchecked items.
 - Doc: docs/hacks/powerblade/WIDESCREEN-HACK.md.
