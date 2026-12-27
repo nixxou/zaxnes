@@ -62,17 +62,25 @@ impl MarginDecoder for Vice {
         let Some(map) = Map::of(memory) else {
             return true;
         };
+        // Mode 1 (the climbing stages, 24 rows) is a single screen across in a ring of 256 pixels
+        // (the nametables one above the other): nothing lies beside it, and the nametables beside
+        // the screen are the screen itself, so its rows that are not the map's keep empty margins.
+        let climbing = map.height == 24;
         if row.coarse_y() >= 30 {
-            return false;
+            return climbing;
         }
         let tile_row = i32::from(row.nametable_y()) * 30 + i32::from(row.coarse_y());
         let metatile_row = (tile_row >> 1).rem_euclid(30);
         if metatile_row < map.first_row || metatile_row >= map.end_row {
-            return false;
+            return climbing;
         }
         let camera_x = i32::from(memory.ram(CAMERA_X)) | (i32::from(memory.ram(CAMERA_X_HIGH)) << 8);
-        let ring_left = i32::from(row.nametable_x()) * 32 + i32::from(row.coarse_x());
-        let left = resolve_ring(ring_left, 64, camera_x >> 3);
+        let (ring_left, ring) = if !climbing {
+            (i32::from(row.nametable_x()) * 32 + i32::from(row.coarse_x()), 64)
+        } else {
+            (i32::from(row.coarse_x()), 32)
+        };
+        let left = resolve_ring(ring_left, ring, camera_x >> 3);
         let half_y = tile_row & 1;
         let matching = (0..32)
             .filter(|&column| {
@@ -81,7 +89,7 @@ impl MarginDecoder for Vice {
             })
             .count();
         if matching < CENTRE_MATCHES {
-            return false;
+            return climbing;
         }
         for column in columns {
             if let Some((tile, palette)) = map.tile(memory, left + column, metatile_row, half_y) {
