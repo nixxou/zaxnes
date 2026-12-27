@@ -15,6 +15,7 @@
 
 mod adventure_island;
 mod batman;
+mod bioniccommando;
 mod blastermaster;
 mod castlevania;
 mod castlevania3;
@@ -380,6 +381,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         }
         ng3::SOURCE_CRC | ng3::SOURCE_CRC_JAPAN => Some(&ng3::NinjaGaiden3),
         ninjagaiden::SOURCE_CRC => Some(&ninjagaiden::NinjaGaiden),
+        bioniccommando::SOURCE_CRC => Some(&bioniccommando::BionicCommando),
         crc if ninjagaiden::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden::NinjaGaiden),
         batman::SOURCE_CRC | batman::SOURCE_CRC_EUROPE => Some(&batman::USA),
         batman::SOURCE_CRC_JAPAN => Some(&batman::JAPAN),
