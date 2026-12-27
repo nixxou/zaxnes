@@ -95,7 +95,10 @@ not done yet (section 4).
   the game reads it (screens, blocks, quarters, tiles, attributes, in the bank `$E7`). A row is
   kept only when 28 of its 32 visible columns are the stage's: the title, the menus, the map
   between stages and the cut scenes keep empty margins. The decoder fills any margin the host
-  offers.
+  offers. The game keeps no map in RAM (its collisions read the same ROM tables, `$C000`), so the
+  decoder has no RAM state to follow; tiles an object writes to the nametables itself (through the
+  VRAM queue, `$C0A1` from banks 7 and 11) are the object's, not the map's, and show in the margins
+  as the map has them.
 - **The margin** is asked for once, at the reset: the reset vector (`$FFFC`) points to
   `wide_boot`, which does the game's `SEI` and `CLD`, asks for 248 and goes on to `$E3C8`, 21
   cycles later (three of the waits' polls of `$2002`). Nothing else is in the core: every per-frame
