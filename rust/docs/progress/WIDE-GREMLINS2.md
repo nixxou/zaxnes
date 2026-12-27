@@ -52,7 +52,6 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
   near him, he stays in the screen's middle.
 - A slotless record woken by the camera reaching it (records made in stage 2; the camera stops
   130 pixels before their band).
-- Margin 128 with the freeze off lags less than the original in the heavy scene (39 for 57).
 ## Third pass (2026-12-27, the judge's CHANGES)
 
 - Core: own E commits reverted (1f27a707, 3511c422, acf67b30), feat/wide-new merged (eb79229b,
