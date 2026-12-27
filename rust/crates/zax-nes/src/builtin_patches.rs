@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 210] = [
+const CATALOGUE: [BuiltinPatch; 213] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5624,6 +5624,66 @@ const CATALOGUE: [BuiltinPatch; 210] = [
         zone_data: true,
         idle_loop: Some((0xC08F, 0xC092)),
     },
+    BuiltinPatch {
+        name: METALGEAR_USA,
+        game: "Metal Gear",
+        rom_name: "Metal Gear (USA)",
+        source_crc: 0x8174_31EC,
+        // A hack pack (`metalgearwide`, `tools/build.py --pack`): the code in the zone fantome; the
+        // core is the reset vector (the margin asked for once, `margin_at_reset`) and the checks,
+        // every frame hook its option's component (none runs with every option off). The margins
+        // are the margin decoder's
+        // (`wide_decode/metalgear.rs`: the rooms left and right, from the game's room data). The
+        // game runs in its NMI; the reset ends in `JMP $C069` to itself: the overclock ends there.
+        bps: &[],
+        pack_file: "metalgear-widescreen.zxpk",
+        options: METALGEAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC069, 0xC06C)),
+    },
+    BuiltinPatch {
+        name: METALGEAR_EUROPE,
+        game: "Metal Gear",
+        rom_name: "Metal Gear (Europe)",
+        source_crc: 0x84C4_A12E,
+        // The USA hack built for the European ROM (`metalgearwide`, `tools/build.py`, PAL): banks
+        // 0-6 at the USA's places, the fixed bank's places moved (`EUROPE_PLACES`, `-D EUROPE`).
+        // The room data is the USA's: the same decoder. The reset ends in `JMP $C044` to itself.
+        bps: &[],
+        pack_file: "metalgear-europe-widescreen.zxpk",
+        options: METALGEAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC044, 0xC047)),
+    },
+    BuiltinPatch {
+        name: METALGEAR_JAPAN,
+        game: "Metal Gear",
+        rom_name: "Metal Gear (Japan)",
+        source_crc: 0x805F_81BC,
+        // The USA hack built for the Japanese original (`metalgearwide`, `tools/build.py`): the
+        // same code at other places in every bank (`JAPAN_PLACES`, `-D JAPAN`); the decoder's
+        // bank 4 tables moved (`METALGEAR_JAPAN`). The reset ends in `JMP $C056` to itself.
+        bps: &[],
+        pack_file: "metalgear-japan-widescreen.zxpk",
+        options: METALGEAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC056, 0xC059)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -6860,6 +6920,73 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
         bit: 4,
         default: false,
+    },
+];
+
+/// Name of the Metal Gear (USA) widescreen patch.
+pub const METALGEAR_USA: &str = "Metal Gear (USA) widescreen";
+/// Name of the Metal Gear (Europe) widescreen patch.
+pub const METALGEAR_EUROPE: &str = "Metal Gear (Europe) widescreen";
+/// Name of the Metal Gear (Japan) widescreen patch.
+pub const METALGEAR_JAPAN: &str = "Metal Gear (Japan) widescreen";
+
+const METALGEAR_USA_OPTIONS: &[HackOption] = &[
+    // The guards and objects of the rooms left and right drawn in the margins, still where the
+    // game makes them when Snake walks in (their room's list, bank 4 `$801C`): pictures on the
+    // extension's second sprite page, built by this option's hook at the NMI's call of the
+    // frame's logic (`$C0AA`) once a room; with the bit off the hook is not applied.
+    HackOption {
+        key: "margin_enemies",
+        label: "Guards of the rooms beside in the margins (still until Snake walks in)",
+        label_fr: "Gardes des salles voisines dans les marges (immobiles jusqu'\u{e0} l'entr\u{e9}e de Snake)",
+        bit: 0,
+        default: true,
+    },
+    // Snake's life `$6D` kept at every damage: touch, bullets, the hurting floors, the gas rooms
+    // (bank 0 `$B487`) and floors with sound `$27` (`$BA5E`), the traps. The escape timer's end
+    // (bank 0 `$BF62`) still sets it to 0.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (Snake loses no life; the escape timer still kills)",
+        label_fr: "Invincible (Snake ne perd pas de vie ; le compte \u{e0} rebours final tue toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255) at the NMI's call of the bank switch (`$C09E`).
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The play routine's Select test (`$D7FB`): with Left or Right held, a warp to the next or
+    // previous of the game's five start places (the new game's, its four demos').
+    HackOption {
+        key: "level_select",
+        label: "Warp (hold Left / Right, press Select in play: the game's 5 start places)",
+        label_fr: "T\u{e9}l\u{e9}portation (Gauche / Droite tenu, Select en jeu : les 5 d\u{e9}parts du jeu)",
+        bit: 4,
+        default: false,
+    },
+    // The margins' pictures drawn grey (their second-page flag, `$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Grey the still guards in the margins",
+        label_fr: "Gardes immobiles des marges en gris",
+        bit: 6,
+        default: true,
+    },
+    // The alarm's generator (bank 0 `$A765`): a soldier it makes at the room's left or right edge
+    // held by this option's hook at its last stores (`$A7BA`) and walked in from up to 64 pixels
+    // out (the margin), then handed to the game where it made him (`$D824`, the objects' call);
+    // drawn after the frame's logic (`$C0AD`, which writes the frame's overclock).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Alarm soldiers come in from the widescreen edge",
+        label_fr: "Les soldats de l'alerte arrivent du bord de l'\u{e9}cran large",
+        bit: 8,
+        default: true,
     },
 ];
 /// Name of the Rygar (USA) widescreen patch.
@@ -10182,6 +10309,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         DRAGONWARRIOR4_USA,
         DRAGONQUEST4_JAPAN,
         DRAGONQUEST4_JAPAN_REV1,
+        METALGEAR_USA,
+        METALGEAR_EUROPE,
+        METALGEAR_JAPAN,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
