@@ -7,7 +7,7 @@
 //! while the ring's columns left of the screen already hold columns ahead. The left margin is
 //! drawn from what the screen showed ([`super::history`]), the right one from the nametables. The
 //! vertical stages (2, 4 and 6: `$30` odd) scroll up, one screen wide, and keep empty margins, as
-//! does everything outside the gameplay state (`$18` = 5).
+//! does everything outside the gameplay state (`$18` = 5: the title and the intros).
 
 use super::history::History;
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
@@ -40,7 +40,7 @@ impl MarginDecoder for LifeForce {
         out: &mut Vec<DecodedTile>,
     ) -> bool {
         if memory.ram(STATE) != GAMEPLAY {
-            return false;
+            return true;
         }
         if memory.ram(STAGE) & 1 != 0 || row.coarse_y() >= STATUS_ROW {
             return true;
