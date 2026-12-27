@@ -17,7 +17,7 @@ Night lot of 2026-12-27, game 6 of the list (`widescreen-nuit/PROMPT.md`), then 
 | A8 no slowdown | done (`$EB2E`); without it 48 lines with an objects' margin, 4 without |
 | A9 smooth scrolling | done: y in the vertical stages (checked frame by frame in 1-1; Zaxnes smooths x only today), x in world 2 and the sky world |
 | A10 level select | done in every stage loop (banks 2, 3, 5); the sky world first on to Medusa |
-| A11 parity | done: margin 0, 4000 frames from power-on; with the final hooks 2-2, 2-3 and the sky world at margin 0 and with every option off (RAM equal but `$26`, the stack, and in 2-3 what follows an x taken from `$26`); with the defaults the waves' slots as the original's |
+| A11 parity | done: margin 0, 4000 frames from power-on; with the final hooks, from states saved without the pack, 2-2, 2-3 and the sky world at margin 0 and with every option off (RAM equal but `$26` and the stack until the game first takes something from `$26`, then its own way, D11); with the defaults the waves' slots as the original's |
 | A12 other builds | done: Rev 1 and its Virtual Console release (`configure` places; the sky world checked on Rev 1) |
 | A13 | done: `kidicaruswide/disasm/zaxnes-local`, `docs/hacks/kidicarus`, `kidicaruswide/probes` |
 
@@ -26,7 +26,8 @@ Night lot of 2026-12-27, game 6 of the list (`widescreen-nuit/PROMPT.md`), then 
 - Frame work at the NMIs' last call (`$C856`).
 - No margin: the frame work returns at once (20 cycles), for the margin-0 parity.
 - The code moved to the widescreen fantome (8 KiB at `$2000`, RAM at `$5000`): 4 KiB was 692 bytes short.
-- World 2's `$48` held at x 16 = `$F7` + the margin, made by the game at `$F7`; awake (freeze off) it is handed at `$E7`.
+- World 2's `$48` held at x 16 = `$F7` + the margin, walking in at a quarter of a pixel a frame (its speed) besides the camera, made by the game when it reaches `$F7`; awake (freeze off) it is handed at `$E7`.
+- Arrows: the 9th bit also updated after the frame's move (frame end), so the crossing frame is drawn.
 - Awake platform at the hand-over: the game's re-making skipped for its slot (it keeps its y and data byte).
 - World 2's objects ahead and the waves at the wide edges are pictures by default (the game's
   slots untouched).
