@@ -105,8 +105,8 @@ from the ROM's bytes with a 6502 disassembler, at the addresses this document gi
   be read as on the other side (seen in the probes), so 56 leaves a
   gap of 16 values (`$78`-`$87`) where nothing is kept. With OM:
   - the frame's settings (`$F3A0`, `wide_nmi`, in place of the game's JSR to the pads' read): the
-    zone's time held, the margin, OM, no overclock, the sprites' high bytes kept per page (`$5007`
-    bit 5);
+    zone's time held (`$5007` bit 6), the margin, OM, no overclock, the sprites' high bytes kept per
+    page (`$5007` bit 5);
   - the list's read (`$E8F2`, `wide_col`) starts at the column of the camera less OM; its edges
     (`$E90C`, `wide_window`) are also those of the wide view: `[256 + OM - 4, 256 + OM)` going
     right, `[-OM, -OM + 4)` going left, every entry of the wide view at a start; the read ends past
@@ -179,23 +179,27 @@ from the ROM's bytes with a 6502 disassembler, at the addresses this document gi
   and hits an enemy in the same margin (bank 0 `$8C4D`, `wide_bhit`: the enemy's page as the
   blade's high byte counts it, so that the game's 8-bit compare of their x's is right); an asleep
   enemy hit wakes.
-- **The game's time** (every hook). The zone's time is held (`$500B` bit 5, set at the reset and
-  each frame): the pack's code runs with the machine held and takes none of the game's time.
-  Every hook is a JMP (its three reads are the first three cycles of any instruction) or a JSR in
-  place of the game's JSR, and each of its exits queues the rest of the game's path, cycle for
-  cycle (`GAME`: read cycles and write cycles in the game's order, run at the zone's exit with the
-  CPU halted; a DMC fetch starts on those reads as on the game's). The game's code thus meets the
-  PPU and the APU on the original's cycle: the pads' read (`$F4AD`, which reads twice and keeps
-  the last byte on a DMC collision), the IRQ's split, the NMI's entry from the main loop and the
-  number `$22` it stirs. An RTS from the zone gives the game one cycle (its read of the return
-  address), a game routine's RTS back into the zone takes one: the queued cycles count both.
+- **The game's time** (every hook). The zone's code runs with the machine held (Zaxnes' timeless
+  zone, `$5007` bit 6, set at the reset and each frame): it takes none of the game's time. Every
+  hook is a JMP (its three reads are the first three cycles of any instruction) or a JSR in place
+  of the game's JSR, and its code charges the rest of the game's path on that path (`GAME`, a
+  `$501E` write: the machine runs those cycles at once, a DMC fetch stealing its cycles there as
+  on the game's). An RTS's last read is the RTS's own: a game routine's RTS back into the zone is
+  the game's six cycles, the zone's RTS out of it none. An interrupt whose entry starts in the
+  zone (it came during a charge or at the end of the game's JMP there) runs its entry as the
+  game's time (`CpuBus::interrupt_entry`). The game's code thus meets the PPU and the APU on the
+  original's cycle: the pads' read (`$F4AD`, which reads twice and keeps the last byte on a DMC
+  collision), the IRQ's split, the NMI's entry from the main loop and the number `$22` it stirs.
+  The hooks also leave the game's registers as its own instructions do (the pads' read, the
+  sprites' build, an object's step get the A and the flags the game gives them).
 - **No time for the margins** (`margin_enemies`, `no_slowdown` off). The game code the pack runs
   for an object the original does not have now (made by a margin, or a margin's child, and not
   yet on the screen's page; or kept past the game's own band) is measured with the machine's
-  clock (`$501E`) and owed back to the game (the machine held as long): the object loop's camera
-  move (`$824B`, `wide_shift`) and step (`$8271`, `wide_ai`, with the loop's 12 cycles and the
-  call's 7), the making of a margin's entry (`wide_window` to `wide_spawned`, and the 37 cycles
-  around), the slots the records and the reserve clear (`clear_slot_timed`); each list entry the
+  cycle count (`$5021`) and owed back to the game (a `$5020` debt: the machine held as long once
+  the zone is left): the object loop's camera move (`$824B`, `wide_shift`) and step (`$8271`,
+  `wide_ai`, with the loop's 12 cycles and the call's 6), the making of a margin's entry
+  (`wide_window` to `wide_spawned`, and the 36 cycles around), the slots the records and the
+  reserve clear (`clear_slot_timed`); each list entry the
   margins read past the original's read owes its 98 cycles (73 for one left of the original's
   first column). The overclock stays 0: the margins cost the game no time, and nothing is paid for
   work the hack does not do (the lag is the original's, section 5).
@@ -269,14 +273,15 @@ original is `PATCH=0 OPTS=0`.
   tint, `nova_attacks_4_3`, `margin_reserve`, `margin_freeze_slotless`), 6000 frames:
   - the PPU's line and dot at the NMI's entry (`$F35A`), at the pads' read (`$F4AD`) and at the
     main loop's first pass (`$F1FF`), every frame (`tcmp.ps1`, the frame stepped by hand):
-    17 970 points, every one the original's (USA). Europe (at `$F363`, `$F4B6`, `$F1FF`): the
-    original's to frame 2679, where the IRQ under the status bar (`$F20A`) came while the list's
-    edge test (`wide_window`) stood in for the game's instructions: the original takes it at the
-    end of one of them, the pack at the end of the zone's exit and the next instruction, 27
-    cycles later; the handler re-arms the MMC3's counter then, the next split moves and `$22`
-    differs from frame 2700 (at frame 3000 in the RAM; the original's again from frame 3500).
-    The remedy, not made yet: the queued cycles run by the CPU as instructions of their own, one
-    per instruction of the game's they stand for, the interrupts polled between them;
+    the original's at every point to frame 2860 (USA, on the timeless zone of feat/wide-new;
+    on this pack's first version of the zone's time, its own registers, all 17 970 points of
+    6000 frames were). At frame 2861 the main loop's first pass moves by one cycle: an IRQ or a
+    DMC fetch that comes while the zone stands in for several of the game's instructions is
+    taken at the end of the hook's charge, not at the original's boundary inside it (the
+    interrupts wait for the game's boundaries, `CpuBus::defers_interrupt`, and the write
+    cycles are charged apart, `$5023`, which removed the cases of frames 1806 and 2857; the
+    rest needs a charge per instruction of the game's). Europe (at `$F363`, `$F4B6`, `$F1FF`):
+    the original's to frame 1944 for the same reason;
   - the RAM every 500 frames: the original's at every point but the stack's bytes below its
     pointer (`$01E3`-`$01F7`: the hooks' return addresses and the stack's leftovers), the main
     loop's number `$22` included. `$22` is read as random by the enemies' steps (bank 10 `$94E2`,
@@ -370,10 +375,12 @@ WIDE_LAYOUT     = EXT + $007    ; bit 5: the sprites' high bytes kept per sprite
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 WIDE_PAGE       = EXT + $00C    ; W: the sprite page built (its high bytes cleared)
 WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
-WIDE_ZONE       = EXT + $00B    ; the execution zone: on, its data at $3000, bit 5 its time held
-WIDE_CLOCK      = EXT + $01E    ; R: the machine's cycle count, low (the high byte latched at $1F)
-WIDE_BAL        = EXT + $01F    ; W: cycles added to the game's time at the zone's exit (signed)
-ZONE_TIMED      = $E0           ; the zone on, its data at $3000, its time held
+WIDE_CHARGE     = EXT + $01E    ; W: the machine runs that many cycles now (the game's time)
+WIDE_DEBT       = EXT + $020    ; W: cycles the machine stays held once the zone is left
+WIDE_WCHARGE    = EXT + $023    ; W: as WIDE_CHARGE, write cycles (no DMA starts on them)
+WIDE_CLOCK      = EXT + $021    ; R: the machine's cycle count, low (latches the high byte)
+WIDE_CLOCK_HI   = EXT + $022    ; R: its high byte
+LAYOUT_TIMED    = $40           ; $5007 bit 6: the zone's code runs with the machine held
 WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n, flags at +4n+1 (bit 0 grey)
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
@@ -510,38 +517,39 @@ PLAYER_PTR_HI   = $8231
 SPR_PTR         = $08           ; the game's scratch, free once its build is done
 SPR_HIDDEN      = $F4           ; the game's y of a sprite not shown
 
-; The game's time. The zone's code runs with the machine held (WIDE_ZONE bit 5): the PPU, the
+; The game's time. The zone's code runs with the machine held ($5007 bit 6): the PPU, the
 ; APU and the IRQ's line stand still while it runs, so it takes none of the game's time. What is
 ; left is the hook's own game bytes against the game's instructions they replace. Every hook is
 ; a JMP (its three reads are the first three cycles of any instruction) or a JSR in place of the
 ; game's JSR, and each exit of its code queues the rest of the game's path, cycle for cycle
-; (GAME: read cycles and write cycles in the game's order, which the zone's exit runs with the
-; CPU halted; a DMC fetch starts on those reads as on the game's), so that the game's code meets
+; (GAME: the game's read and write cycles, which the machine runs at once as the zone's charge,
+; $501E; a DMC fetch steals its cycles there as on the game's), so that the game's code meets
 ; the PPU and the APU on the cycle it does without the pack: the pads' read and its DMC fetch,
 ; the IRQ's split, the NMI's entry from the main loop and the number $22 that loop stirs.
-; A game routine's RTS back into the zone leaves its last cycle to the zone: GAME 1 after it.
+; An RTS's last read is the RTS's own (Zaxnes' read_return_address): a game routine's RTS back
+; into the zone is the game's six cycles, the zone's RTS out of it none.
 .macro GAME r1, w1, r2, w2, r3
     PHP
     PHA
 .ifnblank r1
     LDA      #r1
-    STA      WIDE_BAL
+    STA      WIDE_CHARGE
 .endif
 .ifnblank w1
     LDA      #w1
-    STA      WIDE_CLOCK
+    STA      WIDE_WCHARGE
 .endif
 .ifnblank r2
     LDA      #r2
-    STA      WIDE_BAL
+    STA      WIDE_CHARGE
 .endif
 .ifnblank w2
     LDA      #w2
-    STA      WIDE_CLOCK
+    STA      WIDE_WCHARGE
 .endif
 .ifnblank r3
     LDA      #r3
-    STA      WIDE_BAL
+    STA      WIDE_CHARGE
 .endif
     PLA
     PLP
@@ -554,7 +562,7 @@ SPR_HIDDEN      = $F4           ; the game's y of a sprite not shown
 ; The reset (its vector, in place of $F186: SEI / CLD, then the game's reset): the margin asked
 ; for once and the zone's time held from then on, the only code of the widescreen with every
 ; option off. Its waits for the PPU ($F198, $F19D) poll $2002 every 7 cycles (LDA 4, BPL 3); the
-; zone's time is the game's until the store of ZONE_TIMED is done: 18 cycles against the game's
+; zone's time is the game's until the store of $5007 bit 6 is done: 18 cycles against the game's
 ; 4 (SEI, CLD), 14 more, two polls exactly, so the waits end on the game's own cycle and the game
 ; runs as without the hack. The rest (the JMP) takes no time.
 wide_boot:
@@ -562,9 +570,9 @@ wide_boot:
     CLD
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
-    LDA      #ZONE_TIMED
+    LDA      #LAYOUT_TIMED
     NOP
-    STA      WIDE_ZONE
+    STA      WIDE_LAYOUT
     JMP      RESET_GO
 
 ; ---------------------------------------------------------------------------------------------
@@ -578,8 +586,8 @@ wide_boot:
 wide_nmi:
     PHP                             ; the pads' read gets the game's A and flags
     PHA
-    LDA      #ZONE_TIMED            ; (a state made without the pack: from here on)
-    STA      WIDE_ZONE
+    LDA      #$20 | LAYOUT_TIMED    ; (a state made without the pack: from here on)
+    STA      WIDE_LAYOUT
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
     LDA      WIDE_HOST
@@ -595,7 +603,7 @@ wide_nmi:
     LDA      #$00                   ; none: the margins cost the game no time (owe_time)
     STA      WIDE_OVERCLOCK
 @clocked:
-    LDA      #$20
+    LDA      #$20 | LAYOUT_TIMED
     STA      WIDE_LAYOUT
     PLA
     PLP
@@ -814,7 +822,7 @@ wide_spawned:
     JMP      SPAWN_DONE
 @margin:
     GAME     4, 1, 11, 1
-    LDA      #37                    ; the making since wide_window, its 17 cycles here and 20 after
+    LDA      #36                    ; the making since wide_window, its 16 cycles there, 20 after
     JSR      owe_since
     LDA      #$01
     STA      WV_MADE,X
@@ -896,7 +904,7 @@ wide_ai:
 @sleep:
     JSR      is_extra               ; the loop's call costs the original nothing for it
     BCC      :+
-    LDA      #19                    ; the JSR, its RTS and the loop's work for a slot in use
+    LDA      #18                    ; the JSR and the loop's work for a slot in use
     STA      WV_C0
     LDA      #$00
     STA      WV_C1
@@ -923,7 +931,7 @@ wide_ai:
 @extra:
     LDA      WIDE_CLOCK             ; the step's time
     STA      WV_C0
-    LDA      WIDE_BAL
+    LDA      WIDE_CLOCK_HI
     STA      WV_C1
     LDA      WV_EA
     PLP
@@ -936,12 +944,12 @@ wide_ai:
     SEC
     SBC      WV_C0
     STA      WV_C0
-    LDA      WIDE_BAL
+    LDA      WIDE_CLOCK_HI
     SBC      WV_C1
     STA      WV_C1
-    LDA      WV_C0                  ; the JSR 6, the RTS's sixth cycle, the loop's work 12
+    LDA      WV_C0                  ; the JSR 6 and the loop's work 12
     CLC
-    ADC      #19
+    ADC      #18
     STA      WV_C0
     BCC      :+
     INC      WV_C1
@@ -973,7 +981,7 @@ wide_shift:
     STA      WV_SA
     STX      WV_SX
     STY      WV_SY2
-    LDA      #$07                   ; the JSR 6 and the zone's RTS's last cycle
+    LDA      #$06                   ; the JSR
     JSR      owe_since
     LDY      WV_SY2
     LDX      WV_SX
@@ -1007,39 +1015,27 @@ is_extra:
     CLC
     RTS
 
-; The CPU cycles WV_C1:WV_C0 owed back to the game (the machine held as long, at the zone's exit).
+; The CPU cycles WV_C1:WV_C0 owed back to the game (the machine held as long once the zone is
+; left, $5020).
 owe_time:
     LDA      WV_C1
-    BNE      @big
-    LDA      WV_C0
-    CMP      #$80
-    BCC      @small
-@big:
-    LDA      #$81                   ; -127
-    STA      WIDE_BAL
-    LDA      WV_C0
-    SEC
-    SBC      #$7F
-    STA      WV_C0
-    LDA      WV_C1
-    SBC      #$00
-    STA      WV_C1
-    JMP      owe_time
-@small:
+    BEQ      @low
+    DEC      WV_C1
+    LDA      #$FF                   ; 255 of 256
+    STA      WIDE_DEBT
+    INC      WV_C0
+    BNE      owe_time
+    INC      WV_C1
+    BNE      owe_time
+@low:
     LDA      WV_C0
     BEQ      :+
-    EOR      #$FF                   ; -n
-    CLC
-    ADC      #$01
-    STA      WIDE_BAL
+    STA      WIDE_DEBT
 :   RTS
 
-; A owed back to the game (A below 128).
+; A owed back to the game.
 owe_a:
-    EOR      #$FF
-    CLC
-    ADC      #$01
-    STA      WIDE_BAL
+    STA      WIDE_DEBT
     RTS
 
 ; The time since WV_T0:WV_T1 plus A, owed back.
@@ -1047,7 +1043,7 @@ owe_since:
     CLC
     ADC      WIDE_CLOCK
     STA      WV_C0
-    LDA      WIDE_BAL
+    LDA      WIDE_CLOCK_HI
     ADC      #$00
     STA      WV_C1
     LDA      WV_C0
@@ -1063,7 +1059,7 @@ owe_since:
 clock_mark:
     LDA      WIDE_CLOCK
     STA      WV_T0
-    LDA      WIDE_BAL
+    LDA      WIDE_CLOCK_HI
     STA      WV_T1
     RTS
 
@@ -1126,11 +1122,11 @@ wide_gate_bb77: GATE $BB7A
 wide_gate_bbd1: GATE $BBD4
 
 ; The free slot for a child (fixed bank $C653, in place of LDX #$04 / LDA $0400,X, the search of
-; slots 4-12): the game's search, its time queued as the game's (13 cycles a slot looked at, 15
-; for the one found, its CLC and RTS 8, less the JMP's 3 and the RTS's last cycle: 13 n + 13; none
-; free: 122); the slot found takes the child's page (WV_CPAGE, then cleared).
+; slots 4-12): the game's search, its time charged as the game's (13 cycles a slot looked at, 15
+; for the one found, its CLC and RTS 8, less the JMP's 3: 13 n + 14; none free: 123); the slot
+; found takes the child's page (WV_CPAGE, then cleared).
 wide_slot:
-    LDA      #13
+    LDA      #14
     STA      WV_LO
     LDX      #$04
 :   LDA      OBJ_TYPE,X
@@ -1142,15 +1138,15 @@ wide_slot:
     INX
     CPX      #$0D
     BNE      :-
-    LDA      #122
-    STA      WIDE_BAL
+    LDA      #123
+    STA      WIDE_CHARGE
     LDA      OBJ_TYPE + $0C         ; the game's last slot looked at, its compare's flags
     CPX      #$0D
     SEC
     RTS
 @found:
     LDA      WV_LO
-    STA      WIDE_BAL
+    STA      WIDE_CHARGE
     LDA      #$00
     STA      WV_MADE,X
     LDA      WV_CPAGE
@@ -1585,7 +1581,6 @@ wide_dvel4:
     LDA      OBJ_X
     LDY      OBJ_X,X
     JSR      DVEL4
-    GAME     1                      ; its RTS's last cycle
     JMP      DVEL4_DONE
 :   GAME     8, 2, 7
     JSR      player_less_x16
@@ -1677,7 +1672,7 @@ wide_bmove:
     TYA
     ADC      #$00
     BNE      @out
-    GAME     5, 1, 11               ; the game's 21 cycles with its RTS (its store's write)
+    GAME     5, 1, 12               ; the game's 21 cycles with its RTS (its store's write)
     RTS
 @out:
     GAME     5, 1, 7                ; 16 to $DFB3
@@ -1706,7 +1701,7 @@ wide_bstep:
     TYA
     ADC      #$00
     BNE      @out
-    GAME     7, 1, 11               ; the game's 23 cycles with its RTS (its store's write)
+    GAME     7, 1, 12               ; the game's 23 cycles with its RTS (its store's write)
     RTS
 @out:
     GAME     7, 1, 7                ; 18 to $DF08
