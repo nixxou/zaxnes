@@ -34,6 +34,13 @@ pub static GIJOE: GiJoe = GiJoe;
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x1D2D_93FF;
 
+/// The fan translations and trainers of the USA build (the game had no other release), whose map
+/// banks and code are the USA's: the pack's every hook is found in them.
+pub const OTHER_CRCS: [u32; 12] = [
+    0x73C9_7015, 0x154E_148F, 0x9E3A_F95E, 0xA496_391B, 0xE273_4FA5, 0x0D9E_0422, 0xA8A1_E210,
+    0x2B3E_750A, 0x63FD_77FA, 0x2441_424B, 0x9269_501A, 0x0C4A_AFC3,
+];
+
 const CAMERA_X: u16 = 0x00CB;
 const CAMERA_Y: u16 = 0x00CD;
 const SCROLL_X: u16 = 0x0057;

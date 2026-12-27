@@ -396,6 +396,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
         gijoe::SOURCE_CRC => Some(&gijoe::GIJOE),
+        crc if gijoe::OTHER_CRCS.contains(&crc) => Some(&gijoe::GIJOE),
         superdodgeball::SOURCE_CRC
         | superdodgeball::SOURCE_CRC_VC
         | superdodgeball::SOURCE_CRC_JAPAN
