@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 158] = [
+const CATALOGUE: [BuiltinPatch; 159] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4730,6 +4730,27 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
+    BuiltinPatch {
+        name: LITTLENEMO_USA,
+        game: "Little Nemo - The Dream Master",
+        rom_name: "Little Nemo - The Dream Master (USA)",
+        source_crc: 0x5B4B_6056,
+        // A hack pack (`littlenemowide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/littlenemo.rs`: the dream's screens from the game's map). The game runs its
+        // logic in tasks; the scheduler waits for the NMI at $FC33 (LDA $13 / BEQ): the overclock
+        // ends at that wait.
+        bps: &[],
+        pack_file: "littlenemo-widescreen.zxpk",
+        options: LITTLENEMO_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFC33, 0xFC36)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5302,6 +5323,111 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Level select (Select in play clears the stage)",
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Little Nemo: The Dream Master (USA) widescreen patch.
+pub const LITTLENEMO_USA: &str = "Little Nemo: The Dream Master (USA) widescreen";
+
+const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies made, moving and drawn in the margins (up to 160 pixels): the list's scan
+    // ($D34A, four screens), its window, the pop-in tests and the removal band ($D5B9) moved out,
+    // the sprites' x of the build (bank 10 $812E); their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the list makes in a margin waits, its handler not run ($D599), touching neither
+    // Nemo nor his candy and shots, until it reaches the place the game makes its enemies at (32
+    // pixels past the screen's edges).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Nemo's candy and scepter shots (slots 14 and 15) unseen past the screen's edge and
+    // removed at the original's band. Off: drawn in the margins, they hit the enemies there.
+    HackOption {
+        key: "nemo_attacks_4_3",
+        label: "Nemo's candy and shots limited to 4:3",
+        label_fr: "Bonbons et tirs de Nemo limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The objects the enemies' handlers make at the screen's edge (banks 5 and 6: at the camera
+    // plus 256, or at a random edge) made past the wide view's edge instead.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's spawn leaves two enemy slots free for the game's own and never takes the CHR
+    // bank the game's enemies of another kind need ($D8FB): it waits, made at the latest where the
+    // game makes it.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a record of its slot's bytes, drawn by the game's own
+    // draw on a slot lent for the draw alone, put back in a slot where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($55:$56 across, $58:$59 down, their fractions) reported at the scheduler's end
+    // of the frame ($FC2F), every task done.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy's touch or its shot no longer costs life ($E0BE, the game's own skip while Nemo
+    // blinks); pits, spikes and the scrolling's squeeze still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits and spikes still kill)",
+        label_fr: "Invincible (les trous et les pics tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select on the title opens the game's own hidden dream select ($CA1E, which its code Up,
+    // Select, Left, Right, A, A, B opens): A picks the next dream, Start begins it.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select on the title: A picks the dream, Start)",
+        label_fr: "Choix du niveau (Select sur le titre : A choisit le r\u{ea}ve, Start)",
         bit: 4,
         default: false,
     },
