@@ -18,7 +18,7 @@ model. The hack doc: `docs/hacks/superdodgeball/WIDESCREEN-HACK.md`.
 | A8 `no_slowdown` | done (`$EFDE`); without it 8 overclock lines with an objects' margin, 0 without |
 | A9 `smooth_scroll` | done: `$FD`/`$EC` reported at `$F12E` and `$F13A` (every frame the game reaches its sprite 0 wait); 60 of 61 moving frames offset 0 |
 | A10 `level_select` | done: World Cup match, pause, Select: the other team emptied, the match won the game's way, the next match |
-| A11 parity | timing only, but real: RAM equal to the original but the stack through frame 1480 from power-on (options off, margin 0); the hooks' 9 cycles (sprite build entry, per frozen player) then move a lag frame (the game runs late one frame in two), so a movie made without the pack desyncs after about frame 1500; the logic's frame counter within 1 at 2400 frames |
+| A11 parity | done: the logic's hooks are a `margin_enemies` component (as Blades of Steel); every option off, margins 0 and 128: RAM equal to the original over 6000 frames from power-on (every 500th frame) but stack bytes `$01DD`-`$01EF` below the game's (the NMI call's returns); a movie without the pack replays. With `margin_enemies` on (even at margin 0) the 9-cycle hooks move a lag frame and the match desyncs about frame 1500 |
 | A12 | done: USA Virtual Console (USA pack by signatures), Japan (`-D JAPAN`, its own pack), Japan Virtual Console (Japanese pack by signatures); no European build on this machine |
 | A13 | done: disassembly, doc, probes, accessors patch in `superdodgeballwide/` |
 
@@ -41,6 +41,10 @@ model. The hack doc: `docs/hacks/superdodgeball/WIDESCREEN-HACK.md`.
 - The decoder limited to tile columns 4-59 (the camera's clamps `$20`-`$E0`).
 - `asleep_record` sets the draw flags as `$C0F9`-`$C149` and skips the sort entry as `$E34A`.
 - The frame's settings moved from `$EFE1` to `$F00D` (not on NMIs that cut a late phase); the desync did not move.
+
+## Judge round 2 (fixed)
+
+- The hooks in the game's logic (`$E463`, bank 5 `$8000`, bank 1 `$9AC3`) moved into a `margin_enemies` component; the core keeps the reset vector and the match NMI's `$F00D` (time absorbed by the sprite 0 wait; it clears the page's high bytes when the margins go).
 
 ## Not checked
 

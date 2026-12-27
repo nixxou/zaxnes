@@ -5121,7 +5121,8 @@ pub const SUPERDODGEBALL_JAPAN_VC: &str =
 const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
     // The game's off-screen freeze ($E3F7, 160 pixels from the screen's centre) moved out by the
     // objects' margin and the sprite build's clips ($8485, $8307 bank 5) opened to the margins:
-    // the twelve players acted and drawn there.
+    // the twelve players acted and drawn there. Its hooks (and the wrap's) are a component of the
+    // option: with it off no hook costs a cycle in the game's logic.
     HackOption {
         key: "margin_enemies",
         label: "Players in the margins",

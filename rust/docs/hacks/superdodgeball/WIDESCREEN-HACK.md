@@ -74,10 +74,12 @@ choice of a team-mate).
   frame in two: any cycle added to the logic moves where it is late, and so when the game reads
   the pads (once a frame of the game's) and the course of a match. So the hack's per-frame work
   is in the match NMI's path of a phase done (`wide_nmi` at `$F00D`, after its PPU work), never
-  on an NMI that cuts a phase running late, and its time is absorbed by the sprite 0 wait. Without
-  an objects' margin the hooks in the logic cost 9 cycles once a frame of the game's (the sprite
-  build's entry) and 9 cycles per frozen player (the off-screen test's frozen path). That is
-  still enough to move a lag frame now and then: section 5 gives what it leaves.
+  on an NMI that cuts a phase running late, and its time is absorbed by the sprite 0 wait. The
+  hooks in the logic (the off-screen test's frozen path, the sprite build's entry, the wrap) are
+  a component of their own, applied only with `margin_enemies` on (as Blades of Steel's): with
+  it off the core keeps the reset vector and that NMI call, and the game runs as the original.
+  With it on, they cost 9 cycles once a frame of the game's and 9 per frozen player, enough to
+  move a lag frame now and then: section 5 gives what it leaves.
 - **The reset** (`$FFFC` points to `wide_boot`): the MMC1's reset as the game's, a margin of 248
   asked for (the extension gives the host's when it is less), the game's reset (`$FF61`); 15
   cycles, as the game's path, so that its wait for the PPU ends on the same cycle.
@@ -112,7 +114,7 @@ choice of a team-mate).
   they hide him (`$E34A`); he wakes where the game wakes him, within 160 of the
   centre. With `margin_freeze_tint` his sprites are grey (`WIDE_SPRHI + 1`, the record's slot kept
   by the copy, `wide_margin_tint`).
-- **Knocked players' wrap** (`sam_attacks_4_3`): the wrap at `$9AC3` (bank 1, `wide_wrap`). On, it
+- **Knocked players' wrap** (`sam_attacks_4_3`; its hook in `margin_enemies`' component): the wrap at `$9AC3` (bank 1, `wide_wrap`). On, it
   is the game's: at the screen's edges (16-bit, the camera's high byte being 0 as the game
   assumes). Off: at the wide view's edges (the camera less OM, plus 256 plus OM), so a player
   thrown across flies through the margin. The ball itself is never removed nor wrapped by the
@@ -183,16 +185,16 @@ Runs with the local probe (`probes/`), USA build unless said.
 - **Smooth scrolling** (`SMOOTHLOG`, a match, margins 128 and 0): 61 moving frames, the reported
   camera the playfield's on 60 (offset 0), one one picture late right after two frames the game
   ran late; 6 frames without a camera in the match (late frames).
-- **Parity** (every option off, against the ROM without the pack, 2400 frames from power-on into
-  a match, the same inputs, margins 0 and 128): the RAM the same but the stack's scratch (the
-  hooks' return addresses) through frame 1480; from about frame 1500 the match goes another way.
-  It is a timing difference only (section 3, the CPU time: the hooks' 9 cycles move a lag frame,
-  so when the game reads the pads), but it is real: **a movie made without the pack desyncs
-  after about frame 1500 at margin 0 with every option off.** The frame counter of the game's
-  logic (`$069E`) is the original's at 800, 1000, 1200, 1400 and 1600 (`06`, `27`, `4A`, `74`,
-  `9B`), `EA`/`39` against `EB`/`3A` at 2000 and 2400. Moving the frame's settings from `$EFE1`
-  (every match NMI, also those that cut a late phase) to `$F00D` did not move the desync; the
-  copy of the build costs nothing without an objects' margin (the game's build runs). With one overclock line it ran 4 frames ahead
+- **Parity, every option off** (against the ROM without the pack, 6000 frames from power-on
+  into a match and played on, the same inputs, margins 0 and 128): the RAM the same at every
+  500th frame but for stack bytes below the game's own (`$01DD`-`$01EF`, the return addresses
+  the NMI's call `$F00D` pushed there, at 1000, 1500 and 2000; nothing at the nine others). A
+  movie made without the pack replays with it at margin 0, options off.
+- **Parity, `margin_enemies` on at margin 0** (its component's hooks applied, OM 0): the RAM the
+  same through frame 1000; about frame 1500 the match goes another way. A timing difference
+  only: the hooks' 9 cycles (the sprite build's entry once a frame, the frozen path per frozen
+  player) move a lag frame of a game that runs late one frame in two, so when it reads the pads.
+  A movie made without the pack desyncs there with `margin_enemies` on, even at margin 0. With one overclock line it ran 4 frames ahead
   at 1600, so none is asked without an objects' margin.
 - **The overclock with the margins** (`no_slowdown` off, margin 128): the logic's counter at
   1200 is the original's (`4A`) with 4 lines, `4B` with 8, `49` with 0; past it the margins'
@@ -939,18 +941,23 @@ PRG_BANKS = 8                   # of 16 KiB
 
 # The widescreen's patches: (place, the game's bytes, the new bytes); a place is a CPU address of
 # the fixed bank. The reset vector: the reset goes through the hack's code first (the margin
-# asked for once; src/wide.s: no code of the widescreen runs each frame, and the reset's wait
-# ends on the game's own cycle).
+# asked for once; the reset's wait ends on the game's own cycle). The match NMI's path of a phase
+# done, after its PPU work (the frame's settings: the objects' margin, the page's high bytes
+# cleared when it goes to 0, the overclock), whose time the game's wait for sprite 0 absorbs.
 HOOKS = [
     (0xFFFC, 'e8 ff', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
-    # The players in the margins: the match NMI's path of a phase done, after its PPU work (the frame's settings), the
-    # off-screen test's frozen path; the sprite build's entry (its copy with the margins).
     (0xF00D, 'a9 00 8d 06 01', lambda s: jsr(s['wide_nmi'])),
+]
+# The players in the margins, a component of their own (applied only with the option
+# margin_enemies on, as Blades of Steel's: with it off no hook of the pack costs a cycle in the
+# game's logic, and a movie made without the pack replays the same): the off-screen test's
+# frozen path, the sprite build's entry (its copy with the margins), the wrap of a player knocked
+# across the screen (sam_attacks_4_3 reads its bit there).
+ENEMIES = ('margin_enemies', 'Players in the margins', 'Joueurs dans les marges', [
     (0xE463, '38 a0 1f b1 4d 09 40 91 4d 60', lambda s: jmp(s['wide_cull'])),
     ((5, 0x8000), '4c 40 80', lambda s: jmp(s['wide_build_gate'])),
-    # The wrap of a player knocked across the screen (sam_attacks_4_3).
     ((1, 0x9AC3), 'a5 45 38', lambda s: jmp(s['wide_wrap'])),
-]
+])
 # The game's code the hack relies on: (place, length): the reset, the calls the aids go on to,
 # the object loop's next slot, the draw record, the places the sprite hooks branch to.
 CHECKS = [(0xFFE8, 0x09), (0xFF61, 0x1A), (0xFE34, 0x03), (0xFB10, 0x03), (0xDB42, 0x0B), (0xF012, 0x06),
@@ -961,6 +968,7 @@ CHECKS = [(0xFFE8, 0x09), (0xFF61, 0x1A), (0xFE34, 0x03), (0xFB10, 0x03), (0xDB4
           ((3, 0x9676), 0x02)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
+    ENEMIES,
     # No slowdown: the match NMI's first call (JSR $FE34): the overclock first.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         (0xEFDE, '20 34 fe', lambda s: jsr(s['wide_clock'])),
