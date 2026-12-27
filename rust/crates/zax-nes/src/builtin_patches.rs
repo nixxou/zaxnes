@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 158] = [
+const CATALOGUE: [BuiltinPatch; 159] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4728,6 +4728,25 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         zone_data: true,
         idle_loop: Some((0x2000, 0x2002)),
     },
+    BuiltinPatch {
+        name: RCPROAM_EUROPE,
+        game: "R.C. Pro-Am",
+        rom_name: "R.C. Pro-Am (Europe)",
+        source_crc: 0xE5A9_72BE,
+        // The USA's pack built for the European build (PAL, AxROM: the same code, bank 0 from
+        // $A2xx on 3 to 8 bytes further; no_slowdown on the music's call, the race frame's tail
+        // calling no bumps there). Its margins: the decoder's `EUROPE` tables.
+        bps: &[],
+        pack_file: "rcproam-europe-widescreen.zxpk",
+        options: RCPROAM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x2000, 0x2002)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5098,6 +5117,9 @@ pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";
 
 /// Name of the R.C. Pro-Am (USA) widescreen patch.
 pub const RCPROAM_USA: &str = "R.C. Pro-Am (USA) widescreen";
+
+/// Name of the R.C. Pro-Am (Europe) widescreen patch.
+pub const RCPROAM_EUROPE: &str = "R.C. Pro-Am (Europe) widescreen";
 
 const RCPROAM_USA_OPTIONS: &[HackOption] = &[
     // The rival cars, the weapons and the track's objects drawn in the margins (up to 224
