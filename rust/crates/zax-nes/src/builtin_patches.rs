@@ -4513,7 +4513,8 @@ const CATALOGUE: [BuiltinPatch; 160] = [
         rom_name: "Teenage Mutant Hero Turtles II - The Arcade Game (Europe)",
         source_crc: 0xC565_7C12,
         // Its own pack (PAL) of the USA's code: the switchable banks' at the same places, the fixed
-        // banks' 4 to 7 bytes on (`tmnt2wide`, `tools/build.py`); the decoder the USA one.
+        // banks' 4 to 7 bytes on (`tmnt2wide`, `tools/build.py`); the decoder's tables 7 bytes on
+        // (`wide_decode::tmnt2::EUROPE`).
         bps: &[],
         pack_file: "tmnt2-europe-widescreen.zxpk",
         options: TMNT2_USA_OPTIONS,
@@ -4530,7 +4531,8 @@ const CATALOGUE: [BuiltinPatch; 160] = [
         game: "Teenage Mutant Ninja Turtles II - The Arcade Game",
         rom_name: "Teenage Mutant Ninja Turtles II - The Arcade Game (Australia)",
         source_crc: 0x7BCC_AFBB,
-        // The European code but for its text: the European places, a pack of its own (PAL).
+        // The European code but for its text: the European places and decoder tables
+        // (`wide_decode::tmnt2::EUROPE`), a pack of its own (PAL).
         bps: &[],
         pack_file: "tmnt2-australia-widescreen.zxpk",
         options: TMNT2_USA_OPTIONS,
@@ -4548,8 +4550,8 @@ const CATALOGUE: [BuiltinPatch; 160] = [
         rom_name: "Teenage Mutant Ninja Turtles (Japan)",
         source_crc: 0x4A60_1A2C,
         // The Japanese original (VRC4): the USA hack built for its moved code, its bank pair
-        // mapping and its players' sprite tables (`tmnt2wide`, `tools/build.py`); the decoder the
-        // USA one, whose tables are at the same places.
+        // mapping and its players' sprite tables (`tmnt2wide`, `tools/build.py`); the decoder's
+        // tables at their own places (`wide_decode::tmnt2::JAPAN`).
         bps: &[],
         pack_file: "tmnt2-japan-widescreen.zxpk",
         options: TMNT2_USA_OPTIONS,
