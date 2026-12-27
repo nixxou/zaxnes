@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 185] = [
+const CATALOGUE: [BuiltinPatch; 188] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5247,6 +5247,64 @@ const CATALOGUE: [BuiltinPatch; 185] = [
         zone_data: true,
         idle_loop: Some((0x9BC1, 0x9BC4)),
     },
+    BuiltinPatch {
+        name: DRAGONWARRIOR3_USA,
+        game: "Dragon Warrior III",
+        rom_name: "Dragon Warrior III (USA)",
+        source_crc: 0xA86A_5318,
+        // A hack pack (`dragonwarrior3wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/dragonwarrior3.rs`: every map's cells from the game's map data). The
+        // main loop waits for the NMI at $C344 (CMP $06D2 / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "dragonwarrior3-widescreen.zxpk",
+        options: DRAGONWARRIOR3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC344, 0xC348)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST3_JAPAN,
+        game: "Dragon Warrior III",
+        rom_name: "Dragon Quest III - Soshite Densetsu e... (Japan)",
+        source_crc: 0xA49B_48B8,
+        // The USA hack built for the Japanese code (`dragonwarrior3wide`, `tools/build.py --pack`,
+        // -D JAPAN): the same map, people and field code and RAM, moved; its own NMI hooks
+        // (`$C967`, `$C972`). The margins are the decoder's (its overworld rows 4 bytes on).
+        bps: &[],
+        pack_file: "dragonquest3-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC344, 0xC348)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST3_JAPAN_REV1,
+        game: "Dragon Warrior III",
+        rom_name: "Dragon Quest III - Soshite Densetsu e... (Japan) (Rev 1)",
+        source_crc: 0x8695_01CA,
+        // The USA hack built for the Japanese code (`dragonwarrior3wide`, `tools/build.py --pack`,
+        // -D JAPAN -D REV1): the same map, people and field code and RAM, moved; its own NMI hooks
+        // (`$C967`, `$C972`). The margins are the decoder's (its overworld rows 4 bytes on).
+        bps: &[],
+        pack_file: "dragonquest3-japan-rev1-widescreen.zxpk",
+        options: DRAGONWARRIOR3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC344, 0xC348)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -6300,6 +6358,82 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+/// Name of the Dragon Warrior III (USA) widescreen patch.
+pub const DRAGONWARRIOR3_USA: &str = "Dragon Warrior III (USA) widescreen";
+/// Name of the Dragon Quest III (Japan) widescreen patch.
+pub const DRAGONQUEST3_JAPAN: &str = "Dragon Quest III (Japan) widescreen";
+/// Name of the Dragon Quest III (Japan) (Rev 1) widescreen patch.
+pub const DRAGONQUEST3_JAPAN_REV1: &str = "Dragon Quest III (Japan) (Rev 1) widescreen";
+
+const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
+    // The people of the towns and castles (the maps' only people: the fights are random) drawn
+    // in the margins from their records, on the second sprite page (in the NMI, $C999). Off: the
+    // original screen and the original timing.
+    HackOption {
+        key: "margin_enemies",
+        label: "People in the margins",
+        label_fr: "Habitants dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The game steps a person only while its cell is on the screen (bank 13 $96F0, $9B95): on, the
+    // people of the margins stand still as the game keeps them off the screen (they still turn
+    // round); off, they walk there as on the screen (the two screen tests made the wide view's,
+    // a person without sprites stepping without their update, $9736), drawn on the second page.
+    HackOption {
+        key: "margin_freeze",
+        label: "People of the margins still (as the game keeps them off the screen)",
+        label_fr: "Habitants des marges immobiles (comme le jeu les garde hors de l'\u{e9}cran)",
+        bit: 5,
+        default: true,
+    },
+    // The still people of the margins drawn grey (the second page's asleep flag).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Still people in grey",
+        label_fr: "Habitants immobiles en gris",
+        bit: 6,
+        default: true,
+    },
+    // A party member's hit points less the damage (bank 0 $9302, the one routine that takes hit
+    // points) take nothing.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no hit points lost)",
+        label_fr: "Invincible (aucun point de vie perdu)",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255, at the NMI's sound call $C981): no lag
+    // frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The map pixel at the screen's top left, across and down, reported at the main loop's wait
+    // for the next frame ($C341): the player's cell less 8 and 7, less the step's lag ($87).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Select in the field ($CD7D): the next of the Return spell's 20 places (Left + Select: the
+    // previous), set by the spell's own code (bank 6 $B59D), then the spell's own way there
+    // ($B561).
+    HackOption {
+        key: "level_select",
+        label: "Level select (in the field, Select: the next town, Left + Select: the previous)",
+        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, Select : la ville suivante, Gauche + Select : la pr\u{e9}c\u{e9}dente)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// Name of the Ninja Gaiden II (USA) widescreen patch.
 pub const NINJAGAIDEN2_USA: &str = "Ninja Gaiden II (USA) widescreen";
 
