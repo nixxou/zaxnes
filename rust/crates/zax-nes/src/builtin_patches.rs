@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 163] = [
+const CATALOGUE: [BuiltinPatch; 164] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4826,6 +4826,25 @@ const CATALOGUE: [BuiltinPatch; 163] = [
         zone_data: true,
         idle_loop: Some((0xE97B, 0xE980)),
     },
+    BuiltinPatch {
+        name: VICE_JAPAN,
+        game: "Vice - Project Doom",
+        rom_name: "Gun-Dec (Japan)",
+        source_crc: 0x619B_EA12,
+        // Its own pack (`vicewide/tools/build.py`, its BUILDS): the code from $D58B to $DFD2 moved
+        // down by 31 bytes (the crushing's test $DD09, the bank switch $DFA3), the rest at the USA
+        // places; the decoder the USA one.
+        bps: &[],
+        pack_file: "vice-japan-widescreen.zxpk",
+        options: VICE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE97B, 0xE980)),
+    },
 
 ];
 
@@ -5518,6 +5537,9 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Vice: Project Doom (USA) widescreen patch.
 pub const VICE_USA: &str = "Vice - Project Doom (USA) widescreen";
+
+/// Name of the Gun-Dec (Japan) widescreen patch.
+pub const VICE_JAPAN: &str = "Gun-Dec (Japan) widescreen";
 
 /// The options of the Vice: Project Doom pack. No `margin_edge_spawns`: every enemy comes from the
 /// stage's list (made when its column is drawn, $FE05) or from another object (its shots, bank 12
