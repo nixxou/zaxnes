@@ -22,8 +22,15 @@
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct DarkwingDuck;
+/// The decoder: the fixed bank's table of the stages' screen lists ($DF50 in the USA's code).
+pub struct DarkwingDuck {
+    stage_screens: u16,
+}
+
+/// The USA, Europe and Afternoon builds.
+pub const USA: DarkwingDuck = DarkwingDuck { stage_screens: 0xDF50 };
+/// Germany: its fixed bank moved by $0C from $C5F8 on (the table at $DF5C).
+pub const GERMANY: DarkwingDuck = DarkwingDuck { stage_screens: 0xDF5C };
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x5DCE_2EEA;
@@ -31,6 +38,8 @@ pub const SOURCE_CRC: u32 = 0x5DCE_2EEA;
 pub const SOURCE_CRC_EUROPE: u32 = 0x66F6_A39E;
 /// Darkwing Duck (World) (The Disney Afternoon Collection): only bank 2's title text differs.
 pub const SOURCE_CRC_AFTERNOON: u32 = 0xEDC7_E8C6;
+/// Darkwing Duck (Germany): its own text, CHR and metatiles, the fixed bank moved.
+pub const SOURCE_CRC_GERMANY: u32 = 0x443F_C6CD;
 
 const CAMERA_X_HIGH: u16 = 0x00FD;
 const CAMERA_X: u16 = 0x00FC;
@@ -44,7 +53,6 @@ const TILE_BANK: u16 = 0x0036;
 const STAGE: u16 = 0x0031;
 const SPECIAL: u16 = 0x006D;
 /// The fixed bank's table of the stages' screen lists (low bytes; high bytes 16 further on).
-const STAGE_SCREENS: u16 = 0xDF50;
 const STAGES: u16 = 15;
 /// The ring of two nametables side by side, in tile columns.
 const RING: i32 = 64;
@@ -63,7 +71,7 @@ impl MarginDecoder for DarkwingDuck {
         if coarse_y >= 30 {
             return true;
         }
-        let Some(stage) = Stage::of(memory) else {
+        let Some(stage) = Stage::of(memory, self.stage_screens) else {
             return true;
         };
         let fine_y = i32::from((row.v >> 12) & 7);
@@ -108,7 +116,7 @@ impl MarginDecoder for DarkwingDuck {
         out: &mut Vec<DecodedTile>,
     ) -> bool {
         let coarse_y = i32::from(row.coarse_y());
-        let Some(stage) = Stage::of(memory) else {
+        let Some(stage) = Stage::of(memory, self.stage_screens) else {
             return false;
         };
         if coarse_y >= 30 || stage.screen_id(memory, 0, 0).is_none() {
@@ -147,7 +155,7 @@ struct Stage {
 }
 
 impl Stage {
-    fn of(memory: &DecoderMemory<'_>) -> Option<Self> {
+    fn of(memory: &DecoderMemory<'_>, stage_screens: u16) -> Option<Self> {
         let width = i32::from(memory.ram(GRID_WIDTH));
         if width == 0 {
             return None;
@@ -160,8 +168,8 @@ impl Stage {
         // The list ends where the next stage's begins (the fixed bank's table, in order).
         let length = (0..STAGES)
             .filter_map(|stage| {
-                let low = fixed(memory, STAGE_SCREENS + stage)?;
-                let high = fixed(memory, STAGE_SCREENS + 0x10 + stage)?;
+                let low = fixed(memory, stage_screens + stage)?;
+                let high = fixed(memory, stage_screens + 0x10 + stage)?;
                 Some((u16::from(high) << 8) | u16::from(low))
             })
             .filter(|&start| start > screens)
