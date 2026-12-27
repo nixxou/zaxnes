@@ -839,8 +839,16 @@ impl NesBus {
             && !(self.dma_steal && self.ppu.wide().holding())
         {
             self.stall_cycles += 1;
+            // A zone hold (and a hook's debt after it) is no time at all for the machine, the
+            // board's clocks included (the FME-7's IRQ counter of CPU cycles would bring its split
+            // up by the hold's length); the overclock at line 240 is the board's time, as before.
+            let held = self.ppu.wide().timeless_cycle();
             if let Some(cartridge) = self.cartridge.as_mut() {
-                cartridge.step_cpu_cycle_as::<K>();
+                if held {
+                    cartridge.step_held_cpu_cycle();
+                } else {
+                    cartridge.step_cpu_cycle_as::<K>();
+                }
             }
             return;
         }
