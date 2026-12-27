@@ -21,6 +21,7 @@ mod superdodgeball;
 mod bladesofsteel;
 mod tmnt3;
 mod icehockey;
+mod maniacmansion;
 mod lifeforce;
 mod startropics;
 mod kidicarus;
@@ -398,6 +399,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
         tmnt3::SOURCE_CRC => Some(&tmnt3::Tmnt3),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
+        maniacmansion::SOURCE_CRC => Some(&maniacmansion::ManiacMansion),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
         startropics::SOURCE_CRC => Some(&startropics::StarTropics),
         crc if kidicarus::OTHER_CRCS.contains(&crc) => Some(&kidicarus::KidIcarus),

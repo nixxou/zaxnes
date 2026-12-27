@@ -4628,9 +4628,10 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         rom_name: "Maniac Mansion (USA)",
         source_crc: 0x0D9F_5BD1,
         // A hack pack (`maniacmansionwide`, `tools/build.py --pack`): the code in the zone
-        // fantome, the hooks checked and applied by the core. No decoder: the game keeps each room
-        // whole in its two nametables, which give the margins, bounded to the room by the pack.
-        // The main loop's wait for its next tick ($C126-$C12C: LDA $B8 / CMP $6119 / BCC).
+        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/maniacmansion.rs`: the room the game keeps whole in its two nametables,
+        // black past its ends). The main loop's wait for its next tick ($C126-$C12C: LDA $B8 /
+        // CMP $6119 / BCC).
         bps: &[],
         pack_file: "maniacmansion-wide.zxpk",
         options: MANIACMANSION_USA_OPTIONS,
