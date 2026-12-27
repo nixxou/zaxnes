@@ -4493,8 +4493,9 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         source_crc: 0xA921_7EA2,
         // A hack pack (`tmnt2wide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/tmnt2.rs`: every stage from the game's screen layouts). No idle loop: the
-        // game runs whole in its NMI and the main loop stirs the random number ($FDE7).
+        // (`wide_decode/tmnt2.rs`: every stage from the game's screen layouts). The game runs
+        // whole in its NMI; its main loop only stirs the random number $22 ($FDE7-$FDF2): the
+        // idle loop, where the overclock ends (it then serves only an NMI still running there).
         bps: &[],
         pack_file: "tmnt2-widescreen.zxpk",
         options: TMNT2_USA_OPTIONS,
@@ -4504,7 +4505,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xFDE7, 0xFDF2)),
     },
     BuiltinPatch {
         name: KI_USA,
@@ -4843,6 +4844,69 @@ pub const BC_EUROPE: &str = "Bionic Commando (Europe) widescreen";
 pub const TMNT2_USA: &str = "TMNT II: The Arcade Game (USA) widescreen";
 
 const TMNT2_USA_OPTIONS: &[HackOption] = &[
+    // The objects past an edge (the game's flag $0556) drawn in the margins (up to 200 pixels),
+    // their removal band moved out ($F3DD/$F3E6), the stage list's foot soldiers made past the
+    // wide view's edge (bank 9 $A9C6) and its world objects past the right edge made ahead, as
+    // soon as their place is in the margin ($D2F5); their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A world object made ahead sleeps ($F0F1: its script not run, moved by the scroll) until
+    // its trigger, where the game makes it, or until it reaches the screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Objects made ahead asleep in the margins",
+        label_fr: "Objets cr\u{e9}\u{e9}s en avance endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep objects in grey",
+        label_fr: "Objets endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the objects that hurt the enemies (slots 4-6, $E827) removed at the original's band,
+    // unseen past the edge. Off: drawn in the margins, hitting nothing past an edge.
+    HackOption {
+        key: "turtle_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The generators' foot soldiers (kind $23, bank 10 $815A) sent from the wide view's edge,
+    // within the stage's ends.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A soldier sent from the wide edge leaves an enemy slot pair free for the game's own (its
+    // shots, items, the next soldiers); when it cannot, it comes from the game's own edge.
+    HackOption {
+        key: "margin_reserve",
+        label: "Margin enemies keep a slot free (else they come from the screen's edge)",
+        label_fr: "Les ennemis des marges laissent une place libre (sinon ils arrivent du bord de l'\u{e9}cran)",
+        bit: 9,
+        default: true,
+    },
+    // An object made ahead and asleep is a picture instead (frame, palette, place kept, drawn
+    // in a lent slot), its slot free; the game makes it itself at its trigger.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep objects take no slot (pictures until they wake)",
+        label_fr: "Objets endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
     // The players' health ($0568, $056A) refilled at each NMI ($FE6C).
     HackOption {
         key: "invincible",
