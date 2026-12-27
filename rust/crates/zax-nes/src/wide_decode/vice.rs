@@ -34,6 +34,9 @@ pub struct Vice;
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x7537_68A6;
 
+/// CRC-32 of Gun-Dec (Japan)'s data: the same RAM, maps and tables as the USA build.
+pub const SOURCE_CRC_JAPAN: u32 = 0x619B_EA12;
+
 const CAMERA_X: u16 = 0x000B;
 const CAMERA_X_HIGH: u16 = 0x000C;
 const MODE: u16 = 0x0090;
