@@ -1,0 +1,229 @@
+//! Super C (USA): the margins, decoded from the level's screens in PRG-ROM as the game's own
+//! draw routines read them (`write_supertile_to_buffer`, fixed bank `$EB60`, and the vertical
+//! draw `y_scroll_update_bg`).
+//!
+//! The level in play is kept in RAM by `load_level_header` (`$F19B`):
+//!
+//! * `$30`/`$31` point at the level's screen layout, a grid of `$89` (`LEVEL_WIDTH`) by `$88`
+//!   (`LEVEL_HEIGHT`) screen numbers, row first; screen 0 is the level's empty screen;
+//! * `$32`/`$33` point at the table of screens: screen `s` at the word `+ 2 s`, each screen 8 x 8
+//!   super-tiles of 32 x 32 pixels, row first (one byte each);
+//! * `$34`/`$35` point at the super-tiles, 16 CHR tiles each, row first; `$36`/`$37` at their
+//!   palettes, one attribute byte each;
+//! * all of them in the two PRG banks `level_graphic_bank_tbl` (`$FF07 + level`, low nibble `n`:
+//!   banks `n` at `$8000` and `n + 1` at `$A000`) gives the level (`$50`).
+//!
+//! A screen is 32 tile rows of data, of which the game shows the first 30: nametable row `r`
+//! holds row `r` of a screen (the game never scrolls through rows 30 and 31). The camera is
+//! `$63` (`X_SCREEN`) and `$FD` (`X_SCROLL`) across; down, `$82` (`Y_SCREEN`) is the screen
+//! whose rows are shown from `$FC` (`Y_SCROLL`) down, the rows above it in the nametable being
+//! the next screen down's. The row the scroll's line falls in is the one the game is drawing
+//! (the screen above or below as the scroll goes): both are tried against the centre.
+//!
+//! The decoder checks itself against the PPU (half of the centre must show the level: title,
+//! menus, the screens between levels and the boss screens' split scrolls keep their margins
+//! empty) and keeps the columns the nametables still hold for their place as the game drew them
+//! (a turret destroyed into its rubble).
+
+use super::{megaman, resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
+
+/// The decoder.
+pub struct SuperC;
+
+/// CRC-32 of Super C (USA)'s data, iNES header excluded.
+pub const SOURCE_CRC: u32 = 0x305B_4E62;
+
+const LAYOUT: u16 = 0x0030;
+const SCREENS: u16 = 0x0032;
+const SUPER_TILES: u16 = 0x0034;
+const PALETTES: u16 = 0x0036;
+const LEVEL: u16 = 0x0050;
+const X_SCREEN: u16 = 0x0063;
+const Y_SCREEN: u16 = 0x0082;
+const HEIGHT: u16 = 0x0088;
+const WIDTH: u16 = 0x0089;
+const Y_SCROLL: u16 = 0x00FC;
+const X_SCROLL: u16 = 0x00FD;
+
+/// `level_graphic_bank_tbl`, in the fixed bank (`$FF07`): its offset in the PRG-ROM.
+const GRAPHIC_BANKS: usize = 0x1E000 + (0xFF07 - 0xE000);
+const BANK_SIZE: usize = 0x2000;
+const LEVELS: u8 = 8;
+
+/// How many of the centre's 32 columns must show the level for a row to be decoded.
+const CENTRE_MATCHES: usize = 16;
+
+fn word(memory: &DecoderMemory<'_>, address: u16) -> usize {
+    usize::from(memory.ram(address)) | (usize::from(memory.ram(address + 1)) << 8)
+}
+
+/// The level's tables as the game reads them.
+struct Level<'a> {
+    /// The two banks mapped at `$8000-$BFFF` while the game draws the level.
+    mapped: &'a [u8],
+    layout: usize,
+    screens: usize,
+    super_tiles: usize,
+    palettes: usize,
+    width: i32,
+    height: i32,
+}
+
+impl Level<'_> {
+    fn at(&self, address: usize) -> Option<u8> {
+        self.mapped.get(address.checked_sub(0x8000)?).copied()
+    }
+
+    /// CHR tile and sub-palette of world tile column `column`, row `tile_row` of screen row
+    /// `screen_y` (`tile_row` 0-29).
+    fn tile_at(&self, column: i32, screen_y: i32, tile_row: i32) -> Option<(u8, u8)> {
+        let screen_x = column.div_euclid(32);
+        if !(0..self.width).contains(&screen_x)
+            || !(0..self.height).contains(&screen_y)
+            || !(0..30).contains(&tile_row)
+        {
+            return None;
+        }
+        let cell = usize::try_from(screen_y * self.width + screen_x).ok()?;
+        let screen = usize::from(self.at(self.layout + cell)?);
+        let entry = self.screens + 2 * screen;
+        let start = usize::from(self.at(entry)?) | (usize::from(self.at(entry + 1)?) << 8);
+        let x = usize::try_from(column.rem_euclid(32)).ok()?;
+        let y = usize::try_from(tile_row).ok()?;
+        let super_tile = usize::from(self.at(start + (y >> 2) * 8 + (x >> 2))?);
+        let tile = self.at(self.super_tiles + 16 * super_tile + (y & 3) * 4 + (x & 3))?;
+        let attribute = self.at(self.palettes + super_tile)?;
+        let palette = (attribute >> (((y & 2) << 1) | (x & 2))) & 3;
+        Some((tile, palette))
+    }
+}
+
+impl MarginDecoder for SuperC {
+    fn decode_row(
+        &self,
+        memory: &DecoderMemory<'_>,
+        row: &BackgroundRow,
+        columns: &mut dyn Iterator<Item = i32>,
+        out: &mut Vec<DecodedTile>,
+    ) -> bool {
+        let level = memory.ram(LEVEL);
+        if level >= LEVELS {
+            return false;
+        }
+        let Some(&banks) = memory.prg_rom.get(GRAPHIC_BANKS + usize::from(level)) else {
+            return false;
+        };
+        let first = usize::from(banks & 0x0F) * BANK_SIZE;
+        let Some(mapped) = memory.prg_rom.get(first..first + 2 * BANK_SIZE) else {
+            return false;
+        };
+        let level = Level {
+            mapped,
+            layout: word(memory, LAYOUT),
+            screens: word(memory, SCREENS),
+            super_tiles: word(memory, SUPER_TILES),
+            palettes: word(memory, PALETTES),
+            width: i32::from(memory.ram(WIDTH)),
+            height: i32::from(memory.ram(HEIGHT)),
+        };
+        let tile_row = i32::from(row.coarse_y());
+        if !(0..30).contains(&tile_row) {
+            return false;
+        }
+        let camera = (i32::from(memory.ram(X_SCREEN)) << 8) | i32::from(memory.ram(X_SCROLL));
+        let first_column = resolve_ring(row.ring_x(), 512, camera) >> 3;
+        // The screen down: `Y_SCREEN` from the scroll's row down, the next one above it; the
+        // scroll's own row is tried both ways.
+        let y_screen = i32::from(memory.ram(Y_SCREEN));
+        let scroll_row = i32::from(memory.ram(Y_SCROLL) >> 3);
+        let candidates: &[i32] = match tile_row.cmp(&scroll_row) {
+            std::cmp::Ordering::Greater => &[0],
+            std::cmp::Ordering::Less => &[1],
+            std::cmp::Ordering::Equal => &[0, 1],
+        };
+        let matching = |screen_y: i32| {
+            (0..32)
+                .filter(|&column| {
+                    level
+                        .tile_at(first_column + column, screen_y, tile_row)
+                        .is_some_and(|(tile, _)| {
+                            (memory.nametable)(megaman::nametable_address(*row, column)) == tile
+                        })
+                })
+                .count()
+        };
+        let Some((screen_y, _)) = candidates
+            .iter()
+            .map(|&offset| (y_screen + offset, matching(y_screen + offset)))
+            .filter(|&(_, count)| count >= CENTRE_MATCHES)
+            .max_by_key(|&(_, count)| count)
+        else {
+            return false;
+        };
+        let tile_at = |world: i32, nametable_row: i32| {
+            // Rows of the same screen as the decoded one, for the ring's check.
+            level.tile_at(world, screen_y, nametable_row)
+        };
+        for column in columns {
+            let world = first_column + column;
+            let Some(layout) = level.tile_at(world, screen_y, tile_row) else {
+                continue;
+            };
+            // A column the nametables hold for this very place shows what the game drew there
+            // (a turret destroyed); its colours are the level's.
+            let (tile, palette) = if megaman::column_is_current(memory, *row, column, world, &tile_at)
+            {
+                let (tile, _) = megaman::nametable_tile(memory, *row, column);
+                (tile, layout.1)
+            } else {
+                layout
+            };
+            out.push(DecodedTile {
+                column,
+                tile,
+                palette,
+            });
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tiles_come_from_the_layout_screens_and_super_tiles() {
+        let mut mapped = vec![0u8; 2 * BANK_SIZE];
+        // Layout at $8000: 2 x 1 screens, numbers 0 and 1; screen 1's super-tiles at $8100.
+        mapped[0] = 0;
+        mapped[1] = 1;
+        mapped[0x0012] = 0x00;
+        mapped[0x0013] = 0x81;
+        // Screen 1: super-tile row 2, column 5 is super-tile 3.
+        mapped[0x0100 + 2 * 8 + 5] = 3;
+        // Super-tile 3 at $9000 + 48: tiles $40 + i; its palette (at $A000 + 3) TL 0 TR 1 BL 2 BR 3.
+        for (index, tile) in mapped[0x1030..0x1040].iter_mut().enumerate() {
+            *tile = 0x40 + u8::try_from(index).unwrap();
+        }
+        mapped[0x2003] = 0b11_10_01_00;
+        let level = Level {
+            mapped: &mapped,
+            layout: 0x8000,
+            screens: 0x8010,
+            super_tiles: 0x9000,
+            palettes: 0xA000,
+            width: 2,
+            height: 1,
+        };
+        // Screen 1, tile column 20 (super-tile column 5), tile row 8 (super-tile row 2).
+        assert_eq!(level.tile_at(32 + 20, 0, 8), Some((0x40, 0)));
+        assert_eq!(level.tile_at(32 + 23, 0, 8), Some((0x43, 1)));
+        assert_eq!(level.tile_at(32 + 21, 0, 11), Some((0x4D, 2)));
+        assert_eq!(level.tile_at(32 + 22, 0, 10), Some((0x4A, 3)));
+        assert_eq!(level.tile_at(32 + 20, 0, 30), None, "rows 30 and 31 are not shown");
+        assert_eq!(level.tile_at(64, 0, 8), None, "past the level's width");
+        assert_eq!(level.tile_at(-1, 0, 8), None, "left of the level");
+        assert_eq!(level.tile_at(20, 1, 8), None, "below the level");
+    }
+}
