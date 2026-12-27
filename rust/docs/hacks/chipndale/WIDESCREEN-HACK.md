@@ -20,7 +20,10 @@ margin's column the nametables still hold for the place shows what the game drew
 of its 30 rows show the map and the others were written later (a crate taken away), in the
 nametables' sub-palette where the tile is not the map's: in the lab, the taken crates showed as
 brown squares, and ring columns never drawn for the place passed on a few blank rows and showed
-junk (owner's movie mv5). The hack does the objects: the zone's enemies spawn, show and live in
+junk (owner's movie mv5). The map's takeable things (metatile terrain types 1, $E and $F: crates, flower
+boxes) count as the map's in both checks, the game drawing a column without the ones already
+taken; after a state load, whose nametable write times are unknown, a column passes only when
+nothing else differs (owner's movie mv6: black bars in the diner after a roll back). The hack does the objects: the zone's enemies spawn, show and live in
 the margins (asleep there until the original screen reaches them, with the option
 `margin_freeze`), the crates the rangers throw fly on into the margins and hit the enemies there
 (unless `chip_attacks_4_3`), and, as components of their own, the camera reported to Zaxnes for
