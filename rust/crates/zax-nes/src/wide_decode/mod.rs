@@ -22,6 +22,7 @@ mod battleofolympus;
 mod bladesofsteel;
 mod tmnt3;
 mod icehockey;
+mod gauntlet;
 mod maniacmansion;
 mod lifeforce;
 mod startropics;
@@ -424,6 +425,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         metalgear::SOURCE_CRC_JAPAN => Some(&metalgear::METALGEAR_JAPAN),
         tmnt3::SOURCE_CRC | tmnt3::SOURCE_CRC_JAPAN => Some(&tmnt3::Tmnt3),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
+        gauntlet::SOURCE_CRC | gauntlet::UNLICENSED_CRC => Some(&gauntlet::Gauntlet),
         maniacmansion::SOURCE_CRC
         | maniacmansion::BETA_CRC
         | maniacmansion::EUROPE_CRC

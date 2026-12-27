@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 217] = [
+const CATALOGUE: [BuiltinPatch; 219] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5763,6 +5763,45 @@ const CATALOGUE: [BuiltinPatch; 217] = [
         zone_data: true,
         idle_loop: Some((0x2000, 0x2002)),
     },
+    BuiltinPatch {
+        name: GAUNTLET_USA,
+        game: "Gauntlet",
+        rom_name: "Gauntlet (USA)",
+        source_crc: 0xEC96_8C51,
+        // A hack pack (`gauntletwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core, every per-frame hook in its option's component.
+        // The margins are the margin decoder's (`wide_decode/gauntlet.rs`: the room, which the
+        // game keeps whole in its four nametables). The room frame waits for the NMI's frame count
+        // at $C48E (CMP $05 / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "gauntlet-widescreen.zxpk",
+        options: GAUNTLET_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC48E, 0xC490)),
+    },
+    BuiltinPatch {
+        name: GAUNTLET_USA_UNL,
+        game: "Gauntlet",
+        rom_name: "Gauntlet (USA) (Unl)",
+        source_crc: 0xCD50_A092,
+        // The unlicensed Tengen build: the same code at every place the hack uses (bank 7's title
+        // data and the CHR differ), its own pack of the same sources (`BUILDS`).
+        bps: &[],
+        pack_file: "gauntlet-unl-widescreen.zxpk",
+        options: GAUNTLET_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC48E, 0xC490)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -6997,6 +7036,94 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Level select (Select in play clears the stage)",
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
+];
+/// Name of the Gauntlet (USA) widescreen patch.
+pub const GAUNTLET_USA: &str = "Gauntlet (USA) widescreen";
+/// Name of the Gauntlet (USA) (Unl) widescreen patch.
+pub const GAUNTLET_USA_UNL: &str = "Gauntlet (USA) (Unl) widescreen";
+
+const GAUNTLET_USA_OPTIONS: &[HackOption] = &[
+    // The object scan widened to the margins (bank 1 $990D, the component margin_enemies): the
+    // monsters, generators and sprite-drawn objects (Death, acid, the Hydra) there run, their
+    // sprites and the monsters' shots drawn there; up to 128 pixels, the whole room.
+    HackOption {
+        key: "margin_enemies",
+        label: "Monsters in the margins",
+        label_fr: "Monstres dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A monster or generator in a margin is not run (wide_move $9980, wide_generator $996A): it
+    // waits, drawn, until the game's own 15 columns scan it, as the original leaves them off its
+    // screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Monsters asleep in the margins",
+        label_fr: "Monstres endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The extension's grey is for sprites: the sprite-drawn ones asleep (Death, acid, the
+    // Hydra's heads); the monsters are tiles of the maze and keep their colours.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep Death, acid and Hydra in grey (tile monsters keep their colours)",
+        label_fr: "Mort, acide et Hydre endormis en gris (les monstres en tuiles gardent leurs couleurs)",
+        bit: 6,
+        default: true,
+    },
+    // On: the heroes' shots removed at the original's band, the screen ($B0FB). Off: they fly
+    // into the margins and hit what is there.
+    HackOption {
+        key: "hero_attacks_4_3",
+        label: "Heroes' shots limited to 4:3",
+        label_fr: "Tirs des h\u{e9}ros limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // An awake margin generator (margin_freeze off) makes a monster only while 12 object slots
+    // stay free for the screen's (wide_generator $996A).
+    HackOption {
+        key: "margin_reserve",
+        label: "Free slots kept for the screen's generators",
+        label_fr: "Cases libres gard\u{e9}es pour les g\u{e9}n\u{e9}rateurs de l'\u{e9}cran",
+        bit: 9,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($5F:$60 across, $61:$62 down) reported where the room frame sets the next
+    // picture's scroll ($C4B9).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Every hit harmless (SubtractPlayerHealth's own invulnerability test always on) and the
+    // health no longer drains with time.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no damage, no health drain)",
+        label_fr: "Invincible (aucun d\u{e9}g\u{e2}t, la sant\u{e9} ne baisse plus)",
+        bit: 1,
+        default: false,
+    },
+    // Select in a room takes the players through the game's own exit to the next level.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in a room: next level)",
+        label_fr: "Choix du niveau (Select dans une salle : niveau suivant)",
         bit: 4,
         default: false,
     },
