@@ -18,7 +18,7 @@ document: `docs/hacks/dragonwarrior3/WIDESCREEN-HACK.md`.
 | A8 no slowdown | done: overclock 255 at `$C981` |
 | A9 smooth scrolling | done: x and y at `$C341`; camera - playfield constant on the moving frames |
 | A10 level select | done: Select in the field, the Return spell's 20 places (bank 6 `$B59D`, then its `$B561`); checked Reeve, Romaly, Reeve entered |
-| A11 parity | done: margin 0 or options off, idle and played 1200 frames in Reeve and on the overworld: RAM, PRG-RAM, nametables the same but the hook's return address under the stack pointer (`$01CC`) |
+| A11 parity | done: from power-on, 6000 frames, PATCH=0 OPTS=0 against every bit off at margin 0, RAM every 500 frames, USA, Japan, Rev 1: equal but a dead return-address byte under the stack pointer (trace: never read); also margin 0 or options off, idle and played 1200 frames in Reeve and on the overworld: RAM, PRG-RAM, nametables the same but the hook's return address under the stack pointer (`$01CC`) |
 | A12 builds | done: *Dragon Quest III* (Japan) `A49B48B8` and its Rev 1 `869501CA`, ported by role (doc 3.9): their own packs, catalogue entries, decoder CRCs (row tables 4 bytes on), NMI hooks cycle-exact from the NMI's bank-write calls; each played from power-on into Aliahan and Reeve at M128, every option checked, parity exact |
 | A13 | disassembly in `disasm/zaxnes-local`, the doc, the probes (`probes/`, `tools/zaxnes-probe-accessors.patch`) |
 
