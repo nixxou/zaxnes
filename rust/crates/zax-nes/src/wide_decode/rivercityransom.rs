@@ -76,8 +76,9 @@ impl MarginDecoder for RiverCityRansom {
         let left = resolve_ring(ring_left, 64, camera >> 3);
         let y = i32::from(row.coarse_y());
         // A column matches when its tile and its palette (the nametable's attribute) are the
-        // street's; a row of blank tiles only (the streets' rows 0-3 and 24-29, the title's empty
-        // rows) proves nothing and keeps empty margins.
+        // street's; a row of blank tiles only outside the street's playfield rows 4-23 (the streets'
+        // rows 0-3 and 24-29, all blank) proves nothing and keeps empty margins. Inside them a blank
+        // centre row is kept (section 6's row 10 has pillars and shop tops past the screen).
         let (mut matching, mut any_tile) = (0, false);
         for column in 0..32 {
             let address = nametable_address(*row, column);
@@ -90,7 +91,7 @@ impl MarginDecoder for RiverCityRansom {
                 }
             }
         }
-        if !any_tile || matching < CENTRE_MATCHES {
+        if (!any_tile && !(4..24).contains(&y)) || matching < CENTRE_MATCHES {
             return true;
         }
         for column in columns {
