@@ -64,7 +64,7 @@ const RING_ROW: u16 = 0x00AA;
 const RING_COLUMNS: i32 = 18;
 const KIND_BREAKABLE: u8 = 4;
 
-/// How many of a row's 32 centre columns must show the map.
+/// How many of a row's 32 centre columns must show the map's tile with its palette.
 const CENTRE_MATCHES: usize = 24;
 
 impl MarginDecoder for GiJoe {
@@ -103,12 +103,16 @@ impl MarginDecoder for GiJoe {
             }
             let ring = playfield.then_some((camera_x, camera_y));
             let (left_column, tile_row) = (left >> 3, top >> 3);
+            // A column matches when its tile and its palette are the map's: the status bar's and
+            // the menus' empty rows show the sky's tile 0 too, but not with its palette.
             let matching = (0..32)
                 .filter(|&column| {
-                    map.tile(memory, left_column + column, tile_row, ring)
-                        .is_some_and(|(tile, _)| {
+                    map.tile(memory, left_column + column, tile_row, ring).is_some_and(
+                        |(tile, palette)| {
                             (memory.nametable)(nametable_address(*row, column)) == tile
-                        })
+                                && attribute_of(memory, *row, column) == palette
+                        },
+                    )
                 })
                 .count();
             if matching < CENTRE_MATCHES {
@@ -224,6 +228,16 @@ fn broken(memory: &DecoderMemory<'_>, column: i32, row: i32, camera_x: i32, came
     #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)] // 0..36.
     let address = BROKEN + byte as u16;
     memory.ram(address) & (1 << bit) == 0
+}
+
+/// The palette the attribute table gives screen column `column` of `row`.
+fn attribute_of(memory: &DecoderMemory<'_>, row: BackgroundRow, column: i32) -> u8 {
+    let tile = nametable_address(row, column);
+    let coarse_y = tile >> 5 & 31;
+    let x = tile & 31;
+    let address = (tile & 0x2C00) | 0x03C0 | ((coarse_y >> 2) << 3) | (x >> 2);
+    let shift = ((coarse_y & 2) << 1) | (x & 2);
+    ((memory.nametable)(address) >> shift) & 3
 }
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row`.
