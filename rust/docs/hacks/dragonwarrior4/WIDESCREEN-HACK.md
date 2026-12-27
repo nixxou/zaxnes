@@ -119,21 +119,44 @@ run time with the probe (`probes/`).
   place of `LDX $052F`, banks 15 and 31), the frame's work done: the object pass's camera
   (`$EC:$EA`, `$ED:$EB`), x and y in pixels with their fractions (`$EA << 4`, `$EB << 4`), status
   `$0F`. Only the field reports; the battles, menus and transitions report nothing.
-- **Invincible** (component `invincible`): `wide_hp` at the stat subtraction (bank 16 `$8460`, in
-  place of `LDY $6E0E`): a subtraction into a party member's hit points (`$6002 + 30 n`, n 0-7,
-  and the companions' `$6110`, `$6116`) ends as the game's own subtraction without a borrow does
-  (`$8483`: the operand copied into the accumulator, the carry set, Y past the field), the hit
-  points not written. The messages still say the damage.
+- **Invincible** (component `invincible`), every path by which a party member's hit points
+  (`$6002 + 30 n`, n 0-7, and the companions' `$6110`, `$6116`) go down:
+  - the battles' stat subtraction (bank 16 `$8460`, `wide_hp` in place of `LDY $6E0E`): a
+    subtraction into those hit points ends as the game's own subtraction without a borrow does
+    (`$8483`: the operand copied into the accumulator, the carry set, Y past the field, and the
+    operation's byte count `$06` cleared as `JSR $83BD` leaves it), the hit points not written.
+    The callers (`$86B1`, `$9608`) read only the carry and the accumulator. The messages still
+    say the damage;
+  - the status operation's death (bank 16 `$96E4`, `wide_kill` in place of `LDA $76 / CMP #$04`):
+    with `$76` 7 (Beat, Defeat, an instant death) on a party member it returns at once, so `$96FA`
+    never zeroes the hit points nor clears the alive bit;
+  - the field's damage, operation 1 of bank 30 `$B157` (`$B20E`, the `SBC` of `$6F`/`$70` into
+    `($79)+1`): its first bytes `JSR $B1CD / BPL` become `JMP $B22C` (the operation's end): the
+    step routine's poison (`$9A60`), its status bit 2 (`$9A52`), the damage floors (`$9ACA`). The
+    operation is only ever called on party records (`$B1A3`).
 - **Level select** (component `level_select`): `wide_level` at the field's wait for Select's
-  release (`$CA1A`, in place of `LDA $14 / AND #$04`, banks 15 and 31). Select newly pressed while
-  the party stands (`$3E` 0) takes it to the overworld at the next of 20 towns (Burland, Izmit,
-  Santeem, Surene, Frenor, Tempe, Lakanaba, Endor, Bonmalmo, Branca, Monbaraba, Kievs, Haville,
-  Aneaux, Mintos, Soretta, Keeleon, Riverton, Gardenbur, Rosaville): the town's map number in
-  `$63`, its own map (`$64` 0), world 0 (`$65`), the party past its map's right edge (`$44` =
-  `$3F`), then the game's own exit (`$CF8D`, then `$CEA9` and `$C010` as at `$CE4A`), which puts
-  the party on the town's place from the game's entrance table. Santeem's left-the-castle flag
-  (`$6281`) is kept as it was. The story's flags are not changed: a town reached early is as the
-  game has it then, and the chapters' own limits (the party, the wagon) are the game's.
+  release (`$CA1A`, in place of `LDA $14 / AND #$04`, banks 15 and 31; the carry, X and Y kept as
+  the game's two instructions leave them). Select newly pressed in the field: the buttons of the
+  last field frame are kept (`WV_PAD`), refreshed from `$14` when the NMI count (`$050C`) went
+  three or more past the last look (a menu, a battle, a message in between), so a Select held
+  through a menu does nothing. Then, on foot (`$0515` 0), standing (`$3E` 0), no scripted walk
+  (`$0530` bit 7 clear), the game's own Return spell does the rest: its test (bank 30 function
+  43, `$AEEE`, carry set where the spell works: the overworld, a town or a castle; the town test
+  `BRK $0F $87` refuses caves, towers and some chapter events, and the story flags `$62A0`-`$62A7`
+  refuse it too), the next place the party knows (the spell's own conversion, `BRK $47 $73`, bank
+  16 operation 7: a place number, 0 past the last known one, which wraps to the first), and its
+  warp (function 44, `$ADED`: the place's record at `$AF00`, world, place, the ship's and the
+  wagon's places, the town-or-overworld branch), then the field's stack and main loop (`$051B`,
+  `$CEBD`) as the spell's menu ends (bank 17 `$AFE0`). The story's flags are not changed; the
+  places are those the party knows, as the spell offers them.
+- **The NMI and the zone**: the NMI looks at the instruction it interrupted (`$C1F2`-`$C211`: the
+  byte at the interrupted PC, a low nibble 3, 7, B or F taken as a BRK being read). The zone shows
+  the hack's code to instruction fetches only, so that read sees a PPU register there (`$2004`,
+  `$2007`): seen once in the probes, a message written over the field and a far call of nothing.
+  So each component whose code runs out of the NMI leaves through the NMI's end (`$C213`) when
+  the interrupted PC is in the zone (`$2000`-`$2FFF`), each from a place of its own in that look
+  (a component's hooks are its own): the widescreen `$C1F6`, invincible `$C1EF`, the level select
+  `$C1F2`, smooth scrolling `$C1FB`.
 - **Not here, for this game** (with the code that says so):
   - asleep people and their tint (A3): the hack makes nothing ahead; every person is made when
     the map is entered (the 19 slots of Burland's town, the same over 2400 frames walked) and the
@@ -150,10 +173,10 @@ run time with the probe (`probes/`).
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the people of the towns, castles and caves drawn in the margins |
-| `invincible` | 1 | off | no hit points lost: the stat subtraction leaves the party's hit points |
+| `invincible` | 1 | off | no hit points lost: the battles' damage, instant death, the poison and the floors |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the object pass's camera, x and y with fractions, reported at the field's wait |
-| `level_select` | 4 | off | in the field, Select: the overworld at the next of 20 towns |
+| `level_select` | 4 | off | in the field, Select: the next place of the game's Return spell |
 
 With a margin of 0, or `margin_enemies` off, the game is the original: the people's drawing is
 the game's, the second page stays empty.
@@ -165,9 +188,18 @@ the game's, the second page stays empty.
   down, left and up, 960 of 960 tiles on each frame, and 3590 of 3600 rows with all 32 columns
   matching over 120 frames of walking (the 10 others the half row at the screen's bottom the game
   draws next); Burland castle's throne room and Burland's town, 960 of 960 but the status window's
-  64 tiles; the attributes 240 of 240 blocks. Pictures at margin 128: the margins go on from the
-  centre (forests, hills, mountains, shores; the castle's walls and roofs; the border outside the
-  maps), the menus and windows over the centre only.
+  64 tiles; the attributes 240 of 240 blocks. A cave (the Burland-Izmit tunnel, map `$39`, walked
+  in): 960 of 960 on four frames, the margins the cave's border. Worlds 1 and 3 by the Return's
+  records 24, 29 and 27 (`PCHIT`/`HITA` at `$AE2E`), world 2 by `$65` set after record 24's warp:
+  896 of 960 each (the status window's 64), but world 3's one block of kind 1 that the game draws
+  `$19` (its `$18`/`$19` choice, random: the decoder draws `$18`), and world 1's one tile not yet
+  written. Pictures at margin 128: the margins go on from the centre (forests, hills, mountains,
+  shores; the castle's walls and roofs; the border outside the maps), the menus and windows over
+  the centre only. A row counts as the map's only with 6 or more columns whose tile and palette
+  (the attribute table's) are both the map's, so a window's blank tiles or a plain sea alone do
+  not pass; the topmost row the game is writing (in the overscan) may then go undrawn for a frame.
+  Towers and dungeons of the later chapters use the same map engine as the towns and caves
+  (`$7800`, the border pattern); not seen in pictures.
 - **The people** (M = 128): two people put by the probe at blocks 16 and -2 of the screen (`POKE`
   of `$6F66`/`$6FA6` and `$6F67`/`$6FA7`) drawn at x 256 (high byte 1) and x -32 (high byte
   `$FF`), on the party's row; in the castle and the town, people seen in both margins, entering
@@ -175,11 +207,17 @@ the game's, the second page stays empty.
   (`no_slowdown` on both, so the same overclock) the same, pixel for pixel, over the first 200
   frames walking; afterwards a person moves otherwise, its move picked by the random numbers the
   wait stirs with the CPU's spare time (D11).
-- **Parity** (margin 0, every option off, against the ROM without the pack, 150 frames on the
-  overworld from the same state): RAM and PRG-RAM the same but `$12`/`$13` (the random numbers,
-  stirred by the wait's `INC $12` with the CPU's spare time, which the hack's NMI code shortens)
-  and `$0516` (the day counter's random step, `$CDE5`, from `$12`). Over long runs the people's
-  moves and the fights follow those numbers.
+- **Parity** (margin 0, every option off, against the ROM without the pack, 6000 frames from
+  power-on with the same inputs, through the intro into Burland's town): the party in the same
+  place (`$42`-`$45`), the same map, the same story flags; differing: `$12`/`$13` and `$050D` (the
+  random numbers, stirred by the wait's `INC $12` with the CPU's spare time, which the hack's
+  hooks shorten), the people's places and moves (`$6F60`-`$71FF`, picked from those numbers), the
+  stack page's dead bytes, and `$3C`, the field's frame count (`INC $3C`, `$CA14`), one apart from
+  frame 3900 on (and for a while near 1800 and 2100): a field frame that ends close to a vblank
+  ends on the other side of it when the frame's work differs by a few cycles or a person moves
+  otherwise, so one field frame in about 6000 takes one frame more or less. `$050C`, the NMI
+  count, is one apart during the title (frames 100-300 and 1300-1600) and the same afterwards.
+  Over 150 frames on the overworld from one state only `$12`, `$13` and `$0516` differ.
 - **Lag**: walking 2400 frames in Burland's town at margins 128 and 248 with the people on and
   `no_slowdown` off, with 0, 32 and 64 hack lines: the same frames without a field frame each time
   (the field's own waits), none added by the people's drawing; its cost, about 300 cycles a
@@ -188,33 +226,43 @@ the game's, the second page stays empty.
   PPU's playfield on each of the 16 frames it moved, a constant offset (+64: the camera counts in
   world pixels, the plane wraps at 512); walking down, the reported y moved with `$0509` on each
   frame.
-- **Invincible**: from a battle a frame before a beetle's hit, the hit point at `$60B6` going 27
-  to 25 without the option, kept at 27 with it.
-- **Level select**: Select in Burland's throne room: the overworld at Burland (`$A4`, `$2E`), then
-  Izmit (`$9A`, `$16`), Santeem (`$27`, `$49`), Surene (`$22`, `$49`), Frenor (`$60`, `$28`), each
-  picture the overworld by that town; `$6281` unchanged.
-- **Not checked**: the poison and the hurting floors (no way to reach them was found in the probe
-  runs; a status set by hand did not hurt while walking); the chapters with the wagon after a warp;
-  worlds 1-3 of the overworld and the dark caves in pictures.
+- **Invincible**: from a battle a frame before a beetle's hit, the hit points at `$60B6` going 27
+  to 25 without the option, kept at 27 with it (`$06` 0 after). Instant death: at the status
+  operation (`$96E4`) on the hero's record in that battle, `$76` set to 7 by the probe (`PCHIT`,
+  `HITPOKE`): without the option `$60B5` 80 to 00 and `$60B6` to 00, with it nothing written. The
+  field: on the overworld with the four party members poisoned (`$6BE7`-`$6BEA` 1), 900 frames
+  walking: `$60B6` 27 to 25 without the option, 27 throughout with it.
+- **Level select**: Select in Burland's town and on the overworld: the overworld at Burland
+  (`$A4`, `$2F`) through the game's Return, `$63` `$C8` as the spell leaves it; chapter 1 knows
+  that one place only (the spell's conversion gives 0 from the second on), so every press goes
+  there. In the Burland-Izmit cave, Select: the test refuses, nothing moves. With the story flags
+  `$62A0`-`$62A7` set, the test refuses in the town. Select held from the command menu through
+  its closing (pressed at frame 60, the menu closed at 100, released at 200): no warp, the same
+  pictures as without the option.
+- **Not checked**: chapters 2-5 (no state there: the ship, the balloon, a cave with the wagon
+  parked, the places the later chapters know, a tower): the rules there are the game's own
+  Return test and warp, the hack adding only the on-foot, standing and unscripted conditions; the
+  places' order in later chapters is the spell's, not seen.
 ## 6. Other builds
 
 *Dragon Quest IV - Michibikareshi Monotachi (Japan)* and its Rev 1 (data CRCs `2DD71ACB`,
 `0794F2A5`, NTSC) have the same engine, moved in places (`probes/jpscan.py`, `probes/jp2.py`):
 
-- the same places: the NMI's free bytes (`$C1B6`), the field's wait (`$CA08`), Select's wait
-  (`$CA1A`), the stat subtraction (bank 16 `$8460`), the town's exit's far routine (bank 30
-  `$9155`), the RAM and PRG-RAM the hack and the decoder read;
+- the same places: the NMI's free bytes and its look at the interrupted instruction (`$C1B6`,
+  `$C1EF`-`$C213`), the field's wait (`$CA08`), Select's wait (`$CA1A`), the far call (`$C38B`),
+  the stat subtraction (bank 16 `$8460`), bank 30's Return functions and field damage (`$8056`,
+  `$B20E`), the RAM and PRG-RAM the hack and the decoder read;
 - moved (`JAPAN_PLACES` in `tools/build.py`, `-D JAPAN` in `src/wide.s`): the object pass
   (`$E08B`, its first call `$E164`), a person's column (`$E1F0`) and the pictures' table address
-  (`$E3FD`), $1D bytes on; the town's exit (`$CE34`: `JSR $CF80`, then `$CE9C`), $0D bytes back;
+  (`$E3FD`), $1D bytes on; the status operation's death (bank 16 `$971B`), $37 bytes on;
 - the map code ($0D bytes back: the worlds' widths at `$D2D6`) and the entrance table (bank 14
   `$BE6C`, the same records): the decoder `DRAGON_QUEST_4_JAPAN`, registered by both CRCs.
 
 Both revisions give the same pack, `dragonquest4-japan-widescreen.zxpk`, every part found
 (`PACKDBG`). Run from power-on through the Japanese name entry into Burland's throne room: the
-margins and the people in them, then the level select to Izmit and Santeem with the overworld's
-margins (Rev 0), and to Izmit (Rev 1). Not run there: invincible (its bytes are the USA's at the
-same place), smooth scrolling (the same code at the same place).
+margins and the people in them, then (this pack) the level select from the throne room to the
+overworld at Burland through the Return (Rev 0). Not run there: invincible (its bytes are the
+USA's, checked by the pack), smooth scrolling (the same code at the same place).
 
 ### A. `src/wide.s`
 
@@ -272,6 +320,7 @@ WV_HX           = EXT + $213    ; the half being placed: its x
 WV_HH           = EXT + $214    ; and its high byte
 WV_S0           = EXT + $215    ; the game's $00/$01, kept
 WV_S1           = EXT + $216
+WV_SEEN         = EXT + $217    ; the NMI count at the level select's last look
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
@@ -293,32 +342,34 @@ CAMERA_Y        = $ED
 NPC_SUB_Y_REL   = $E0           ; the person's place down against the camera (sub-block, block)
 NPC_Y_REL       = $E1
 SPRITE_Y_ADJUST = $07BC
-.ifdef JAPAN                    ; Dragon Quest IV (Japan), both revisions: these moved
+.ifdef JAPAN                    ; Dragon Quest IV (Japan), both revisions: this moved
 OBJECT_PASS     = $E164
-TO_OVERWORLD    = $CF80
-STEP_END        = $CE9C
 .else
 OBJECT_PASS     = $E147         ; the hero's sprites, the field's object pass's first call
-TO_OVERWORLD    = $CF8D         ; the far call (BRK $02 $EF) a town's exit makes
-STEP_END        = $CEA9         ; the exit's next calls, as at $CE4A
 .endif
+FAR_CALL        = $C38B         ; the BRK far calls' common part: bank $23, function $24
+FAR_TO          = $23
+FIELD_STACK     = $051B         ; the field's stack pointer (the Return's menu ends with it)
+FIELD_MAIN      = $CEBD         ; the field's main loop
+RETURN_PLACE    = $47           ; BRK $47 $73: the Return's n-th known place (bank 16 op 7)
+STAT_OP         = $73
+STAT_BANK       = $10           ; bank 16, the stat operations
+FAR_BANK        = $1E           ; bank 30
+FN_RETURN_TEST  = 43            ; the Return spell's test (carry set: not here)
+FN_RETURN       = 44            ; the Return's warp, A the destination
+TRANSPORT       = $0515         ; 0 on foot (the ship, the balloon otherwise)
+SCRIPTED        = $0530         ; bit 7: the party walked by a script
+FRAMES          = $050C         ; the NMI's count
 JOYPAD          = $14           ; the buttons held (A bit 0 ... Right bit 7)
 IN_SELECT       = $04
 STEP_LEFT       = $3E           ; the pixels of the step still to go
-WORLD_X         = $42           ; the overworld block of the party
-WORLD_Y         = $43
-WORLD           = $65
-SUBMAP          = $64
-MAP_NUMBER      = $63           ; the town (its submap $64)
-STORY_SANTEEM   = $6281           ; the map inside a town's ($63 the town's)
-TOWN_X          = $44           ; the party's block in a town
-TOWN_WIDTH      = $3F
-STEP_DONE       = $C010
 WAIT_COUNT      = $052F         ; the field's frames to wait
 STAT_LEN        = $6E0D         ; the stat operation's length and field
 STAT_FIELD      = $6E0E
 STAT_PTR        = $79           ; the record it works on
 STAT_A          = $71           ; its accumulator ($72-), operand ($76-)
+STAT_COUNT      = $06           ; its byte count, down to 0
+STAT_BIT        = $76           ; the status operations' bit
 
 .segment "CODE"
 .org $2000
@@ -675,10 +726,10 @@ wide_smooth:
     LDX      WAIT_COUNT
     RTS
 
-; Invincible (the component invincible): the stat operations' subtraction (bank 16 $8460, in
-; place of LDY $6E0E): one that would take from a party member's hit points ($6002 + 30 n, the
-; companions' $6110 and $6116) ends as the game's own subtraction without a borrow does, the
-; hit points not written.
+; Invincible (the component invincible), the battles: the stat operations' subtraction (bank 16
+; $8460, in place of LDY $6E0E): one that would take from a party member's hit points
+; ($6002 + 30 n, the companions' $6110 and $6116) ends as the game's own subtraction without a
+; borrow does, the hit points not written.
 wide_hp:
     LDA      STAT_PTR
     CLC
@@ -686,35 +737,15 @@ wide_hp:
     TAX
     LDA      STAT_PTR + 1
     ADC      #$00
-    CMP      #$60
-    BEQ      @page60
-    CMP      #$61
-    BNE      @game
-    CPX      #$10
-    BEQ      @kept
-    CPX      #$16
-    BEQ      @kept
-@game:
+    DEX                             ; the record's start: the hit points are its bytes 1-2
+    CPX      #$FF
+    BNE      :+
+    SEC
+    SBC      #$01
+:   JSR      party_record
+    BCS      @kept
     LDY      STAT_FIELD
     RTS
-@page60:
-    CPX      #$02
-    BEQ      @kept
-    CPX      #$20
-    BEQ      @kept
-    CPX      #$3E
-    BEQ      @kept
-    CPX      #$5C
-    BEQ      @kept
-    CPX      #$7A
-    BEQ      @kept
-    CPX      #$98
-    BEQ      @kept
-    CPX      #$B6
-    BEQ      @kept
-    CPX      #$D4
-    BEQ      @kept
-    BNE      @game
 @kept:
     PLA                             ; out of the subtraction, to its caller ($8460 is jumped to)
     PLA
@@ -728,130 +759,192 @@ wide_hp:
     STA      STAT_A,X
     DEX
     BNE      @copy
+    STX      STAT_COUNT             ; 0, as the game's loop leaves it ($83BD, $846E)
+    SEC
+    RTS
+
+; Invincible, the instant deaths (bank 16 $96E4, in place of LDA $76 / CMP #$04): the status
+; operation that clears a member's "alive" bit (7) and zeroes its status and hit points ($96FA,
+; Beat, Defeat, a death) does nothing to a party member's record.
+wide_kill:
+    LDA      STAT_BIT
+    CMP      #$07
+    BNE      @game
+    LDX      STAT_PTR
+    LDA      STAT_PTR + 1
+    JSR      party_record
+    BCC      @game
+    PLA                             ; out of the operation, to its caller
+    PLA
+    RTS
+@game:
+    LDA      STAT_BIT
+    CMP      #$04
+    RTS
+
+; A party member's record (the game's table at bank 30 $B1A3: $6001 + 30 n, n 0-7; the
+; companions' $610F and $6115) at A (high) X (low)? Carry set when it is one. X kept.
+party_record:
+    CMP      #$61
+    BEQ      @page61
+    CMP      #$60
+    BNE      @no
+    CPX      #$01
+    BEQ      @yes
+    CPX      #$1F
+    BEQ      @yes
+    CPX      #$3D
+    BEQ      @yes
+    CPX      #$5B
+    BEQ      @yes
+    CPX      #$79
+    BEQ      @yes
+    CPX      #$97
+    BEQ      @yes
+    CPX      #$B5
+    BEQ      @yes
+    CPX      #$D3
+    BEQ      @yes
+@no:
+    CLC
+    RTS
+@page61:
+    CPX      #$0F
+    BEQ      @yes
+    CPX      #$15
+    BNE      @no
+@yes:
     SEC
     RTS
 
 ; Level select (the component level_select): the field's wait for Select's release (CA1A, in
-; place of LDA $14 / AND #$04, banks 15 and 31). Select newly pressed while the party stands
-; takes it to the overworld at the next town: the party past the edge of that town's own map,
-; the way a town's exit goes there ($CE41-$CE4D, bank 30 $9155).
+; place of LDA $14 / AND #$04, banks 15 and 31). Select newly pressed in the field (seen up the
+; last field frame, so that a Select held through a menu or a battle does nothing) takes the
+; party to the next of the game's Return destinations, through the game's own Return: only where
+; the game allows it (bank 30 function 43, the Return spell's test: the overworld, a town; not a
+; cave nor a tower), on foot ($0515 0), standing ($3E 0), no scripted walk ($0530 bit 7). Then
+; bank 30 function 44 (the Return's warp, its destination table at $AF00: world, place, ship and
+; wagon), as the spell's menu calls it (bank 17 $AFE0).
 wide_level:
+    PHP                             ; the carry kept, as LDA / AND leave it
+    LDA      FRAMES
+    SEC
+    SBC      WV_SEEN
+    CMP      #$03
+    LDA      FRAMES
+    STA      WV_SEEN
     LDA      JOYPAD
-    TAY
-    EOR      WV_PAD
-    STY      WV_PAD
+    BCC      :+
+    STA      WV_PAD                 ; a gap: no field frame for a while, Select only as held
+:   LDA      WV_PAD                 ; (X and Y kept: the field frame goes on with them)
+    EOR      #$FF
     AND      JOYPAD
     AND      #IN_SELECT
+    PHA
+    LDA      JOYPAD
+    STA      WV_PAD
+    PLA
     BEQ      @done
     LDA      STEP_LEFT
     BNE      @done
-    LDX      WV_TOWN
-    INX
-    CPX      #20
-    BCC      :+
-    LDX      #$00
-:   STX      WV_TOWN
-    JSR      town
-    STA      MAP_NUMBER             ; the town left: the overworld at its place
-    LDA      #$00
-    STA      WORLD
-    STA      SUBMAP                 ; a town's own map, not one inside it: its exit is the overworld
-    LDA      TOWN_WIDTH             ; the party past the map's right edge: the exit ($9155)
-    STA      TOWN_X
-    LDA      STORY_SANTEEM          ; (the exit of Santeem marks it left, $919A: kept as it was)
-    PHA
-    JSR      TO_OVERWORLD
-    PLA
-    STA      STORY_SANTEEM
-    JSR      STEP_END
-    JSR      STEP_DONE
+    LDA      TRANSPORT
+    BNE      @done
+    LDA      SCRIPTED
+    BMI      @done
+    LDA      #FAR_BANK              ; the game's test of the Return spell here
+    STA      FAR_TO
+    LDA      #FN_RETURN_TEST
+    STA      FAR_TO + 1
+    JSR      FAR_CALL
+    BCC      @done                  ; carry clear: the Return is not allowed here
+    INC      WV_TOWN                ; the next place the party knows: the Return's own
+    LDA      #RETURN_PLACE          ; conversion (bank 30 $AE21, BRK $47 $73, set up as the
+    STA      STAT_BIT               ; BRK handler $C4F8 does: this code runs from the zone,
+    LDA      #STAT_OP               ; where data reads do not see it), a place number, 0 for
+    STA      STAT_BIT + 1           ; none (the table's first record is no place)
+    LDA      #STAT_BANK
+    STA      FAR_TO
+    LDA      #STAT_OP >> 4
+    STA      FAR_TO + 1
+    LDA      WV_TOWN
+    JSR      FAR_CALL
+    CMP      #$00
+    BNE      :+
+    STA      WV_TOWN                ; past the last known place: the first again
+:   LDA      #FAR_BANK
+    STA      FAR_TO
+    LDA      #FN_RETURN
+    STA      FAR_TO + 1
+    LDA      WV_TOWN
+    JSR      FAR_CALL
+    LDX      FIELD_STACK            ; then as the spell's menu: the field's stack, its main loop
+    TXS
+    JMP      FIELD_MAIN
 @done:
+    PLP
     LDA      JOYPAD
     AND      #IN_SELECT
     RTS
 
-; The towns' map numbers, by the chapters' order (X the town, 0-19; A out): the town's exit puts
-; the party at its place on the overworld (the game's entrance table, bank 14 $BE0D: map, x, y).
-; (Immediates: a table here would read the PPU.)
-town:
-    CPX      #0
-    BNE      :+
-    LDA      #$02                   ; Burland
+; The NMI's look at the instruction it interrupted ($C1EF-$C211: the byte at the interrupted PC,
+; its low nibble 3, 7, B or F taken as a BRK's operand being read): an NMI that lands in this
+; code reads the PPU's registers there (the zone shows the code to instruction fetches only),
+; $2004 or $2007 then, whatever they hold, may send it into the BRK handler with a far call of
+; nothing (a message on the field, a crash) and $2007's read moves the PPU address. So, with
+; an interrupted PC in the zone ($2000-$2FFF), each component whose code runs out of the NMI
+; leaves straight through the NMI's end ($C213: Y, X, A back, RTI), as for any other opcode.
+; Each has its own place in that look (a component's hooks are its own), any one enough.
+NMI_END         = $C213
+
+nmi_guard:                          ; A the interrupted PC's high byte: in the zone?
+    AND      #$F0
+    CMP      #$20
     RTS
-:   CPX      #1
-    BNE      :+
-    LDA      #$12                   ; Izmit
+
+; Invincible: in place of INC $050C ($C1EF).
+nmi_zone1:
+    INC      FRAMES
+    TSX
+    LDA      $0108,X                ; the interrupted PC's high byte (this JSR's 2 bytes on top)
+    JSR      nmi_guard
+    BEQ      nmi_leave
     RTS
-:   CPX      #2
-    BNE      :+
-    LDA      #$01                   ; Santeem
+
+; Level select: in place of TSX / LDA $0105,X ($C1F2).
+nmi_zone2:
+    TSX
+    LDA      $0108,X
+    JSR      nmi_guard
+    BEQ      nmi_leave
+    LDA      $0107,X
+    INX
+    INX
     RTS
-:   CPX      #3
-    BNE      :+
-    LDA      #$13                   ; Surene
+
+; The widescreen: in place of STA $10 / LDA $0106,X ($C1F6), X the NMI's stack.
+nmi_zone3:
+    STA      $10
+    LDA      $0106,X
+    PHA
+    JSR      nmi_guard
+    BEQ      :+
+    PLA
     RTS
-:   CPX      #4
-    BNE      :+
-    LDA      #$0F                   ; Frenor
+:   PLA
+    JMP      nmi_leave
+
+; Smooth scrolling: in place of STA $11 / LDY #$00 ($C1FB), A the high byte.
+nmi_zone4:
+    STA      $11
+    JSR      nmi_guard
+    BEQ      nmi_leave
+    LDY      #$00
     RTS
-:   CPX      #5
-    BNE      :+
-    LDA      #$0E                   ; Tempe
-    RTS
-:   CPX      #6
-    BNE      :+
-    LDA      #$16                   ; Lakanaba
-    RTS
-:   CPX      #7
-    BNE      :+
-    LDA      #$04                   ; Endor
-    RTS
-:   CPX      #8
-    BNE      :+
-    LDA      #$05                   ; Bonmalmo
-    RTS
-:   CPX      #9
-    BNE      :+
-    LDA      #$06                   ; Branca
-    RTS
-:   CPX      #10
-    BNE      :+
-    LDA      #$15                   ; Monbaraba
-    RTS
-:   CPX      #11
-    BNE      :+
-    LDA      #$17                   ; Kievs
-    RTS
-:   CPX      #12
-    BNE      :+
-    LDA      #$11                   ; Haville
-    RTS
-:   CPX      #13
-    BNE      :+
-    LDA      #$10                   ; Aneaux
-    RTS
-:   CPX      #14
-    BNE      :+
-    LDA      #$0D                   ; Mintos
-    RTS
-:   CPX      #15
-    BNE      :+
-    LDA      #$07                   ; Soretta
-    RTS
-:   CPX      #16
-    BNE      :+
-    LDA      #$00                   ; Keeleon
-    RTS
-:   CPX      #17
-    BNE      :+
-    LDA      #$0B                   ; Riverton
-    RTS
-:   CPX      #18
-    BNE      :+
-    LDA      #$08                   ; Gardenbur
-    RTS
-:   LDA      #$1B                   ; Rosaville
-    RTS
+
+nmi_leave:
+    PLA                             ; this JSR's return
+    PLA
+    JMP      NMI_END
 
 wide_end:
 ```
@@ -879,10 +972,10 @@ from the game's map data.
 NAME = 'Dragon Warrior IV (USA) widescreen'
 SOURCE_CRC = 0x506E259D         # Dragon Warrior IV (USA), data without the header
 # The places of the Japanese builds (Dragon Quest IV, both revisions) moved from the USA's: the
-# object pass and the people's drawing $1D bytes on, the town's exit $0D bytes back (wide.s: -D
-# JAPAN for the routines it calls).
+# object pass and the people's drawing $1D bytes on, the status operation of bank 16 $37 on
+# (wide.s: -D JAPAN for the routine it calls).
 JAPAN_PLACES = {0xE06E: 0xE08B, 0xE1D3: 0xE1F0, 0xE147: 0xE164, 0xE1D9: 0xE1F6, 0xE3E0: 0xE3FD,
-                0xCF8D: 0xCF80, 0xCE41: 0xCE34}
+                0x96E4: 0x971B}
 # The builds: (name, region, places moved from the USA's, wide.s defines).
 BUILDS = {
     0x506E259D: (NAME, 'ntsc', {}, ()),
@@ -916,18 +1009,22 @@ HOOKS = lambda: (
     + [(place, jsr(MOVED.get(0xE147, 0xE147)).hex(), lambda s: jsr(s['wide_pass']))
        for place in both(0xE06E)]
     + [(place, 'bd 00 71 38 e5 ea', lambda s: jsr(s['wide_person'])) for place in both(0xE1D3)]
+    # The NMI's look at the interrupted instruction, out of the zone (wide.s nmi_zone3).
+    + [(place, '85 10 bd 06 01', lambda s: jsr(s['nmi_zone3']) + b'\xea\xea')
+       for place in both(0xC1F6)]
 )
-# The game's code the hack relies on: (place, length): the NMI after its free bytes, the object
-# pass's call and its column test after the hook, the people's pictures' table address, the
-# town's exit the level select goes through, the stat subtraction around its hook.
+# The game's code the hack relies on: (place, length): the NMI after its free bytes and its end
+# the NMI guards leave through, the object pass's call and its column test after the hook, the
+# people's pictures' table address, the stat subtraction and the status operation around their
+# hooks, the field damage's end, bank 30's Return functions (43, 44) and the far call.
 CHECKS = lambda: (
     [(place, 0x03) for place in both(0xC1BD)]
+    + [(place, 0x06) for place in both(0xC213)]
     + [(place, 0x03) for place in both(0xE147)]
     + [(place, 0x14) for place in both(0xE1D9)]
     + [(place, 0x04) for place in both(0xE3E0)]
-    + [(place, 0x04) for place in both(0xCF8D)]
-    + [(place, 0x04) for place in both(0xCE41)]
-    + [((16, 0x8463), 0x2D)]
+    + [((16, 0x8463), 0x2D), ((16, MOVED.get(0x96E4, 0x96E4) + 4), 0x0B), ((30, 0xB213), 0x1F),
+       ((30, 0x8056), 0x04), ((15, 0xC38B), 0x2F)]
 )
 # The aids: (component, label, label_fr, hooks).
 AIDS = lambda: [
@@ -935,18 +1032,26 @@ AIDS = lambda: [
     ('no_slowdown', 'No slowdown', 'Sans ralentissements',
      [(place, 'ea ea ea', lambda s: jsr(s['wide_clock'])) for place in both(0xC1B9)]),
     # Smooth scrolling: the field's wait (LDX $052F before JSR $C90C), the frame's work done.
-    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)',
-     [(place, 'ae 2f 05', lambda s: jsr(s['wide_smooth'])) for place in both(0xCA08)]),
-    # Invincible: the stat operations' subtraction (bank 16 $8460, LDY $6E0E): none taken from a
-    # party member's hit points.
-    ('invincible', 'Invincible (no hit points lost)', 'Invincible (aucun point de vie perdu)', [
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)',
+     [(place, 'ae 2f 05', lambda s: jsr(s['wide_smooth'])) for place in both(0xCA08)]
+     + [(place, '85 11 a0 00', lambda s: jsr(s['nmi_zone4']) + b'\xea') for place in both(0xC1FB)]),
+    # Invincible: the battles' stat subtraction (bank 16 $8460, LDY $6E0E) takes nothing from a
+    # party member's hit points; the status operation's death ($96E4, its bit 7: Beat, Defeat,
+    # a death) leaves a party member; the field's hit point loss (bank 30 $B20E, operation 1 of
+    # $B157: the poison, the hurting floors, every step's damage of $984C) goes straight to its
+    # end ($B22C), its alive test (JSR $B1CD, a read) skipped too.
+    ('invincible', 'Invincible (no hit points lost, no instant death)',
+     'Invincible (aucun point de vie perdu, pas de mort instantan\u00e9e)', [
         ((16, 0x8460), 'ac 0e 6e', lambda s: jsr(s['wide_hp'])),
-    ]),
-    # Level select: the field's wait for Select's release (LDA $14 / AND #$04): Select there, the
-    # overworld at the next town.
-    ('level_select', 'Level select (in the field, Select: the next town on the overworld)',
-     'Sélecteur de niveau (sur le terrain, Select : la ville suivante, carte du monde)',
-     [(place, 'a5 14 29 04', lambda s: jsr(s['wide_level'])) for place in both(0xCA1A)]),
+        ((16, MOVED.get(0x96E4, 0x96E4)), 'a5 76 c9 04', lambda s: jsr(s['wide_kill'])),
+        ((30, 0xB20E), '20 cd b1 10 19', '4c 2c b2 ea ea'),
+    ] + [(place, 'ee 0c 05', lambda s: jsr(s['nmi_zone1'])) for place in both(0xC1EF)]),
+    # Level select: the field's wait for Select's release (LDA $14 / AND #$04): Select there, where
+    # the game allows its Return spell, the next of its Return destinations, through its warp.
+    ('level_select', 'Level select (in the field, Select: the next Return destination)',
+     'S\u00e9lecteur de niveau (sur le terrain, Select : la destination de Retour suivante)',
+     [(place, 'a5 14 29 04', lambda s: jsr(s['wide_level'])) for place in both(0xCA1A)]
+     + [(place, 'ba bd 05 01', lambda s: jsr(s['nmi_zone2']) + b'\xea') for place in both(0xC1F2)]),
 ]
 
 # ---------------------------------------------------------------------------------------------
