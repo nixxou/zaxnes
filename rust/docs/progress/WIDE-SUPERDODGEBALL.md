@@ -18,7 +18,7 @@ model. The hack doc: `docs/hacks/superdodgeball/WIDESCREEN-HACK.md`.
 | A8 `no_slowdown` | done (`$EFDE`); without it 8 overclock lines with an objects' margin, 0 without |
 | A9 `smooth_scroll` | done: `$FD`/`$EC` reported at `$F12E` and `$F13A` (every frame the game reaches its sprite 0 wait); 60 of 61 moving frames offset 0 |
 | A10 `level_select` | done: World Cup match, pause, Select: the other team emptied, the match won the game's way, the next match |
-| A11 parity | timing only: RAM equal to the original through frame 1200 from power-on (options off, margins 0 and 128); the hooks' 9 cycles (sprite build entry, per frozen player) then move where the game runs late (it does one frame in two), so the match goes another way; the logic's frame counter within 1 at 2400 frames |
+| A11 parity | timing only, but real: RAM equal to the original but the stack through frame 1480 from power-on (options off, margin 0); the hooks' 9 cycles (sprite build entry, per frozen player) then move a lag frame (the game runs late one frame in two), so a movie made without the pack desyncs after about frame 1500; the logic's frame counter within 1 at 2400 frames |
 | A12 | done: USA Virtual Console (USA pack by signatures), Japan (`-D JAPAN`, its own pack), Japan Virtual Console (Japanese pack by signatures); no European build on this machine |
 | A13 | done: disassembly, doc, probes, accessors patch in `superdodgeballwide/` |
 
@@ -33,6 +33,14 @@ model. The hack doc: `docs/hacks/superdodgeball/WIDESCREEN-HACK.md`.
 - `margin_freeze` uses the game's own freeze (D27): with it on the original's rule is the asleep.
 - The hero key `sam_attacks_4_3` (Sam, the USA team's captain).
 - `HACK_LINES_0` 0: one line already ran the logic 4 frames ahead at 1600.
+
+## Judge round 1 (fixed)
+
+- The margins' records filled the 64-sprite page before the screen's players: the copy's draw loop (`wide_draw`) draws the records near the screen first; E5 and E4 centres equal on the judge's `s1195.st` (40 frames).
+- The World Cup's screens after a match showed the airplane in the margins (stale high bytes): no objects' margin outside a match or once it is over (`$78` bit 2), the page cleared then; the build outside the match's NMI (`$0100` not `$C0`) is the game's.
+- The decoder limited to tile columns 4-59 (the camera's clamps `$20`-`$E0`).
+- `asleep_record` sets the draw flags as `$C0F9`-`$C149` and skips the sort entry as `$E34A`.
+- The frame's settings moved from `$EFE1` to `$F00D` (not on NMIs that cut a late phase); the desync did not move.
 
 ## Not checked
 

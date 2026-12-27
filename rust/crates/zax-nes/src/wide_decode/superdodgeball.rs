@@ -1,10 +1,10 @@
-//! Super Dodge Ball (USA): the margins of the court, which the game draws whole.
+//! Super Dodge Ball (USA, Japan): the margins of the court, which the game draws whole.
 //!
 //! A match's court is drawn in the two nametables side by side (vertical mirroring) and the
 //! camera (`$C4:$C3`, given to the PPU as `$FD` and `$FF` bit 0) scrolls across it between its
 //! clamps (`$E500`), never past the ring. So the margins are the court's columns the screen does
 //! not show, read from the nametables where the game drew them (world column 0-63 is plane column
-//! 0-63), and nothing past the ring's ends. Only during a match (`$C5` bit 7) and on the rows that
+//! 0-63), only the columns the camera's clamps let the game show (4-59). Only during a match (`$C5` bit 7) and on the rows that
 //! scroll with the camera: the team names above the court (a split at scroll 0) and the menus keep
 //! empty margins.
 
@@ -27,8 +27,10 @@ const STATE: u16 = 0x00C5;
 const MATCH: u8 = 0x80;
 const SCROLL_X: u16 = 0x00FD;
 const PPU_CTRL: u16 = 0x00FF;
-/// The court across, in tile columns: the ring of two nametables.
-const COURT: i32 = 64;
+/// The court's columns the camera can show, its clamps $20-$E0 ($E550-$E57F): world 32-479,
+/// tile columns 4-59 of the ring. The columns past them are never shown by the game and hold its
+/// leftovers (the Japanese build's bars).
+const COURT: core::ops::Range<i32> = 4..60;
 
 impl MarginDecoder for SuperDodgeBall {
     fn decode_row(
@@ -49,7 +51,7 @@ impl MarginDecoder for SuperDodgeBall {
         }
         let first = (resolve_ring(row.ring_x(), 512, camera) - i32::from(row.fine_x)) >> 3;
         for column in columns {
-            if !(0..COURT).contains(&(first + column)) {
+            if !COURT.contains(&(first + column)) {
                 continue;
             }
             let (tile, palette) = nametable_tile(memory, *row, column);
