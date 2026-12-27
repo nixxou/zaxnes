@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 148] = [
+const CATALOGUE: [BuiltinPatch; 150] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4526,6 +4526,42 @@ const CATALOGUE: [BuiltinPatch; 148] = [
         zone_data: true,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: KI_REV1,
+        game: "Kid Icarus",
+        rom_name: "Kid Icarus (USA, Europe) (Rev 1)",
+        source_crc: 0xD67F_D6A6,
+        // The Kid Icarus pack built for this build (`kidicaruswide`, its places moved by $38 in the
+        // fixed bank from the damage on), the same margins and options.
+        bps: &[],
+        pack_file: "ki-rev1-widescreen.zxpk",
+        options: KI_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
+    BuiltinPatch {
+        name: KI_REV1_VC,
+        game: "Kid Icarus",
+        rom_name: "Kid Icarus (USA, Europe) (Rev 1) (Virtual Console)",
+        source_crc: 0x654E_C7C0,
+        // The Kid Icarus pack built for this build (`kidicaruswide`, its places moved by $38 in the
+        // fixed bank from the damage on), the same margins and options.
+        bps: &[],
+        pack_file: "ki-rev1-vc-widescreen.zxpk",
+        options: KI_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4734,6 +4770,12 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+
+/// Name of the Kid Icarus (USA, Europe) (Rev 1) widescreen patch.
+pub const KI_REV1: &str = "Kid Icarus (USA, Europe) (Rev 1) widescreen";
+
+/// Name of the Kid Icarus (USA, Europe) (Rev 1) (Virtual Console) widescreen patch.
+pub const KI_REV1_VC: &str = "Kid Icarus (USA, Europe) (Rev 1) (Virtual Console) widescreen";
 
 /// The options of the Kirby's Adventure pack.
 const KIRBY_OPTIONS: &[HackOption] = &[

@@ -16,6 +16,8 @@ pub struct KidIcarus;
 
 /// CRC-32 of the ROM's data (iNES header excluded; CHR-RAM).
 pub const SOURCE_CRC: u32 = 0xD9F0_749F;
+/// The same of Rev 1 and of its Virtual Console release: the same RAM and stage code.
+pub const OTHER_CRCS: [u32; 2] = [0xD67F_D6A6, 0x654E_C7C0];
 
 /// The PRG bank the game's code runs from at `$8000`: 2 in a vertical stage.
 const CODE_BANK: u16 = 0x00BE;
