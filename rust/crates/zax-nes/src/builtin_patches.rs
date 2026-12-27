@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 158] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4706,6 +4706,28 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
+    BuiltinPatch {
+        name: RCPROAM_USA,
+        game: "R.C. Pro-Am",
+        rom_name: "R.C. Pro-Am (USA)",
+        source_crc: 0xDD06_2F9C,
+        // A hack pack (`rcproamwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/rcproam.rs`: the track from its own map). A race's frame runs in the NMI;
+        // the game then waits for the next one at $A3E8 (JMP $A3E8), which the pack makes a jump
+        // to its code: after its own drawing it spins at $2000 (JMP $2000), where the overclock
+        // ends.
+        bps: &[],
+        pack_file: "rcproam-widescreen.zxpk",
+        options: RCPROAM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x2000, 0x2002)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5073,6 +5095,75 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Adventure Island II (USA) widescreen patch.
 pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";
+
+/// Name of the R.C. Pro-Am (USA) widescreen patch.
+pub const RCPROAM_USA: &str = "R.C. Pro-Am (USA) widescreen";
+
+const RCPROAM_USA_OPTIONS: &[HackOption] = &[
+    // The rival cars, the weapons and the track's objects drawn in the margins (up to 224
+    // pixels): the drawing records' test across widened ($AF5A), their sprites past the screen on
+    // the extension's second sprite page (bank 1, $8065); the objects of the track's farther
+    // segments in a margin drawn by their own handlers (after $C23F). Their bit read by the code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Cars and track objects in the margins",
+        label_fr: "Voitures et objets de la piste dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A track object the game does not run yet (not in the player's segment nor the next ones)
+    // shown in a margin with its state put back after its draw, until the game runs it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Track objects asleep in the margins",
+        label_fr: "Objets de la piste endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep track objects in grey",
+        label_fr: "Objets de la piste endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255) for the race's logic still running at the
+    // frame's end.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($33:$32 across, $37:$36 down, their fractions from the car's sub-pixels)
+    // reported after the status bar's split ($A3BE).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The player's car never spun (rival bumps, oil), crashed (barriers at speed, explosions) nor
+    // slowed by puddles; walls and barriers still bounce it.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no spin, crash nor stall)",
+        label_fr: "Invincible (ni t\u{ea}te-\u{e0}-queue, ni crash, ni panne)",
+        bit: 1,
+        default: false,
+    },
+    // Select in a race gives the player its laps: he wins it the game's way (results, points, the
+    // next track).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in a race: win it, next track)",
+        label_fr: "Choix du niveau (Select en course : victoire, circuit suivant)",
+        bit: 4,
+        default: false,
+    },
+];
 
 const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
     // The stage's enemies made, moving and drawn in the margins (up to 160 pixels), their bit read
