@@ -103,23 +103,35 @@ an object build (a menu, a map). The reset vector asks for the margin too (`wide
 
 **The margins** are the decoder's (`wide_decode/battleofolympus.rs`): for each margin column the
 room's map in RAM (`$0500`), its tiles and palette as `$D0C8` reads them, within the room's tile
-columns (`$26 - 16` to `$27 + 15`); a row is kept only when 28 of its 32 visible columns match
-the nametable, so the title, the name entry, the map of Greece, the dialogs and the status bar
-keep empty margins. The playfield rows only (6-27); outside the room the margin is empty.
+columns (`$26 - 16` to `$27 + 15`). A row is kept only when 28 of its 32 visible columns match
+the nametable, and the frame only when the whole playfield on display does: 600 of its 704 tiles
+equal, 64 of them other than its most common tile (a text screen or a dialog on a cleared
+nametable whose blank tile is the room's sky matches most rows, but not the room's ground, trees
+and walls). The title, the name entry, the map of Greece, the dialogs and the status bar keep
+empty margins. The playfield rows only (6-27); outside the room the margin is empty.
 
 **Enemies in the margins** (`margin_enemies`): each test of `$14` in the sprite helpers takes a
-high byte of `$FF` or 1 within OM (`column_shown`), the five whole-object tests too (`wide_sxv`),
-each buffer entry's high byte and tint kept in a shadow (`wide_emit`), written to `WIDE_SPRHI` for
-the page entry the copy gives it (`wide_copy`), the page's high bytes cleared right before
-(`wide_copy_start`, `$500C`). The game already runs every object within 256 pixels of Orpheus,
-some 120 pixels outside the screen: those are drawn in the margins as they act.
+high byte of `$FF` or 1 within OM (`column_shown`), the five whole-object tests too (`wide_sxv`).
+A sprite in a margin never enters the game's buffer `$0300`: the game never caps it (past `$E0`
+it would write over its own `$03E0`-`$03FF`) and copies at most 42 of it a frame, so margin
+sprites there would push the screen's own out of the rotation. At each of the helpers' stores of
+an x (`$F070`, `$F0F2`, `$F129`) a sprite in a margin goes instead to the extension's second
+sprite page (`$5007` bit 2, 64 sprites, high bytes at `$5400 + 4n`), built in hack RAM and shown
+at the copy to the console's page (`wide_copy_start`), and the helper's entry is left free
+(`wide_emit` puts X back; `wide_adv1` at `$F0FC` and `wide_adv2` at `$F13B` keep X when the
+sprites went to the second page). The buffer, the console's page and its rotation are the
+original's; the console's page carries only the tint flags (`wide_copy`). The game already runs
+every object within 256 pixels of Orpheus, some 120 pixels outside the screen: those are drawn in
+the margins as they act.
 
 **Asleep enemies** (`margin_freeze`, `margin_freeze_tint`): past 256 pixels the game puts an
 object back in its first state and hides it. In the wide view (its x within OM + 32 outside the
 screen) the hack (`wide_dist`, at `$902C`): with the option on, does the game's reset, runs the
 handler for its picture alone (the distance held at 255) and puts its state, the RNG and the
 sound back after (`wide_run`, at `$F1F5`), the sprites greyed with the tint; it wakes where the
-game wakes it (within 256), or keeps the hit when the fire touched it. With the option off, it
+game wakes it (within 256), or keeps the hit when the fire touched it. Only an object in its
+first state sleeps so: one on its way (its state not 0: a flyer coming in, an enemy that walked
+off) stays awake while it is within OM + 120 outside the screen. With the option off, it
 is run awake while it is within OM + 120 outside the screen (the game's own slack past the wide
 view), the distance its handler reads held at 255 (no 8-bit wrap reaches a touch or a near test,
 D22). Many kinds draw nothing in their first state (the hoppers, the eagle): asleep, they stay
@@ -129,11 +141,11 @@ unseen until they wake, as in the original.
 the original (`$8828`); off (`wide_shot`), it is kept while it is in a margin of OM, drawn there,
 and hits the enemies there (their test is 16-bit). The club and the sword reach no margin.
 
-**Edge spawns** (`margin_edge_spawns`): the generator's place (`wide_edge`, at `$806B`) E pixels
-farther out: E = OM with `margin_freeze` off, at most 64 with it on (the game's band, 256 from
-Orpheus less the kind's `$78`, must still take them: pushed 80 pixels the eagles were put back
-before they flew, D26). Each comes back in its own slot (no slot is taken from the others), and
-the game's test of the room's ends stays.
+**Edge spawns** (`margin_edge_spawns`): the generator's place (`wide_edge`, at `$806B`) OM
+pixels farther out, 32 pixels outside the wide view: the flyers come in from out of sight. On its
+way, such an object keeps its slack past the wide view (awake within OM + 120 outside the screen,
+`wide_dist`, D26). Each comes back in its own slot (no slot is taken from the others), and the
+game's test of the room's ends stays.
 
 **Not here, for this game:**
 
@@ -173,8 +185,9 @@ other places, found by matching the USA's bytes around each place (`probes/scan2
 
 - **No slowdown** writes 255 at the NMI's pad read (`$D472`), every frame of the game. Without it,
   the frame's settings ask for `HACK_LINES` (32) lines with an objects' margin, none without:
-  from Laconia's first room (nine objects) at margin 128, 0 lines left the pack 17 frames late
-  in 300, 8 matched the original's frame counter `$47` frame for frame (600 frames), 32 is kept;
+  from Laconia's first room (nine objects) at margin 128, with the margins' sprites in the second
+  page, 0 lines already match the original's frame counter `$47` frame for frame (600 frames;
+  before that change 0 lines left the pack 17 frames late in 300), 32 is kept;
   at margin 0 nothing is asked and the counter is the original's.
 - **Smooth scrolling** (`$C0B5`, in place of `JSR $D019`): the next picture's scroll is then final;
   x = `$28 x 8 + $25`, its fraction Orpheus' `$52` while the camera follows him (that x his less
@@ -197,15 +210,19 @@ All with the local probe (`probes/`), from power-on with the inputs that pass th
   6-27, 33 columns); pictures at margin 128 in Arcadia, Attica, Argolis, Peloponnesus, Laconia:
   the margins go on from the centre; the map of Greece, the name entry and the status bar plain.
 - **Objects**: a slot's x put in the right margin is drawn there; Arcadia's second room's hoppers
-  drawn in the right margin as they wake; the extension's sprite high bytes 256 (OAM 34, 35) for
+  drawn in the right margin as they wake; the extension's second page holds the sprites at x 304 and 312 (high byte 1) for
   the spider at x `$130` in Peloponnesus.
 - **Asleep**: Peloponnesus' first room, the spider at 265 pixels from Orpheus: on, its sprites
-  tinted (the extension's `sprite_tinted`: OAM 34, 35), it wakes at frame 31 as in the original;
+  tinted (the extension's second page, its sprites 0 and 1 at x 304 and 312, `extra_sprite_tinted`), it wakes at frame 31 as in the original;
   off, awake from frame 2; the game's RAM the original's over 600 frames but the sprite count and
   the edge spawns' x.
 - **Edge spawns**: Laconia's first room, the eagles and their riders: the original makes them at
-  screen x 288 and 296 (frames 375-377, 788-822); with the option and margin_freeze on, at 352 and
-  360 (frames 375-377, 853-884), four of each in 900 frames both; off, 128 farther (416).
+  screen x 288 and 296 (frames 375-377, 788-822); with the option at margin 128, at 416 and 424,
+  outside the wide view (frames 455-456, 521-522: two of each in 900 frames, each flight longer),
+  then flying in awake (x falling 1.5 pixels a frame from 401 to 266, frames 465-555).
+- **Sprites**: Peloponnesus at margin 128 with every option: RAM equal to the original's, the
+  sprite buffer `$0300`, the console's page and `$1D` included, for 260 frames (the margins' enemies
+  only in the second page); Arcadia's hoppers and Laconia's eagle drawn in the right margin from it.
 - **Attacks**: at Arcadia's second room's right end, the fire lasts 5 frames in the original and
   with the option on, 28 off (into the margin past the room's end).
 - **Parity**: 6000 frames from power-on, the same inputs: margin 0 with every option off, and
@@ -355,19 +372,26 @@ WV_LO           = EXT + $201    ; scratch
 WV_HI           = EXT + $202
 WV_OM           = EXT + $203    ; the objects' margin of this frame (0: the original)
 WV_BUILT        = EXT + $204    ; the object loop ran since the last frame's settings
-WV_DIRTY        = EXT + $205    ; high bytes written in the page
+WV_DIRTY        = EXT + $205    ; tint flags written in the console's page
 WV_TNOW         = EXT + $206    ; the object being drawn is asleep (its sprites' tint)
-WV_MAXX         = EXT + $207    ; past the last entry of $0300 written with a shadow
+WV_MAXX         = EXT + $207    ; past the last entry of $0300 written with a tint
 WV_SNAP         = EXT + $208    ; the object run is an asleep picture: its state put back after
+WV_P2N          = EXT + $209    ; the second page being built: 4 x its sprites
+WV_P2SHOWN      = EXT + $20A    ; 4 x the sprites of the second page shown
+WV_DIV          = EXT + $20B    ; the helper's last sprite went to the second page
+WV_YSAVE        = EXT + $20C
+WV_P2READY      = EXT + $20D    ; the second page cleared once (its sprites hidden)
 WV_SAVE         = EXT + $210    ; $7D-$8B, the RNG $DA-$DD and the sound $99 of the picture
-WV_SHI          = EXT + $400    ; per entry X of the sprite buffer $0300: its high byte of x
-WV_STI          = EXT + $500    ; and its tint
+WV_P2HI         = EXT + $280    ; the second page being built: sprite n's high byte of x
+WV_P2FL         = EXT + $2C0    ; and its flags (the tint)
+WV_P2           = EXT + $600    ; the second page being built, OAM format
+WV_STI          = EXT + $500    ; per entry X of the sprite buffer $0300: its tint
+EXTRA_OAM       = EXT + $300    ; the extension's second sprite page (with $5007 bit 2)
+EXTRA_HIGH      = EXT + $400    ; its high bytes of x at +4n, flags at +4n+1
 
 wide_frame:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
-    LDA      #$20
-    STA      WIDE_LAYOUT
     LDA      WIDE_OPTIONS           ; the objects' margin: the host's, 0 with margin_enemies off
     AND      #OPT_ENEMIES
     BEQ      :+
@@ -376,6 +400,14 @@ wide_frame:
     BCC      :+
     LDA      #MAX_MARGIN
 :   STA      WV_OM
+    LDA      #$20                   ; the high bytes kept per page; the second page while there
+    LDX      WV_OM                  ; is an objects' margin or its sprites are still shown
+    BNE      :+
+    LDX      WV_P2SHOWN
+    BEQ      :++
+:   JSR      page2_ready
+    LDA      #$24
+:   STA      WIDE_LAYOUT
     LDA      WIDE_OPTIONS           ; without no_slowdown (its own 255, the NMI's), the lines that
     AND      #OPT_NO_SLOWDOWN       ; pay for the hack's work (Zaxnes ends them at the game's
     BNE      :++                    ; wait, $D42B)
@@ -384,8 +416,8 @@ wide_frame:
     BEQ      :+
     LDA      #HACK_LINES
 :   STA      WIDE_OVERCLOCK
-:   LDA      WV_BUILT               ; no objects built last frame: the page's high bytes cleared
-    BNE      :+
+:   LDA      WV_BUILT               ; no objects built last frame (a menu, a map): the console
+    BNE      :++                    ; page's flags cleared, the second page hidden
     LDA      WV_DIRTY
     BEQ      :+
     LDA      #SPRITE_PAGE
@@ -393,8 +425,69 @@ wide_frame:
     LDA      #$00
     STA      WV_DIRTY
 :   LDA      #$00
+    STA      WV_P2N
+    JSR      page2_commit
+:   LDA      #$00
     STA      WV_BUILT
     JMP      RNG
+
+; The second page, the first time it is shown: every sprite hidden. A = $20 kept.
+page2_ready:
+    LDX      WV_P2READY
+    BNE      :++
+    PHA
+    LDX      #$00
+    LDA      #$F8
+:   STA      EXTRA_OAM,X
+    INX
+    BNE      :-
+    STX      WV_P2SHOWN
+    INX
+    STX      WV_P2READY
+    PLA
+:   RTS
+
+; The second page built this frame (WV_P2N / 4 sprites) made the one shown, the sprites of the
+; last one past it hidden. At the copy to the console's page, the whole frame built: a lag frame
+; keeps the last one.
+page2_commit:
+    LDX      #$00
+    LDY      #$00
+@copy:
+    CPX      WV_P2N
+    BCS      @hide
+    LDA      WV_P2,X
+    STA      EXTRA_OAM,X
+    LDA      WV_P2HI,Y
+    STA      EXTRA_HIGH,X
+    LDA      WV_P2FL,Y
+    STA      EXTRA_HIGH + 1,X
+    INX
+    LDA      WV_P2,X
+    STA      EXTRA_OAM,X
+    INX
+    LDA      WV_P2,X
+    STA      EXTRA_OAM,X
+    INX
+    LDA      WV_P2,X
+    STA      EXTRA_OAM,X
+    INX
+    INY
+    BNE      @copy
+@hide:
+    CPX      WV_P2SHOWN
+    BCS      @done
+    LDA      #$F8
+    STA      EXTRA_OAM,X
+    INX
+    INX
+    INX
+    INX
+    BNE      @hide
+@done:
+    LDA      WV_P2N
+    STA      WV_P2SHOWN
+    RTS
 
 ; No slowdown (the component no_slowdown): the NMI's joypad read ($D472, in place of
 ; JSR $D7B8), every frame of the game (titles and menus too): nearly a frame more of CPU time
@@ -413,18 +506,21 @@ wide_clock:
 ; it is put back in its first state and neither run nor drawn. A run object draws itself through
 ; the fixed bank's sprite helpers ($EFBC-$F15B): its screen x ($13:$14 = x - $1E:$1F, $F25D) a
 ; column at a time, each column left out unless its high byte is 0. The sprites go to a buffer
-; at $0300, copied to the page from $0258 at the loop's end ($F20D), its start turning by five
-; each frame (the flicker of a crowded screen).
+; at $0300 (the game never caps it: past $E0 it would reach the game's own $03E0-$03FF), copied
+; to the page from $0258 at the loop's end ($F20D), at most 42, its start turning by five each
+; frame (the flicker of a crowded screen).
 ;
 ; The hack draws the columns that fall in a margin of OM (each test of $14 takes a high byte of
-; $FF or 1 within OM), keeps each buffer entry's high byte in a shadow and writes it to WIDE_SPRHI
-; for the page entry the copy gives it. With margin_freeze off, an object in the wide view is run
-; even past 256 pixels (the distance its handler reads held at 255); with it on, the game's rule
-; is the sleep: past 256 pixels it is put back in its first state as the game does, and drawn
-; asleep (its handler run for its picture, its state put back after), greyed with the tint.
+; $FF or 1 within OM). A sprite in a margin never enters the game's buffer: it goes to the
+; extension's second sprite page (64 sprites, built in hack RAM and shown at the copy), so the
+; screen's sprites, their rotation and the buffer are the original's. With margin_freeze off, an
+; object in the wide view is run even past 256 pixels (the distance its handler reads held at
+; 255); with it on, the game's rule is the sleep of an object in its first state: past 256 pixels
+; it is put back in it as the game does, and drawn asleep (its handler run for its picture, its
+; state put back after), greyed with the tint; an object already on its way stays awake.
 
-; The object loop's start ($F1BE, in place of LDA #$00 / STA $1D): the shadow of the last build
-; cleared, the page's high bytes cleared, the build marked.
+; The object loop's start ($F1BE, in place of LDA #$00 / STA $1D): the tints of the last build
+; cleared, the second page started, the build marked.
 wide_obj_start:
     LDA      #$01
     STA      WV_BUILT
@@ -432,7 +528,6 @@ wide_obj_start:
     BEQ      @none
     LDA      #$00
 :   DEX
-    STA      WV_SHI,X
     STA      WV_STI,X
     CPX      #$00
     BNE      :-
@@ -441,6 +536,8 @@ wide_obj_start:
     LDA      #$00
     STA      WV_TNOW
     STA      WV_SNAP
+    STA      WV_DIV
+    STA      WV_P2N
     STA      $1D
     RTS
 
@@ -516,14 +613,51 @@ wide_col_f151:
     STA      SX_HI
     JMP      column_shown
 
-; A sprite's x put in the buffer ($F070 and $F0F2, in place of LDA $13 / STA $0303,X): the
-; game's store, its high byte and tint in the shadow. X and Y kept.
+; Sprite X of the buffer ($0300,X: y, tile, attribute A) to the second page at x $14:$13 (dropped
+; when it is full). X and Y kept.
+to_page2:
+    STY      WV_YSAVE
+    LDY      WV_P2N                 ; at most 64 (the last one rewritten when full)
+    STA      WV_P2 + 2,Y
+    LDA      $0300,X
+    STA      WV_P2,Y
+    LDA      $0301,X
+    STA      WV_P2 + 1,Y
+    LDA      SX_LO
+    STA      WV_P2 + 3,Y
+    TYA
+    LSR      A
+    LSR      A
+    TAY
+    LDA      SX_HI
+    STA      WV_P2HI,Y
+    LDA      WV_TNOW
+    STA      WV_P2FL,Y
+    LDA      WV_P2N
+    CMP      #$FC
+    BCS      :+                     ; full: the last one written again
+    ADC      #$04
+    STA      WV_P2N
+:   LDY      WV_YSAVE
+    RTS
+
+; A sprite's x ($F070, in place of LDA $13 / STA $0303,X; the column helper, its y, tile and
+; attribute written): on the screen the game's store and its tint; in a margin to the second page,
+; X put back 4 so that the helper's INX x 4 leaves the entry free. Y kept.
 wide_emit:
+    LDA      SX_HI
+    BEQ      emit_screen
+    LDA      $0302,X
+    JSR      to_page2
+    DEX
+    DEX
+    DEX
+    DEX
+    RTS
+emit_screen:
     LDA      SX_LO
     STA      $0303,X
 shadow_x:
-    LDA      SX_HI
-    STA      WV_SHI,X
     LDA      WV_TNOW
     STA      WV_STI,X
     CPX      WV_MAXX
@@ -534,8 +668,38 @@ shadow_x:
     STA      WV_MAXX
 :   RTS
 
-; The pair helper's two sprites ($F129, in place of LDA $13 / STA $0303,X / STA $0307,X).
+; A sprite's x ($F0F2, in place of LDA $13 / STA $0303,X; the single helper, its tile and y
+; written, its attribute $04 next): in a margin to the second page, marked for wide_adv1.
+wide_emit_single:
+    LDA      SX_HI
+    BEQ      emit_screen
+    LDA      $04
+    JSR      to_page2
+    LDA      #$01
+    STA      WV_DIV
+    RTS
+
+; The single helper's end ($F0FC, in place of INX x 4 / STX $1D): the entry kept only when it is
+; the screen's.
+wide_adv1:
+    LDA      WV_DIV
+    BEQ      :+
+    LDA      #$00
+    STA      WV_DIV
+    STX      $1D
+    RTS
+:   INX
+    INX
+    INX
+    INX
+    STX      $1D
+    RTS
+
+; The pair helper's two sprites ($F129, in place of LDA $13 / STA $0303,X / STA $0307,X; their
+; tiles and y written, their attributes $04 and $04 ^ $80 next).
 wide_emit_pair:
+    LDA      SX_HI
+    BNE      @margin
     LDA      SX_LO
     STA      $0303,X
     STA      $0307,X
@@ -550,27 +714,60 @@ wide_emit_pair:
     DEX
     DEX
     RTS
+@margin:
+    LDA      $04
+    JSR      to_page2
+    INX
+    INX
+    INX
+    INX
+    LDA      $04
+    EOR      #$80
+    JSR      to_page2
+    DEX
+    DEX
+    DEX
+    DEX
+    LDA      #$01
+    STA      WV_DIV
+    RTS
+
+; The pair helper's next pair ($F13B, in place of TXA / CLC / ADC #$08 / TAX): the entries kept
+; only when they are the screen's.
+wide_adv2:
+    LDA      WV_DIV
+    BEQ      :+
+    LDA      #$00
+    STA      WV_DIV
+    RTS
+:   TXA
+    CLC
+    ADC      #$08
+    TAX
+    RTS
 
 ; The copy of a buffer entry to the page ($F239, in place of LDA $0303,X / STA $0203,Y): the
-; game's store, its high byte and tint for page entry Y.
+; game's store, its tint for page entry Y.
 wide_copy:
     LDA      $0303,X
     STA      $0203,Y
-    LDA      WV_SHI,X
-    STA      WIDE_SPRHI,Y
+    LDA      WV_STI,X
+    STA      WIDE_SPRHI + 1,Y
     BEQ      :+
     STA      WV_DIRTY
-:   LDA      WV_STI,X
-    STA      WIDE_SPRHI + 1,Y
-    RTS
+:   RTS
 
-; The loop's copy start: the page's high bytes cleared right before the entries' own ($F20D, in
-; place of LDA $1D / BEQ $F255 / LSR A, the BEQ moved after the call): A = $1D / 2, Z set when
-; nothing was built ($1D counts 4 per sprite).
+; The loop's copy start ($F20D, in place of LDA $1D / BEQ $F255 / LSR A, the BEQ moved after the
+; call): the console page's flags cleared right before the entries' own, the second page shown;
+; A = $1D / 2, Z set when nothing was built ($1D counts 4 per sprite).
 wide_copy_start:
     LDA      #SPRITE_PAGE
     STA      WIDE_PAGE
-    LDA      $1D
+    LDA      WV_P2N
+    ORA      WV_P2SHOWN
+    BEQ      :+
+    JSR      page2_commit
+:   LDA      $1D
     LSR      A
     RTS
 
@@ -636,6 +833,7 @@ wide_dist:
     LDA      WIDE_OPTIONS
     AND      #OPT_FREEZE
     BNE      @asleep
+@awake:
     LDA      WV_OM                  ; awake: d < OM + BAND_SLACK
     CLC
     ADC      #BAND_SLACK
@@ -648,6 +846,8 @@ wide_dist:
     LDA      #$00
     RTS
 @asleep:
+    LDA      OBJ_STATE              ; on its way (not in its first state): awake in the band
+    BNE      @awake
     LDA      WV_OM                  ; asleep: pictured while d < OM + VIEW_SLACK
     CLC
     ADC      #VIEW_SLACK
@@ -739,13 +939,12 @@ wide_shot:
 ; Edge spawns (margin_edge_spawns). The room's flying enemies come back from the screen's edge
 ; (bank 0 $8058, from their first state: the eagle, the harpies, the bats): at a random frame, at
 ; 32 pixels outside the left or right edge of the next frame's screen ($809E: $FFE0 or $0120
-; from $1E:$1F), not past the room's ends ($807A). With the option, E pixels farther out: E = OM
-; awake (margin_freeze off: they keep their slack, BAND_SLACK, past the wide view), at most 64
-; asleep (the game's band, some 120 pixels outside the screen, must still take them: D26). Each
-; comes back in its own slot: no slot is taken from the others.
+; from $1E:$1F), not past the room's ends ($807A). With the option, OM pixels farther out: 32
+; pixels outside the wide view, unseen until they fly in; once on its way an object stays awake
+; within OM + BAND_SLACK outside the screen (wide_dist), the game's own slack past the wide view
+; (D26). Each comes back in its own slot: no slot is taken from the others.
 
 OPT_EDGE        = $01           ; bit 8 (the options' second byte): margin_edge_spawns
-EDGE_ASLEEP_MAX = 64
 
 ; Bank 0 $806B, in place of LDA $809E,Y / CLC / ADC $1E / STA $7E / LDA $809F,Y / ADC $1F /
 ; STA $7F: the object's x, A its high byte for the game's CMP #$03. Y kept.
@@ -756,14 +955,6 @@ wide_edge:
     AND      #OPT_EDGE
     BEQ      @place
     LDA      WV_OM
-    STA      WV_HI
-    LDA      WIDE_OPTIONS
-    AND      #OPT_FREEZE
-    BEQ      @place
-    LDA      WV_HI
-    CMP      #EDGE_ASLEEP_MAX
-    BCC      @place
-    LDA      #EDGE_ASLEEP_MAX
     STA      WV_HI
 @place:
     LDA      EDGE_LEFT,Y            ; the game's place
@@ -997,8 +1188,10 @@ HOOKS = [
     (0xF151, 'a5 14 69 00 85 14 f0 be',
      lambda s: jsr(s['wide_col_f151']) + branch(0xF0, 0xF154, 0xF117)),
     (0xF070, 'a5 13 9d 03 03', lambda s: jsr(s['wide_emit'])),
-    (0xF0F2, 'a5 13 9d 03 03', lambda s: jsr(s['wide_emit'])),
+    (0xF0F2, 'a5 13 9d 03 03', lambda s: jsr(s['wide_emit_single'])),
+    (0xF0FC, 'e8 e8 e8 e8 86 1d', lambda s: jsr(s['wide_adv1'])),
     (0xF129, 'a5 13 9d 03 03 9d 07 03', lambda s: jsr(s['wide_emit_pair'])),
+    (0xF13B, '8a 18 69 08 aa', lambda s: jsr(s['wide_adv2'])),
     (0xF20D, 'a5 1d f0 44 4a 4a',
      lambda s: jsr(s['wide_copy_start']) + branch(0xF0, 0xF210, 0xF255) + b'\x4a'),
     (0xF239, 'bd 03 03 99 03 02', lambda s: jsr(s['wide_copy'])),
