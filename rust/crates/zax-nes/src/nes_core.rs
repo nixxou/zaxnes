@@ -2009,9 +2009,9 @@ impl NesCore {
                 self.bus.input_mut().aim_zappers(source);
             }
             // A $501F hold left on by a hack's code never outlives its frame (the game's own code
-        // may wait on the PPU next).
-        self.bus.ppu_mut().wide_mut().drop_explicit_hold();
-        let start_cycle = self.bus.cycle_count();
+            // may wait on the PPU next).
+            self.bus.ppu_mut().wide_mut().drop_explicit_hold();
+            let start_cycle = self.bus.cycle_count();
             let decoder = self.margin_decoder();
             self.bus.ppu_mut().wide_mut().set_decoded(decoder.is_some());
             let idle_loop = self.idle_loop.filter(|_| self.bus.ppu().wide().unlocked());
