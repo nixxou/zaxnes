@@ -31,19 +31,40 @@ several-path charges, interrupt entries charged back (vector stubs, +7 each), th
 held ($501F: past the band, asleep and woken objects, margin shots, strips, spans, records,
 pictures), RAM parity at margins 0 and 128 with every option off. The zone (4096 bytes) is full.
 
-Next (coordinator, round 4), not started:
-1. Zone page 1 ($500B/$500C, as Vice and Super C) for cold code, to free room.
-2. Mark each object made ahead (WV_SLEEP-like per-slot flag set at wide_entry/records when the
-   entry is out of the game's span); while marked, hold all its game work ($501F): its turn
-   (E9CB-E9E9), draw, collisions (E1BC/E298 boxes of that slot), and charge exactly the cycles of
-   the original's free slot at the object loop (as wide_shot_hi does for shots: LDA/CMP/BEQ 9).
-3. Handover when the game's own read-ahead column reaches its entry (wide_entry finds the id
-   already alive: the dup path at DDB3): clear the mark and charge the original's spawn path
-   exactly (see Vice's handover_charge in G:/3DSen/zxpk-ag-vice/vicewide/src/wide.s), measured
-   with the probe (histk.py / tally.py on the spawn routine).
-4. Re-run probes/mrun.ps1 at 7E1 m128 and 761 m128 (matched.py camera table).
-5. When the core lot making interrupt entries in the zone game time reaches feat/wide-new: merge,
-   remove the +7 charge in wide_nmi / wide_irq, re-run probes/m0run.ps1 (one-for-one runs).
+## Round 4 (2026-12-27, done)
+
+1. Zone page 1 ($500B = $C1, Vice-style): cold code (records, reserve, slotless pictures, grown-OM
+   gaps, smooth report, level select, dup test / slot search) in page 1 via resident P1_CALL stubs;
+   page 1 reaches the game and page 0 only through resident GC_CALL stubs; NMI/IRQ over page 1
+   push a frame to p1_rti_n / p1_rti_i that shows page 1 again. Resident to $21FE, page 0 to
+   $2DF5, page 1 1354 of 2048 bytes.
+2. WV_MARK per slot ($5700): MARK_AHEAD (list entry made out of the game's span, or a record made
+   by the hack; set at wide_slot, $DE1B, from WV_LISTING + entry_window / WV_HLV), MARK_EXTRA
+   (made while the hack holds, or kept past the original's band, set at wide_band $E769). Marked:
+   the whole turn held from $E983 (wide_turn, charges the original's free slot 11 cycles) to
+   $E9E9 (wide_next restores $070B). HOLD_OFF returns to WV_THELD so hooks inside a held turn keep
+   it held. The old past_band hold at E9CB removed.
+3. $DDB3 (wide_dup, JMP) and $DE0B (wide_alloc, JMP): loops at the original's cycles with marked
+   slots free; a marked copy found by the game's own scan (no hold, WV_LISTING) is handed over:
+   mark cleared, the original's fresh spawn charged (loop, DE0B, DE1B 93, placement 86 + $72 and
+   page crossings, kind tail from src/tails.inc measured with ZSPAN=DE0A:ED55 over 6 scripts), then
+   PLA/PLA/RTS ($DDC1) or the RTS at $DE0A for the kind that JMPs to DDB3. About 30 handovers over
+   t40 m128 (WV_HO watch).
+4. Matched-camera (mrun.ps1): same camera at the same frame: 7E1 m128 24 orig / 24 pack, 761 m128
+   32 / 33. Camera-paired (within 120): 7E1 228 / 297 (mixed per script: -,+,+,+,-,-), 761 215 /
+   179. pairgap.py (t29, j33f4): the gap sits on CPU-bound stretches (idle 0 or 13 cycles in both);
+   on differing frames the pack's game ran more of its own objects ($070B, held turns excluded) on
+   112/140 and 64/90, with equal objects the lags balance (+0, +2): a world difference (margin
+   enemies arrive earlier and stay the game's after handover), not accounting.
+5. feat/wide-new merged (df97c9ee, core lot 5cdbdf8d/69ecbbcb: interrupt entry in the zone is game
+   time); the +7 charges removed from wide_nmi / wide_irq; m0run.ps1 (7E1 margin 0): lag 102 118
+   57 119 50 138 (orig 87 80 51 200 95 117), first flips at play frames 1606 884 1328 470 604 1583,
+   as before (one for one to there).
+Parity, every option off: RAM equal at every 100th frame to 6600 (t40 at margin 128, j33f4 at
+margin 0).
+
+Left: the made-ahead objects' extra game objects after handover (world divergence, see 4); kinds
+not in tails.inc use 140 cycles; DE0B in our world may pick another free slot than the original's.
 
 Probe accessors (local, never commit): tools/zaxnes-probe-accessors.patch plus
 nes_bus.rs zz_stall_cycles; scratch scripts in G:/3DSen/tmp-ag-gijoe (reapply.py re-inserts them).
