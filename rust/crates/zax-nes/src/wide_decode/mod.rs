@@ -16,6 +16,7 @@
 mod adventure_island;
 mod batman;
 mod bioniccommando;
+mod buckyohare;
 mod adventureisland2;
 mod superdodgeball;
 mod battleofolympus;
@@ -28,6 +29,7 @@ mod maniacmansion;
 mod lifeforce;
 mod startropics;
 mod kidicarus;
+mod tmnt;
 mod tmnt2;
 mod rivercityransom;
 mod blastermaster;
@@ -59,6 +61,7 @@ mod kage;
 mod lotw;
 mod jackiechan;
 mod kirby;
+mod goonies2;
 mod kungfu;
 mod megaman;
 mod megaman1;
@@ -79,6 +82,7 @@ mod shadow_of_the_ninja;
 mod smb1;
 mod smb2;
 mod smb3;
+mod superc;
 mod tecmosuperbowl;
 mod willow;
 mod zelda1;
@@ -408,6 +412,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
         bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
+        buckyohare::SOURCE_CRC | buckyohare::SOURCE_CRC_EUROPE | buckyohare::SOURCE_CRC_JAPAN => {
+            Some(&buckyohare::BuckyOHare)
+        }
         rygar::SOURCE_CRC | rygar::SOURCE_CRC_REV1 | rygar::SOURCE_CRC_JAPAN => Some(&rygar::USA),
         rygar::SOURCE_CRC_EUROPE => Some(&rygar::EUROPE),
         battleofolympus::SOURCE_CRC => Some(&battleofolympus::BattleOfOlympus),
@@ -464,6 +471,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         rivercityransom::SOURCE_CRC_JAPAN | rivercityransom::SOURCE_CRC_JAPAN_VC => {
             Some(&rivercityransom::JAPAN)
         }
+        tmnt::SOURCE_CRC => Some(&tmnt::USA),
+        crc if tmnt::EUROPE_CRCS.contains(&crc) => Some(&tmnt::EUROPE),
+        crc if tmnt::JAPAN_CRCS.contains(&crc) => Some(&tmnt::JAPAN),
         crc if ninjagaiden::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden::NinjaGaiden),
         crc if ninjagaiden2::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden2::NinjaGaiden2),
         batman::SOURCE_CRC | batman::SOURCE_CRC_EUROPE => Some(&batman::USA),
@@ -544,6 +554,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         journeytosilius::SOURCE_CRC
         | journeytosilius::SOURCE_CRC_EUROPE
         | journeytosilius::SOURCE_CRC_JAPAN => Some(&journeytosilius::JourneyToSilius),
+        goonies2::SOURCE_CRC => Some(&goonies2::USA),
+        goonies2::SOURCE_CRC_EUROPE => Some(&goonies2::EUROPE),
+        goonies2::SOURCE_CRC_JAPAN => Some(&goonies2::JAPAN),
         kungfu::SOURCE_CRC => Some(&kungfu::KungFu),
         gradius::SOURCE_CRC => Some(&gradius::GRADIUS),
         kage::SOURCE_CRC => Some(&kage::Kage),
@@ -565,6 +578,13 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&jackiechan::JackieChan)
         }
         contra::SOURCE_CRC | contra::SOURCE_CRC_EUROPE => Some(&contra::Contra),
+        superc::SOURCE_CRC | superc::SOURCE_CRC_WORLD | superc::SOURCE_CRC_WORLD_KCS => {
+            Some(&superc::USA)
+        }
+        superc::SOURCE_CRC_PROBOTECTOR | superc::SOURCE_CRC_PROBOTECTOR_WORLD => {
+            Some(&superc::PROBOTECTOR)
+        }
+        superc::SOURCE_CRC_JAPAN => Some(&superc::JAPAN),
         rcproam::SOURCE_CRC => Some(&rcproam::USA),
         rcproam::EUROPE_CRC => Some(&rcproam::EUROPE),
         rcproam::REV1_CRC => Some(&rcproam::REV1),

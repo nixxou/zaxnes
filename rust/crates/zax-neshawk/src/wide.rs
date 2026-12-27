@@ -229,14 +229,14 @@ impl crate::nes::Nes {
         let Some(wide) = self.b.wide.as_deref_mut() else {
             return;
         };
+        // A pack's explicit hold ($501F) never outlives a frame, as on Zaxnes.
+        wide.ext.drop_explicit_hold();
         wide.ext.arm_overclock();
         let idle = wide.idle_loop.filter(|_| wide.ext.unlocked());
-        while self
-            .b
-            .wide
-            .as_deref_mut()
-            .is_some_and(|wide| wide.ext.take_stall_cycle())
-        {
+        while self.b.wide.as_deref_mut().is_some_and(|wide| {
+            let zone_instruction = wide.zone_instruction;
+            wide.ext.take_stall_cycle(zone_instruction)
+        }) {
             self.run_cpu_stalled();
             if let Some((first, last)) = idle {
                 if (first..=last).contains(&self.cpu.PC) {
