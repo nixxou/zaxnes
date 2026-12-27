@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 160] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4508,6 +4508,60 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         idle_loop: Some((0xFDE7, 0xFDF2)),
     },
     BuiltinPatch {
+        name: TMNT2_EUROPE,
+        game: "Teenage Mutant Ninja Turtles II - The Arcade Game",
+        rom_name: "Teenage Mutant Hero Turtles II - The Arcade Game (Europe)",
+        source_crc: 0xC565_7C12,
+        // Its own pack (PAL) of the USA's code: the switchable banks' at the same places, the fixed
+        // banks' 4 to 7 bytes on (`tmnt2wide`, `tools/build.py`); the decoder the USA one.
+        bps: &[],
+        pack_file: "tmnt2-europe-widescreen.zxpk",
+        options: TMNT2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFDEE, 0xFDF9)),
+    },
+    BuiltinPatch {
+        name: TMNT2_AUSTRALIA,
+        game: "Teenage Mutant Ninja Turtles II - The Arcade Game",
+        rom_name: "Teenage Mutant Ninja Turtles II - The Arcade Game (Australia)",
+        source_crc: 0x7BCC_AFBB,
+        // The European code but for its text: the European places, a pack of its own (PAL).
+        bps: &[],
+        pack_file: "tmnt2-australia-widescreen.zxpk",
+        options: TMNT2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFDEE, 0xFDF9)),
+    },
+    BuiltinPatch {
+        name: TMNT2_JAPAN,
+        game: "Teenage Mutant Ninja Turtles II - The Arcade Game",
+        rom_name: "Teenage Mutant Ninja Turtles (Japan)",
+        source_crc: 0x4A60_1A2C,
+        // The Japanese original (VRC4): the USA hack built for its moved code, its bank pair
+        // mapping and its players' sprite tables (`tmnt2wide`, `tools/build.py`); the decoder the
+        // USA one, whose tables are at the same places.
+        bps: &[],
+        pack_file: "tmnt2-japan-widescreen.zxpk",
+        options: TMNT2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFE0D, 0xFE18)),
+    },
+    BuiltinPatch {
         name: KI_USA,
         game: "Kid Icarus",
         rom_name: "Kid Icarus (USA, Europe)",
@@ -4842,6 +4896,15 @@ pub const BC_EUROPE: &str = "Bionic Commando (Europe) widescreen";
 
 /// Name of the TMNT II: The Arcade Game (USA) widescreen patch.
 pub const TMNT2_USA: &str = "TMNT II: The Arcade Game (USA) widescreen";
+
+/// Name of the TMNT II: The Arcade Game (Europe) widescreen patch.
+pub const TMNT2_EUROPE: &str = "TMNT II: The Arcade Game (Europe) widescreen";
+
+/// Name of the TMNT II: The Arcade Game (Australia) widescreen patch.
+pub const TMNT2_AUSTRALIA: &str = "TMNT II: The Arcade Game (Australia) widescreen";
+
+/// Name of the Teenage Mutant Ninja Turtles (Japan) widescreen patch, the TMNT II hack.
+pub const TMNT2_JAPAN: &str = "Teenage Mutant Ninja Turtles (Japan) widescreen";
 
 const TMNT2_USA_OPTIONS: &[HackOption] = &[
     // The objects past an edge (the game's flag $0556) drawn in the margins (up to 200 pixels),
@@ -7922,6 +7985,9 @@ pub fn patch_for(image: &[u8]) -> Option<&'static BuiltinPatch> {
 pub fn margin_at_reset(name: &str) -> Option<u8> {
     const ASKED_AT_RESET: &[&str] = &[
         TMNT2_USA,
+        TMNT2_EUROPE,
+        TMNT2_AUSTRALIA,
+        TMNT2_JAPAN,
         KI_USA,
         KI_REV1,
         KI_REV1_VC,
