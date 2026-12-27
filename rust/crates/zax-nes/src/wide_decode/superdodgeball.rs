@@ -16,6 +16,8 @@ pub struct SuperDodgeBall;
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x6899_71F9;
+/// The Virtual Console build's: nine bytes differ (the flashes), none the decoder reads.
+pub const SOURCE_CRC_VC: u32 = 0xBEBB_4E01;
 
 const STATE: u16 = 0x00C5;
 const MATCH: u8 = 0x80;

@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 158] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4671,9 +4671,10 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         source_crc: 0x6899_71F9,
         // A hack pack (`superdodgeballwide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/superdodgeball.rs`: the court the game draws whole). The NMI interrupts the logic of the main loop
-        // wherever it is: no idle loop, and the widescreen runs code only at
-        // the reset.
+        // (`wide_decode/superdodgeball.rs`: the court the game draws whole). The players in the
+        // margins: the game's off-screen freeze and the sprite build's clips widened. The main
+        // loop runs a phase of its frame per NMI and waits for the NMI to clear `$0106`
+        // (`$F1A2`): the idle loop.
         bps: &[],
         pack_file: "superdodgeball-widescreen.zxpk",
         options: SUPERDODGEBALL_USA_OPTIONS,
@@ -4683,7 +4684,25 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xF1A2, 0xF1A6)),
+    },
+    BuiltinPatch {
+        name: SUPERDODGEBALL_USA_VC,
+        game: "Super Dodge Ball",
+        rom_name: "Super Dodge Ball (USA) (Virtual Console)",
+        source_crc: 0xBEBB_4E01,
+        // The USA pack: nine bytes of this build differ (the fixed bank's flashes, $F81C-$F84A),
+        // nowhere the hack or the decoder reads.
+        bps: &[],
+        pack_file: "superdodgeball-widescreen.zxpk",
+        options: SUPERDODGEBALL_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF1A2, 0xF1A6)),
     },
     BuiltinPatch {
         name: ADVENTUREISLAND2_USA,
@@ -5052,7 +5071,45 @@ const BLADESOFSTEEL_USA_OPTIONS: &[HackOption] = &[
 /// Name of the Super Dodge Ball (USA) widescreen patch.
 pub const SUPERDODGEBALL_USA: &str = "Super Dodge Ball (USA) widescreen";
 
+/// Name of the Super Dodge Ball (USA) (Virtual Console) widescreen patch.
+pub const SUPERDODGEBALL_USA_VC: &str = "Super Dodge Ball (USA) (Virtual Console) widescreen";
+
 const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
+    // The game's off-screen freeze ($E3F7, 160 pixels from the screen's centre) moved out by the
+    // objects' margin and the sprite build's clips ($8485, $8307 bank 5) opened to the margins:
+    // the twelve players acted and drawn there.
+    HackOption {
+        key: "margin_enemies",
+        label: "Players in the margins",
+        label_fr: "Joueurs dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A player past the game's band (160 from the centre) stays frozen as the game freezes him
+    // ($C05D, his update skipped) and is drawn still; he wakes where the game wakes him.
+    HackOption {
+        key: "margin_freeze",
+        label: "Players asleep past the original view (the game's own freeze)",
+        label_fr: "Joueurs endormis hors de la vue d'origine (le gel du jeu)",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep players in grey",
+        label_fr: "Joueurs endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: a player knocked across the screen by the shots of kinds 8 and 11 comes back at the
+    // screen's other edge ($9AC3 bank 1), as the original's. Off: at the wide view's edges.
+    HackOption {
+        key: "sam_attacks_4_3",
+        label: "Knocked players wrap at the 4:3 edges",
+        label_fr: "Joueurs projet\u{e9}s renvoy\u{e9}s aux bords du 4:3",
+        bit: 7,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
         key: "no_slowdown",
@@ -5061,12 +5118,31 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera ($C4:$C3) reported at the main loop's scroll load ($F12E), its logic done.
+    // The playfield's scroll ($FD, $EC bit 0) reported where the frame's start loads it from the
+    // camera ($F12E) and before every phase's wait for sprite 0 ($F13A), in a match.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+    // The hit's damage (bank 3 $966D) keeps the life of the player's team (bit 7 of $7A/$7B):
+    // every hit, every shot.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (your team loses no life)",
+        label_fr: "Invincible (votre \u{e9}quipe ne perd pas de vie)",
+        bit: 1,
+        default: false,
+    },
+    // In a World Cup match, paused, Select empties the other team ($80/$81): the game ends the
+    // match won its own way ($C17D) and goes to the next one.
+    HackOption {
+        key: "level_select",
+        label: "Match select (pause, then Select: the match won)",
+        label_fr: "Choix du match (pause, puis Select : match gagn\u{e9})",
+        bit: 4,
         default: false,
     },
 ];
@@ -7865,6 +7941,7 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         TMNT3_USA,
         BLADESOFSTEEL_USA,
         SUPERDODGEBALL_USA,
+        SUPERDODGEBALL_USA_VC,
         ADVENTUREISLAND2_USA,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
