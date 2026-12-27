@@ -18,7 +18,7 @@ Branch `feat/wag-destinyofanemperor` (Zaxnes), `wag-destinyofanemperor` (pack so
 | A9 smooth scrolling | done: `$F70A`, x and y, offset 0 against the playfield |
 | A10 level select | done: B held + Select in the field, the next visited place through its door on the world map |
 | A11 parity | done: 9000 frames from power-on, RAM and PRG-RAM equal at margins 0 and 128 |
-| A12 builds | Tenchi o Kurau (Japan) and Rev 1: not done yet (code moved nearly everywhere, a port of its own) |
+| A12 builds | done: Tenchi o Kurau (Japan) and Rev 1, their own packs (places found by their instructions, `JAPAN_REV0`/`JAPAN_REV1`); parity, margins, people, level select, invincible checked on both |
 | A13 disassembly, doc, probes | done (`disasm/zaxnes-local`, rebuilt byte for byte) |
 
 ## Choices made without asking

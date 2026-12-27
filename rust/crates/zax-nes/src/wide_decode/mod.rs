@@ -477,7 +477,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&dragonwarrior::DRAGON_WARRIOR)
         }
         dragonwarrior4::SOURCE_CRC => Some(&dragonwarrior4::DRAGON_WARRIOR_4),
-        destinyemperor::SOURCE_CRC => Some(&destinyemperor::DestinyEmperor),
+        destinyemperor::SOURCE_CRC => Some(&destinyemperor::USA),
+        destinyemperor::SOURCE_CRC_JAPAN | destinyemperor::SOURCE_CRC_JAPAN_REV1 => {
+            Some(&destinyemperor::JAPAN)
+        }
         dragonwarrior4::SOURCE_CRC_JAPAN | dragonwarrior4::SOURCE_CRC_JAPAN_REV1 => {
             Some(&dragonwarrior4::DRAGON_QUEST_4_JAPAN)
         }

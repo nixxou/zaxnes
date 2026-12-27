@@ -17,7 +17,7 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
 |---|---|
 | Source ROM | *Destiny of an Emperor (USA)*, MMC1 (SNROM), 256 KiB PRG, CHR-RAM, 8 KiB battery PRG-RAM |
 | Source data (iNES header excluded) | CRC-32 `A558FB52` |
-| Pack | `destinyofanemperor-widescreen.zxpk` (format 2, NTSC, MMC1) |
+| Pack | `destinyofanemperor-widescreen.zxpk` (format 2, NTSC, MMC1); the Japanese builds' `tenchiokurau-japan-widescreen.zxpk` and `tenchiokurau-japan-rev1-widescreen.zxpk` (section 6) |
 | Changes | new code in the zone fantôme (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank 15 and in banks 13 and 14; nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
@@ -234,11 +234,32 @@ PRG-RAM are the original's byte for byte (5, Parity).
 
 ## 6. Other builds
 
-*Tenchi o Kurau (Japan)* and its Rev 1 (data CRCs `1AC701B5`, `637A7ACB`, NTSC): the same engine,
-moved nearly everywhere (`probes/jpscan.py`: of the pack's 31 places 11 the same, 13 found moved
-by different amounts in the fixed bank and in banks 13 and 14, 7 not found by their bytes; the
-fixed bank's tileset tables and bank 14's map types moved; the grid and the door records the
-same). Not done yet: they need a port of their own (every place and table found by its role).
+*Tenchi o Kurau (Japan)* and its Rev 1 (data CRCs `1AC701B5`, `637A7ACB`, NTSC; the Famicom
+original of which the USA build is the translation) have the same engine, moved in places. Each
+place was found by its instructions, the ROM operands left out (`probes/jpfind.py`; the first look
+by bytes alone, `probes/jpscan.py`, found 11 of the 31 places where the USA has them):
+
+- the same places: the NMI's count and split test (`$EEE0`, `$EEFF`, `$EF38`), the sprite build and
+  its tables (`$C7C1`, `$C974`, `$C980`, `$C98C`), the frame's wait (`$C09F`), the menu's wait
+  (`$C0D5`), the bank switches (`$C480`-`$C482`, `$C47E`), the inline operand (`$C25A`), the reset
+  (`$FFD8`, `$EFC9`: the same poll every 7 cycles), and every RAM and PRG-RAM address the hack and
+  the decoder read;
+- moved (`JAPAN_COMMON` in `tools/build.py`, `-D JAPAN` in `src/wide.s`): in the fixed bank the field's
+  code `$0F` bytes on (`$F161` the menu's test, `$F195`, `$F2AD`, `$F6FE`, `$F719`, `$F8DC`, `$FA49`),
+  the map's people and the field's loss `$57` back (`$E7A5`, `$E55A`, `$E90F`), the tilesets' tables
+  (`$D950`, `$F6C9`, `$D979`, `$D7A6`); bank 13's halving `$0F` back (`$AB20`, `$AB3D`);
+- bank 14, different between the revisions (`JAPAN_REV0`, `JAPAN_REV1`, `-D REV1`): the damage
+  (`$992E` / `$9932`), the battle (`$9B6F`, `$9B75` / `$9B73`, `$9B79`), the effect (`$BA9E`, `$BA5F` /
+  `$BAA2`, `$BA63`), the door (`$BC75` / `$BC79`), the map types (`$BF94` / `$BF98`);
+- the grid of screens and the door records' pointers the same; the decoder `JAPAN` (the fixed
+  bank's tables), registered by both CRCs; the level select's 49 places the same.
+
+Their packs, `tenchiokurau-japan-widescreen.zxpk` and `tenchiokurau-japan-rev1-widescreen.zxpk`, every
+part found. Checked on both: parity (every option off against the ROM without the pack, 9000
+frames from power-on through the Japanese name entry into the starting castle: RAM and PRG-RAM
+the same at frames 3000, 6000 and 9000); the margins and the people in the castle and, by the level
+select from the castle (town 7E marked visited), in town 7E; invincible in a battle (Liu Bei 314
+to 200 without, kept with); smooth scrolling (Rev 0, walking: offset 0 on the 15 frames it moved).
 
 ### A. `src/wide.s`
 
@@ -339,8 +360,35 @@ SCROLL_Y        = $FC
 PPU_CTRL        = $FF
 SPRITE_BUILD    = $C7C1         ; the sprite build
 FRAME_WAIT      = $C09F         ; the task waits for the next frame
-NPC_LOAD        = $E7FC         ; a map's people made
-BATTLE          = $9B5D         ; a battle (bank 14)
+
+; The places of the game the hack calls or returns to. Tenchi o Kurau (Japan): the same engine,
+; moved (-D JAPAN; -D REV1 for its Rev 1, whose bank 14 differs again).
+.ifdef JAPAN
+NPC_LOAD        = $E7A5         ; a map's people made
+SUBTRACT        = $FA49         ; the subtraction from an inline operand's place, with Y
+FIELD_GO_ON     = $F2AD         ; the field's frame after a step's end
+HALVED_END      = $AB3D         ; bank 13: the halving event's message
+.ifdef REV1
+BATTLE          = $9B79         ; bank 14: a battle
+AFTER_DAMAGE    = $9937         ; bank 14: after the damage's subtraction
+EFFECT_END      = $BA63         ; bank 14: the battle effects' end
+DOOR_IN         = $BC79         ; bank 14: the door's way in
+.else
+BATTLE          = $9B75
+AFTER_DAMAGE    = $9933
+EFFECT_END      = $BA5F
+DOOR_IN         = $BC75
+.endif
+.else
+NPC_LOAD        = $E7FC
+SUBTRACT        = $FA3A
+FIELD_GO_ON     = $F29E
+HALVED_END      = $AB4C
+BATTLE          = $9B5D
+AFTER_DAMAGE    = $991B
+EFFECT_END      = $BA4E
+DOOR_IN         = $BC67
+.endif
 
 .segment "CODE"
 .org $2000
@@ -865,8 +913,6 @@ wide_smooth:
 ; not taken; the game's subtraction's state is left as one of nothing ($FA3A: $00/$01 the
 ; operand, $05/$06 the call's place, $F3/$F4 X and Y, the carry set: no general lost).
 TARGET          = $4B
-SUBTRACT        = $FA3A
-AFTER_DAMAGE    = $991B
 wide_hp:
     LDA      TARGET
     CMP      #$07
@@ -891,7 +937,6 @@ wide_hp:
 ; Invincible, the battle effect that takes a general out with his soldiers (bank 14 $BA8D, in place
 ; of LDY $4B / LDA #$00: effect $1A, $609C,Y and $60D0 + 4 Y zeroed): for a party general, the
 ; effect ends with nothing done ($BA4E, its end).
-EFFECT_END      = $BA4E
 wide_kill:
     LDA      TARGET
     CMP      #$07
@@ -905,7 +950,6 @@ wide_kill:
 
 ; Invincible, the event that halves every party general's soldiers (bank 13 $AB2F, in place of
 ; LDA #$02 / LDX #$00 / LDY #$02, the loop of $AB35): straight to its message ($AB4C).
-HALVED_END      = $AB4C
 wide_halve:
     PLA
     PLA
@@ -983,8 +1027,6 @@ DOORS_HIGH      = $8100
 STACK_DEPTH     = $6011         ; the map stack: its depth, its maps from $6012
 STACK_MAPS      = $6012
 WORLD_MAP       = $00
-DOOR_IN         = $BC67         ; bank 14: the door's way in
-FIELD_GO_ON     = $F29E
 FIELD_STACK     = $30
 RECORD          = $1A           ; the game's pointer of $BC67
 warp_go:
@@ -1053,9 +1095,27 @@ map's (the world is never entered through a record: the game returns to it throu
 
 NAME = 'Destiny of an Emperor (USA) widescreen'
 SOURCE_CRC = 0xA558FB52         # Destiny of an Emperor (USA), data without the header
+# The places of the Japanese builds (Tenchi o Kurau, both revisions) moved from the USA's, found
+# by their instructions (probes/jpfind.py): the fixed bank's field code $0F bytes on, its map and
+# people code $57 back, bank 13's halving $0F back; bank 14 differs between the revisions.
+JAPAN_COMMON = {
+    (15, 0xF6EF): 0xF6FE, (15, 0xF186): 0xF195, (15, 0xF8CD): 0xF8DC, (15, 0xE7FC): 0xE7A5,
+    (15, 0xE966): 0xE90F, (15, 0xF70A): 0xF719, (15, 0xE5B1): 0xE55A, (15, 0xF152): 0xF161,
+    (15, 0xF29E): 0xF2AD, (15, 0xFA3A): 0xFA49, (13, 0xAB2F): 0xAB20, (13, 0xAB4C): 0xAB3D,
+    # the tables: the tilesets' metatiles, classes, and bank 14's map types
+    (15, 0xD9B6): 0xD950, (15, 0xD80C): 0xD7A6,
+}
+JAPAN_REV0 = {**JAPAN_COMMON, **{
+    (14, 0x9916): 0x992E, (14, 0x991B): 0x9933, (14, 0x9B57): 0x9B6F, (14, 0x9B5D): 0x9B75,
+    (14, 0xBA8D): 0xBA9E, (14, 0xBA4E): 0xBA5F, (14, 0xBC67): 0xBC75, (14, 0xBF86): 0xBF94}}
+JAPAN_REV1 = {**JAPAN_COMMON, **{
+    (14, 0x9916): 0x9932, (14, 0x991B): 0x9937, (14, 0x9B57): 0x9B73, (14, 0x9B5D): 0x9B79,
+    (14, 0xBA8D): 0xBAA2, (14, 0xBA4E): 0xBA63, (14, 0xBC67): 0xBC79, (14, 0xBF86): 0xBF98}}
 # The builds: (name, region, places moved from the USA's, wide.s defines).
 BUILDS = {
     0xA558FB52: (NAME, 'ntsc', {}, ()),
+    0x1AC701B5: ('Tenchi o Kurau (Japan) widescreen', 'ntsc', JAPAN_REV0, ('JAPAN',)),
+    0x637A7ACB: ('Tenchi o Kurau (Japan) (Rev 1) widescreen', 'ntsc', JAPAN_REV1, ('JAPAN', 'REV1')),
 }
 MOVED = {}                      # set by main() for the build being made
 MAPPERS = (1,)
@@ -1063,8 +1123,18 @@ PRG_BANKS = 16
 FIXED = 15
 
 
+def at(bank, address):
+    """A place of the USA build, moved for the build being made."""
+    return (bank, MOVED.get((bank, address), address))
+
+
 def fixed(address):
-    return (FIXED, MOVED.get(address, address))
+    return at(FIXED, address)
+
+
+def call(bank, target):
+    """The bytes of JSR target (a place of the USA build), as the build being made has them."""
+    return jsr(at(bank, target)[1]).hex()
 
 
 def layout():
@@ -1084,8 +1154,8 @@ HOOKS = lambda: [
 CHECKS = lambda: [
     (fixed(0xFFD8), 0x07), (fixed(0xEFC9), 0x0C), (fixed(0xC7C1), 0x08), (fixed(0xC974), 0x1C),
     (fixed(0xC09F), 0x0E), (fixed(0xE7FC), 0x08), (fixed(0xC0D5), 0x06), (fixed(0xFA3A), 0x09),
-    (fixed(0xC25A), 0x26), ((14, 0x9B5D), 0x05), ((14, 0x991B), 0x05), ((14, 0xBA4E), 0x09),
-    ((13, 0xAB4C), 0x05), ((14, 0xBC67), 0x0E), (fixed(0xF29E), 0x08), (fixed(0xC480), 0x09),
+    (fixed(0xC25A), 0x26), (at(14, 0x9B5D), 0x05), (at(14, 0x991B), 0x05), (at(14, 0xBA4E), 0x09),
+    (at(13, 0xAB4C), 0x05), (at(14, 0xBC67), 0x0E), (fixed(0xF29E), 0x08), (fixed(0xC480), 0x09),
     (fixed(0xC47E), 0x02),
 ]
 # The aids: (component, label, label_fr, hooks).
@@ -1097,11 +1167,11 @@ AIDS = lambda: [
         (fixed(0xEEE0), 'e6 33 a2 0c', lambda s: jsr(s['wide_nmi'])),
         (fixed(0xF6EF), '20 c1 c7', lambda s: jsr(s['wide_pass'])),
         (fixed(0xF186), '20 d5 c0', lambda s: jsr(s['wide_menu'])),
-        (fixed(0xF8CD), '20 fc e7', lambda s: jsr(s['wide_load'])),
-        ((14, 0x9B57), '20 5d 9b', lambda s: jsr(s['wide_battle'])),
-        (fixed(0xE966), '20 5d 9b', lambda s: jsr(s['wide_battle'])),
+        (fixed(0xF8CD), call(FIXED, 0xE7FC), lambda s: jsr(s['wide_load'])),
+        (at(14, 0x9B57), call(14, 0x9B5D), lambda s: jsr(s['wide_battle'])),
+        (fixed(0xE966), call(14, 0x9B5D), lambda s: jsr(s['wide_battle'])),
     ]),
-    # No slowdown: the NMI's next bytes (LDY $36 / TYA): the overclock 255.
+    # No slowdown: the NMI's test of its split (LDA $F0 / BMI): the overclock 255.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         (fixed(0xEEFF), 'a5 f0 30 35', lambda s: jsr(s['wide_clock'])),
     ]),
@@ -1115,9 +1185,9 @@ AIDS = lambda: [
     # ground) returns at once.
     ('invincible', 'Invincible (no soldiers lost, in battle or in the field)',
      'Invincible (aucun soldat perdu, en combat ni sur le terrain)', [
-        ((14, 0x9916), '20 3a fa', lambda s: jsr(s['wide_hp'])),
-        ((14, 0xBA8D), 'a4 4b a9 00', lambda s: jsr(s['wide_kill'])),
-        ((13, 0xAB2F), 'a9 02 a2 00', lambda s: jsr(s['wide_halve'])),
+        (at(14, 0x9916), call(FIXED, 0xFA3A), lambda s: jsr(s['wide_hp'])),
+        (at(14, 0xBA8D), 'a4 4b a9 00', lambda s: jsr(s['wide_kill'])),
+        (at(13, 0xAB2F), 'a9 02 a2 00', lambda s: jsr(s['wide_halve'])),
         (fixed(0xE5B1), 'a2 25', '60 ea'),
     ]),
     # Level select: the field's test of the menu's buttons (LDA $F7 / AND #$A0): B held and
@@ -1143,7 +1213,7 @@ def bank_byte(data, bank, address):
 
 def map_type(data, number):
     """bank 14 $BF86: a map's type (0 the world's, 1-3 towns and castles, 4 up the fields)."""
-    value = bank_byte(data, TYPES_BANK, 0xBF86 + (number >> 1))
+    value = bank_byte(data, TYPES_BANK, at(TYPES_BANK, 0xBF86)[1] + (number >> 1))
     return (value >> 4 if number & 1 == 0 else value) & 0x0F
 
 
@@ -1164,13 +1234,13 @@ def block_at(data, x, y, tileset):
     metatile = bank_byte(data, bank, screen + (row >> 1) * 8 + (column >> 1))
     if (bank_byte(data, bank, screen + 64 + (row >> 1)) << (column >> 1)) & 0x80:
         metatile += 256
-    base = bank_byte(data, FIXED, 0xD9B6 + tileset) << 8
+    base = bank_byte(data, FIXED, fixed(0xD9B6)[1] + tileset) << 8
     return bank_byte(data, MAP_BANK, base + metatile * 4 + (row & 1) * 2 + (column & 1))
 
 
 def block_class(data, block, tileset):
     """$D7C7: a block's class ($0E a door, $0F a link, from $10 a wall)."""
-    return bank_byte(data, MAP_BANK, (bank_byte(data, FIXED, 0xD80C + tileset) << 8) + block)
+    return bank_byte(data, MAP_BANK, (bank_byte(data, FIXED, fixed(0xD80C)[1] + tileset) << 8) + block)
 
 
 def door_records(data):

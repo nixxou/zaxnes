@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 211] = [
+const CATALOGUE: [BuiltinPatch; 213] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5507,6 +5507,41 @@ const CATALOGUE: [BuiltinPatch; 211] = [
         idle_loop: Some((0xC016, 0xC018)),
     },
     BuiltinPatch {
+        name: TENCHIOKURAU_JAPAN,
+        game: "Destiny of an Emperor",
+        rom_name: "Tenchi o Kurau (Japan)",
+        source_crc: 0x1AC7_01B5,
+        // The Japanese build's own pack (`destinyofanemperorwide`, `tools/build.py`, `JAPAN_REV0`
+        // and `-D JAPAN`): the same engine, its places moved; the decoder's `JAPAN` tables.
+        bps: &[],
+        pack_file: "tenchiokurau-japan-widescreen.zxpk",
+        options: DESTINYEMPEROR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC016, 0xC018)),
+    },
+    BuiltinPatch {
+        name: TENCHIOKURAU_JAPAN_REV1,
+        game: "Destiny of an Emperor",
+        rom_name: "Tenchi o Kurau (Japan) (Rev 1)",
+        source_crc: 0x637A_7ACB,
+        // Rev 1: the Japanese places but bank 14's, moved again (`JAPAN_REV1`, `-D REV1`).
+        bps: &[],
+        pack_file: "tenchiokurau-japan-rev1-widescreen.zxpk",
+        options: DESTINYEMPEROR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC016, 0xC018)),
+    },
+    BuiltinPatch {
         name: BATTLEOFOLYMPUS_USA,
         game: "The Battle of Olympus",
         rom_name: "Battle of Olympus, The (USA)",
@@ -7152,6 +7187,10 @@ const DRAGONWARRIOR4_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Destiny of an Emperor (USA) widescreen patch.
 pub const DESTINYEMPEROR_USA: &str = "Destiny of an Emperor (USA) widescreen";
+/// Name of the Tenchi o Kurau (Japan) widescreen patch.
+pub const TENCHIOKURAU_JAPAN: &str = "Tenchi o Kurau (Japan) widescreen";
+/// Name of the Tenchi o Kurau (Japan) (Rev 1) widescreen patch.
+pub const TENCHIOKURAU_JAPAN_REV1: &str = "Tenchi o Kurau (Japan) (Rev 1) widescreen";
 
 const DESTINYEMPEROR_USA_OPTIONS: &[HackOption] = &[
     // The people of the maps (the maps' only moving things: the fights are random or scripted,
@@ -10258,6 +10297,8 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         DRAGONQUEST4_JAPAN,
         DRAGONQUEST4_JAPAN_REV1,
         DESTINYEMPEROR_USA,
+        TENCHIOKURAU_JAPAN,
+        TENCHIOKURAU_JAPAN_REV1,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)

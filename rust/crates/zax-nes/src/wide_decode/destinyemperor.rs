@@ -29,13 +29,37 @@
 //! title, the menus, the battles, the history book) keeps empty margins. The game's windows sit
 //! over the map in the centre; the margins show the map under them.
 
-use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder, resolve_ring};
+use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
+
+/// The decoder of one build: where its fixed bank keeps the tilesets' tables (high bytes of the
+/// metatiles, the tiles and the palettes, a byte per tileset).
+pub struct DestinyEmperor {
+    metatiles: u16,
+    tiles: u16,
+    palettes: u16,
+}
 
 /// The decoder of Destiny of an Emperor (USA).
-pub struct DestinyEmperor;
+pub static USA: DestinyEmperor = DestinyEmperor {
+    metatiles: 0xD9B6,
+    tiles: 0xF6BA,
+    palettes: 0xD9DF,
+};
+
+/// The decoder of Tenchi o Kurau (Japan), both revisions: the same map code, the fixed bank's
+/// tables moved (`$D950`, `$F6C9`, `$D979`), the grid and the screens read from its own banks.
+pub static JAPAN: DestinyEmperor = DestinyEmperor {
+    metatiles: 0xD950,
+    tiles: 0xF6C9,
+    palettes: 0xD979,
+};
 
 /// CRC-32 of the USA build's data (PRG-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xA558_FB52;
+/// Tenchi o Kurau (Japan).
+pub const SOURCE_CRC_JAPAN: u32 = 0x1AC7_01B5;
+/// Its Rev 1.
+pub const SOURCE_CRC_JAPAN_REV1: u32 = 0x637A_7ACB;
 
 const MAP_BANK: usize = 0x09;
 const CHEST_BANK: usize = 0x0C;
@@ -57,11 +81,6 @@ const CHEST_LOW: u16 = 0x8800;
 const CHEST_HIGH: u16 = 0x8880;
 const CHESTS: usize = 10;
 
-/// The fixed bank's tables of the tilesets' metatiles, tiles and palettes (high bytes).
-const METATILES: u16 = 0xD9B6;
-const TILES: u16 = 0xF6BA;
-const PALETTES: u16 = 0xD9DF;
-
 /// A block, in pixels.
 const BLOCK: i32 = 16;
 /// How many of a row's 32 centre columns must show the map (the rest may be a window).
@@ -82,7 +101,11 @@ impl MarginDecoder for DestinyEmperor {
         if tileset > 2 {
             return true;
         }
-        let map = Map { memory, tileset };
+        let map = Map {
+            memory,
+            tileset,
+            tables: self,
+        };
         // The camera: the leader's block less (8, 7), snapped to the picture's own scroll.
         let block_x = i32::from(memory.ram(SCREEN_COLUMN)) * 16 + i32::from(memory.ram(COLUMN));
         let block_y = i32::from(memory.ram(SCREEN_ROW)) * 15 + i32::from(memory.ram(ROW));
@@ -97,10 +120,11 @@ impl MarginDecoder for DestinyEmperor {
         let matching = (0..32)
             .filter(|&column| {
                 let address = nametable_address(*row, column);
-                map.tile(first + column, tile_y).is_some_and(|(tile, palette)| {
-                    (memory.nametable)(address) == tile
-                        && attribute_palette(memory, address) == palette
-                })
+                map.tile(first + column, tile_y)
+                    .is_some_and(|(tile, palette)| {
+                        (memory.nametable)(address) == tile
+                            && attribute_palette(memory, address) == palette
+                    })
             })
             .count();
         if matching < CENTRE_MATCHES {
@@ -132,6 +156,7 @@ fn rom(memory: &DecoderMemory<'_>, bank: usize, address: u16) -> u8 {
 struct Map<'a, 'b> {
     memory: &'a DecoderMemory<'b>,
     tileset: u8,
+    tables: &'a DestinyEmperor,
 }
 
 impl Map<'_, '_> {
@@ -140,7 +165,11 @@ impl Map<'_, '_> {
     }
 
     fn fixed(&self, table: u16) -> u16 {
-        u16::from(rom(self.memory, FIXED_BANK, table + u16::from(self.tileset))) << 8
+        u16::from(rom(
+            self.memory,
+            FIXED_BANK,
+            table + u16::from(self.tileset),
+        )) << 8
     }
 
     /// The CHR tile and palette at world tile `x`, `y` (the blocks' own coordinates, doubled).
@@ -150,9 +179,13 @@ impl Map<'_, '_> {
         let tile = rom(
             self.memory,
             MAP_BANK,
-            self.fixed(TILES) + u16::from(block) + 256 * corner,
+            self.fixed(self.tables.tiles) + u16::from(block) + 256 * corner,
         );
-        let palette = rom(self.memory, MAP_BANK, self.fixed(PALETTES) + u16::from(block)) & 3;
+        let palette = rom(
+            self.memory,
+            MAP_BANK,
+            self.fixed(self.tables.palettes) + u16::from(block),
+        ) & 3;
         Some((tile, palette))
     }
 
@@ -174,7 +207,11 @@ impl Map<'_, '_> {
         }
         let screen = 0x8000 + u16::from(number) * 72;
         let bank = usize::from(bank);
-        let mut metatile = u16::from(rom(self.memory, bank, screen + (row >> 1) * 8 + (column >> 1)));
+        let mut metatile = u16::from(rom(
+            self.memory,
+            bank,
+            screen + (row >> 1) * 8 + (column >> 1),
+        ));
         if (rom(self.memory, bank, screen + 64 + (row >> 1)) << (column >> 1)) & 0x80 != 0 {
             metatile += 256;
         }
@@ -182,7 +219,7 @@ impl Map<'_, '_> {
         let block = rom(
             self.memory,
             MAP_BANK,
-            self.fixed(METATILES) + metatile * 4 + corner,
+            self.fixed(self.tables.metatiles) + metatile * 4 + corner,
         );
         if block == 1 && self.chest_opened(row, screen_y, column, screen_x) {
             return Some(2);
@@ -199,7 +236,8 @@ impl Map<'_, '_> {
         for chest in 0..CHESTS {
             #[allow(clippy::cast_possible_truncation)] // 0..10.
             let at = list.wrapping_add(chest as u16 * 4);
-            let place = [0u16, 1, 2, 3].map(|k| u16::from(rom(self.memory, CHEST_BANK, at.wrapping_add(k))));
+            let place = [0u16, 1, 2, 3]
+                .map(|k| u16::from(rom(self.memory, CHEST_BANK, at.wrapping_add(k))));
             if place == [row, screen_y, column, screen_x] {
                 return bits & 0x80 != 0;
             }
