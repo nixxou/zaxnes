@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 240] = [
+const CATALOGUE: [BuiltinPatch; 242] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6204,6 +6204,42 @@ const CATALOGUE: [BuiltinPatch; 240] = [
         zone_data: true,
         idle_loop: Some((0xC303, 0xC308)),
     },
+    BuiltinPatch {
+        name: GREMLINS2_EUROPE,
+        game: "Gremlins 2 - The New Batch",
+        rom_name: "Gremlins 2 - The New Batch (Europe)",
+        source_crc: 0x2B20_B022,
+        // The USA pack for the PAL build (`BUILDS` in `tools/build.py`, `-D EUROPE`): the same code,
+        // the fixed bank's from $C900 and from $DA00 on 12 bytes earlier, its reset 3 bytes later.
+        bps: &[],
+        pack_file: "gremlins2-europe-widescreen.zxpk",
+        options: GREMLINS2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC303, 0xC308)),
+    },
+    BuiltinPatch {
+        name: GREMLINS2_EUROPE_BETA,
+        game: "Gremlins 2 - The New Batch",
+        rom_name: "Gremlins 2 - The New Batch (Europe) (Beta)",
+        source_crc: 0x8BDD_3D93,
+        // The Europe pack, taken by its signatures: the Europe build's code at every place the
+        // hack uses (PAL).
+        bps: &[],
+        pack_file: "gremlins2-europe-widescreen.zxpk",
+        options: GREMLINS2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC303, 0xC308)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -7345,6 +7381,12 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 /// Name of the Gremlins 2: The New Batch (USA) widescreen patch.
 pub const GREMLINS2_USA: &str = "Gremlins 2: The New Batch (USA) widescreen";
 
+/// Name of the Gremlins 2: The New Batch (Europe) widescreen patch.
+pub const GREMLINS2_EUROPE: &str = "Gremlins 2: The New Batch (Europe) widescreen";
+
+/// Name of the Gremlins 2: The New Batch (Europe) (Beta) widescreen patch.
+pub const GREMLINS2_EUROPE_BETA: &str = "Gremlins 2: The New Batch (Europe) (Beta) widescreen";
+
 const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
     // The stage list's entries of the margins' columns made, moving and drawn there (up to 160
     // pixels each side; the pack's component margin_enemies).
@@ -7369,6 +7411,16 @@ const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
+        default: true,
+    },
+    // On: Gizmo's shots removed at the screen's edge as in the original (bank 10 $9CA5). Off:
+    // they fly on into the margins, drawn there, and hit the awake enemies there (the hit test's
+    // list and its distance made 16-bit, $9D77 and $9DC4).
+    HackOption {
+        key: "gizmo_attacks_4_3",
+        label: "Gizmo's shots limited to 4:3",
+        label_fr: "Tirs de Gizmo limit\u{e9}s au 4:3",
+        bit: 7,
         default: true,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
@@ -11624,6 +11676,8 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         SUPERDODGEBALL_JAPAN_VC,
         ADVENTUREISLAND2_USA,
         GREMLINS2_USA,
+        GREMLINS2_EUROPE,
+        GREMLINS2_EUROPE_BETA,
         DRAGONWARRIOR4_USA,
         DRAGONQUEST4_JAPAN,
         DRAGONQUEST4_JAPAN_REV1,
