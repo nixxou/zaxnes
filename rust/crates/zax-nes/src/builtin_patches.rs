@@ -6929,8 +6929,7 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
     // The people of the towns, castles and shrines (the maps' only moving things: the fights are
     // random, on their own screen) drawn in the margins on the extension's second sprite page,
     // from their place and picture (the people loop's x test $DB41 widened, its drawing $DB91),
-    // the game's own sprite groups and logic untouched; a joypad read made in the overclock (all
-    // 1s) keeps the last buttons ($C48E).
+    // the game's own sprite groups and logic untouched.
     HackOption {
         key: "margin_enemies",
         label: "People in the margins",
@@ -6938,8 +6937,27 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
+    // The game moves every person of the map wherever it is: off (the game's own rule), the
+    // people of the margins walk; on, a person past the game's band (the people loop's drawing
+    // tests) keeps its place and its step until it comes into the band (the moves' loop $D924,
+    // read with the people's margin).
+    HackOption {
+        key: "margin_freeze",
+        label: "People of the margins still",
+        label_fr: "Habitants des marges immobiles",
+        bit: 5,
+        default: false,
+    },
+    // The still people of the margins drawn grey (the second page's asleep flag).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Still people in grey",
+        label_fr: "Habitants immobiles en gris",
+        bit: 6,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255, the NMI's sound bank switch $C0C6): no lag
-    // frames; a joypad read made in the overclock (all 1s) keeps the last buttons ($C493).
+    // frames.
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
