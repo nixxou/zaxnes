@@ -5952,6 +5952,83 @@ const GIJOE_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
+    // An entry made in a margin (out of the game's span, the camera less 32 to plus 288) waits, its
+    // handler not run, until its place reaches that span; an object the game keeps still off the
+    // screen ($E7BE) stays still in the margins too, drawn.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // The helicopters, which the game starts at the screen's right edge (bank 7 $AA71), start at the
+    // wide view's right edge instead.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's entry is made only while more than four object slots are free; otherwise it waits,
+    // made at the latest where the game makes it.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // With the sleep, a margin's entry takes no slot: a picture of it until its place reaches the
+    // game's span, where the game makes it.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($CC:$CB, $CE:$CD) reported at the play loop's wait for the NMI (bank $0C $807A).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The game's own debug flag of its damage routine ($E40E) on, and the auto-scrolling stages'
+    // deaths at the screen's edge ($ABE2) off; pits still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Up held and Select pressed in play ends the stage as the game's debug code does ($BF = $21).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Up, press Select in play: next stage)",
+        label_fr: "Choix du niveau (Haut tenu, Select en jeu : stage suivant)",
+        bit: 4,
+        default: false,
+    },
 ];
 // end GIJOE_USA_OPTIONS
 
