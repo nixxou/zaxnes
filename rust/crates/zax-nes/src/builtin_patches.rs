@@ -9300,9 +9300,10 @@ pub const IRONSWORD_EUROPE: &str = "IronSword: Wizards & Warriors II (Europe) wi
 const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
     // IRONSWORD_OPTIONS_BEGIN
     // The room's list read for the margins (bank 0 $EB19: its objects, the treasures, keys and
-    // items, made within [-48 - OM, 304 + OM) of the camera; $EB7B: its spawn points, the
-    // enemies' sources, registered within [-OM, 256 + OM)), and their sprites drawn in the
-    // margins by a second pass after the status bar's split (bank 0 $87EA).
+    // items, made within [-48 - OM, 304 + OM) of the camera, the game's work on a margin's
+    // entry held and its scan going on past it as the original's; the spawn points stay the
+    // game's), and every object's sprites drawn in the margins by a second pass after the status
+    // bar's split (bank 0 $87EA).
     HackOption {
         key: "margin_enemies",
         label: "Treasures and enemies in the margins",
@@ -9310,10 +9311,9 @@ const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
-    // An object of the list made in a margin, or an enemy born at a spawn point registered from
-    // a margin, waits, its handler not run (the objects' loop, bank 7 $8012) and the spells
-    // passing it (bank 0 $8E3F), until it reaches the game's band (the point on the screen);
-    // off, it is awake, its handler run held (no frame time) until then.
+    // An object of the list made in a margin waits, its handler not run (the objects' loop,
+    // bank 7 $8012) and the spells passing it (bank 0 $8E3F), until it reaches the game's band;
+    // off, it is awake, its handler and the spells' test on it run held (no frame time) until then.
     HackOption {
         key: "margin_freeze",
         label: "Treasures and enemies asleep in the margins",
@@ -9330,7 +9330,8 @@ const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // Kuros' spells (slots 1-2, they end on a timer) unseen past the screen's edge, as in the
-    // original; off, drawn in the margins.
+    // original, and passing the margins' objects, which the original's spells cannot find; off,
+    // drawn in the margins and hitting there.
     HackOption {
         key: "kuros_attacks_4_3",
         label: "Kuros' spells shown in 4:3 only",
