@@ -118,7 +118,8 @@ rebuilt byte for byte with our own ca65/ld65); its names, `docs/DATA.md` and
   clamped to +-255 (the farthest the game itself can see: no contact, no alignment, a direction
   that stays right). The places: bank 24 `EnemyCmd_40` (`$AEE2`), the aligned shots' column and
   side tests (`$BA52`, `$BA5D`, `$BA66`), their start (`$BA81`), the aimed shot's start (`$BB44`)
-  and `Projectile_Init` (`$A13D`); bank 25 `Combat_CheckContact` (`$B141`),
+  and `Projectile_Init` (`$A13D`), with a wall shooter's origin (`$A0DE`) clearing the ninth bit
+  an aimed shot dropped by `DirectionTowardsPlayer` (`$80`) would leave; bank 25 `Combat_CheckContact` (`$B141`),
   `Combat_CheckWeaponVsShots` (`$B223`), `Combat_CheckShotsVsPlayer` (`$B278`),
   `Combat_CheckWeaponVsEnemies` (`$B302`), `Combat_CheckWeapon1`/`2` (`$B3AE`, `$B488`). The aim
   of `DirectionTowardsPlayer` uses the room's tile columns and needs nothing. The enemy
@@ -916,6 +917,7 @@ WV_SHT          = EXT + $370    ; per SpriteShadow record: its enemy is held (gr
 PLAYER_SX       = $50           ; PlayerSprX: Mike's screen x
 ENEMY_Y         = $CA
 SHOT_ORIGIN_X   = $EC           ; ShotOriginX (bank 24)
+SHOOTER_X       = $04DC         ; ShooterScreenX, per wall shooter (bank 24)
 WEAPON_AT_X     = $E8           ; WeaponHitAtX (bank 25)
 SCROLL_DIR      = $58           ; RoomScrollDir: the scroll this frame, signed
 PROJ_STATE      = $03C0         ; the eight enemy projectiles
@@ -1565,6 +1567,16 @@ ex_to_origin:
     STA      SHOT_ORIGIN_X
     RTS
 
+; LDA ShooterScreenX,X / STA ShotOriginX (a wall shooter's shot, bank 24 $A0DE): on the screen.
+; An aimed shot dropped by DirectionTowardsPlayer ($80, Mike on the enemy) leaves no ninth bit
+; for it.
+shooter_origin:
+    LDA      #$00
+    STA      WV_SHOTH
+    LDA      SHOOTER_X,X
+    STA      SHOT_ORIGIN_X
+    RTS
+
 ; LDA ShotOriginX / STA ProjX,Y (Projectile_Init, bank 24 $A13D).
 origin_to_proj:
     LDA      WV_SHOTH
@@ -2037,6 +2049,9 @@ HOOKS = [
     ((AI_BANK24, 0xBA81), 'b5 be 99 c8 03', lambda s: jsr(s['ex_to_proj'])),
     ((AI_BANK24, 0xBB44), 'b5 be 85 ec', lambda s: jsr(s['ex_to_origin'])),
     ((AI_BANK24, 0xA13D), 'a5 ec 99 c8 03', lambda s: jsr(s['origin_to_proj'])),
+    # A wall shooter's shot origin (Enemy_UpdateShooters): no stale ninth bit from an aimed shot
+    # DirectionTowardsPlayer dropped.
+    ((AI_BANK24, 0xA0DE), 'bd dc 04 85 ec', lambda s: jsr(s['shooter_origin'])),
     # Bank 25 (Combat, at $A000): contact, weapon vs shots, shots vs Mike, weapon vs enemies,
     # shot 1 and shot 2 vs enemies.
     ((MUX_BANK25, 0xB141), 'a5 50 f5 be', lambda s: jsr(s['px_minus_ex'])),
