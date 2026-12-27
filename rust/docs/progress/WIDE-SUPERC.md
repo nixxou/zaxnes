@@ -49,6 +49,14 @@ with our own ca65/ld65 and its labels) and `supercwide/disasm/cyneprepou4uk`.
 - [x] REVIEW 2 level 8 34/2F: made by the original too when play goes further right (lv8path0.txt).
 - [x] Lines per configuration: 120 none in the margins, 205 enemies, 230 shots off 4:3.
 
+## Judge round 2 (fixed)
+
+- [x] Second sprite page hidden at table set-up and shown only on frames that build sprites.
+- [x] Background-drawn enemies: supertile writes only for a true x on the screen ($F0A9, bank 3 $BC08).
+- [x] Projectiles (bullets, grenade, mortar, blobs...) no longer make their maker a part; blobs home from
+      their true place; FL_PART (no victim) and FL_TRACK/FL_PARTS (not moved) split.
+- [x] Code page 1 ($500B = $C1) for the once-a-level routines; lines 120 / 205 / 250.
+
 ## Choices made
 
 - Enemies in the margins only in the horizontal levels (1, 3, 4, 8): the vertical and overhead
