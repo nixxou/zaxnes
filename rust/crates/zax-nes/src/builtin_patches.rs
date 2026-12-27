@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 213] = [
+const CATALOGUE: [BuiltinPatch; 214] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5684,6 +5684,27 @@ const CATALOGUE: [BuiltinPatch; 213] = [
         zone_data: true,
         idle_loop: Some((0xC056, 0xC059)),
     },
+    BuiltinPatch {
+        name: LITTLESAMSON_USA,
+        game: "Little Samson",
+        rom_name: "Little Samson (USA)",
+        source_crc: 0xB5E3_92E2,
+        // A hack pack (`littlesamsonwide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // reset vector in the core, every option's code a component. The margins are the margin
+        // decoder's (`wide_decode/littlesamson.rs`: the stage's screens from the game's world map).
+        // The game's logic runs in its main loop, which waits for the NMI at $E701 (LDA $12 / BNE):
+        // the overclock ends at that wait.
+        bps: &[],
+        pack_file: "littlesamson-widescreen.zxpk",
+        options: LITTLESAMSON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE701, 0xE704)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -6987,6 +7008,94 @@ const METALGEAR_USA_OPTIONS: &[HackOption] = &[
         label_fr: "Les soldats de l'alerte arrivent du bord de l'\u{e9}cran large",
         bit: 8,
         default: true,
+    },
+];
+/// Name of the Little Samson (USA) widescreen patch.
+pub const LITTLESAMSON_USA: &str = "Little Samson (USA) widescreen";
+
+const LITTLESAMSON_USA_OPTIONS: &[HackOption] = &[
+    // The objects live across the screen's edge in the margins (up to 192 pixels): the scroll, the
+    // moves and the scripts carry a page per slot, the stage's list read ahead at the wide edge, the
+    // sprites of a margin drawn there; their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the list makes at the wide edge waits, its script not run and out of the
+    // collisions, until it reaches the place the game makes it at (x $F8, or 8 scrolling left).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the attacks of the four heroes (slots 0-3: Samson's bells, Kikira's fire, Gamm's
+    // punches, K.O.'s bombs) removed and unseen past the screen's edge as in the original. Off:
+    // they fly on into the margins and hit the enemies there (16-bit distances).
+    HackOption {
+        key: "samson_attacks_4_3",
+        label: "Attacks limited to 4:3 (all four heroes)",
+        label_fr: "Attaques limit\u{e9}es au 4:3 (les quatre h\u{e9}ros)",
+        bit: 7,
+        default: true,
+    },
+    // The generators (bank 18 $8073: the walkers and fliers a stage sends at the screen's edge,
+    // x $F8 or $08) send them from the wide view's edge instead.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's spawn leaves two enemy slots free for the game's own, and waits for the game's
+    // column when it cannot; a margin object is given up when the game's are short.
+    HackOption {
+        key: "margin_reserve",
+        label: "Margin enemies leave room for the game's own",
+        label_fr: "Les ennemis des marges laissent de la place \u{e0} ceux du jeu",
+        bit: 9,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    HackOption {
+        key: "level_select",
+        label: "Level select",
+        label_fr: "Choix du niveau",
+        bit: 4,
+        default: false,
     },
 ];
 /// Name of the Rygar (USA) widescreen patch.
@@ -10312,6 +10421,7 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         METALGEAR_USA,
         METALGEAR_EUROPE,
         METALGEAR_JAPAN,
+        LITTLESAMSON_USA,
     ];
     // Every one of them asks for all the margin the host offers (`MAX_MARGIN` in its wide.s).
     ASKED_AT_RESET.contains(&name).then_some(248)
