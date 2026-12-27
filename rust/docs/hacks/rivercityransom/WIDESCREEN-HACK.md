@@ -126,6 +126,21 @@ where the game would make it rather than at the last point tried (never lost, ne
 section's first two members take the first point tried, as in the game. The number of members is
 the game's (two slots).
 
+### Waiting in the margins (A3, `margin_freeze`, `margin_freeze_tint`)
+
+The game has its own sleep off the screen (REQUIREMENTS D27): two gates hold an object until it
+is 16 to 240 pixels into the screen, a gang member's come-in mark (bank 12 `$9BEC`, its script 23,
+given at `$87E7` while `$04F3,X` bit 7 is set: off the band it sets that bit again and does
+nothing else) and a boss's wait before its fight (bank 9 `$94AC`: in the band it starts the fight,
+`$0512`). `wide_come` takes both tests (`$9BF0`, `$94AC`): with `margin_freeze` the game's band, so
+such an object waits in a margin as it waits off the screen in the original, marked per slot
+(`WV_HELD`, the last beat's copy `WV_HELDD` for the sprite build) and its sprites in a margin greyed
+with `margin_freeze_tint` (`$5101 + 4n` bit 0, from `wide_spx`); without it the band is widened by
+the objects' margin (`16 - OM` to `240 + OM`), so the member comes in and the boss's fight starts in
+the margin. With no objects' margin the game's band. Gang members walking in from the spawner are
+not held (script 20, active off the screen in the original: slot 2 from x `$241` at camera 0 to
+`$0CA` in 240 frames).
+
 ### The aids
 
 - **No slowdown** (`$F16D`, the play NMI's first call): overclock 255.
@@ -144,16 +159,6 @@ the game's (two slots).
 
 ### Not here, for this game
 
-- **A3 Asleep enemies and their tint** (`margin_freeze`, `margin_freeze_tint`): no object acts in
-  a margin where the original keeps it idle off the screen, because the hack moves none of the
-  game's gates. The section's list makes its objects at the section's start (bank 13 `$B659`); the
-  gang spawner's members walk in awake, off the screen, in the original too (measured: slot 2 from
-  x `$241` at camera 0 walked to `$0CA` in 240 frames, all of it off the screen); the two waits the
-  game has off the screen are kept on the 4:3 view: an enemy's "come in" mark (bank 12 `$9BEC`, x
-  16 to 240 of the screen, `$76,X` bit 7 and `$04F3,X` bit 7) and a boss's wait to start its fight
-  (bank 9 `$94AC`, the same 16 to 240, then `$0512`). An object they hold waits in the margin as it
-  waits off the screen in the original. Nothing is made ahead of the game (the edge spawns make a
-  member farther, not earlier).
 - **A4 Attacks limited to 4:3** (`alex_attacks_4_3`): the game has no limit to keep. Punches and
   kicks are boxes in world coordinates (bank 3 `$80A3`), the thrown weapons are objects that fly on
   in world x, and no code removes them at the screen's edge (the camera tests of section 2 are all
@@ -169,6 +174,8 @@ the game's (two slots).
 |---|---|---|---|---|
 | `margin_enemies` | 0 | on | Gang members and objects in the margins | `wide_spx`, `wide_gone`, `wide_turn` |
 | `margin_edge_spawns` | 8 | on | Gang members arrive from past the widescreen edge | `wide_spawn` (with the objects' margin) |
+| `margin_freeze` | 5 | on | Gang members and bosses wait in the margins until they reach the screen | `wide_come`: the game's band, else widened |
+| `margin_freeze_tint` | 6 | on | Waiting gang members and bosses in grey | `wide_spx`'s flags of a held object |
 | `no_slowdown` | 2 | on | No slowdown | the component `no_slowdown` |
 | `smooth_scroll` | 3 | off | Smooth scrolling (from game RAM) | the component `smooth_scroll` |
 | `invincible` | 1 | off | Invincible | the component `invincible` |
@@ -187,7 +194,7 @@ default) at margin 0 the RAM at frame 2400 is the original's but the stack.
 ## 6. Checks
 
 - Parity: margin 0, the default options, 2400 frames from power-on against the ROM without the pack:
-  RAM equal but `$01E4`-`$01E7` (the hooks' return addresses on the stack), nametables equal.
+  RAM equal but the stack (`$01DF`-`$01EA`, the hooks' return addresses), nametables equal.
 - Objects: a gang member at the camera less 68 drawn in the left margin, one about 100 pixels past the
   right edge drawn there, one past the margin not drawn; the left margin's street continuous.
 - Edge spawns: a member made from the same state at the same beat: at x `$1DB` (373 past the camera,
@@ -197,6 +204,11 @@ default) at margin 0 the RAM at frame 2400 is the original's but the stack.
   (Oak Hill Mall); Select alone: the status panel, no warp.
 - Smooth scrolling: 600 frames walking, margin 128 and 0: the report equals the picture's scroll on
   all 218 frames the camera moved.
+- Waiting in the margins: the band per option read back (`WV_WAKE` 0 and the tint `$40` with
+  both on, `WV_WAKE` 128 with `margin_freeze` off), parity with them (below). **Not checked in
+  play**: no held object was reached. Script 23 is given only by the AI's choice at `$87E7`, and
+  forcing it (pins of `$78`, `$0306`, `$51`, `$76`) was overwritten by the choice at `$8855` before
+  the script ran; the boss's wait needs a boss section. Both hooks are checked by bytes and assembled.
 - Edge spawns, second round: at camera `$1A3`-`$1B3` all eight spawn points of Cross Town are in
   the wide view (M 128); a member made there took the second round (`WV_FB` 1) and was placed at a
   point the game accepts (`$2C0`, `$2F1`, `$2D8`), the same as without the option.
@@ -260,6 +272,8 @@ WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 OPT_EDGE        = $01           ; bit 8 (the second byte): margin_edge_spawns
+OPT_FREEZE      = $20           ; bit 5: margin_freeze
+OPT_TINT        = $40           ; bit 6: margin_freeze_tint
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
@@ -277,6 +291,14 @@ WV_RH           = EXT + $209
 WV_LL           = EXT + $20A    ; left of it below -(E + 15)
 WV_LH           = EXT + $20B
 WV_SEL          = EXT + $20C    ; the level select's Select, held since its warp
+WV_TINT         = EXT + $20D    ; the held objects in the margins greyed (freeze and tint on)
+WV_BLL          = EXT + $20E    ; the come-in gates' band: from 16 - W (W the wake margin)
+WV_BLH          = EXT + $20F
+WV_BRL          = EXT + $210    ; below 240 + W
+WV_BRH          = EXT + $211
+WV_WAKE         = EXT + $212    ; W: the objects' margin without margin_freeze, else 0
+WV_HELD         = EXT + $218    ; per slot 0-6: held off the band at this beat's gate
+WV_HELDD        = EXT + $220    ; the same, of the last beat, for the sprite build
 
 ; The extra CPU time without no_slowdown (Zaxnes ends it at the game's wait for its 30 Hz beat,
 ; $F2C9): measured, see the hack doc.
@@ -359,6 +381,35 @@ wide_nmi:
     LDA      WV_M
     STA      WV_EDGE
 @objects_set:
+    ; The come-in gates: the game's 16-240 with margin_freeze (and its tint), else widened by OM.
+    LDA      #$00
+    STA      WV_TINT
+    LDA      WV_MO
+    STA      WV_WAKE
+    BEQ      @gates
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      @gates
+    LDA      #$00                   ; asleep: the game's band
+    STA      WV_WAKE
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    STA      WV_TINT
+@gates:
+    LDA      #$10
+    SEC
+    SBC      WV_WAKE
+    STA      WV_BLL
+    LDA      #$00
+    SBC      #$00
+    STA      WV_BLH
+    LDA      #$F0
+    CLC
+    ADC      WV_WAKE
+    STA      WV_BRL
+    LDA      #$00
+    ADC      #$00
+    STA      WV_BRH
     ; The spawner's bounds: 256 + E + 16 on the right, -(E + 15) on the left.
     LDA      WV_EDGE
     CLC
@@ -396,6 +447,13 @@ wide_spr_start:
     STA      WIDE_LAYOUT
     LDA      #>OAM
     STA      WIDE_PAGE
+    LDX      #$06                   ; the objects held at the last beat's gates, for this build
+:   LDA      WV_HELD,X
+    STA      WV_HELDD,X
+    LDA      #$00
+    STA      WV_HELD,X
+    DEX
+    BPL      :-
     LDA      #$FC
     STA      OAM_NEXT
     RTS
@@ -452,6 +510,16 @@ wide_spx:
     LDA      #$01
 @place:
     STA      WIDE_SPRHI,X
+    LDA      WV_T1                  ; the tint: an object the game holds off the view, in a margin
+    BEQ      @flags
+    LDA      WV_TINT
+    BEQ      @flags
+    STX      WV_T2
+    LDX      $47                    ; the object being drawn
+    LDA      WV_HELDD,X
+    LDX      WV_T2
+@flags:
+    STA      WIDE_SPRHI + 1,X
     LDA      WV_T0
     STA      OAM + 3,X
     CLC
@@ -599,6 +667,44 @@ wide_turn:
     STA      $1A
 @game:
     LDA      WV_T1
+    RTS
+
+; The game's gates that hold an object off the screen until it is 16 to 240 pixels into it: a gang
+; member's come-in mark (bank $0C, $9BF0, in place of the distance and its tests; then BCS $9C07
+; held, else JMP $9C10) and a boss's wait for its fight (bank 9, $94AC; BCS $94A4 held, else
+; JMP $94C3). Carry clear: in the band. With margin_freeze the game's band (the object asleep in a
+; margin, marked for the tint), without it the band widened by the objects' margin.
+wide_come:
+    LDA      OBJ_X,X
+    SEC
+    SBC      CAMERA_X
+    STA      $1A                    ; as the game leaves it
+    STA      WV_T0
+    LDA      OBJ_XH,X
+    SBC      CAMERA_XH
+    STA      WV_T1
+    LDA      WV_T0                  ; d >= 16 - W
+    CMP      WV_BLL
+    LDA      WV_T1
+    SBC      WV_BLH
+    BVC      :+
+    EOR      #$80
+:   BMI      @held
+    LDA      WV_T0                  ; d < 240 + W
+    CMP      WV_BRL
+    LDA      WV_T1
+    SBC      WV_BRH
+    BVC      :+
+    EOR      #$80
+:   BPL      @held
+    LDA      #$00
+    STA      WV_HELD,X
+    CLC
+    RTS
+@held:
+    LDA      #$01
+    STA      WV_HELD,X
+    SEC
     RTS
 
 ; Invincible (the component invincible): a hit's damage (bank 8, $8CF1, in place of
@@ -784,6 +890,13 @@ HOOKS = [
     ((12, 0x967F), 'b5 83 38 e5 dc b5 8c e5 dd', lambda s: jsr(s['wide_gone'])),
     # A walking enemy's turn back 10 pixels past the screen (bank 12): past the wide view.
     ((12, 0x93A1), 'b5 8c e5 dd', lambda s: jsr(s['wide_turn'])),
+    # Asleep enemies (margin_freeze and its tint, their bits read by the code): the game's gates that
+    # hold an object off the screen, a gang member's come-in mark (bank 12) and a boss's wait for
+    # its fight (bank 9): the 4:3 band (asleep in a margin, greyed) or the wide view's.
+    ((12, 0x9BF0), 'b5 83 38 e5 dc 85 1a b5 8c e5 dd d0 0a a5 1a c9 10 90 04 c9 f0 90 09',
+     lambda s: jsr(s['wide_come']) + bytes([0xB0, 0x12]) + jmp(0x9C10)),
+    ((9, 0x94AC), 'b5 83 38 e5 dc 85 1a b5 8c e5 dd d0 eb a5 1a c9 10 90 e5 c9 f0 b0 e1',
+     lambda s: jsr(s['wide_come']) + bytes([0xB0, 0xF3]) + jmp(0x94C3)),
     # Edge spawns (margin_edge_spawns, its bit read by the code): the gang spawner's search of a
     # spawn point off the view (bank 9): its start, a point's distance, its next try.
     ((9, 0xBB99), 'a9 07 85 1b', lambda s: jsr(s['wide_spawn_begin'])),
@@ -795,7 +908,8 @@ HOOKS = [
 # tests after the distance, its loop's head and the RTS after the next try.
 CHECKS = [(0xFC4D, 0x03), (0xEF3D, 0x07), (0xEF4C, 0x04), (0xF293, 0x03), ((12, 0x9688), 0x08),
           ((9, 0xBC21), 0x04), ((9, 0xBB9D), 0x04), ((9, 0xBBCF), 0x01),
-          ((12, 0x93A5), 0x04)]
+          ((12, 0x93A5), 0x04), ((12, 0x9C07), 0x03), ((12, 0x9C10), 0x02),
+          ((9, 0x94A4), 0x01), ((9, 0x94C3), 0x03)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # No slowdown: the play NMI's first call (JSR $FDF4): the overclock first.

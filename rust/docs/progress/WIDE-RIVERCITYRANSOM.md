@@ -13,7 +13,7 @@ as the drawer does; it matched the nametables on every row it draws.
 |---|---|
 | A1 margins | done: decoder from the screen records, the section's camera bounds (bank 1 `$B9EC`) |
 | A2 objects | done (`margin_enemies`): all 7 slots act off the screen; sprites drawn in the margins (`$EF2B`), the running enemy's removal and the walking enemy's turn back moved past the wide view |
-| A3 asleep / tint | waived: no game gate moved; the gang members walk in active off the screen in the original (measured), the two off-screen waits (bank 12 ``, bank 9 ``) stay on the 4:3 view, the list is made at the section's start |
+| A3 asleep / tint | done (bits 5, 6): the game's off-screen gates (bank 12 `$9BEC` come-in mark, bank 9 `$94AC` boss wait) kept on the 4:3 view with the held object greyed, or widened by OM with freeze off; NOT checked in play (no held object reached, see the doc) |
 | A4 attacks | waived: no 4:3 limit in the game (world boxes, thrown weapons never removed at the edge) |
 | A5 edge spawns | done (`margin_edge_spawns`): the gang spawner's points off the wide view, the game's test as fallback |
 | A6 reserve / slotless | waived: fixed number of enemies (two gang slots, three list slots) |
@@ -30,4 +30,4 @@ dead debug skip (which needs `$F0` bit 7 and goes to `$42 + 1`); the decoder sho
 section's camera bounds.
 
 Checked: the spawner's second round (all eight points in the wide view at camera ``-``).
-Not checked at run time: the 2-player game; the Europe and Japan builds past their first street.
+Not checked at run time: a held object in a margin (freeze on and off, the boss wait); the 2-player game; the Europe and Japan builds past their first street.

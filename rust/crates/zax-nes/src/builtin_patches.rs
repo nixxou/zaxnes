@@ -5299,6 +5299,24 @@ const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
+    // The game's two gates that hold an object off the screen until it is 16 to 240 pixels into it
+    // (a gang member's come-in mark, $9BF0 of bank 12; a boss's wait for its fight, $94AC of
+    // bank 9): on, kept on the 4:3 view (the object waits in a margin); off, widened to the wide
+    // view (it comes in, or its fight starts, in the margin).
+    HackOption {
+        key: "margin_freeze",
+        label: "Gang members and bosses wait in the margins until they reach the screen",
+        label_fr: "Membres des gangs et chefs en attente dans les marges jusqu'\u{e0} l'\u{e9}cran",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Waiting gang members and bosses in grey",
+        label_fr: "Membres des gangs et chefs en attente en gris",
+        bit: 6,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255) from the play NMI's first call ($F16D).
     HackOption {
         key: "no_slowdown",
