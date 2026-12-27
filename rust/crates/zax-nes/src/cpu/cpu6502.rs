@@ -313,6 +313,14 @@ impl Cpu6502 {
         value
     }
 
+    /// One of an interrupt entry's dummy reads of the program counter
+    /// ([`CpuBus::read_interrupt_dummy`]).
+    #[inline]
+    fn read_interrupt_dummy<B: CpuBus + ?Sized>(&mut self, bus: &mut B) {
+        bus.read_interrupt_dummy(self.pc);
+        self.end_cycle(bus);
+    }
+
     #[inline]
     fn read_pc<B: CpuBus + ?Sized>(&mut self, bus: &mut B) -> u8 {
         let pc = self.pc;
@@ -392,8 +400,9 @@ impl Cpu6502 {
             // BRK has already consumed its opcode; it also skips the signature byte.
             self.read_pc(bus);
         } else {
-            self.read_code(bus, self.pc);
-            self.read_code(bus, self.pc);
+            // An NMI or an IRQ: the entry is the game's time, whatever the program counter.
+            self.read_interrupt_dummy(bus);
+            self.read_interrupt_dummy(bus);
         }
 
         let [pc_lo, pc_hi] = self.pc.to_le_bytes();
