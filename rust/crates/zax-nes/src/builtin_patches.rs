@@ -7060,12 +7060,21 @@ const LITTLESAMSON_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // A margin's spawn leaves two enemy slots free for the game's own, and waits for the game's
-    // column when it cannot; a margin object is given up when the game's are short.
+    // column when it cannot.
     HackOption {
         key: "margin_reserve",
         label: "Margin enemies leave room for the game's own",
         label_fr: "Les ennemis des marges laissent de la place \u{e0} ceux du jeu",
         bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn by the game's own draw in a slot lent for
+    // the draw alone, made by the game's spawn from its list entry where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
         default: true,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
@@ -7076,6 +7085,8 @@ const LITTLESAMSON_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // The camera ($2F:$2E, its fraction $2D; down too in a stage scrolling down) reported at the play
+    // loop's wait ($E30A), its scroll final.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -7083,17 +7094,21 @@ const LITTLESAMSON_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
+    // The touch of an enemy or its shot and each hero's hurting tiles take no life; the pits still
+    // kill (bank 0E $8594).
     HackOption {
         key: "invincible",
-        label: "Invincible",
-        label_fr: "Invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
         bit: 1,
         default: false,
     },
+    // Select in play (where the game would open its heroes' menu) starts the next stage from its
+    // beginning, the way the game restarts one after a death; a prologue with its own hero.
     HackOption {
         key: "level_select",
-        label: "Level select",
-        label_fr: "Choix du niveau",
+        label: "Level select (Select in play: the next stage)",
+        label_fr: "Choix du niveau (Select en jeu : le stage suivant)",
         bit: 4,
         default: false,
     },
