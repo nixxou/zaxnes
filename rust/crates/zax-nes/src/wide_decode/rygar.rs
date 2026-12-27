@@ -34,13 +34,25 @@ use std::sync::Mutex;
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 use crate::cpu::{Cpu6502, CpuBus};
 
-/// The decoder.
-pub struct Rygar;
+/// The decoder, with its build's strip routine.
+pub struct Rygar {
+    strip: u16,
+}
+
+/// The USA builds (and Japan's): the strip routine at $C1D4.
+pub static USA: Rygar = Rygar { strip: 0xC1D4 };
+/// Europe: its fixed bank moved by six bytes from $C15B on, the strip routine at $C1DA (called by bank 6
+/// $9210 and $922A).
+pub static EUROPE: Rygar = Rygar { strip: 0xC1DA };
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xB378_3F2A;
 /// The same of Rev 1: its strip routine and tables are the USA's (two bytes differ elsewhere).
 pub const SOURCE_CRC_REV1: u32 = 0x37C4_74D5;
+/// Rygar (Europe), PAL.
+pub const SOURCE_CRC_EUROPE: u32 = 0x8F19_7B0A;
+/// Argos no Senshi (Japan): its strip routine at the USA's place (seven bytes differ in it).
+pub const SOURCE_CRC_JAPAN: u32 = 0xE1B2_60DA;
 
 const CAMERA_Y_SCREEN: u16 = 0x0014;
 const CAMERA_X_SCREEN: u16 = 0x0015;
@@ -54,8 +66,6 @@ const QUEUE_COMMANDS: u16 = 0x0320;
 const QUEUE_BYTES: u16 = 0x0330;
 const QUEUE_COMMAND_END: u16 = 0x000E;
 const QUEUE_BYTE_END: u16 = 0x000F;
-/// The strip routine.
-const DRAW_STRIP: u16 = 0xC1D4;
 /// How many of the edge columns checked must match the nametables (of 8 each side, 30 rows).
 const EDGE_COLUMNS: i32 = 6;
 const EDGE_MATCHES: usize = 5;
@@ -118,7 +128,7 @@ impl MarginDecoder for Rygar {
             let strip = *cache
                 .strips
                 .entry(world)
-                .or_insert_with(|| draw_column(memory, world));
+                .or_insert_with(|| draw_column(memory, world, self.strip));
             let strip = strip?;
             let tile = strip.tiles[coarse_y]?;
             let attribute = strip.attributes[coarse_y / 4]?;
@@ -151,7 +161,7 @@ impl MarginDecoder for Rygar {
 }
 
 /// The game's column at world tile column `world`, drawn in the sandbox.
-fn draw_column(memory: &DecoderMemory<'_>, world: i32) -> Option<Strip> {
+fn draw_column(memory: &DecoderMemory<'_>, world: i32, draw_strip: u16) -> Option<Strip> {
     if !(0..WORLD_COLUMNS).contains(&world) {
         return None;
     }
@@ -178,7 +188,7 @@ fn draw_column(memory: &DecoderMemory<'_>, world: i32) -> Option<Strip> {
     sandbox.poke_ram(STRIP_FLAGS, (flags & 0xFA) | (((flags ^ 0x02) & 0x02) << 1));
     sandbox.poke_ram(QUEUE_COMMAND_END, 0);
     sandbox.poke_ram(QUEUE_BYTE_END, 0);
-    if !sandbox.call(DRAW_STRIP, 60_000) {
+    if !sandbox.call(draw_strip, 60_000) {
         return None;
     }
     let mut strip = Strip {

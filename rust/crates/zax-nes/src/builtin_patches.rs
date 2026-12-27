@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 159] = [
+const CATALOGUE: [BuiltinPatch; 161] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4748,6 +4748,45 @@ const CATALOGUE: [BuiltinPatch; 159] = [
         zone_data: true,
         idle_loop: Some((0xC08F, 0xC092)),
     },
+    BuiltinPatch {
+        name: RYGAR_EUROPE,
+        game: "Rygar",
+        rom_name: "Rygar (Europe)",
+        source_crc: 0x8F19_7B0A,
+        // Its own pack (PAL) of the USA's code, ported by role (`rygarwide/tools/build.py`): the
+        // fixed bank moved by six bytes from $C15B (the tasks' words, banks and the strip routine
+        // $C1DA, the decoder's), the count of the area's enemies at bank 6 $90FA. Its tasks' loop
+        // has no budget: no_slowdown keeps the enemies' budget only.
+        bps: &[],
+        pack_file: "rygar-europe-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
+    BuiltinPatch {
+        name: RYGAR_JAPAN,
+        game: "Rygar",
+        rom_name: "Argos no Senshi (Japan)",
+        source_crc: 0xE1B2_60DA,
+        // Its own pack of the USA's code, ported by role: the generator's edge and spawn one byte
+        // earlier (bank 6 $AB7D, $AB96), the count of the area's enemies at bank 6 $909A, the stops'
+        // tables at bank 5 $A5E6; the strip routine at the USA's $C1D4 (the USA decoder).
+        bps: &[],
+        pack_file: "rygar-japan-widescreen.zxpk",
+        options: RYGAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC08F, 0xC092)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5219,6 +5258,12 @@ pub const RYGAR_USA: &str = "Rygar (USA) widescreen";
 
 /// Name of the Rygar (USA) (Rev 1) widescreen patch (the USA pack).
 pub const RYGAR_USA_REV1: &str = "Rygar (USA) (Rev 1) widescreen";
+
+/// Name of the Rygar (Europe) widescreen patch.
+pub const RYGAR_EUROPE: &str = "Rygar (Europe) widescreen";
+
+/// Name of the Argos no Senshi (Japan) widescreen patch.
+pub const RYGAR_JAPAN: &str = "Argos no Senshi (Japan) widescreen";
 
 const RYGAR_USA_OPTIONS: &[HackOption] = &[
     // The objects kept, moving and drawn in the margins (up to 88 pixels): their bands across
