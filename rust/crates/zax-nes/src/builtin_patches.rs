@@ -9293,8 +9293,8 @@ const VICE_USA_OPTIONS: &[HackOption] = &[
     // An entry the wide edge reaches while its slot is in use (each entry has its own slot), or
     // whose slot the game's own entry takes back, waits as a record and is made as soon as its slot
     // is free and its place still off the screen; the game's own column makes it otherwise. The
-    // game's own entry whose slot an object the band keeps holds waits too, made as soon as the slot
-    // is free while its place is in the band (one more enemy rather than one lost).
+    // game's own entry always finds its slot as in the original: an object the band keeps there
+    // past the original's band (or kept once past it) is removed for it ($FEB3).
     HackOption {
         key: "margin_reserve",
         label: "Enemies of the margins wait for their slot (reserve)",
