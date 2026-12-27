@@ -4925,6 +4925,41 @@ pub const KI_REV1_VC: &str = "Kid Icarus (USA, Europe) (Rev 1) (Virtual Console)
 pub const STARTROPICS_USA: &str = "StarTropics (USA) widescreen";
 
 const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
+    // The map's people (and the parked Sub-C) taken as near Mike within the margins too
+    // (MapObjects_NearPlayerX, bank 29 $AB7C) and drawn there with their 16-bit x ($B09F).
+    HackOption {
+        key: "margin_enemies",
+        label: "People and enemies in the margins",
+        label_fr: "Personnages et ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A person the game would hold still off the screen (past $80 / $87 pixels of Mike) is drawn
+    // in the margin but does not wander nor block ($AC49, $ADD1) until the game's own band takes it.
+    HackOption {
+        key: "margin_freeze",
+        label: "People asleep in the margins (still until near Mike, as in the original)",
+        label_fr: "Personnages endormis dans les marges (immobiles jusqu'\u{e0} \u{ea}tre pr\u{e8}s de Mike, comme l'original)",
+        bit: 5,
+        default: true,
+    },
+    // The asleep people's sprites drawn in grey (`$3101 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep people in grey",
+        label_fr: "Personnages endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // The camera of the next picture reported at the NMI's logic done (bank 30 $818D): on the map
+    // Mike's position less 128 pixels both ways.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
     // Hud_Playing's damage (bank 26 $A163) becomes 0.
     HackOption {
         key: "invincible",
