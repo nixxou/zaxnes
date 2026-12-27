@@ -4628,9 +4628,10 @@ const CATALOGUE: [BuiltinPatch; 165] = [
         rom_name: "Maniac Mansion (USA)",
         source_crc: 0x0D9F_5BD1,
         // A hack pack (`maniacmansionwide`, `tools/build.py --pack`): the code in the zone
-        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/maniacmansion.rs`: the room the game keeps whole in its two nametables,
-        // black past its ends). The main loop's wait for its next tick ($C126-$C12C: LDA $B8 /
+        // fantome, the hooks checked and applied by the core, all in the options' components (the
+        // core none: every option off, the original cycle for cycle). The margins are the margin
+        // decoder's (`wide_decode/maniacmansion.rs`: the room the game keeps whole in its two
+        // nametables, black past its ends). The main loop's wait for its next tick ($C126-$C12C: LDA $B8 /
         // CMP $6119 / BCC).
         bps: &[],
         pack_file: "maniacmansion-widescreen.zxpk",
@@ -5117,8 +5118,9 @@ const fn maniacmansion_europe(
 const MANIACMANSION_USA_OPTIONS: &[HackOption] = &[
     // The room's characters (the kids, the Edisons, the tentacles...) drawn in the margins: the
     // actors' visibility test (bank 0 $97DE), their screen x ($F377) and each sprite's x
-    // ($ED2F) widened to 16 bits, the bit read by the pack's code. Every actor of the room has
-    // its slot from the room's entry and acts off the screen: only the drawing changes.
+    // ($ED2F) widened to 16 bits: the pack's component of this key (off: the game's own code),
+    // its bit also read by the code. Every actor of the room has its slot from the room's entry
+    // and acts off the screen: only the drawing changes.
     HackOption {
         key: "margin_enemies",
         label: "Characters in the margins",
@@ -5143,7 +5145,8 @@ const MANIACMANSION_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The playfield's scroll ($07) reported after the NMI's split ($E3E0), in a room.
+    // The playfield's scroll ($07) reported after the NMI's split ($E3E0) and again where the main
+    // loop stores a new one ($E4B5, STA $07), the picture the next frame shows; in a room.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
