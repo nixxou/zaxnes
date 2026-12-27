@@ -4569,8 +4569,9 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         source_crc: 0x8891_29CB,
         // A hack pack (`startropicswide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/startropics.rs`: the overworld's screens around). No idle loop declared: the
-        // main loop waits on a frame counter the NMI counts down (WaitFrame).
+        // (`wide_decode/startropics.rs`: the overworld's screens around, the dungeons' rooms beside).
+        // The game's logic runs in its NMI; the main loop waits on a frame counter the NMI counts
+        // down (WaitFrame, bank 31 $E5BC).
         bps: &[],
         pack_file: "startropics-widescreen.zxpk",
         options: STARTROPICS_USA_OPTIONS,
@@ -4580,7 +4581,7 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xE5BC, 0xE5BF)),
     },
     BuiltinPatch {
         name: LF_USA,
@@ -4925,8 +4926,11 @@ pub const KI_REV1_VC: &str = "Kid Icarus (USA, Europe) (Rev 1) (Virtual Console)
 pub const STARTROPICS_USA: &str = "StarTropics (USA) widescreen";
 
 const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
-    // The map's people (and the parked Sub-C) taken as near Mike within the margins too
-    // (MapObjects_NearPlayerX, bank 29 $AB7C) and drawn there with their 16-bit x ($B09F).
+    // On the map, the people (and the parked Sub-C) taken as near Mike within the margins too
+    // (MapObjects_NearPlayerX, bank 29 $AB7C) and drawn there with their 16-bit x ($B09F); in a
+    // dungeon's wide room, the enemies of the other half the game holds off the screen drawn in
+    // the margins (EnemySprites_UpdateFlags $B8AE, EnemySprites_Build $B8DC, the multiplexer's
+    // OAM places after SpriteMux_Run). Their bit is read by the pack's code.
     HackOption {
         key: "margin_enemies",
         label: "People and enemies in the margins",
@@ -4935,40 +4939,26 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // A person the game would hold still off the screen (past $80 / $87 pixels of Mike) is drawn
-    // in the margin but does not wander nor block ($AC49, $ADD1) until the game's own band takes it.
+    // in the margin but neither wanders nor blocks ($AC49, $ADD1) until the game's own band takes
+    // it; off, the people act in the margins. A dungeon's margin enemies are always held as the
+    // game holds them off the screen (no chase, shot nor contact: 8-bit screen coordinates).
     HackOption {
         key: "margin_freeze",
-        label: "People asleep in the margins (still until near Mike, as in the original)",
-        label_fr: "Personnages endormis dans les marges (immobiles jusqu'\u{e0} \u{ea}tre pr\u{e8}s de Mike, comme l'original)",
+        label: "Asleep in the margins (people still until near Mike, as in the original)",
+        label_fr: "Endormis dans les marges (personnages immobiles jusqu'\u{e0} \u{ea}tre pr\u{e8}s de Mike, comme l'original)",
         bit: 5,
         default: true,
     },
-    // The asleep people's sprites drawn in grey (`$3101 + 4n` bit 0).
+    // The asleep people's and enemies' sprites drawn in grey (`$3101 + 4n` bit 0).
     HackOption {
         key: "margin_freeze_tint",
-        label: "Asleep people in grey",
-        label_fr: "Personnages endormis en gris",
+        label: "Asleep people and enemies in grey",
+        label_fr: "Personnages et ennemis endormis en gris",
         bit: 6,
         default: true,
     },
-    // The camera of the next picture reported at the NMI's logic done (bank 30 $818D): on the map
-    // Mike's position less 128 pixels both ways.
-    HackOption {
-        key: "smooth_scroll",
-        label: "Smooth scrolling (from game RAM)",
-        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
-        bit: 3,
-        default: false,
-    },
-    // Hud_Playing's damage (bank 26 $A163) becomes 0.
-    HackOption {
-        key: "invincible",
-        label: "Invincible",
-        label_fr: "Invincible",
-        bit: 1,
-        default: false,
-    },
-    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    // Nearly a frame more of CPU time (overclock 255): no lag frames. Off, no lines: the hack's
+    // work adds no lag frame (measured).
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
@@ -4976,12 +4966,31 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The game's own debug start (bank 30 $8001 set): at power-on, Select+Start opens the chapter
-    // select and Start the dungeon select.
+    // The camera of the next picture reported at the NMI's logic done (bank 30 $818D): on the map
+    // Mike's position less 128 pixels both ways, in a dungeon the next scroll's x unrolled.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Hud_Playing's damage (bank 26 $A163) becomes 0; a fatal fall (PendingDamage bit 7) still
+    // kills.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (fatal falls still kill)",
+        label_fr: "Invincible (les chutes mortelles tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // The game's own debug start (bank 30 $8001 set; its walk through walls, bank 29 $A190, kept
+    // off): at power-on, Select+Start opens the chapter select and Start the dungeon select. The
+    // game saves nothing after that start.
     HackOption {
         key: "level_select",
-        label: "Level select (at power-on: Select+Start chapters, Start dungeons)",
-        label_fr: "S\u{e9}lecteur de niveau (\u{e0} l'allumage : Select+Start chapitres, Start donjons)",
+        label: "Level select (at power-on: Select+Start chapters, Start dungeons; no saving)",
+        label_fr: "Choix du niveau (\u{e0} l'allumage : Select+Start chapitres, Start donjons ; sans sauvegarde)",
         bit: 4,
         default: false,
     },
