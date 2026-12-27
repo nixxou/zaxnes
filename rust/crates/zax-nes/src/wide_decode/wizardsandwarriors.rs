@@ -138,6 +138,9 @@ const MAP_BANK: usize = 2;
 /// The columns of each edge checked against the nametable, and how many must match.
 const EDGE_COLUMNS: [i32; 10] = [1, 2, 3, 4, 5, 26, 27, 28, 29, 30];
 const EDGE_MATCHES: usize = 9;
+/// The blank tile, and how many edge columns must hold a drawn tile to judge a row.
+const BLANK_TILE: u8 = 0;
+const EDGE_DRAWN: usize = 4;
 
 impl MarginDecoder for WizardsAndWarriors {
     fn decode_row(
@@ -157,15 +160,37 @@ impl MarginDecoder for WizardsAndWarriors {
         let camera_y = word(memory, l.camera_y, l.camera_y + 1);
         let left = resolve_ring(i32::from(row.coarse_x()), 32, camera_x >> 3);
         let y = resolve_ring(ring_row, 30, (camera_y >> 3) + 12);
-        let matching = EDGE_COLUMNS
-            .iter()
-            .filter(|&&column| {
-                level.tile(memory, left + column, y).is_some_and(|tile| {
-                    (memory.nametable)(nametable_address(left + column, ring_row)) == tile
-                })
-            })
-            .count();
-        if matching < EDGE_MATCHES {
+        // The edge columns where the nametable or the map has a drawn tile (the blank tile 0 on
+        // both proves nothing: the status bar's and the screens' empty rows would match an empty
+        // part of the map): at most one of them may differ, and enough of them must be there.
+        let mut counted = 0;
+        let mut differing = 0;
+        for &column in &EDGE_COLUMNS {
+            let shown = (memory.nametable)(nametable_address(left + column, ring_row));
+            let map = level.tile(memory, left + column, y);
+            if shown == BLANK_TILE && map.is_none_or(|tile| tile == BLANK_TILE) {
+                continue;
+            }
+            counted += 1;
+            if map != Some(shown) {
+                differing += 1;
+            }
+        }
+        if counted < EDGE_DRAWN || differing > EDGE_COLUMNS.len() - EDGE_MATCHES {
+            // Not the level: the margins stay empty, and the centre's first columns, which the
+            // decoder redraws for every row, are the nametable's own (the status bar's, a
+            // screen's), in the row's own colours.
+            for column in columns.filter(|&column| (0..self.redrawn_left_columns()).contains(&column)) {
+                let ring_column = left + column;
+                let tile = (memory.nametable)(nametable_address(ring_column, ring_row));
+                let attribute = (memory.nametable)(attribute_address(ring_column, ring_row));
+                let shift = ((ring_row & 2) << 1) | (ring_column.rem_euclid(32) & 2);
+                out.push(DecodedTile {
+                    column,
+                    tile,
+                    palette: (attribute >> shift) & 3,
+                });
+            }
             return true;
         }
         // The row's colours: its middle attribute byte (one value across, see above), in the
@@ -288,6 +313,13 @@ fn read(memory: &DecoderMemory<'_>, address: i32) -> Option<u8> {
 
 fn word(memory: &DecoderMemory<'_>, low: u16, high: u16) -> i32 {
     i32::from(memory.ram(low)) | (i32::from(memory.ram(high)) << 8)
+}
+
+/// The attribute byte of world tile column `world` on ring row `ring_row` (one screen).
+fn attribute_address(world: i32, ring_row: i32) -> u16 {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..32 and 0..30.
+    let (column, row) = (world.rem_euclid(32) as u16, ring_row as u16);
+    0x23C0 | ((row >> 2) << 3) | (column >> 2)
 }
 
 /// The nametable address of world tile column `world` on ring row `ring_row` (one screen).
