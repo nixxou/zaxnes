@@ -84,24 +84,62 @@ screen's two edges are the nametables' (title, map, information screen, status b
 transitions keep empty ones). Nothing past the area's first or last screen. The column 0 the game
 hides is redrawn; the 15 masking sprites at x 248 are dropped and their column redrawn.
 
+### The structure: a reset hook and components
+
+Only the reset vector (`$FFFC`, `wide_boot`) belongs to the widescreen's core: the margin asked
+for once (the decoder fills any margin the host offers), the hack's code made timeless (below),
+then the game's reset. Its path takes 14 cycles more than the game's, two turns of the reset's
+`$2002` waits (7 cycles each): the waits end on the game's own cycle. Every hook that runs in a
+frame belongs to an option's component and is applied only with it on: the enemies' hooks to
+`margin_enemies`, each aid's to its own. With every option off no code of the pack runs after the
+reset: the pack at margin 0 (and 128) from power-on is the original, byte for byte (5).
+
+### The hack's time (timeless zone)
+
+The game runs all of its logic in its NMI, and its side views wait in it for the sprite-0 hit
+under the status bar (bank 0 `$8001`, called at `$D042` after the even frames' object updates):
+work that ends after that line misses the split, the wait then runs across the vertical blank
+and the next NMI comes nested, a lag frame. The hack's work in those updates once cost the
+Technodrome 43 lag frames in 500 at margin 128 (the original 4), with every hook in its own
+right cheap; the overclock (armed at line 240) could not help, the CPU waiting on the split.
+
+So the hack's code takes none of the game's time: with `$5007` bit 6 every instruction fetched
+from the execution zone runs with the machine held, as the overclock holds it
+(`docs/WIDESCREEN-EXTENSION.md`, Timeless zone). Each hook gives back the game's cycles it stands
+in for: `CHARGE n` (`$501E`, the machine runs n cycles at once: the replaced instructions less
+the patch's own JSR, by their path, e.g. `$C151`'s six paths 19-26 cycles), `DEBT n` (`$5020`,
+the machine held n cycles more once the zone is left: a JSR of 6 in place of a `CMP abs` of 4),
+`SKIP n` (the JSR's return moved past the patch's NOP, on the game's own cycle). The game's
+routines the hack runs for objects the original does not have (an object of a margin, asleep or
+not, its whole turn from `$801D` to `$8029`; its sprites, `$C056`; the pictures; the wide passes;
+the collisions across a page's seam) run held too (`HOLD_ON`, `$501F`). The game keeps its own
+frame timing: its lag frames and its spawns' beat are the original's (5).
+
 ### The frame (C1)
 
 `wide_nmi` at the NMI's last call (`$C3FF`, `JSR $C413`): the margin asked for (up to 248), the
-objects' margin OM (the host's margin, at most 128; 0 with `margin_enemies` off), the overclock
-(255 with `no_slowdown`, 48 lines with an objects' margin, 16 without), the records forgotten out
-of play. With OM going to 0, the objects of the margins are removed and all woken.
+objects' margin OM (the host's margin, at most 128), the overclock (255 with `no_slowdown`, else
+0: the hack needs none), the records forgotten out of play. With OM going to 0, the objects of
+the margins are removed and all woken.
 
 ### The objects (A2)
 
 - **Their ninth bit.** The hack follows each slot's x (`wide_track`): a step of less than 48
   pixels carries into its high byte `XHI` (`$3210`); a new object or a jump takes the high byte
-  of a tracked object within 48 pixels (a shot from its thrower), else 0. The camera's motion
-  (`$801D`) and the spawn's x (`$8237`) are on 16 bits; a slot cleared (`$EF48`) clears it.
+  of the nearest object within 48 pixels (a shot from its thrower; the turtle and his own objects,
+  slots 0-1, on the screen, included), else 0. The camera's motion (`$801D`) and the spawn's x
+  (`$8237`: `$AC`, the column across or a row entry's own x, on its list's screen) are on 16 bits;
+  the overworld's area start places each entry at its own x (`$8634`), followed from there; a
+  slot cleared (`$EF48`) clears it.
 - **The band** (`$80B1`) is [4 - OM, 252 + OM) across; the turtle's objects (slots 2-4) keep the
   game's with `turtle_attacks_4_3`.
 - **The lists, the wide pass.** Before the game's own pass the hack runs the same pass with the
-  read-ahead column out by OM (`wide_scan`, `wide_edge`; on the overworld when scrolling across,
-  `wide_ow`) and records each entry it makes (list, index); the game's pass skips a recorded entry.
+  read-ahead column out by OM (`wide_scan`, `wide_edge`) and records each entry it makes (list,
+  index); the game's pass skips a recorded entry. On the overworld (`wide_ow`, `$80FD`) the wide
+  pass is the game's `$8417` either way: scrolling across, the column out by OM; scrolling down or
+  up (`$8509`, `$853E`), the row coming in looked up between its two corners out by OM (8 - OM and
+  `$F8` + OM, `wide_edge`, one screen's list each, `$8570`), the row's entries of the margins'
+  columns made, those on the screen left to the game's pass (`wide_spx`).
   An entry the wide pass does not make (a column past the area's ends, an entry of a new group of
   enemies whose first spawn sets the group's kind and CHR bank, `wide_kind`/`wide_group`, a slot
   or record refused) is made by the game's own pass where the game makes it: nothing is lost. The
@@ -109,11 +147,18 @@ of play. With OM going to 0, the objects of the margins are removed and all woke
 - **Drawn there.** `wide_sx` (`$C151`) gives each sprite its x on 16 bits from its slot's (`$0C`)
   and puts it in a margin with its high byte (`$5007` bit 5, the page declared at `$C001`).
 - **Their terrain.** The collision ring is the screen's 256 pixels. For an object whose x plus the
-  offset is off the screen, `wide_terrain` (`$F072`) asks the extension's terrain port: the decoder
-  draws that column the game's way in its sandbox and hands back the ring's nibbles, 26 rows of
-  16 pixels from the camera's top row.
-- **Their tests.** The boxes' overlap (`$9AD3`) is false between objects of different 256-pixel
-  pages; `|x - the turtle's x|` (`$F046`) is 16-bit ($FF past 255); the handlers' compares and
+  offset is off the screen, `terrain_core` asks the extension's terrain port: the decoder draws
+  that column the game's way in its sandbox and hands back the ring's nibbles, 26 rows of 16
+  pixels from the camera's top row. Every terrain read of an object goes there: `$F072` (an
+  offset from the caller), bank 5 `$BEA5` (an enemy's probe, offsets from `$BEBA`), bank 6
+  `$BD58` (a walker after its motion, 8 above: the Technodrome's soldiers, which the screen's
+  column at their 8-bit x removed as soon as they left it). The two that change the terrain under
+  an object (bank 6 `$BB3E`, bank 4 `$B6F8`, `$06F8` at the ring's place) change nothing for an
+  object of a margin, whose column the ring does not hold.
+- **Their tests.** The boxes' overlap (`$9AD3`): the game's on one 256-pixel page; false 128
+  pixels or more apart; across a page's seam nearer than that, the game's test itself (`$9AD8`)
+  with both x and the caller's box for the other (`$08`/`$09`) moved by 128, the seam out of the
+  way. `|x - the turtle's x|` (`$F046`) is 16-bit ($FF past 255); the handlers' compares and
   differences with the turtle's x (bank 5 `$89DF`, `$AB18`, `$ABAF`, `$AC2E`, `$AC8E`, `$B277`,
   `$BE20`, `$BE6B`, `$BF7D`, `$8379`, `$83A2`) put an object of the right margin past him, one of
   the left before him. A spawn faces the screen's middle.
@@ -128,8 +173,9 @@ Its sprites are grey with `margin_freeze_tint`.
 ### Attacks 4:3 (A4)
 
 On: the turtle's thrown weapons (slots 2-4; slot 1, his weapon's hit box, stays with him) keep the
-game's band and are removed at the 4:3 edge. Off: they fly on into the margins, where the boxes'
-overlap (same page) lets them hit the enemies there.
+game's band and their own edge test (`$FD7B`, `x + 10 < 17`: out past 246 or before 7), and are
+removed at the 4:3 edge. Off: that test is on 16 bits, out past the objects' margin (`wide_shot`),
+the band too: they fly on into the margins, where the boxes' overlap hits the enemies there.
 
 ### The reserve (A6)
 
@@ -170,9 +216,6 @@ overlap (same page) lets them hit the enemies there.
   Technodrome's type `$4D`, is itself a placed entry that releases its `$4E` at its own place, not
   at the screen's edge: made by the wide pass it sleeps in the margin like the others. So
   `margin_edge_spawns` is not offered.
-- **The overworld's vertical scrolling.** Scrolling up or down, the overworld's lists are looked
-  up only across the 4:3 view; an entry of a margin's column is made when the view reaches it
-  across (the wide pass), as the game itself makes it only then.
 
 ## 4. Options and aids
 
@@ -198,26 +241,39 @@ overlap (same page) lets them hit the enemies there.
   walking in the left margin, the Technodrome's soldiers standing on the floor in the left margin
   (terrain port); with `margin_freeze_slotless` the asleep ones are pictures (records `$3300`), made
   anew by the game's pass at its column.
-- **Spawns (REVIEW 2)**: the Technodrome's corridor from the area's start, 3000 frames holding right:
-  margin 0: `$98` x2, `$99` x7, `$4D` x1, `$4E` x32; margin 128, default options: `$98` x2, `$99`
-  x8 (one of them a margin object put back from the reserve), `$4D` x1, `$4E` x31 (its spawner's
-  256-frame beat runs some 30 frames later, the turtle held up longer by the enemies kept alive;
-  the last one falls after frame 3000). Before the slot search's hand-over (`$EED7`) one `$99` was
-  lost to slots taken by margin objects.
-- **Parity**: from a state made without the pack, 6000 frames holding right (and left), the pack at
-  margin 0 options off, at margin 128 options off, and at margin 0 with the default options but
-  `margin_enemies`: the RAM, the nametables equal the original's but the idle loop's RNG `$45` (its
-  cycles count differ, D11) and the stack. From power-on the runs part at an area's start, where the
-  game picks `$55` from that RNG (`$CB43`): the parity runs start from a state. A change of the pads on a frame whose NMI runs past the
-  frame shifts the pad read by a frame (the probe's input boundary), so the checks hold the pads.
+- **Parity, from power-on**: the original (no pack) against the pack with every option off (OPTS
+  0), the pads changing all along (Start, left, down, right, up+right, B every 37 frames, A every
+  151), 6000 frames, RAM, nametables and stack compared at 1500, 3000, 4500, 6000: equal byte for
+  byte at margin 0 and at margin 128, USA and Europe.
+- **Parity, the enemies on at margin 0** (no object in a margin): the frame's timing is the
+  original's to the cycle (`CYCPC` probe: the cycle each NMI stage is reached at) but where a DPCM
+  sample fetch lands in a hook's own cycles (its halt then falls one cycle off): the idle loop's
+  RNG `$45` may part from there (first at frame 677 of that run), and with it what the game picks
+  from it (`$55`). The RAM is otherwise the original's.
+- **CPU time against the original's lag**, from power-on: the Technodrome (level select, 500
+  frames holding right from its start), lag frames (the frame counter `$1E` short of the frames):
+  the original (the pack, enemies off) 4; enemies on at margin 0, 64 and 128: 4 each (before the
+  timeless zone: 43 at 128, 39 at 8); `no_slowdown`: 1. Area 1's sewer, 2300 frames: 2, 2 and 2.
+- **Spawns (REVIEW 2)**: the Technodrome from power-on (level select), frames 2340-4000 holding
+  right: enemies off at margin 0 and enemies on at margin 128 make the same 28 objects, `$4D` at
+  2640, its 16 `$4E` at the same frames (2672, 2868, 2900, 2932, 3092 ... 3924), `$98` x3, `$99` x8.
+  The `$4E` fewer of the last round came from the lag above: the spawner beats on the game's
+  frames.
 - **Invincible**: the Technodrome, 2000 frames into enemies: health `$80` kept, `$44` without.
 - **Level select**: from the overworld of area 1, five times Start then Select: `$48` 1, 2, 3, 4, 5
   (the Technodrome: `$5C` 1), each area's start shown.
 - **Smooth scrolling**: `SMOOTHLOG` in the sewer (219 moving frames: camera - playfield 0 or 256,
   the ring's width) and on the overworld of area 3.
-- **CPU time**: margin 0, the frame counter `$1E` equal to the original's over 6000 frames held;
-  with the margins the frame's work grows with the enemies kept alive in them, which `no_slowdown`
-  (on by default) covers.
+- **Thrown weapons** (`turtle_attacks_4_3`): the Technodrome, a shuriken thrown left (weapons and
+  the turtle's ammunition poked in: `$73`-`$76` 1, `$A8`-`$AB` 99), a soldier `$4E` put at x -47 on
+  the shuriken's line: on, the shuriken is removed at x 8 (frame 2822), the soldier stays; off,
+  it flies into the left margin (-2, -7 ... -32) and hits the soldier at -46 (`$4E` to `$15`,
+  frame 2838). Thrown right it flies on to x 265, the area's end wall.
+- **The overworld's vertical scrolling**: area 3, scrolling up (`$41` `$FE`, frame 1950): the wide
+  pass runs `$8509` and both of its row lookups (`$8570`) held, then the game's; no entry of that
+  row lay in a margin's column on that route. Area 1's start: the area's entries placed at their own
+  x (`$8634`) no longer jump into the left margin's page when they first move (they did: `XHI`
+  `$FF` on screen x 227).
 
 ## 6. Builds
 
@@ -225,8 +281,8 @@ overlap (same page) lets them hit the enemies there.
 |---|---|---|
 | USA | `EE921D8E` | this pack |
 | Europe (*Teenage Mutant Hero Turtles*), Europe Virtual Console, Italy | `00AD1189`, `80107F84`, `6F27300B` | done: `tmnt-widescreen-europe.zxpk` (PAL), the USA's code with the fixed bank's code moved from `$C460` by 29 bytes and from `$E300` by 31 (`build.py`: `europe_place`, `EUROPE_BYTES`, `-D EUROPE`), the decoder's routines at `$D847`/`$DB3C`; the three take the same pack by its signatures (49 of 49 parts found each), each run into the sewer of area 1 with its margins and enemies; the Europe build's parity from a state without the pack, 4000 frames held: RAM equal but `$45` and the stack |
-| Japan (*Gekikame Ninja Den*), its Virtual Console | `64A02715`, `AAE9E72F` | not done yet: the code differs in some 56 000 bytes, a port of its own |
-| USA prototype | `1FF251AE` | not done yet: code moved |
+| Japan (*Gekikame Ninja Den*), its Virtual Console | `64A02715`, `AAE9E72F` | not ported: its banks 0, 6 and 7 are laid out anew (14 900, 12 700 and 13 800 bytes differ), the fixed bank's code moved by 0, 1 and 31 bytes in turn and bank 5's object loop by -24; 22 of the pack's 67 hook and check places have no counterpart found by their context (`$C001`, `$C3F3`, `$EF03`, `$FD7B`, bank 5 `$8001`-`$8029`, bank 6 `$810B`/`$810E`/`$8417`/`$864A`/`$9AD8`, the terrain reads): a pack of its own needs a place map of every hook, of the decoder's column routines and of the code's equates, one build at a time |
+| USA prototype | `1FF251AE` | not ported: bank 4 (10 200 bytes) and the fixed bank (13 900) differ, bank 4's places moved by 24 and the fixed bank's by 0, 10 and 31; 16 places have no counterpart (the same kinds): the same place map as the Japan builds' |
 | USA Virtual Console | `DC4DB09A` | no ROM here |
 
 ### A. `src/wide.s`
@@ -243,9 +299,10 @@ overlap (same page) lets them hit the enemies there.
 ; column routines run in a sandbox.
 ;
 ; The game runs all of its logic in its NMI ($C3A3); its main loop is an RNG loop ($C395). The
-; frame's settings are made at the NMI's last call. The objects' code below runs in the NMI
-; (hooks of the core, their options' bits read by the code); with no objects' margin it gives
-; the game's own results. Each aid's code runs only while its option is on.
+; frame's settings are made at the NMI's last call. The objects' code below runs in the NMI, its
+; hooks the component margin_enemies' (applied only with the option on); with no objects' margin
+; it gives the game's own results. Each aid's code runs only while its option is on. Only the
+; reset (wide_boot) is the core's: with every option off no code of the pack runs in a frame.
 
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: the margin the host offers
@@ -260,6 +317,9 @@ TERRAIN_HI      = EXT + $00E    ; W: its high byte, asks
 TERRAIN_OK      = EXT + $00F    ; R: 1 when known
 TERRAIN_DATA    = EXT + $010    ; R: 13 bytes
 WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n, flags at +4n+1
+WIDE_CHARGE     = EXT + $01E    ; W: with the hold, the machine runs that many CPU cycles now
+WIDE_HOLD       = EXT + $01F    ; W: bit 0, the hold kept through the game's code
+WIDE_DEBT       = EXT + $020    ; W: cycles the machine stays held once the zone is left
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
@@ -274,12 +334,64 @@ OPT_SLOTLESS    = $04           ; bit 10: margin_freeze_slotless
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
 OM_MAX          = 128           ; the objects' margin at most
-.ifndef HACK_LINES
-HACK_LINES      = 48
-.endif
-.ifndef HACK_LINES_0
-HACK_LINES_0    = 16
-.endif
+; The hack's time. Its code runs from the execution zone with the machine held ($5007 bit 6):
+; it takes none of the game's frame time, and each hook gives back the cycles of the game's code
+; it stands in for (CHARGE: the machine runs them now; DEBT: the machine stays held as long
+; once the zone is left, for a hook longer than the code it replaces); the game's routines it
+; runs for objects of the margins (which the original game does not have) run held too (HOLD_ON
+; .. HOLD_OFF). The game keeps its own frame timing: its lag frames (a sprite-0 split missed,
+; bank 0 $8001) are the original's.
+.macro CHARGE n
+    PHP
+    PHA
+    LDA      #n
+    STA      WIDE_CHARGE
+    PLA
+    PLP
+.endmacro
+.macro DEBT n
+    PHP
+    PHA
+    LDA      #n
+    STA      WIDE_DEBT
+    PLA
+    PLP
+.endmacro
+; The JSR's return address moved past n bytes of the patch (its NOP), at a hook's entry: the
+; game's code goes on at the hook's end with the cycles of the code it stands in for given back
+; there (CHARGE), on the game's own cycle. A, X and the flags kept.
+.macro SKIP n
+    PHP
+    STA      WV_SA
+    STX      WV_SX
+    TSX
+    LDA      $0102,X
+    CLC
+    ADC      #n
+    STA      $0102,X
+    LDA      $0103,X
+    ADC      #$00
+    STA      $0103,X
+    LDX      WV_SX
+    LDA      WV_SA
+    PLP
+.endmacro
+.macro HOLD_ON
+    PHP
+    PHA
+    LDA      #$01
+    STA      WIDE_HOLD
+    PLA
+    PLP
+.endmacro
+.macro HOLD_OFF
+    PHP
+    PHA
+    LDA      #$00
+    STA      WIDE_HOLD
+    PLA
+    PLP
+.endmacro
 
 ; Hack RAM.
 WV_M            = EXT + $200    ; the margin of this frame (a multiple of 8)
@@ -329,6 +441,13 @@ WV_K            = EXT + $2A1    ; the slot lent for a picture's draw
 WV_S0           = EXT + $2A2    ; that slot's own bytes, kept: $0400, $0430, $0450, $0460,
                                 ; $0480, XHI, XVAL ($2A2-$2A8)
 WV_PTR          = EXT + $2B0    ; a saved slot's bytes: pointer
+WV_C            = EXT + $2B2    ; a charge's working byte
+WV_MS           = EXT + $2B3    ; the sprites of the margins' objects kept this build
+WV_SA           = EXT + $2B4    ; SKIP's saved A and X
+WV_SX           = EXT + $2B5
+WV_GB           = EXT + $2B6    ; wide_guess: the nearest distance found
+WV_GH           = EXT + $2B7    ; its high byte
+WV_TC           = EXT + $2B8    ; a terrain lookup's game cycles given back on the screen
 ; The game.
 SCROLL_COPY     = $C413         ; the NMI's last call
 SPRITE_ONE      = $C0C3         ; the sprite build of one object ($0C)
@@ -371,6 +490,25 @@ STATUS_SPLIT    = $A2           ; bit 7: no camera motion taken off the objects
 .segment "CODE"
 .org $2000
 
+; The reset (the vector at $FFFC points here instead of $FFD8): the game's CLD, SEI and MMC1
+; reset (INC $FFFF), the margin asked for, the most the decoder fills (the extension gives the
+; host's when it is less), the hack's code made timeless ($5007 bit 6: from the store on, the
+; zone's code runs with the machine held), then the game's reset $C310. Its waits for the PPU
+; poll $2002 every 7 cycles (LDA 4, BPL 3); this path takes 14 cycles more than the game's (its
+; JMP 3 against the stores 12, NOP 2 and LDA zp 3 before the hold, the JMP held): the waits end
+; on the same cycle, and the game runs as without the hack from there.
+wide_boot:
+    CLD
+    SEI
+    INC      $FFFF
+    LDA      #MAX_MARGIN
+    STA      WIDE_REQ
+    NOP
+    LDA      $00
+    LDA      #$40
+    STA      WIDE_LAYOUT
+    JMP      $C310
+
 ; ---------------------------------------------------------------------------------------------
 ; The frame's settings (the NMI's last call, in place of JSR $C413): the margin asked for, the
 ; objects' margin OM for the next frame's logic, the sprites' layout, the CPU time; the records
@@ -402,16 +540,13 @@ wide_nmi:
     CLC
     ADC      #$01
     STA      WV_NOM
-    LDA      WIDE_OPTIONS
-    AND      #OPT_NO_SLOWDOWN
+    LDA      WIDE_OPTIONS               ; the overclock: no_slowdown's alone (the hack's code
+    AND      #OPT_NO_SLOWDOWN           ; takes no frame time)
     BEQ      :+
     LDA      #$FF
-    BNE      :++
-:   LDA      #HACK_LINES_0
-    LDY      WV_OM
-    BEQ      :+
-    LDA      #HACK_LINES
 :   STA      WIDE_OVERCLOCK
+    LDA      #$00
+    STA      WIDE_HOLD
     LDA      PLAY_STATE
     CMP      #$06
     BEQ      :+
@@ -428,7 +563,9 @@ wide_om_change:
 @next:
     LDA      XHI,X
     BEQ      :+
+    HOLD_ON
     JSR      OBJ_CLEAR
+    HOLD_OFF
 :   LDA      #$00
     STA      XVAL,X
     DEX
@@ -455,10 +592,15 @@ rec_clear:
 ; The sprite build's start ($C001, in place of LDA #$02 / JSR $CEA7): the page declared (its
 ; high bytes start from 0), then the game's.
 wide_spr_start:
-    LDA      #$20
+    LDA      #$60                   ; bit 6: the hack's code takes no frame time
     STA      WIDE_LAYOUT
+    LDA      #$00
+    STA      WIDE_HOLD
+    STA      WV_MS
     LDA      #$02
     STA      WIDE_PAGE
+    SKIP     2                      ; the game's LDA #$02 (2) before its JSR (the hook's)
+    CHARGE   2
     JMP      CHR_BANK_PRG
 
 ; A sprite's x ($C151): the object's x $03 (its high byte XHI of slot $0C) plus the sprite's
@@ -468,31 +610,47 @@ wide_spr_start:
 wide_sx:
     LDA      WV_OM
     BNE      @wide
-    LDA      $03                    ; no objects' margin: the game's test
-    BMI      @xr
+    LDA      $03                    ; no objects' margin: the game's test, its cycles given
+    BMI      @xr                    ; back (the patch's own: 11 kept, 9 left out)
     LDA      $17
-    BMI      :+
+    BMI      @neg
     CLC
     ADC      $03
     STA      $0203,X
+    CHARGE   9
     CLC
     RTS
-:   CLC
+@neg:
+    CLC
     ADC      $03
-    BCS      @keep
+    BCC      @out12
+    STA      $0203,X
+    CHARGE   13
+    CLC
+    RTS
+@out12:
+    CHARGE   12
     SEC
     RTS
 @xr:
     LDA      $17
-    BMI      :+
+    BMI      @xneg
     CLC
     ADC      $03
-    BCC      @keep
-    RTS
-:   CLC
-    ADC      $03
-@keep:
+    BCS      @out10
     STA      $0203,X
+    CHARGE   15
+    CLC
+    RTS
+@out10:
+    CHARGE   10
+    SEC
+    RTS
+@xneg:
+    CLC
+    ADC      $03
+    STA      $0203,X
+    CHARGE   11
     CLC
     RTS
 @wide:
@@ -540,13 +698,63 @@ wide_sx:
     BEQ      :+
     LDA      #$01
 :   STA      WIDE_SPRHI + 1,X
+    LDA      XHI,Y                  ; a sprite of a margin's object: the game would have
+    BEQ      :+                     ; filled its place (C070)
+    INC      WV_MS
+:   LDA      #11
+    JSR      sx_charge
     LDY      WV_Y
     CLC
     RTS
 @skip:
+    LDA      #9
+    JSR      sx_charge
     LDY      WV_Y
     SEC
     RTS
+
+; The game's cycles for the sprite's x (A the patch's own, Y the slot), given back for an object
+; on the screen; the original's path from the signs of $03 and $17 and the carry of their sum.
+sx_charge:
+    STA      WV_C
+    LDA      XHI,Y
+    BNE      @none
+    LDA      $03
+    CLC
+    ADC      $17
+    LDA      $03
+    BMI      @neg3
+    LDA      #20
+    BIT      $17
+    BPL      @have
+    LDA      #21
+    BCC      @have
+    LDA      #24
+    BNE      @have
+@neg3:
+    LDA      #22
+    BIT      $17
+    BMI      @have
+    LDA      #26
+    BCC      @have
+    LDA      #19
+@have:
+    SEC
+    SBC      WV_C
+    STA      WIDE_CHARGE
+@none:
+    RTS
+
+; $C056 (in place of JSR $C0C3, one object's sprites): an object of a margin drawn held.
+wide_one:
+    LDX      $0C
+    LDA      XHI,X
+    BEQ      :+
+    HOLD_ON
+    JSR      SPRITE_ONE
+    HOLD_OFF
+    RTS
+:   JMP      SPRITE_ONE
 
 ; ---------------------------------------------------------------------------------------------
 ; The objects' high byte of x. The game keeps an object's x as an 8-bit screen x ($0480), taken
@@ -591,47 +799,66 @@ wide_track:
     LDY      WV_Y
     RTS
 
-; A: the high byte for slot X's new place.
+; A: the high byte for slot X's new place: that of the nearest object within 48 pixels (its
+; thrower), the turtle and his own objects (slots 0, 1: on the screen) included, else 0.
 wide_guess:
     LDA      WV_OM
     BEQ      @none
-    LDY      #$02
+    LDA      #48
+    STA      WV_GB
+    LDA      #$00
+    STA      WV_GH
+    LDY      #$00
 @next:
     STY      WV_T2
     CPX      WV_T2
     BEQ      @skip
-    LDA      XVAL,Y
-    BPL      @skip
     LDA      OBJ_TYPE,Y
     BEQ      @skip
-    LDA      OBJ_X,X
+    CPY      #$02
+    BCC      :+
+    LDA      XVAL,Y
+    BPL      @skip
+:   LDA      OBJ_X,X
     SEC
     SBC      OBJ_X,Y
     STA      WV_T1
+    BPL      :+
+    EOR      #$FF
     CLC
-    ADC      #48
-    CMP      #96
+    ADC      #$01
+:   CMP      WV_GB                  ; |dx| nearer than the best so far
     BCS      @skip
+    STA      WV_GB
+    LDA      #$00
+    CPY      #$02
+    BCC      :+
+    LDA      XHI,Y
+:   STA      WV_C
     LDA      OBJ_X,Y
     CLC
     ADC      WV_T1
-    LDA      XHI,Y
+    LDA      WV_C
     ADC      #$00
     BIT      WV_T1
     BPL      :+
     CLC
     ADC      #$FF
-:   RTS
+:   STA      WV_GH
 @skip:
     INY
     CPY      #$10
     BCC      @next
+    LDA      WV_GH
+    RTS
 @none:
     LDA      #$00
     RTS
 
 ; An object's slot cleared ($EF48, in place of LDA #$00 / STA $0400,X).
 wide_clear:
+    SKIP     2                      ; the game's LDA # / STA abs,X (7) for the JSR
+    CHARGE   1
     LDA      #$00
     STA      XHI,X
     STA      XVAL,X
@@ -645,6 +872,16 @@ wide_cam:
     BNE      :+
     JMP      OBJ_CAMERA
 :   JSR      wide_track
+    LDA      XHI,X                  ; an object of a margin: its whole turn held, to $8029
+    BEQ      :+
+    HOLD_ON
+    BNE      @on
+:   LDA      #12                    ; on the screen: $F161's cycles
+    BIT      STATUS_SPLIT
+    BMI      :+
+    LDA      #42
+:   STA      WIDE_CHARGE
+@on:
     LDA      STATUS_SPLIT
     BMI      @done
     LDA      OBJ_X,X
@@ -671,7 +908,14 @@ wide_cam:
 ; unless it is asleep; it wakes once on the screen past the game's read-ahead column (x 7 to
 ; 248).
 wide_act:
+    SKIP     6                      ; the game's three JSR (18): the hook's, then 6 at each call
+    LDA      XHI,X                  ; an object of a margin, or asleep (both the hack's): held
+    BNE      :+
     LDA      XVAL,X
+    LSR      A
+    BCC      :++
+:   HOLD_ON
+:   LDA      XVAL,X
     LSR      A
     BCC      @act
     LDA      XHI,X
@@ -686,7 +930,9 @@ wide_act:
     STA      XVAL,X
 @act:
     JSR      $8032
+    CHARGE   6
     JSR      $8049
+    CHARGE   6
     JMP      OBJ_MOVE
 @sleep:
     LDA      $0400,X                ; not drawn yet: its handler's first run sets its picture,
@@ -724,6 +970,14 @@ wide_act:
     STA      REC_PIC,Y
     JSR      OBJ_CLEAR
 @kept:
+    RTS
+
+; Bank 5 $8029 (in place of JSR $8077, the band): the band, then the hold of an object of a
+; margin ended.
+wide_tail:
+    JSR      $8077
+    LDA      #$00
+    STA      WIDE_HOLD
     RTS
 
 ; Bank 5 $80B1 (in place of the x test of the band): C set when the object is out across. The
@@ -766,19 +1020,42 @@ wide_band:
 @out:
     LDY      WV_Y
     SEC
-    RTS
+    JMP      band_charge
 @in:
     LDY      WV_Y
     CLC
-    RTS
+    JMP      band_charge
 @orig:
     LDY      WV_Y
     LDA      OBJ_X,X
     CMP      $80F9,Y
     BCC      :+
     CMP      $80FA,Y
-    RTS
+    JMP      band_charge
 :   SEC
+    JMP      band_charge
+
+; The band test's cycles (C the answer, set out; Y the band): the game's path (16 in, 11 out
+; past the left end, 17 past the right one) less the patch's own (11 in, 9 out). C kept.
+band_charge:
+    PHP
+    LDA      #9
+    BCS      :+
+    LDA      #11
+:   STA      WV_C
+    LDA      OBJ_X,X
+    CMP      $80F9,Y
+    LDA      #11
+    BCC      :+
+    LDA      OBJ_X,X
+    CMP      $80FA,Y
+    LDA      #16
+    BCC      :+
+    LDA      #17
+:   SEC
+    SBC      WV_C
+    STA      WIDE_CHARGE
+    PLP
     RTS
 
 ; $F072 (in place of its start, an object's terrain at its x + A, y + Y): for an object of a
@@ -790,6 +1067,11 @@ wide_band:
 wide_terrain:
     STY      $01
     STA      $00
+    LDA      #30                    ; $F072-$F086's cycles less the JMP
+; The terrain of object X at its x + $00, y + $01 (offsets), for one in a margin from the port; A
+; the game's cycles the hook stands in for, given back on the screen.
+terrain_core:
+    STA      WV_TC
     LDA      WV_OM
     BNE      :+
     JMP      @game
@@ -859,6 +1141,8 @@ wide_terrain:
     LDA      #$00
     RTS
 @game:
+    LDA      WV_TC
+    STA      WIDE_CHARGE
     LDA      OBJ_X,X
     CLC
     ADC      $00
@@ -868,11 +1152,73 @@ wide_terrain:
     ADC      $01
     STA      $01
     JMP      TERRAIN_READ
+; The game's other terrain reads ($C7C7 at an object's x and y made by hand), the same way.
+; Bank 5 $BEA5 (in place of its sums of $BEBA,Y / $BEBB,Y and JMP $C7C7): an enemy's probe.
+wide_terr5:
+    LDA      $BEBA,Y
+    STA      $00
+    LDA      $BEBB,Y
+    STA      $01
+    LDA      #26                    ; the game's 29 less the JMP
+    JMP      terrain_core
+
+; Bank 6 $BD58 (in place of STA $00 / JSR $C7C7, after a walker's motion): its x, 8 above.
+wide_terr6:
+    SKIP     2
+    LDA      #$00
+    STA      $00
+    LDA      #$F8
+    STA      $01
+    LDA      #3                     ; the game's STA zp (3) and JSR, less the JSR
+    JMP      terrain_core
+
+; Bank 6 $BB3E and bank 4 $B6F8 (in place of the loads of the object's x, y and JSR $C7C7, before
+; a change of the terrain under it, $06F8 at the place $C7C7 found): for an object of a margin,
+; whose column the game's ring does not hold, nothing changed (back to the routine's caller, as
+; its own end does).
+wide_terrbb:
+    SKIP     10
+    LDA      WV_OM
+    BEQ      :+
+    LDA      XHI,X
+    BEQ      :+
+    PLA
+    PLA
+    LDA      $0400,X                ; $BB4B: its picture's bit 0, the routine's own end
+    LSR      A
+    BCS      @end
+    JMP      $BB6F
+@end:
+    RTS
+:   LDA      OBJ_X,X
+    STA      $00
+    LDA      OBJ_Y,X
+    STA      $01
+    CHARGE   14                     ; the game's 20 less the JSR
+    JMP      TERRAIN_READ
+
+wide_terr4:
+    SKIP     10
+    LDA      WV_OM
+    BEQ      :+
+    LDA      XHI,Y
+    BEQ      :+
+    PLA
+    PLA
+    RTS
+:   LDA      OBJ_X,Y
+    STA      $00
+    LDA      OBJ_Y,Y
+    STA      $01
+    CHARGE   14
+    JMP      TERRAIN_READ
+
 ; Bank 5, the enemies' handlers: their compares of their x with the turtle's (in place of
 ; CMP $0480 after LDA $0480,X, to face or chase him) and their differences (in place of
 ; SBC $0480), on 16 bits: an object of the right margin is past him, one of the left margin
 ; before him, far (A kept by the compare; $FF or 1 for a difference, as 255 pixels).
 wide_cmp:
+    DEBT     2                      ; JSR for an abs operand
     STA      WV_T1
     LDA      XHI,X
     BEQ      @same
@@ -894,6 +1240,7 @@ wide_cmp:
     RTS
 
 wide_sbc:
+    DEBT     2                      ; JSR for an abs operand
     STA      WV_T1
     LDA      XHI,X
     BEQ      @same
@@ -911,7 +1258,15 @@ wide_sbc:
     RTS
 ; |x - the player's x| (in place of $F046), on 16 bits: $FF when 256 or more apart.
 wide_dx:
+    LDA      XHI,X                  ; the game's $F046 less the JMP: 16, 19 behind the turtle
+    BNE      :++
     LDA      OBJ_X,X
+    CMP      OBJ_X
+    LDA      #16
+    BCS      :+
+    LDA      #19
+:   STA      WIDE_CHARGE
+:   LDA      OBJ_X,X
     SEC
     SBC      OBJ_X
     STA      WV_T1
@@ -936,15 +1291,105 @@ wide_dx:
     SEC
     RTS
 
-; The collision boxes ($9AD3, in place of LDA $0440,X): Z set (no overlap) when the two objects
-; X and Y are not on the same 256-pixel page; else the game's type load.
+; The collision boxes ($9AD3, in place of LDA $0440,X): the game's type load when the two
+; objects X and Y are on the same 256-pixel page; Z set (no overlap) when they are 128 pixels or
+; more apart; across a page's seam nearer than that, the game's test itself ($9AD8, its boxes
+; from 8-bit x) with both x moved by 128 for it (the seam then out of the way), held (the
+; original game has no object in a margin), its answer C given to $9AD3's caller.
 wide_hit:
     LDA      XHI,X
     CMP      XHI,Y
     BNE      :+
+    DEBT     2
     LDA      OBJ_TYPE,X
     RTS
-:   LDA      #$00
+:   STY      WV_Y
+    LDA      OBJ_X,X                ; the distance on 16 bits: x(X) - x(Y)
+    SEC
+    SBC      OBJ_X,Y
+    STA      WV_T1
+    LDA      XHI,X
+    SBC      XHI,Y
+    STA      WV_T2
+    LDA      WV_T1
+    BPL      :+
+    INC      WV_T2                  ; high byte plus the low byte's sign: 0 when within +-128
+:   LDA      WV_T2
+    BEQ      :+
+    LDA      #$00
+    RTS
+:   LDA      OBJ_TYPE,X
+    BNE      :+
+    RTS
+:   HOLD_ON
+    JSR      hit_shift
+    JSR      $9AD8
+    PHP
+    JSR      hit_shift
+    PLP
+    HOLD_OFF
+    PLA                             ; back to $9AD3's caller with the answer
+    PLA
+    RTS
+
+; Both objects' x (X and WV_Y) moved by 128, and the box the caller made for Y ($08/$09, its
+; left and right from $9B11; $9AD8 makes X's at $10). X, Y kept.
+hit_shift:
+    LDA      $08
+    EOR      #$80
+    STA      $08
+    LDA      $09
+    EOR      #$80
+    STA      $09
+    LDA      OBJ_X,X
+    EOR      #$80
+    STA      OBJ_X,X
+    LDY      WV_Y
+    LDA      OBJ_X,Y
+    EOR      #$80
+    STA      OBJ_X,Y
+    RTS
+
+; $FD7B (in place of LDA $0480,X / CLC / ADC #$0A / CMP #$11, a thrown weapon's own test of the
+; screen's edges, x in [7, 246), before BCC to its removal): C clear when out. With the objects'
+; margin and turtle_attacks_4_3 off, or for one already in a margin, out past [-OM, 256 + OM) on
+; 16 bits.
+wide_shot:
+    SKIP     5
+    LDA      WV_OM
+    BEQ      @orig
+    LDA      XHI,X
+    BNE      @wide
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS_4_3
+    BNE      @orig
+@wide:
+    LDA      XHI,X
+    BEQ      @in
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @out
+    LDA      OBJ_X,X
+    CMP      WV_NOM
+    BCS      @in
+    BCC      @out
+@right:
+    LDA      OBJ_X,X
+    CMP      WV_OM
+    BCC      @in
+@out:
+    CLC
+    RTS
+@in:
+    SEC
+    RTS
+@orig:
+    CHARGE   4                      ; the game's 10 less the JSR
+    LDA      OBJ_X,X
+    CLC
+    ADC      #$0A
+    CMP      #$11
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1046,6 +1491,10 @@ pic_restore:
 ; with the camera as the objects are, dropped past the objects' band (a slotless one's entry
 ; forgotten, the wide pass may make it again); a kept object put back once its slot is free.
 wide_loop:
+    SKIP     1
+    DEBT     1                      ; the JSR (6) for LDA zp / CMP # (5)
+    LDA      #$00
+    STA      WIDE_HOLD
     LDA      WV_OM
     BEQ      @done
     LDY      #PIC_COUNT - 1
@@ -1117,6 +1566,12 @@ wide_pics:
     LDA      WV_OM
     BNE      :+
     JMP      SPRITE_REST
+:   LDA      WV_MS                  ; the places the margins' sprites took: the game would have
+    BEQ      :+                     ; filled them at $C076 (28 cycles each)
+    DEC      WV_MS
+    LDA      #28
+    STA      WIDE_CHARGE
+    JMP      :-
 :
     LDX      #$0F
     CPX      $03E7
@@ -1162,7 +1617,9 @@ wide_pics:
     LDA      PIC_XV,Y
     STA      XVAL,X
     STX      $0C
+    HOLD_ON
     JSR      SPRITE_ONE
+    HOLD_OFF
     LDX      WV_K
     LDA      WV_S0
     STA      $0400,X
@@ -1196,10 +1653,17 @@ wide_find:
     STX      WV_T2
 @loop:
     LDA      OBJ_TYPE,X
-    BEQ      @free
+    BEQ      @found
     INX
     CPX      $00
     BNE      @loop
+    TXA                             ; the game's search, full: 14 N + 15, less the JSR
+    SEC
+    SBC      WV_T2
+    JSR      find_14
+    CLC
+    ADC      #9
+    STA      WIDE_CHARGE
     LDA      WV_OM
     BEQ      @full
     LDA      WV_WIDE
@@ -1229,11 +1693,35 @@ wide_find:
     LDA      #$02
     STA      PIC_KIND,Y
 @drop:
+    HOLD_ON
     JSR      OBJ_CLEAR
+    HOLD_OFF
+    JMP      @free
+@found:
+    TXA                             ; a free slot after M taken: 14 M + 23, less the JSR
+    SEC
+    SBC      WV_T2
+    JSR      find_14
+    CLC
+    ADC      #17
+    STA      WIDE_CHARGE
 @free:
     PLA
     PLA
     CLC
+    RTS
+
+; A = 14 A (A < 16).
+find_14:
+    STA      WV_C
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    SEC
+    SBC      WV_C
+    SEC
+    SBC      WV_C
     RTS
 ; ---------------------------------------------------------------------------------------------
 ; The side view's enemy list (bank 6, $80F6-$8158). Each frame the game looks at the list of the
@@ -1252,33 +1740,40 @@ wide_scan:
     BNE      @game
     LDA      #$01
     STA      WV_WIDE
+    STA      WIDE_HOLD
     JSR      $864A
     JSR      $810E
     LDA      #$00
     STA      WV_WIDE
+    STA      WIDE_HOLD
 @game:
     JMP      $864A
 
-; Bank 6 $80FD (in place of JMP $8417): the overworld's lists (two lookups across, the screens
-; of the column's top and bottom, $8423-$84FB). Scrolling across, the same wide pass first;
-; scrolling down or up the game's alone (an entry of a margin's column is made when the view
-; reaches it across, as in the game).
+; Bank 6 $80FD (in place of JMP $8417): the overworld's lists. Scrolling across ($8423), the game
+; looks at the screens of its read-ahead column's top and bottom; scrolling down or up ($8509,
+; $853E), at the row coming in between its two corners 8 and $F8 across, one screen's list
+; each ($8570). The same wide pass first, either way: across, the column out by OM; down or
+; up, the corners out by OM (wide_edge), the row's entries of the margins made (those on the
+; screen left to the game's pass, wide_spx).
 wide_ow:
     LDA      WV_OM
     BEQ      @game
-    LDA      CAMERA_DY
-    BNE      @game
     LDA      #$01
     STA      WV_WIDE
-    JSR      $8423
+    STA      WIDE_HOLD
+    JSR      $8417
     LDA      #$00
     STA      WV_WIDE
+    STA      WIDE_HOLD
 @game:
     JMP      $8417
 
 ; $F0B2 (in place of the column's sum): $00:$AC = the camera plus $04, out by OM in the wide
 ; pass; a column out of the area ends the wide pass (WV_WIDE 2: nothing made).
 wide_edge:
+    SKIP     10
+    LDA      #13                    ; the game's sum (19) less the JSR; none held (wide pass)
+    STA      WIDE_CHARGE
     LDA      CAMERA_X
     CLC
     ADC      LIST_OFFSET
@@ -1333,6 +1828,7 @@ wide_edge:
 ; enemies is pending ($0605, the group's kind and CHR bank set by its first spawn) is left to
 ; the game's pass.
 wide_kind:
+    DEBT     2
     LDA      WV_WIDE
     BEQ      @go
     LDA      GROUP
@@ -1349,6 +1845,7 @@ wide_kind:
 
 ; Bank 6 $81C7 (in place of CMP $0614): the same for an entry that would start a new group.
 wide_group:
+    DEBT     2
     STA      WV_T1
     LDA      WV_WIDE
     BEQ      @game
@@ -1369,6 +1866,7 @@ wide_group:
 ; puts it to sleep with margin_freeze; the game's pass skips an entry recorded (the record
 ; dropped). Y kept.
 wide_spx:
+    SKIP     5
     STY      WV_Y
     LDA      WV_WIDE
     CMP      #$02
@@ -1394,6 +1892,11 @@ wide_spx:
     PLA
     RTS
 @wide:
+    LDA      SPAWN_COLUMN           ; an entry on the screen (a row's, scrolling down or up):
+    CMP      CAMERA_X               ; the game's pass makes it
+    LDA      WV_EDGE_HI
+    SBC      CAMERA_X_PAGE
+    BEQ      @abort
     JSR      rec_find
     BCS      @abort                 ; made already
     JSR      rec_add
@@ -1401,8 +1904,10 @@ wide_spx:
     TYA
     STA      SLOT_REC,X
 @make:
-    LDA      WV_EDGE_LO
-    SEC
+    LDA      #7                     ; the game's 13 less the JSR
+    STA      WIDE_CHARGE
+    LDA      SPAWN_COLUMN           ; the entry's x ($AC: the column across, the entry's own x
+    SEC                             ; in a row), on the list's screen
     SBC      CAMERA_X
     STA      OBJ_X,X
     STA      LASTX,X
@@ -1420,6 +1925,28 @@ wide_spx:
 :   TYA
     STA      XVAL,X
     LDY      WV_Y
+    RTS
+
+; Bank 6 $8634 (in place of LDY $1A / LDA ($42),Y / STA $0480,X): the overworld's area start
+; places each entry of the screen it makes at the entry's own x (after the spawn's $8237, which
+; put it at the scan's column): the place followed from there, on the screen.
+wide_place:
+    SKIP     4
+    LDA      $42                    ; the game's 13 cycles, 14 across a page, less the JSR
+    CLC
+    ADC      $1A
+    LDA      #7
+    BCC      :+
+    LDA      #8
+:   STA      WIDE_CHARGE
+    LDY      $1A
+    LDA      ($42),Y
+    STA      OBJ_X,X
+    STA      LASTX,X
+    PHA
+    LDA      #$00
+    STA      XHI,X
+    PLA
     RTS
 
 ; C set (Y the record) when the entry (list $42/$43, index WV_Y) is recorded.
@@ -1468,6 +1995,7 @@ rec_add:
 ; Bank 6 $829A (in place of LDA $0480,X / BPL / LDY #$C3): a spawn faces the screen's middle
 ; (Y = $C3 facing left from the right, $C2 from the left).
 wide_face:
+    SKIP     4
     LDA      XHI,X
     BEQ      @screen
     BMI      @left
@@ -1481,7 +2009,10 @@ wide_face:
     LDA      OBJ_X,X
     BPL      :+
     LDY      #$C3
-:   RTS
+    CHARGE   2                      ; the game's 8 (7 left) less the JSR
+    RTS
+:   CHARGE   1
+    RTS
 
 ; ---------------------------------------------------------------------------------------------
 ; The aids (components: each works without the widescreen, its hook its own).
@@ -1501,6 +2032,8 @@ wide_clock:
 ; same down with $52:$51 and $FC) and the one of $03DE reported, in play only ($1B 4, $34 6,
 ; the information screen shut): the overworld and the side views, x and y.
 wide_smooth:
+    SKIP     2
+    CHARGE   1                      ; the game's LDA zp / STA abs (7) for the JSR
     LDA      $1B
     CMP      #$04
     BNE      @none
@@ -1565,6 +2098,8 @@ wide_smooth:
 ; view of its own ($5C 1, $5D 0), the information screen shut and the area's start ($34 2). The
 ; turtles keep their health.
 wide_level:
+    SKIP     1
+    DEBT     1                      ; the JSR (6) for LDA zp / AND # (5)
     LDA      $31
     AND      #$20
     BEQ      @game
@@ -1633,7 +2168,7 @@ EUROPE = False
 
 def europe_place(place):
     """A USA place in the European builds."""
-    if isinstance(place, tuple) or place < 0xC460:
+    if isinstance(place, tuple) or place < 0xC460 or place >= 0xFFD8:
         return place
     return place + (29 if place < 0xE300 else 31)
 
@@ -1643,6 +2178,10 @@ EUROPE_BYTES = {
     0xC3F3: '20 a0 f4',
     (5, 0x801D): '20 80 f1',
     (5, 0x8020): '20 32 80 20 49 80 20 22 ef',
+    (5, 0xBEA5): '18 bd 80 04 79 ba be 85 00 18 bd 60 04 79 bb be 85 01 4c e4 c7',
+    (6, 0xBD58): '85 00 20 e4 c7',
+    (6, 0xBB3E): 'bd 80 04 85 00 bd 60 04 85 01 20 e4 c7',
+    (4, 0xB6F8): 'b9 80 04 85 00 b9 60 04 85 01 20 e4 c7',
 }
 REGION = 'ntsc'
 MAPPERS = (1,)
@@ -1651,6 +2190,15 @@ PRG_BANKS = 8                   # of 16 KiB
 # The widescreen's patches: (place, the game's bytes, the new bytes); a place is a CPU address of
 # the fixed bank, or (bank, address) of a switchable one.
 HOOKS = [
+    # The reset vector: the reset goes through the hack's code first (the margin asked for once;
+    # no code of the widescreen runs each frame without its options, and the reset's two waits for
+    # the PPU end on the game's own cycle).
+    (0xFFFC, 'd8 ff', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
+]
+# The enemies in the margins, a component of their own (applied only with the option
+# margin_enemies on: with it off no code of the pack runs in a frame, and the random number the
+# main loop stirs between NMIs, $45, stays the original's).
+ENEMY_HOOKS = [
     # The NMI's last call (JSR $C413, the scroll copy): the frame's settings.
     (0xC3FF, '20 13 c4', lambda s: jsr(s['wide_nmi'])),
     # The sprite build's start (LDA #$02 / JSR $CEA7): the sprite page declared.
@@ -1658,6 +2206,8 @@ HOOKS = [
     # A sprite's x from its object's x and its offset, clipped at the screen's edges.
     (0xC151, 'a5 03 30 29 a5 17 30 1e 18 65 03 9d 03 02',
      lambda s: jsr(s['wide_sx']) + branch(0xB0, 0xC154, 0xC170) + jmp(0xC15F)),
+    # One object's sprites (JSR $C0C3 in the build's loop): an object of a margin drawn held.
+    (0xC056, '20 c3 c0', lambda s: jsr(s['wide_one'])),
     # The sprite build's objects done (JSR $C1C6): the pictures drawn.
     (0xC06D, '20 c6 c1', lambda s: jsr(s['wide_pics'])),
     # The game's search of a free slot (STA $00 / INC $00): a margin object's slot taken when
@@ -1667,6 +2217,14 @@ HOOKS = [
     (0xEF48, 'a9 00 9d 00 04', lambda s: jsr(s['wide_clear'])),
     # An object's terrain at its x + A, y + Y: from the terrain port for one in a margin.
     (0xF072, '84 01 85 00 bd 80 04 18 65 00 85 00', lambda s: jmp(s['wide_terrain'])),
+    # A thrown weapon's own test of the screen's edges (x + 10 < 17): out by the objects' margin.
+    (0xFD7B, 'bd 80 04 18 69 0a c9 11', lambda s: jsr(s['wide_shot'])),
+    # The game's other terrain reads at an object's x and y: from the port for one in a margin.
+    ((5, 0xBEA5), '18 bd 80 04 79 ba be 85 00 18 bd 60 04 79 bb be 85 01 4c c7 c7',
+     lambda s: jmp(s['wide_terr5'])),
+    ((6, 0xBD58), '85 00 20 c7 c7', lambda s: jsr(s['wide_terr6'])),
+    ((6, 0xBB3E), 'bd 80 04 85 00 bd 60 04 85 01 20 c7 c7', lambda s: jsr(s['wide_terrbb'])),
+    ((4, 0xB6F8), 'b9 80 04 85 00 b9 60 04 85 01 20 c7 c7', lambda s: jsr(s['wide_terr4'])),
     # |x - the player's x|, on 16 bits.
     (0xF046, 'bd 80 04 38 ed 80 04', lambda s: jmp(s['wide_dx'])),
     # The enemy list's read-ahead column (the camera plus $F8 or 7), out by the objects' margin
@@ -1678,6 +2236,8 @@ HOOKS = [
     ((5, 0x801D), '20 61 f1', lambda s: jsr(s['wide_cam'])),
     # Its handler, animation and motion, skipped while asleep.
     ((5, 0x8020), '20 32 80 20 49 80 20 03 ef', lambda s: jsr(s['wide_act'])),
+    # Its band's call (JSR $8077): the hold of an object of a margin ended after it.
+    ((5, 0x8029), '20 77 80', lambda s: jsr(s['wide_tail'])),
     # Its band: removed past [4, 252) across, out by the objects' margin.
     ((5, 0x80B1), 'bd 80 04 d9 f9 80 90 18 d9 fa 80 b0 13',
      lambda s: jsr(s['wide_band']) + branch(0xB0, 0x80B4, 0x80D1) + jmp(0x80BE)),
@@ -1695,6 +2255,8 @@ HOOKS = [
     ((6, 0x81C7), 'cd 14 06', lambda s: jsr(s['wide_group'])),
     # A spawn's x: at the read-ahead column, on 16 bits; the wide pass records its entries.
     ((6, 0x8237), 'a5 ac 38 e5 4f 9d 80 04', lambda s: jsr(s['wide_spx'])),
+    # The overworld's area start: an entry placed at its own x after the spawn.
+    ((6, 0x8634), 'a4 1a b1 42 9d 80 04', lambda s: jsr(s['wide_place'])),
     # A spawn's facing, from its side of the screen.
     ((6, 0x829A), 'bd 80 04 10 02 a0 c3', lambda s: jsr(s['wide_face'])),
     # The collision boxes' overlap: objects of another 256-pixel page never touch.
@@ -1702,12 +2264,14 @@ HOOKS = [
 ]
 # The game's code the hack relies on: (place, length).
 CHECKS = [
-    (0xC413, 0x03), (0xC7C7, 0x03), (0xC0C3, 0x03), (0xC1C6, 0x03), (0xEEDB, 0x0E), (0xCEA7, 0x03), (0xC15F, 0x03), (0xC170, 0x03), (0xF161, 0x18),
-    (0xEF03, 0x1E), ((5, 0x8032), 0x03), ((5, 0x8049), 0x03), ((5, 0x80BE), 0x03),
+    (0xFFD8, 0x08), (0xC310, 0x40), (0xC413, 0x03), (0xC7C7, 0x03), (0xC0C3, 0x03), (0xC1C6, 0x03), (0xEEDB, 0x0E), (0xCEA7, 0x03), (0xC15F, 0x03), (0xC170, 0x03), (0xF161, 0x18),
+    (0xEF03, 0x1E), ((6, 0x9AD8), 0x36), ((5, 0x8032), 0x03), ((5, 0x8049), 0x03), ((5, 0x80BE), 0x03),
     ((5, 0x80D1), 0x03), ((5, 0x80F9), 0x08), ((6, 0x864A), 0x03), ((6, 0x810E), 0x04), ((6, 0x8417), 0x0C),
 ]
 # The aids: (component, label, label_fr, hooks).
+ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges', ENEMY_HOOKS)
 AIDS = [
+    ENEMIES,
     # Invincible: the three subtractions from the turtle's health made 0: an enemy's touch or
     # shot (bank 6 $98DB SBC $00, the damage of the enemy's kind from $8B01), the hurting tiles
     # and the river's weeds (bank 4 $9A5C SBC #$10), the overworld's hazards (bank 4 $A5D4,
