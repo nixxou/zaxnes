@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 150] = [
+const CATALOGUE: [BuiltinPatch; 151] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4562,6 +4562,26 @@ const CATALOGUE: [BuiltinPatch; 150] = [
         zone_data: true,
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: STARTROPICS_USA,
+        game: "StarTropics",
+        rom_name: "StarTropics (USA)",
+        source_crc: 0x8891_29CB,
+        // A hack pack (`startropicswide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/startropics.rs`: the overworld's screens around). No idle loop declared: the
+        // main loop waits on a frame counter the NMI counts down (WaitFrame).
+        bps: &[],
+        pack_file: "startropics-widescreen.zxpk",
+        options: STARTROPICS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4776,6 +4796,37 @@ pub const KI_REV1: &str = "Kid Icarus (USA, Europe) (Rev 1) widescreen";
 
 /// Name of the Kid Icarus (USA, Europe) (Rev 1) (Virtual Console) widescreen patch.
 pub const KI_REV1_VC: &str = "Kid Icarus (USA, Europe) (Rev 1) (Virtual Console) widescreen";
+
+/// Name of the StarTropics (USA) widescreen patch.
+pub const STARTROPICS_USA: &str = "StarTropics (USA) widescreen";
+
+const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
+    // Hud_Playing's damage (bank 26 $A163) becomes 0.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The game's own debug start (bank 30 $8001 set): at power-on, Select+Start opens the chapter
+    // select and Start the dungeon select.
+    HackOption {
+        key: "level_select",
+        label: "Level select (at power-on: Select+Start chapters, Start dungeons)",
+        label_fr: "S\u{e9}lecteur de niveau (\u{e0} l'allumage : Select+Start chapitres, Start donjons)",
+        bit: 4,
+        default: false,
+    },
+];
 
 /// The options of the Kirby's Adventure pack.
 const KIRBY_OPTIONS: &[HackOption] = &[
