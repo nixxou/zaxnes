@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 162] = [
+const CATALOGUE: [BuiltinPatch; 163] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4806,6 +4806,27 @@ const CATALOGUE: [BuiltinPatch; 162] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
+    BuiltinPatch {
+        name: BATTLEOFOLYMPUS_USA,
+        game: "The Battle of Olympus",
+        rom_name: "Battle of Olympus, The (USA)",
+        source_crc: 0x6B53_006A,
+        // A hack pack (`battleofolympuswide`, `tools/build.py --pack`): the code in the zone fantome,
+        // the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/battleofolympus.rs`: the room's map the game keeps in RAM at $0500). The main
+        // loop runs the frame's logic after its wait for the NMI at $D42B (LDA $20 / BEQ): the
+        // overclock ends at that wait.
+        bps: &[],
+        pack_file: "battleofolympus-widescreen.zxpk",
+        options: BATTLEOFOLYMPUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xD42B, 0xD42E)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5492,6 +5513,47 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
         bit: 4,
         default: false,
+    },
+];
+
+/// Name of the Battle of Olympus (USA) widescreen patch.
+pub const BATTLEOFOLYMPUS_USA: &str = "The Battle of Olympus (USA) widescreen";
+
+const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
+    // The room's enemies drawn in the margins (up to 248 pixels): the sprite helpers' column tests
+    // and the handlers' whole-object tests take the margins, the sprites' high bytes kept through
+    // the copy to the page; their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The game puts an enemy more than 256 pixels from Orpheus back in its first state, neither run
+    // nor drawn ($902C): on, such an enemy in the wide view is drawn there asleep, as the game left
+    // it, and wakes where the game wakes it; off, it is run awake in the wide view.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
     },
 ];
 
