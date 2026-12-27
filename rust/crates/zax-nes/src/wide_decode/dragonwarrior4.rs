@@ -13,7 +13,8 @@
 //!   set (`$D459`). A block under another roof than the player's (`$46`) shows the roof (tile
 //!   `$20`) when the player is outside, black (`$21`) when the player is under a roof (`$D4F3`);
 //!   a block of the border tile is shown as such while `$07BA` is 4.
-//! * the overworld (`$D251`, bank `$0B`): world `$65`'s rows are runs, a byte the kind (bits 5-7)
+//! * the overworld (`$D251`, bank `$0B`; the Japanese builds' map code is the same, $0D bytes
+//!   back): world `$65`'s rows are runs, a byte the kind (bits 5-7)
 //!   and the run less one (bits 0-4); `$E0`-`$E7` a run of kind 7, `$E8`-`$FF` one block of tile
 //!   `$08`-`$1F`. The rows' pointers at bank `$0B` `$8000 + 2 * world`, 4 bytes a row. A block 3
 //!   or more past the world's width or height (`$D2E3`, `$D2E6`, the fixed bank) is water (0).
@@ -33,24 +34,36 @@ use std::sync::Mutex;
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder, resolve_ring};
 
-/// The decoder (the USA build): the overworlds' blocks, decoded once each.
+/// The decoder of one build: the overworlds' blocks, decoded once each.
 pub struct DragonWarrior4 {
     worlds: Mutex<[Option<Vec<u8>>; WORLDS]>,
+    /// The fixed bank's table of the worlds' widths (`$D2E3` in the USA build); their heights
+    /// follow it, 3 bytes on.
+    widths: u16,
 }
 
 /// The decoder of Dragon Warrior IV (USA).
 pub static DRAGON_WARRIOR_4: DragonWarrior4 = DragonWarrior4 {
     worlds: Mutex::new([None, None, None, None]),
+    widths: 0xD2E3,
+};
+
+/// The decoder of Dragon Quest IV (Japan), both revisions: the same map code, $0D bytes back.
+pub static DRAGON_QUEST_4_JAPAN: DragonWarrior4 = DragonWarrior4 {
+    worlds: Mutex::new([None, None, None, None]),
+    widths: 0xD2D6,
 };
 
 /// CRC-32 of the USA build's data (PRG-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x506E_259D;
+/// Dragon Quest IV - Michibikareshi Monotachi (Japan).
+pub const SOURCE_CRC_JAPAN: u32 = 0x2DD7_1ACB;
+/// Its Rev 1.
+pub const SOURCE_CRC_JAPAN_REV1: u32 = 0x0794_F2A5;
 
 const WORLDS: usize = 4;
 const MAP_BANK: usize = 0x0B;
 const FIXED_BANK: usize = 0x0F;
-const WORLD_WIDTHS: u16 = 0xD2E3;
-const WORLD_HEIGHTS: u16 = 0xD2E6;
 
 const WORLD_X: u16 = 0x0042;
 const WORLD_Y: u16 = 0x0043;
@@ -103,7 +116,7 @@ impl MarginDecoder for DragonWarrior4 {
                 return true;
             }
             if worlds[world].is_none() {
-                worlds[world] = decode_world(memory, world);
+                worlds[world] = decode_world(memory, world, self.widths);
             }
         }
         let map = Map {
@@ -111,6 +124,7 @@ impl MarginDecoder for DragonWarrior4 {
             town,
             world: if town { None } else { worlds[world].as_deref() },
             world_number: world,
+            widths: self.widths,
         };
         let (block_x, block_y) = if town {
             (memory.ram(TOWN_X), memory.ram(TOWN_Y))
@@ -167,10 +181,10 @@ fn rom(memory: &DecoderMemory<'_>, bank: usize, address: u16) -> u8 {
 
 /// World `world`'s blocks, 256 x 256 (row first), as the game's run scan (`$D333`) gives them:
 /// the kinds 0-7, or a tile `$08`-`$1F`; 0 (water) past its width and height.
-fn decode_world(memory: &DecoderMemory<'_>, world: usize) -> Option<Vec<u8>> {
+fn decode_world(memory: &DecoderMemory<'_>, world: usize, widths: u16) -> Option<Vec<u8>> {
     let index = u16::try_from(world).ok()?;
-    let width = rom(memory, FIXED_BANK, WORLD_WIDTHS + index);
-    let height = rom(memory, FIXED_BANK, WORLD_HEIGHTS + index);
+    let width = rom(memory, FIXED_BANK, widths + index);
+    let height = rom(memory, FIXED_BANK, widths + 3 + index);
     let rows = u16::from(rom(memory, MAP_BANK, 0x8000 + index * 2))
         | (u16::from(rom(memory, MAP_BANK, 0x8001 + index * 2)) << 8);
     let mut blocks = vec![0u8; 0x10000];
@@ -213,6 +227,7 @@ struct Map<'a, 'b> {
     town: bool,
     world: Option<&'a [u8]>,
     world_number: usize,
+    widths: u16,
 }
 
 impl Map<'_, '_> {
@@ -291,12 +306,12 @@ impl Map<'_, '_> {
 
     fn width(&self) -> u8 {
         #[allow(clippy::cast_possible_truncation)] // 0..4.
-        rom(self.memory, FIXED_BANK, WORLD_WIDTHS + self.world_number as u16)
+        rom(self.memory, FIXED_BANK, self.widths + self.world_number as u16)
     }
 
     fn height(&self) -> u8 {
         #[allow(clippy::cast_possible_truncation)] // 0..4.
-        rom(self.memory, FIXED_BANK, WORLD_HEIGHTS + self.world_number as u16)
+        rom(self.memory, FIXED_BANK, self.widths + 3 + self.world_number as u16)
     }
 
     /// `$D486`: the tile an overworld block is drawn with.
