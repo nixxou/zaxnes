@@ -5,9 +5,10 @@ Zaxnes ships as built-in hack packs. The appendices hold the new code and the bu
 writes every hook after checking the bytes it replaces.
 
 Studied from the disassembly in `buckyoharewide/disasm/Yoshimaster96` (`SOURCE.txt`: its repository
-and commit; its three builds, `VER_USA`, `VER_EUR` and `VER_JPN`, rebuilt byte for byte by the
-local assembler in `disasm/zaxnes-local`). Addresses are the USA build's unless said; a bank is an
-8 KiB bank of the file (bank 0 is `prg0.asm`'s first half).
+and commit; the PRG of its three builds, `VER_USA`, `VER_EUR` and `VER_JPN`, rebuilt byte for
+byte by the local assembler in `disasm/zaxnes-local`; the disassembly's own Europe build lacks its
+CHR file `chr_e.bin`, so only its PRG is rebuilt). Addresses are the USA build's unless said; a
+bank is an 8 KiB bank of the file (bank 0 is `prg0.asm`'s first half).
 
 ---
 
@@ -63,6 +64,7 @@ local assembler in `disasm/zaxnes-local`). Addresses are the USA build's unless 
   scrolls back on. A row is kept when 28 of its 32 visible columns are the area's (blank tiles
   aside: three in four of the others must match), or 12 when 10 of the playfield's rows are the
   area's (rows an object redraws: level 6's sliding walls, the ice that melts, the fake blocks).
+  A row of blank tiles only proves nothing on its own: it is kept by the second rule alone.
   The title, the dialogs, the stage select, the status bar and the areas scrolling down keep empty
   margins.
 - **The margin** is asked for once, at the reset: the reset vector points to `wide_boot`, which does
@@ -75,7 +77,9 @@ local assembler in `disasm/zaxnes-local`). Addresses are the USA build's unless 
     into the first crosses the right edge, the other way the left one. Tracked: the kinds that
     move with the scroll and have no handling of their own off the screen (`EnemyMovementFlags`
     bit 0 set, bit 2 clear), less the spawners (logs `$19`, small rocks `$23`, rolling boulders
-    `$2D`, Yoku blocks `$60`, jetpack troopers' hatch `$7C`, crocodiles `$86`), which make their
+    `$2D`, Yoku blocks `$60`, jetpack troopers' hatch `$7C`, crocodiles `$86`; compared as
+    immediates: the zone fantome is seen by instruction fetches only, a data read of
+    `$2000`-`$2FFF` reaches the PPU's registers, so the pack keeps no table there), which make their
     objects from their own place or at random places on the screen: kept on the screen, they make
     them where the original does. The shots 13-15 are tracked only with `bucky_attacks_4_3` off.
   - *The edge* (`MoveEnemy` `$9F03`, `wide_mx`): an object crossing an edge is kept while within
@@ -92,12 +96,20 @@ local assembler in `disasm/zaxnes-local`). Addresses are the USA build's unless 
     the game leaves an entry already there. Only a slot held on the screen refuses, as in the
     original.
   - *The scripts* (`$DE05`, `wide_run`): an awake object in a margin runs its script seen at x
-    `$F7` (right) or `$08` (left), where the game starts its objects; its motion is then added to
-    its true x. Its scripts' screen tests (Enemy2D's boulders only between `$30` and `$CF`; a log
-    that drops itself 8 pixels past the edge) answer as at the edge. What it makes takes its
-    true place (`SpawnEnemy`'s end `$F94C`, `wide_child`), the terrain it reads is its true
-    column (`$C2A9`, `wide_coll`: the other half of the collision buffer; `CheckEnemyBG` `$DE44`,
-    `wide_bg`).
+    `$F4`-`$F7` (right) or `$08`-`$0B` (left), where the game starts its objects, the true x's
+    low 2 bits kept (the icicle's shake, bank 3 `$A4AD` `EOR #$01`, and the asteroid's quake,
+    `$BD08` `EOR #$03`, move it as on the screen); its motion is then added to its true x. Its
+    scripts' screen tests (Enemy2D's boulders only between `$30` and `$CF`; a log that drops
+    itself 8 pixels past the edge) answer as at the edge. What it makes (`SpawnEnemy`'s end
+    `$F94C`, `wide_child`) is left where `SpawnEnemy` put it from the seen x for the rest of the
+    script, so that its aim (`EnemyShootPlayerOffs` `$E6C4`, the dive bomber, the crater snake,
+    the mecha frog, the escape pod's shooter) compares its x with the player's as on the screen;
+    after the script each one is moved by the true x less the seen one, on 16 bits
+    (`shift_children`). Two distance tests to the player read the true x on 16 bits
+    (`wide_pdx`: the ceiling slug's drop, Enemy63 `$E1EF`, below `$40`; the rolling trooper's
+    turn, Enemy2E bank 2 `$95F5`): within -128..127 the game's 8-bit difference, else `$80`,
+    which neither takes. The terrain it reads is its true column (`$C2A9`, `wide_coll`: the other
+    half of the collision buffer; `CheckEnemyBG` `$DE44`, `wide_bg`).
   - *The collisions* (`$83D0`, `$8678`, `$8934`, `wide_dx`): the distances on 16 bits; an asleep
     object neither hits nor is hit. `EnemyFacePlayer` (`$E771`, `wide_face`) on the ninth bits.
   - *The sprites* (`$D158`, `$D272`, `wide_build`, `wide_spr`): an object in a margin is left out of
@@ -139,15 +151,21 @@ local assembler in `disasm/zaxnes-local`). Addresses are the USA build's unless 
   the next frame shows (`$FD`, `$2B`; down, `$FC` and `$2B` in screens of 240), the playfield's
   bottom 192. Whole pixels: no fraction.
 - **Invincible** (component `invincible`): `wide_inv` at `$8519` returns from the damage in play
-  (`$1C` = 5): the touch, the shots, the deadly floors, the edge push, the deadly sides and the
-  escape pod's walls. The deadly
+  (`$1C` = 5): the touch, the shots, the deadly floors, the deadly sides and the escape pod's
+  walls. The edge push (`$9533`, `wide_edge`: the player at x below `$0E` or `$F2` and up before
+  his motion) keeps his x in `$0E`-`$F1` and goes on with the motion (`$9525`): blocking the
+  damage alone would skip the motion every frame and pin him there. The deadly
   floors (`$92A6`) are made solid (`$92CC`), else the player would sink into them. The pits still
   kill (the label says so): falling past the screen's bottom is not a damage.
 - **Level select** (component `level_select`): paused, a new press of Select (`wide_level` at
-  `$C3E7`, edge-detected: a held Select goes one area) goes to the level's next area (`CurArea` + 8,
+  `$C3E7`, edge-detected from the held pad: a held Select goes one area; in play Select changes the
+  crew member, `HandleCharacterChange` reading `JoypadDown & $20`, which the pause stops) goes to the level's next area (`CurArea` + 8,
   `LevelLoadMode` `$77` = `$80`, the game's own area load); past the level's last area, the level is
   cleared the way its boss's end does it (`GameMode` 8, submode 0, `ClearEnemies_NoPl` `$C734`).
-  The pause is lifted. Each area is entered at its entrance, a safe state. The story's flags are
+  The pause is lifted. Each area is entered at its entrance, a safe state. Level 5's maze links
+  its areas through `Level5WarpDataTable` (bank 0, `LevelLoadMode` bit 2, `Level5ExitElevator`,
+  `Level5ExitMode`); the select steps through its areas in the table's order instead, each loaded
+  the same way at its first entrance, the elevator flags left clear. The story's flags are
   left as they are: a crew member whose rescue was skipped stays to be rescued.
 
 Not here, for this game, and why:
@@ -184,7 +202,8 @@ so the RAM differs by timing only (from frame 2000 of the run below).
 
 ## 5. Checks
 
-- Disassembly: the three builds rebuilt byte for byte (0 mismatches).
+- Disassembly: the PRG of the three builds rebuilt byte for byte (0 mismatches; Europe's CHR file is
+  not in the disassembly).
 - The margins (level 1, walking right): the floating islands, the ground and the sky in both
   margins, joined to the centre; over the start of each level (states at levels 1-8): margins in
   every area scrolling across, none in the areas scrolling down; level 6's sliding walls accepted
@@ -209,13 +228,19 @@ so the RAM differs by timing only (from frame 2000 of the run below).
 - Invincible: the same inputs in level 1: the original hit at frame 150 (14 to 13), none with the
   option; both fall in the pit at frame 225 (pits still kill).
 - Level select: from level 1, eight pauses with Select: `CurArea` `08`, `10`, `18`, `20`, `28`,
-  then `GameMode` 8 (cleared) and the next level's dialog (mode 2).
+  then `GameMode` 8 (cleared) and the next level's dialog (mode 2). Level 5: sixteen pauses, the
+  areas `08` to `78` each loaded at its entrance (pictures), then `GameMode` 8.
+- The spawners: a log spawner poked in level 1 is no longer tracked (`t00`; before the
+  immediates it was, the table read from the PPU's registers).
+- Invincible's edge push: the player's x poked to `$05` in level 1: the original dies
+  (`GameMode` 6), with the option x is kept at `$0E` and he walks away to `$7E`.
 - Smooth scrolling (`SMOOTHLOG`, level 1): 127 moving frames, offset 0, at margin 0 and 128.
 - Europe and Japan: the packs built (every hook's bytes checked), applied with all their parts, run
   through the same power-on script: margins and enemies in the margins in level 1.
 - Not checked in play: the floating logs in their own level (level 1 screen 24, not reached by the
-  probe's inputs; checked with a poked spawner), the edge push and the deadly sides under invincible, the
-  escape pod's ride, the owner's movies (none for this game).
+  probe's inputs; checked with a poked spawner), the deadly sides under invincible, the aimed shots
+  of a shooter in a margin (no shooter reached a margin in the runs: the children's move is checked
+  by reading only), the escape pod's ride, the owner's movies (none for this game).
 
 ### A. `src/wide.s`
 
@@ -451,9 +476,33 @@ wide_floor:
 :   LDA      #$80
     JMP      SET_DAMAGE
 
+; The edge push (HandlePlayerMovementX_Kill, bank 0 $9533, in place of LDA #$80 / JMP
+; CheckEnemyCollision_SetDamage): the player at x below $0E or $F2 and up before his motion, the
+; terrain or the scroll pushing him there. In play, the x kept in $0E-$F1 and his motion goes on
+; at $9525 (ADC $00, carry clear): he rides the edge instead of dying, and can walk away from it.
+EDGE_GO_ON      = $9525
+wide_edge:
+    LDA      GAME_MODE
+    CMP      #$05
+    BNE      @kill
+    LDA      ENEMY_X
+    CMP      #$0E
+    BCS      :+
+    LDA      #$0E
+:   CMP      #$F2
+    BCC      :+
+    LDA      #$F1
+:   STA      ENEMY_X
+    CLC
+    JMP      EDGE_GO_ON
+@kill:
+    LDA      #$80
+    JMP      SET_DAMAGE
+
 ; Level select (the component level_select): the paused frame ($C3E7, in place of
-; JMP UpdatePalette). Select pressed while paused (edge-detected from the held pad JoypadCur, the
-; game reads no Select in play) goes on to the area's next one the game's own way, as its exits
+; JMP UpdatePalette). Select pressed while paused (edge-detected from the held pad JoypadCur; in
+; play Select changes the crew member, HandleCharacterChange reading JoypadDown & $20, which the
+; pause stops) goes on to the area's next one the game's own way, as its exits
 ; do (HandlePlayerMovementX_CheckNoY, bank 0 $956E: CurArea + 8 and LevelLoadMode $80); in the
 ; level's last area (the next entry 0), the level is cleared the way its boss's end does it
 ; (HandleBulletCollision_Boss, bank 0 $8726: GameMode 8, GameSubmode 0, ClearEnemies_NoPl).
@@ -610,13 +659,20 @@ tracked:
     AND      #OPT_ATTACKS
     BNE      @no
 @kind:
-    LDA      ENEMY_ID,x
-    LDY      #NOT_TRACKED_N - 1
-:   CMP      not_tracked,y
+    LDA      ENEMY_ID,x             ; the spawners (below), compared as immediates: the zone
+    CMP      #$19                   ; fantome is seen by instruction fetches only, a data read
+    BEQ      @no                    ; of $2000-$2FFF goes to the PPU's registers
+    CMP      #$23
     BEQ      @no
-    DEY
-    BPL      :-
-    LDY      ENEMY_ID,x
+    CMP      #$2D
+    BEQ      @no
+    CMP      #$60
+    BEQ      @no
+    CMP      #$7C
+    BEQ      @no
+    CMP      #$86
+    BEQ      @no
+    TAY
     LDA      MOVEMENT_FLAGS,y
     AND      #$05
     CMP      #$01
@@ -630,9 +686,8 @@ tracked:
 ; The spawners, never tracked: each makes its objects from its own place on the screen or at
 ; random places on it (floating logs, small rocks, rolling boulders, Yoku blocks, jumping troopers,
 ; crocodiles); kept on the screen, as in the original, they make them where the original does.
-not_tracked:
-    .byte    $19, $23, $2D, $60, $7C, $86
-NOT_TRACKED_N   = * - not_tracked
+; (Floating logs $19, small rocks $23, rolling boulders $2D, Yoku blocks $60, the jetpack
+; troopers' hatch $7C, crocodiles $86.)
 
 ; The high byte of slot X's x once its x moved from TRK_X to A (in A; WV_T keeps the x): a step
 ; from the last quarter of the screen ($C0 and up) into its first ($00-$3F) crosses the right
@@ -846,7 +901,9 @@ shots_give_way:
     RTS
 
 ; The slot's script ($DE05, in place of JSR RunEnemy): not run while asleep. An awake object in
-; a margin runs its script seen at the screen's edge (x $F7 on the right, $08 on the left, where the game starts its objects: a script that drops itself 8 pixels past the edge keeps it): the
+; a margin runs its script seen at the screen's edge (x $F4-$F7 on the right, $08-$0B on the left,
+; the true x's low 2 bits kept; where the game starts its objects: a script that drops itself 8
+; pixels past the edge keeps it): the
 ; scripts test their own screen x for what they do on the screen (Enemy2D makes its boulders
 ; only between $30 and $CF), which an 8-bit x in a margin would pass at the wrong place. Its
 ; motion in the script is then added to its true x; what it makes takes its true place
@@ -870,12 +927,15 @@ wide_run:
     STA      WV_FAKE
     LDA      ENEMY_X,x
     STA      WV_SAVEX
+    AND      #$03                   ; the true x's low 2 bits kept (a shake's EOR stays its own)
+    STA      WV_FAKEX
     LDA      TRK_HI,x
     BMI      :+
-    LDA      #$F7                   ; the right margin: seen at x $F7
+    LDA      #$F4                   ; the right margin: seen at x $F4-$F7
     BNE      @fake
-:   LDA      #$08                   ; the left one: at x $08
+:   LDA      #$08                   ; the left one: at x $08-$0B
 @fake:
+    ORA      WV_FAKEX
     STA      WV_FAKEX
     STA      ENEMY_X,x
     JSR      RUN_ENEMY
@@ -885,12 +945,45 @@ wide_run:
     CLC
     ADC      WV_SAVEX
     STA      ENEMY_X,x
+    JSR      shift_children
     LDA      #$00
     STA      WV_FAKE
     LDA      #$00
     STA      WV_COBJ
     RTS
 
+; The objects made by the script seen at the edge (wide_child left them at the place SpawnEnemy
+; gave them, from the seen x, so that the script's aim at the player, EnemyShootPlayerOffs $E6C4,
+; compared their x with his on 8 bits as on the screen): each moved by the true x less the seen
+; one, on 16 bits, its ninth bit from it. X the maker, kept.
+shift_children:
+    LDA      WV_SAVEX               ; WV_T2:WV_T = the maker's true x (its ninth bit) less the seen x
+    SEC
+    SBC      WV_FAKEX
+    STA      WV_T
+    LDA      TRK_HI,x
+    SBC      #$00
+    STA      WV_T2
+    LDY      #$0F
+@one:
+    LDA      TRK_ON,y
+    AND      #$20
+    BEQ      @next
+    LDA      TRK_ON,y
+    AND      #$DF
+    STA      TRK_ON,y
+    LDA      ENEMY_X,y
+    CLC
+    ADC      WV_T
+    STA      ENEMY_X,y
+    STA      TRK_X,y
+    LDA      #$00
+    ADC      WV_T2
+    STA      TRK_HI,y
+@next:
+    DEY
+    BNE      @one
+    RTS
 ; The slot's terrain checks after its motion (UpdateEnemyBGMovementSub's JMP CheckEnemyBG,
 ; $DE45): its true column (wide_coll).
 wide_bg:
@@ -980,15 +1073,22 @@ wide_child:
     LDY      $10
     LDA      TRK_ON,y
     BPL      @screen
-    LDA      ENEMY_X,y              ; the maker's true x (seen at the edge in its script)
     INY
     CPY      WV_FAKE
     PHP
     DEY
     PLP
-    BNE      :+
-    LDA      WV_SAVEX
-:   CLC
+    BNE      @true
+    LDA      ENEMY_X,x              ; made by a script seen at the edge: left at its place from the
+    STA      TRK_X,x                ; seen x for the rest of the script, moved after it
+    LDA      #$00                   ; (shift_children)
+    STA      TRK_HI,x
+    LDA      #$A0
+    STA      TRK_ON,x
+    BNE      @screen
+@true:
+    LDA      ENEMY_X,y              ; the maker's x
+    CLC
     ADC      $00                    ; plus the offset SpawnEnemy was given
     STA      ENEMY_X,x
     STA      TRK_X,x
@@ -1986,6 +2086,49 @@ wide_dx_player:
     JSR      wide_dx
     LDY      WV_SY
     RTS
+; An enemy's x less the player's, for a script's distance test (Enemy63's drop, $E1EF; Enemy2E's
+; turn, bank 2 $95F5; in place of LDA Enemy_X,x / SEC / SBC Enemy_X): the game's 8-bit
+; difference on the screen; for an object in a margin (or seen at the edge), its true distance
+; on 16 bits, given as the 8-bit difference when it is within -128..127, else $80, which no such
+; test takes (the drop below $40, the turn in $30-$4F or $B0-$CF).
+wide_pdx:
+    LDA      TRK_ON,x
+    BPL      @game
+    LDA      TRK_HI,x
+    BNE      @far
+@game:
+    LDA      ENEMY_X,x
+    SEC
+    SBC      ENEMY_X
+    RTS
+@far:
+    STA      WV_T2
+    LDA      ENEMY_X,x
+    INX
+    CPX      WV_FAKE
+    PHP
+    DEX
+    PLP
+    BNE      :+
+    LDA      WV_SAVEX
+:   SEC
+    SBC      ENEMY_X
+    STA      WV_T
+    LDA      WV_T2
+    SBC      #$00
+    BEQ      @positive
+    CMP      #$FF
+    BNE      @neutral
+    LDA      WV_T                   ; -256..-1: -128..-1 kept
+    BMI      @out
+@neutral:
+    LDA      #$80
+    RTS
+@positive:
+    LDA      WV_T                   ; 0..255: 0..127 kept
+    BMI      @neutral
+@out:
+    RTS
 ; A shot of the crew (Y) and an enemy (X), CheckBulletCollision ($8678): an asleep enemy the
 ; shot reaches across is woken (bucky_attacks_4_3 off, the shots fly into the margins), the hit
 ; then counting from the next frame, as for one coming on the screen.
@@ -2353,7 +2496,8 @@ SOURCE_CRC = 0xE19EE99C         # Bucky O'Hare (USA), data without the header
 # disassembly (its VER_EUR and VER_JPN builds, rebuilt byte for byte); Europe's fixed banks are
 # 2 bytes further from $D158 on, both their level lists (bank 8) further too (src/wide.s, B_*).
 EUR_MOVED = {p: p + 2 for p in (0xFB3B, 0xDE05, 0xF94C, 0xE771, 0xD158, 0xD272, 0xD9D9, 0xDAF4,
-                                0xDE44, 0xFBC3)}
+                                0xDE44, 0xFBC3, 0xE1EF)}
+EUR_MOVED[(2, 0x95F5)] = (2, 0x95F1)
 EUR_BYTES = {0xFFFC: '3d fb', 0xDE05: '20 35 dc', 0xD158: '20 61 d1', 0xD272: '20 7a d2',
              0xD9D9: '20 e2 d9', 0xFBC3: '20 9b fc', 0xC3EF: '20 f7 d5'}
 BUILDS = {
@@ -2404,6 +2548,10 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     (0xDE44, '4c 63 ae', lambda s: jmp(s['wide_bg'])),
     # The floating logs' spawner (Enemy19, bank 2): the log's start at the widescreen's edge.
     ((2, 0x891F), 'b9 38 89 9d 20 05', lambda s: jsr(s['wide_log']) + bytes.fromhex('ea ea ea')),
+    # Two scripts' distance tests to the player (Enemy63's drop, Enemy2E's turn, bank 2): on 16
+    # bits for an object in a margin.
+    (0xE1EF, 'bd 20 05 38 ed 20 05', lambda s: jsr(s['wide_pdx'])),
+    ((2, 0x95F5), 'bd 20 05 38 ed 20 05', lambda s: jsr(s['wide_pdx'])),
     (0xC2A9, 'a5 00 18 65 fd 85 02 a5 ff 2a 29 03',
      lambda s: jsr(s['wide_coll']) + jmp(0xC2B5)),
 ])
@@ -2419,10 +2567,12 @@ AIDS = [
         (0xC3EF, '20 f5 d5', lambda s: jsr(s['wide_smooth'])),
     ]),
     # Invincible: the damage's test of the player's life (bank 0, LDA Enemy_HP), every hurt but
-    # the pits; a deadly floor (bank 0, LDA #$80 / JMP CheckEnemyCollision_SetDamage) solid.
+    # the pits; a deadly floor (bank 0, LDA #$80 / JMP CheckEnemyCollision_SetDamage) solid; the
+    # edge push (bank 0 $9533) kept in the screen.
     ('invincible', 'Invincible (pits still kill)', 'Invincible (les trous tuent toujours)', [
         ((0, 0x8519), 'ad a0 05', lambda s: jsr(s['wide_inv'])),
         ((0, 0x92A6), 'a9 80 4c 10 85', lambda s: jmp(s['wide_floor'])),
+        ((0, 0x9533), 'a9 80 4c 10 85', lambda s: jmp(s['wide_edge'])),
     ]),
     # Level select: the paused frame (JMP UpdatePalette): Select goes to the next area.
     ('level_select', 'Level select (pause, then Select: next area)',
