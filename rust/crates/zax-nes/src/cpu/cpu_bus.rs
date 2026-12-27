@@ -52,4 +52,12 @@ pub trait CpuBus {
     fn dma_gave_back_at(&self) -> i64 {
         i64::MIN
     }
+
+    /// An interrupt's entry is about to start with the program counter at `pc` (not `BRK`): a
+    /// bus that holds the machine while the widescreen extension's execution zone runs counts
+    /// the entry as the game's time even when `pc` is in the zone (the interrupt came at the
+    /// end of the game's instruction that jumped there).
+    fn interrupt_entry(&mut self, pc: u16) {
+        let _ = pc;
+    }
 }
