@@ -4978,6 +4978,34 @@ const LF_USA_OPTIONS: &[HackOption] = &[
 pub const ICEHOCKEY_USA: &str = "Ice Hockey (USA) widescreen";
 
 const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
+    // The skaters, both goalies and the puck drawn in the margins (their world x less the
+    // camera, 16 bits), and the teams' flags on the rink's board; the bit read by the pack's
+    // code. Every player always exists and acts on the whole rink: only the drawing changes.
+    HackOption {
+        key: "margin_enemies",
+        label: "Players and puck in the margins",
+        label_fr: "Joueurs et palet dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The knock-downs ($B21A, $B221: checks, the goalies' bumps, hard shots) skipped for the
+    // skaters of a team a pad plays; fights and penalties are the game's.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (your skaters never knocked down)",
+        label_fr: "Invincible (vos joueurs jamais renvers\u{e9}s)",
+        bit: 1,
+        default: false,
+    },
+    // Select in play puts the period clock at 0:00 ($CEB1): the game's own end of the period, the
+    // next one or the match's end.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in play ends the period)",
+        label_fr: "Choix du niveau (Select en jeu finit la p\u{e9}riode)",
+        bit: 4,
+        default: false,
+    },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
         key: "no_slowdown",
