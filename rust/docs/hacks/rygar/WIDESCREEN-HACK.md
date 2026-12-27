@@ -167,8 +167,13 @@ difference only: no hook changes a result with no objects' margin.
 
 - `margin_freeze_slotless`: **not done yet** (an asleep enemy keeps its slot; the reserve's
   three slots left to the game cover the game's own spawns).
-- Other builds (A12): **not done yet**: Rygar (USA) Rev 1, Rygar (Europe, PAL) and Argos no
-  Senshi (Japan) are in the Hackset archive and not ported.
+- Other builds (A12): Rygar (USA) (Rev 1), CRC `37C474D5`, takes the USA pack by its signatures (two
+  bytes differ, bank 3 `9DBE` and the fixed bank's `D04C`, outside every hooked or checked place),
+  played into the first area at margin 128 with every part found. **Not done yet:** Rygar (Europe,
+  PAL, `8F197B0A`: 14857 bytes differ, the tasks' table at `C1B6`, the count at bank 6 `90FA`, the
+  tasks' budget not found as such) and Argos no Senshi (Japan, `E1B260DA`: 30427 bytes differ,
+  bank 6 places moved by one byte or more) need ports of their own, the pack's code constants
+  included.
 - The sprite decorations of task 5 (records `$0608`) are drawn only over the screen's cells.
 - At an area's right end the generator's push is not stopped (the area's width is not known to
   the pack).

@@ -19,7 +19,7 @@ in its own worktrees (`feat/wag-rygar`, packs `wag-rygar`).
 | A9 | `smooth_scroll` | done: `$C135` | `SMOOTHLOG`: 448 of 448 at offset 0 |
 | A10 | `level_select` | done: Up/Down + Select, 16 areas through the doors' way | all 16 reached |
 | A11 | parity | timing only: RAM equal until play; in play the hooks' cycles move lag frames (the game is NMI-bound and chaotic) | |
-| A12 | other builds | **not done yet**: USA Rev 1, Europe (PAL), Japan in the Hackset `Rygar.7z` | |
+| A12 | other builds | USA Rev 1 done (USA pack by signatures, catalogue `RYGAR_USA_REV1`, decoder CRC); **Europe (PAL) and Japan not done yet**: code moved, own ports needed | Rev 1 played into the first area at M128, every part found |
 | A13 | disasm, doc, probes | done | |
 
 ## Choices made without asking
@@ -33,6 +33,10 @@ in its own worktrees (`feat/wag-rygar`, packs `wag-rygar`).
 
 - The slotless sleepers (records drawn through the sprite build in lent slots, made again from
   their list entry where they wake).
-- A12: port to Rev 1, Europe (PAL pack), Japan.
+- A12: Europe (PAL pack) and Japan ports.
+- Coordinator's round 2 (2026-12-27) not finished: slotless sleepers, D31 terrain check, the
+  area's right bound for the generator push, task 5 decorations in the margins, the Diskarmor in a
+  margin with attacks off, the no_slowdown lines measure. The tint was tried in play: the areas
+  tried make almost no sleepers drawn in a margin, so no pixel difference could be produced.
 - The generator's push at an area's right end (the area's width).
 - A judge round against REVIEW.md.
