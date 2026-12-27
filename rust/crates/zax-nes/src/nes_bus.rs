@@ -798,7 +798,7 @@ impl NesBus {
     /// overclock, whose cycles the machine does not see either.
     #[inline(never)]
     fn charge_zone_cycles_as<K: BoardKind>(&mut self, cycles: u8) {
-        if !self.ppu.wide_mut().suspend_hold() {
+        if !self.ppu.wide_mut().suspend_hold(cycles) {
             return;
         }
         let mut left = cycles;
@@ -2610,6 +2610,8 @@ impl NesBus {
     /// `RTS`'s dummy read of its return address ([`CpuBus::read_return_address`]): a fetch, but
     /// one of the `RTS`'s cycles, which keeps the zone state of the instruction it belongs to (a
     /// return from the zone into the game's code stays held, one into the zone is the game's).
+    #[allow(clippy::inline_always)] // The RTS path of every game.
+    #[inline(always)]
     fn cpu_read_return_as<K: BoardKind>(&mut self, address: u16) -> u8 {
         if let Some(offset) = self.ppu.wide().zone_offset(address) {
             self.zone_read_cycle_as::<K>(address);
@@ -3374,6 +3376,8 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
         self.read(address)
     }
 
+    #[allow(clippy::inline_always)] // The RTS path.
+    #[inline(always)]
     fn read_return_address(&mut self, address: u16) -> u8 {
         if (0x2000..0x4000).contains(&address) {
             let bus = &mut *self.bus;
