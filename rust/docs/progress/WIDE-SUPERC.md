@@ -33,6 +33,19 @@ with our own ca65/ld65 and its labels) and `supercwide/disasm/cyneprepou4uk`.
       invincible, level select, smooth x checked; parity Japan equal, Probotector RNG only.
 - [x] Doc, probes (`supercwide/probes`, `tools/zaxnes-probe-accessors.patch`), pack in `packs/`.
 
+## Judge round 1 (fixed)
+
+- [x] Margin enemies decided from SCREEN_SCROLL_TYPE (level 5's top scrolls across); level 5 top
+      reached by probes/zz_climb.rs; REVIEW 2, edge spawns, shots, smooth x/y checked there.
+- [x] Shots off 4:3: out shots parked for the enemy loop, moved test only for awake margin
+      enemies with a live shot near; lag measured per configuration.
+- [x] Parity: widescreen = reset vector only, everything else in component margin_enemies; RAM
+      equal over 6000 frames (judge's two-core probe) at margin 0 and 128 options off, ports too.
+      200 lines with the component on.
+- [x] Generator's left high byte from the borrow; slot-search victims limited (FLAGS).
+- [x] Decoder: empty margins out of play, tile + palette match.
+- [ ] Optional aim helpers on 16-bit x: not done (left-margin awake enemies aim from the low byte).
+
 ## Choices made
 
 - Enemies in the margins only in the horizontal levels (1, 3, 4, 8): the vertical and overhead
