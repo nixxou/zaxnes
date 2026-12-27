@@ -8845,8 +8845,8 @@ pub const METALGEAR_EUROPE: &str = "Metal Gear (Europe) widescreen";
 const METALGEAR_USA_OPTIONS: &[HackOption] = &[
     // The guards and objects of the rooms left and right drawn in the margins, still where the
     // game makes them when Snake walks in (their room's list, bank 4 `$801C`): pictures on the
-    // extension's second sprite page, built by the core's hook at the NMI's sprite build
-    // (`$C0A4`) once a room; with the bit off nothing is drawn.
+    // extension's second sprite page, built by the core's hook at the NMI's call of the frame's
+    // logic (`$C0AA`) once a room; with the bit off nothing is drawn.
     HackOption {
         key: "margin_enemies",
         label: "Guards of the rooms beside in the margins (still until Snake walks in)",
@@ -8862,7 +8862,7 @@ const METALGEAR_USA_OPTIONS: &[HackOption] = &[
         bit: 1,
         default: false,
     },
-    // Nearly a frame more of CPU time (overclock 255) at the NMI's call of the frame's logic.
+    // Nearly a frame more of CPU time (overclock 255) at the NMI's call of the bank switch (`$C09E`).
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
