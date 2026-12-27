@@ -6029,6 +6029,16 @@ const GIJOE_USA_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: false,
     },
+    // On, the player's shots stay the original's, unseen past the 4:3 edge; off, they fly into
+    // the margins (a ninth bit for their x) and hit the awake enemies there, their bit read by
+    // the pack's code.
+    HackOption {
+        key: "player_attacks_4_3",
+        label: "Player's shots limited to 4:3",
+        label_fr: "Tirs du joueur limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
 ];
 // end GIJOE_USA_OPTIONS
 
