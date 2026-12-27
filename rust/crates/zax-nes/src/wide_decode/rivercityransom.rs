@@ -54,10 +54,8 @@ const SECTION: u16 = 0x0042;
 const SECTIONS: usize = 0x1C000 + 0x0599;
 /// How many sections the table holds (`$C599`-`$C5FF`, then the records from `$C602`).
 const SECTION_COUNT: u8 = 0x23;
-/// How many of a row's 32 visible columns must show the street's non-blank tiles, and how many may
-/// differ from it at most.
-const CENTRE_MATCHES: usize = 12;
-const CENTRE_DIFFERENCES: usize = 12;
+/// How many of a row's 32 visible columns must show the street's tiles in its palettes.
+const CENTRE_MATCHES: usize = 20;
 
 impl MarginDecoder for RiverCityRansom {
     fn decode_row(
@@ -77,17 +75,22 @@ impl MarginDecoder for RiverCityRansom {
         let ring_left = i32::from(row.nametable_x()) * 32 + i32::from(row.coarse_x());
         let left = resolve_ring(ring_left, 64, camera >> 3);
         let y = i32::from(row.coarse_y());
-        // Blank tiles (0) prove nothing: the streets' rows 0-3 and 24-29 are all 0, and so are the
-        // title's; only the street's other tiles are counted, the blank ones only must not differ.
-        let (mut matching, mut differing) = (0, 0);
+        // A column matches when its tile and its palette (the nametable's attribute) are the
+        // street's; a row of blank tiles only (the streets' rows 0-3 and 24-29, the title's empty
+        // rows) proves nothing and keeps empty margins.
+        let (mut matching, mut any_tile) = (0, false);
         for column in 0..32 {
-            let shown = (memory.nametable)(nametable_address(*row, column));
-            match street.tile(memory, left + column, y) {
-                Some((tile, _)) if tile == shown => matching += usize::from(tile != 0),
-                _ => differing += 1,
+            let address = nametable_address(*row, column);
+            let shown = (memory.nametable)(address);
+            any_tile |= shown != 0;
+            if let Some((tile, palette)) = street.tile(memory, left + column, y) {
+                any_tile |= tile != 0;
+                if tile == shown && palette == shown_palette(memory, address) {
+                    matching += 1;
+                }
             }
         }
-        if matching < CENTRE_MATCHES || differing > CENTRE_DIFFERENCES {
+        if !any_tile || matching < CENTRE_MATCHES {
             return true;
         }
         for column in columns {
@@ -160,6 +163,13 @@ impl Street {
         let shift = ((y >> 1) & 1) * 4 + ((x >> 1) & 1) * 2;
         Some((tile, (attribute >> shift) & 3))
     }
+}
+
+/// The sub-palette the nametable's attribute byte gives the tile at `address`.
+fn shown_palette(memory: &DecoderMemory<'_>, address: u16) -> u8 {
+    let attribute = (address & 0x2C00) | 0x03C0 | ((address >> 4) & 0x38) | ((address >> 2) & 0x07);
+    let shift = ((address >> 4) & 4) | (address & 2);
+    ((memory.nametable)(attribute) >> shift) & 3
 }
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row`.

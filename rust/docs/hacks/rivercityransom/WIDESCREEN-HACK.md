@@ -85,8 +85,9 @@ the pad the play loop reads is `$EE` raw; the bounds table `$B9EC` is in bank 1 
 
 The margins are the decoder's (`wide_decode/rivercityransom.rs`): for each row it reads the
 section's screen records as the column drawer does (the same tables, the bank of the record), from
-the camera `$DD:$DC`, and keeps the row only when 20 of its 32 visible columns match the nametable
-(the title, the menus, the shops' text and the status rows keep empty margins). It shows the
+the camera `$DD:$DC`, and keeps the row only when 20 of its 32 visible columns match the nametable, tile and palette (its
+attribute bits), and a row of blank tiles only (the streets' rows 0-3 and 24-29, the title's empty
+rows) proves nothing: the title, the menus, the shops' text and the status rows keep empty margins. It shows the
 street from the section's camera min to max + 256 (the game never shows a column past them), and
 draws the game's masked left column. The nametables would give only 96 pixels a side (`camera -
 $60` to `camera + $160`); the decoder gives any margin. Checked against the nametables in section 0:
@@ -212,7 +213,7 @@ default) at margin 0 the RAM at frame 2400 is the original's but the stack.
 - Invincible: from a fight, 900 frames standing: stamina `$3D` kept, against `$3D` to `$19` without;
   a grab (state `$16` poked): `$3D` kept, `$31` without.
 - Level select: Down held from frame 10, Select at 20: section and entry 2.
-- Title: no margin tile (the blank rows are left out of the self-check).
+- Title: no margin tile (rows of blank tiles only are left out); section 2, camera `$03` and `$B2`: every row's margins filled, the row under the awnings (row 10) too.
 - Attacks: **not checked in play** (no thrown weapon at a margin enemy was driven); the hook was
   checked by bytes in every build.
 - Level select: Down + Select from Cross Town: section and entry 2, again 6; Up + Select: `$18`
