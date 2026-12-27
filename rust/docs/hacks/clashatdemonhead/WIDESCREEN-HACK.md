@@ -108,7 +108,7 @@ with the probes in `clashatdemonheadwide/probes` (`zz_new.rs`, with the accessor
   `wide_handler`, bank 5 `$8083`, until its column is within `$044E`-`$044F`), woken when the
   game makes it at its own column: `wide_game_spawn` (bank 4 `$82D3`, `$8301`, `JSR $81C1`) lets
   the game make it there, as in the original. Off: the entries of the margins are made at once
-  (object slots permitting) and act as the game acts on its objects off the screen.
+  (object slots permitting) and, as every object of the margins, act as on the screen (below).
 - **Grey** (`margin_freeze_tint`, bit 6, on): the asleep pictures and objects drawn grey (the
   second page's flag bit 0).
 - **No slot taken** (`margin_freeze_slotless`, bit 10, on): the entries of the margins are
@@ -126,11 +126,45 @@ with the probes in `clashatdemonheadwide/probes` (`zz_new.rs`, with the accessor
   are hidden objects or pictures. No option: there is nothing to limit. Letting shots reach the
   margins would take 16-bit shots and hits on hidden objects in the game's code.
 - **Edge spawns**: not applicable, the game has no generators (2).
-- **The margins' objects awake** (with `margin_freeze` off): they act as the game's hidden
-  objects act (they stand still, are not hit and do not hit); the handlers read the 8-bit screen
-  x `$0352` at about 52 places, so making them move and fight in a margin would mean 16-bit x in
-  all of them: not done.
-
+- **Awake enemies in the margins** (`margin_freeze` off): every object of the margins acts as on
+  the screen. The game's handlers move and test only the objects it shows (a hidden one mostly
+  stands still), from their 8-bit screen x `$0352`. So:
+  - The objects' loop leaves the handler of an object hidden in a margin (`wide_handler`,
+    `defer_test`: an area across, not the game's stop `$058D` = 3, its true x in
+    [-OM, 0) or [256, 256 + OM)), marked in `WV_DEF` (the loop's number, for its frame parity
+    `$0451`; moved with the slot by `wide_removed`). After the split `awake_pass` runs these
+    handlers (bank 5, the last slot first): their cost goes to the overclock, the sprite-0 wait
+    stays on the original's line.
+  - Each is shown to its handler at the screen's edge (`make_fake`): b7 set, its true y, x
+    `$F4` on the right or `$08` on the left with the true x's low 2 bits. Its world place is
+    the game's own (the handlers move it there); `$F6F9`'s hidden place (`$F7A3`, `wide_hide`)
+    keeps it shown at the edge while its handler runs, its true screen x on 16 bits worked out
+    again (`true_sx`). The game's own edge rules then apply to it as to an object at an edge on
+    the screen (`$F6A8` and the kinds' `$893A`, `$9C7E`, `$ACBD`, `$B74E`...: it turns back
+    in), so an enemy made ahead walks in from the margin.
+  - The distance to the player (`$F42C`, the game's one routine for it, about 40 callers in
+    the handlers; `$F409` is `$F40F` and it): from the true x on 16 bits (`wide_dx`: the
+    distance / 16, at most 15, b7 when right of him). Bank 5 `$BCAB` (kinds `$19`, `$49`, the
+    only handler that takes the player's x less its own) likewise (`wide_pxox`). The other reads
+    of `$0303` in the handlers take no object x (`$B81A`, `$AF37`), or follow `$F42C`.
+  - The touch of the player (`$EED4`) and his shots (`$EF9B`): none for it (`wide_touch`,
+    `wide_shot`); its true place is off the screen, where his shots never go (they are removed
+    at x >= `$F8`).
+  - What it makes at a screen place (`$E64B`: its shots, its children; `$E69A`, `wide_child`):
+    put at the true place (the world x moved by the true x less the shown one, on 16 bits),
+    hidden when that is off the screen. What it makes at its own world place (`$E6A1`, `$E6CE`)
+    is right already.
+  - Its terrain probes (queued at screen x in `$0460`/`$047B` + k, read by the game in the
+    nametable at the next vblank, `$9350`, `$BA0F`, into `$0496` + k): the probes it queued
+    (`mark_probes`, `$034F` before and after its handler) are answered from the map
+    (`probes_pass`: three passes, bank 1 the screen, strip and block, bank 0 the metatile, bank 1
+    the tile and the room's event patch, as the decoder), at the true place (the probe's x less
+    the shown one, signed, plus the true x), and written over the vblank's reads before the next
+    frame's first handler (`apply_probes`). Past the area: a blank tile.
+  - Its handler done, it is hidden again (`$F7A3`'s state: the game's sprites never show it, the
+    margins' pass draws it from its world place), or put on the screen by `$F6F9` when it walked
+    into `$044E`-`$044F`; past the far band it leaves as in the objects' loop (`$8086`-`$80DC`:
+    `$8120` for kinds `$29`-`$2C`, `$EE96`).
 ## 4. Options and aids
 
 | Key | Bit | Default | What it does |
@@ -140,7 +174,7 @@ with the probes in `clashatdemonheadwide/probes` (`zz_new.rs`, with the accessor
 | `no_slowdown` | 2 | on | overclock 255 each frame: no lag frame |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |
 | `level_select` | 4 | off | the route chosen on the route map |
-| `margin_freeze` | 5 | on | the margins' entries asleep until the game makes them at its column |
+| `margin_freeze` | 5 | on | the margins' entries asleep until the game makes them at its column; off, every object of the margins acts as on the screen |
 | `margin_freeze_tint` | 6 | on | the asleep ones in grey |
 | `margin_reserve` | 9 | on | the margins' objects leave when the game makes its own |
 | `margin_freeze_slotless` | 10 | on | the asleep ones are pictures: no object slot |
@@ -153,7 +187,13 @@ with the probes in `clashatdemonheadwide/probes` (`zz_new.rs`, with the accessor
   power-on, the menus, then play with right, A and B; 2400 frames): original 2212, the pack 2212
   at margin 128 for options `661` (the defaults without `no_slowdown`), `1`, `21`, `61`, `221`,
   `421`, `441`, and at margin 0. In a busy scene (a state in play, 1500 frames of right, A and B):
-  2592 against 2592. With `no_slowdown` 2214 (two lag frames of the original gone).
+  2592 against 2592. With `no_slowdown` 2214 (two lag frames of the original gone). With
+  `margin_freeze` off the waiting handlers add `DEF_LINES` (17) each and `AWAKE_LINES` (8) once to
+  that overclock: measured over 900 frames of route 5 (1364 handlers run after the split), 586
+  cycles a handler on average, 1404 at most (12.3 lines). The frames without an NMI, frame by frame
+  (`probes/lagframes.ps1`, the game's `$22` each frame): options `601` and `621` at margin 128, 2400
+  frames from power-on, the same 7 frames as the original's; in the busy scene, none in either;
+  the NMIs 2212 = 2212 (and 2212 = 2212 in the Japanese build).
 - **No slowdown** (component `no_slowdown`): the NMI's OAM address write (`$FF09`, `LDA #$00 /
   STA $2003`) becomes `JSR wide_clock`: overclock 255 first. The game itself rarely lags.
 - **Smooth scrolling** (component `smooth_scroll`): the play loop's end (bank 6 `$B9D1`, `JMP
@@ -192,13 +232,24 @@ portable: a state made without the pack goes on with it (and the reverse) to the
   drawing) in the first route; visual sheets at margin 128 across routes, the talks' screens with
   empty margins, the areas up and down empty.
 - Played at margin 128 (USA and Japanese builds): the first routes walked right, the
-  margins' enemies grey until the game makes them at their column, then theirs; with
-  `margin_freeze` off (options `1`, `21`) the far band widened, the objects kept in the margins.
+  margins' enemies grey until the game makes them at their column, then theirs.
+- Awake (`margin_freeze` off, options `601`, `611`), each object's place every frame
+  (`CLASHLOG`): in the first route, two kind 6 fliers made ahead at x 320 and 352 move in the right
+  margin from frame 110 and come in (the original makes the first at x 242 on frame 150); a kind
+  $21 walker at x 365 walks in (338, 310, 282, then on the screen); in route 5, a kind $3E at x 358
+  walks left in (329 by frame 1239) on its floor (y $B0 kept), and a kind $12 at x -51 in the left
+  margin shoots: its kind $2E is made at x -43, its true place (8 pixels from it), and flies on in
+  the margin. The probes' answers against the map's model (`probes/prbcheck.py`, 1500 frames of
+  the first route): 29 of 29 the model's tile. With `margin_freeze` on, the game's RAM still the
+  original's but the stack (900 frames, margin 128).
 - The parity, lag, smooth scrolling, invincibility and level select measures above (`probes`:
   `parity1.ps1`, `parity.ps1`, `lag.ps1`, `births.ps1`, `ramdiv.ps1`, `smoothan.py`).
 
-Not checked: every route of the game to its end; the areas up and down at length; the
-prototype.
+Not checked: every route of the game to its end; the areas up and down at length; every kind
+awake in a margin (the bosses' handlers among them). Not done: the Japanese prototype
+(*Dengeki - Big Bang! (Japan) (Beta)*, `0C462638`): all eight banks differ from the Japanese
+release (3758 to 15726 bytes each, the fixed bank 7867), an earlier program whose every place the
+hack uses would have to be found again by role; the release builds are done first.
 
 ## 6. Appendices
 
@@ -316,6 +367,30 @@ KEEP_SLOTS      = 3             ; the margins' spawns leave this many of the 10 
 STALE_NMIS      = 6
 WV_PICKED       = EXT + $23D    ; 1 once the player changed the route on the map (level select)
 WV_STEP         = EXT + $23E    ; level select's step, its ones
+; Awake enemies in the margins (margin_freeze off): their handlers run after the split.
+WV_CUR          = EXT + $23F    ; the slot's offset + 1 of the handler running in a margin (0 none)
+WV_FAKEX        = EXT + $6C0    ; the screen x it is shown at to its handler (at the edge)
+WV_TXL          = EXT + $6C1    ; its true screen x, 16 bits
+WV_TXH          = EXT + $6C2
+WV_P0           = EXT + $6C3    ; the probes' count before its handler
+WV_APPLY        = EXT + $6C4    ; 1: the margins' probes answered, to write before the handlers
+WV_IDXD         = EXT + $6C5    ; the object the pass is at (its number)
+WV_SAVE451      = EXT + $6C6    ; the game's $0451 kept
+WV_DTMP         = EXT + $6C7    ; scratch (4)
+WV_ZP           = EXT + $6CB    ; $00, $01 kept by the probes' passes (2)
+WV_DEF          = EXT + $700    ; per slot (its offset): the objects' loop's number + 1 when its handler waits
+WV_PXL          = EXT + $240    ; per probe ($0460 + k, k 0-$1A): its object's true x (then its tile row)
+WV_PXH          = EXT + $260
+WV_PF           = EXT + $280    ; its object's x as shown
+WV_PRES         = EXT + $2A0    ; its answer (block, metatile, then tile)
+WV_PM           = EXT + $2C0    ; b7 a margin probe, b0-2 the metatile row, b3-4 the corner, b6 none
+WV_PC           = EXT + $2E0    ; its data screen (b4-7) and 16-pixel column (b0-3)
+PROBES          = $1B
+FAKE_RIGHT      = $F4           ; the screen x a margin's object is shown at to its handler,
+FAKE_LEFT       = $08           ; the true x's low 2 bits kept
+DEF_LINES       = 17            ; the lines one handler and its probes may take, at most (measured:
+                                ; 586 cycles a handler on average, 1404 at most, see the doc)
+AWAKE_LINES     = 8             ; the passes' own lines (bank switches, the probes' map)
 PAD_SELECT      = $04           ; the game's pad bits ($26 held): A 1, B 2, Select 4, Start 8, Up $10, Down $20, Left $40, Right $80
 ; The places of the Japanese build (Dengeki - Big Bang!, -D JAPAN) that moved: the play loop
 ; (bank 6) and the route map's number (bank 2); the rest of the code the hack uses is in place.
@@ -437,8 +512,9 @@ wide_nmi:
 ; handlers moving them only while shown); farther ($044D, $0450) it is removed. The hack moves the
 ; two far bands out by the objects' margin: the objects of the margins live on there as the game's
 ; hidden ones, asleep as the original keeps them off the screen, and the hack draws them on the
-; extension's second sprite page from their world place. The game never sees them on the screen:
-; its collisions, its terrain probes and its handlers' tests of the screen x are the original's.
+; extension's second sprite page from their world place. With margin_freeze the game never sees
+; them on the screen: its collisions, its terrain probes and its handlers' tests of the screen x
+; are the original's. Without it, every object of the margins acts as on the screen (awake_pass).
 
 ; The bands (in place of $E91B-$E93B, the across areas' end of $E8EC; A the camera's column,
 ; $01 the area's end): the game's, the far ones moved out by OM / 16 columns.
@@ -504,8 +580,10 @@ wide_after_split:
     AND      #OPT_NO_SLOWDOWN
     BNE      :+
     JSR      margin_lines
+    JSR      awake_lines
     STA      WIDE_OVERCLOCK
-:   JSR      draw_far
+:   JSR      awake_pass
+    JSR      draw_far
     LDX      WV_X
     LDY      WV_YS
     RTS
@@ -1297,7 +1375,10 @@ wide_game_spawn:
 ; The objects' loop's call of the object's handler (bank 5 $8083, in place of JSR $8174, X its
 ; slot): an asleep object's band test only, or its waking; else the game's handler.
 wide_handler:
-    LDA      WV_ENT,X
+    LDA      WV_APPLY               ; the margins' probes of the last frame answered first
+    BEQ      :+
+    JSR      apply_probes
+:   LDA      WV_ENT,X
     BPL      @run
     LDA      OBJ_WSCREEN,X          ; its column
     ASL
@@ -1320,7 +1401,15 @@ wide_handler:
     AND      #$7F
     STA      WV_ENT,X
 @run:
+    JSR      defer_test             ; awake in a margin: run after the split (awake_pass)
+    BCS      @defer
     JMP      $8174
+@defer:
+    LDA      $0451
+    CLC
+    ADC      #1
+    STA      WV_DEF,X
+    RTS
 @asleep:
     JMP      $F6F9
 
@@ -1347,8 +1436,11 @@ wide_removed:
 :   TAY                             ; the last slot
     LDA      WV_ENT,Y
     STA      WV_ENT,X
+    LDA      WV_DEF,Y               ; and its run after the split
+    STA      WV_DEF,X
     LDA      #$00
     STA      WV_ENT,Y
+    STA      WV_DEF,Y
     LDY      OBJ_COUNT
     DEY
     RTS
@@ -1430,6 +1522,814 @@ margin_lines:
 @zero:
     LDA      #$00
 @none:
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; Awake enemies in the margins (margin_freeze off).
+;
+; The game's handlers move and test only the objects it shows: a hidden one (b7 clear, the 4
+; columns past an edge in the original) mostly stands still. In a margin, with margin_freeze off,
+; an object acts as on the screen: the objects' loop leaves its handler (wide_handler, WV_DEF) and
+; awake_pass runs it after the split (its cost goes to the overclock, the split stays on the
+; original's line), shown to it at the screen's edge: x FAKE_RIGHT or FAKE_LEFT, the true x's low
+; 2 bits kept, its y the true one. So the game's own rules at the edges apply to it as to an
+; object reaching an edge on the screen (it turns back in, $F6A8, $893A...). Its world place is
+; the game's (its handler moves it there); its true screen x WV_TXH:WV_TXL is worked out from it at
+; each $F6F9 (wide_hide). What the edge x would make wrong:
+;  * the distance to the player ($F42C, the game's one test of it, about 40 callers; bank 5
+;    $BCAB for kinds $19 and $49): from the true x (wide_dx, wide_pxox);
+;  * the touch and the shots ($EED4, $EF9B): none (its true place is off the screen);
+;  * what it makes at a screen x ($E64B: its shots, its children): put at the true place
+;    (wide_child), hidden when that is off the screen;
+;  * its terrain probes (queued at screen x, read by the game in the nametable at the next
+;    vblank): answered from the map at the true place (probes_pass, apply_probes).
+; Its handler done, it is hidden again (the game's sprites never show it, the margins' pass draws
+; it), or put on the screen by $F6F9 when it walked in; past the far band it leaves as in the
+; objects' loop ($8086-$80DC).
+
+; C set when the object X (status in A not 0) is awake in a margin: margin_freeze off, an area
+; across, hidden, its true x in a margin. Sets WV_TXH:WV_TXL. Keeps X and Y.
+defer_test:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BNE      @no
+    LDA      WV_OM
+    BEQ      @no
+    LDA      AXIS
+    BMI      @no
+    LDA      $058D                  ; the game's own stop of every object
+    CMP      #$03
+    BEQ      @no
+    LDA      OBJ_STATUS,X
+    BEQ      @no
+    BMI      @no
+    JSR      true_sx
+    JMP      in_margin
+@no:
+    CLC
+    RTS
+
+; WV_TXH:WV_TXL = the object X's true screen x: its world x (the screen in the low nibble of
+; $0355) less the objects' camera ($033D, $29). Keeps X and Y.
+true_sx:
+    LDA      OBJ_WX,X
+    SEC
+    SBC      SCROLL_X
+    STA      WV_TXL
+    LDA      OBJ_WSCREEN,X
+    AND      #$0F
+    SBC      SCREEN
+    STA      WV_TXH
+    RTS
+
+; C set when WV_TXH:WV_TXL is in a margin: [-OM, 0) or [256, 256 + OM).
+in_margin:
+    LDA      WV_TXH
+    CMP      #$FF
+    BEQ      @left
+    CMP      #$01
+    BNE      @no
+    LDA      WV_TXL
+    CMP      WV_OM
+    BCS      @no
+    SEC
+    RTS
+@left:
+    LDA      WV_TXL
+    CMP      WV_OMLEFT
+    RTS                             ; C set from 256 - OM up
+@no:
+    CLC
+    RTS
+
+; The object X shown to its handler at the edge: b7, y the true one (as $F7B7), x the edge's
+; with the true x's low 2 bits (WV_FAKEX).
+make_fake:
+    LDA      OBJ_STATUS,X
+    ORA      #$80
+    STA      OBJ_STATUS,X
+    LDA      OBJ_WY,X
+    SEC
+    SBC      SCROLL_Y
+    STA      OBJ_SY,X
+    LDA      WV_TXL
+    AND      #$03
+    LDY      WV_TXH
+    BMI      :+
+    ORA      #FAKE_RIGHT
+    BNE      :++
+:   ORA      #FAKE_LEFT
+:   STA      OBJ_SX,X
+    STA      WV_FAKEX
+    RTS
+
+; $F6F9's hidden place ($F7A3, in place of LDA $0350,X / AND #$7F / STA $0350,X): the object
+; whose handler runs in a margin stays shown at the edge; any other is hidden as by the game.
+wide_hide:
+    LDA      $03
+    BNE      @game
+    TXA
+    CLC
+    ADC      #1
+    CMP      WV_CUR
+    BNE      @game
+    STY      WV_DTMP
+    JSR      true_sx
+    JSR      in_margin
+    BCC      :+
+    JSR      make_fake
+    LDY      WV_DTMP
+    RTS
+:   LDY      WV_DTMP
+@game:
+    LDA      OBJ_STATUS,X
+    AND      #$7F
+    STA      OBJ_STATUS,X
+    JMP      $F7AB
+
+; The distance to the player ($F42C, in place of SEC / LDA $0352,X / SBC $0303): for the object in
+; a margin, from its true x: $01 (and A) = the distance / 16, at most 15, b7 when right of him.
+wide_dx:
+    TXA
+    CLC
+    ADC      #1
+    CMP      WV_CUR
+    BEQ      @true
+    SEC
+    LDA      OBJ_SX,X
+    SBC      $0303
+    JMP      $F433
+@true:
+    LDA      WV_TXL
+    SEC
+    SBC      $0303
+    STA      WV_DTMP
+    LDA      WV_TXH
+    SBC      #$00
+    BMI      @left
+    BNE      @far_right
+    LDA      WV_DTMP
+    LSR
+    LSR
+    LSR
+    LSR
+    ORA      #$80
+    STA      $01
+    RTS
+@far_right:
+    LDA      #$8F
+    STA      $01
+    RTS
+@left:
+    STA      WV_DTMP + 1            ; negated
+    LDA      #$00
+    SEC
+    SBC      WV_DTMP
+    STA      WV_DTMP
+    LDA      #$00
+    SBC      WV_DTMP + 1
+    BNE      @far_left
+    LDA      WV_DTMP
+    LSR
+    LSR
+    LSR
+    LSR
+    STA      $01
+    RTS
+@far_left:
+    LDA      #$0F
+    STA      $01
+    RTS
+
+; Kinds $19 and $49 (bank 5 $BCAB, in place of LDA $0303 / CLC / SBC $0352,X): the player's x less
+; theirs less 1; from the true x in a margin, $FF (far) when out of a byte.
+wide_pxox:
+    TXA
+    CLC
+    ADC      #1
+    CMP      WV_CUR
+    BEQ      :+
+    LDA      $0303
+    CLC
+    SBC      OBJ_SX,X
+    RTS
+:   LDA      $0303
+    CLC
+    SBC      WV_TXL
+    STA      WV_DTMP
+    LDA      #$00
+    SBC      WV_TXH
+    BNE      :+
+    LDA      WV_DTMP
+    RTS
+:   LDA      #$FF
+    RTS
+
+; The touch of the player ($EED4, in place of LDA $0440) and the player's shots ($EF9B, in place
+; of LDA $053D): none for the object in a margin.
+wide_touch:
+    TXA
+    CLC
+    ADC      #1
+    CMP      WV_CUR
+    BEQ      :+
+    LDA      $0440
+    JMP      $EED7
+:   RTS
+wide_shot:
+    TXA
+    CLC
+    ADC      #1
+    CMP      WV_CUR
+    BEQ      :+
+    LDA      $053D
+    JMP      $EF9E
+:   RTS
+
+; An object made at a screen place ($E64B's end, in place of STA $0354,Y / SEC / RTS): made by the
+; object in a margin, it goes to the true place (its world x moved by the true x less the shown
+; one), hidden when that is off the screen.
+wide_child:
+    STA      OBJ_WX,Y
+    LDA      WV_CUR
+    BEQ      @out
+    LDA      WV_TXL                 ; WV_DTMP + 1:WV_DTMP = true - shown
+    SEC
+    SBC      WV_FAKEX
+    STA      WV_DTMP
+    LDA      WV_TXH
+    SBC      #$00
+    STA      WV_DTMP + 1
+    LDA      OBJ_WX,Y
+    CLC
+    ADC      WV_DTMP
+    STA      OBJ_WX,Y
+    LDA      OBJ_WSCREEN,Y
+    AND      #$0F
+    ADC      WV_DTMP + 1
+    AND      #$0F
+    STA      WV_DTMP + 2
+    LDA      OBJ_WSCREEN,Y
+    AND      #$F0
+    ORA      WV_DTMP + 2
+    STA      OBJ_WSCREEN,Y
+    LDA      OBJ_SX,Y               ; its screen x: on the screen still?
+    CLC
+    ADC      WV_DTMP
+    STA      OBJ_SX,Y
+    LDA      #$00
+    BCC      :+
+    LDA      #$01
+:   CLC
+    ADC      WV_DTMP + 1
+    BEQ      @out
+    LDA      OBJ_STATUS,Y           ; off the screen: hidden, as $F7A3 leaves it
+    AND      #$7F
+    STA      OBJ_STATUS,Y
+    LDA      #$00
+    STA      OBJ_SY,Y
+    STA      OBJ_SX,Y
+    STA      $0361,Y
+@out:
+    SEC
+    RTS
+
+; The lines the handlers waiting for awake_pass may take this frame (A in: the margins' lines,
+; out: the sum, at most 250).
+awake_lines:
+    STA      WV_DTMP + 3
+    LDA      #AWAKE_LINES            ; the passes' own (bank switches, the probes), once
+    STA      WV_DTMP + 2
+    LDA      OBJ_COUNT
+    STA      WV_IDXD
+@slot:
+    DEC      WV_IDXD
+    BMI      @done
+    LDA      WV_IDXD
+    SLOT_OFFSET
+    TAX
+    LDA      WV_DEF,X
+    BEQ      @slot
+    LDA      WV_DTMP + 2
+    CLC
+    ADC      #DEF_LINES
+    ADC      WV_DTMP + 3
+    LDY      #0
+    STY      WV_DTMP + 2
+    BCS      @full
+    CMP      #250
+    BCS      @full
+    STA      WV_DTMP + 3
+    BCC      @slot
+@full:
+    LDA      #250
+    RTS
+@done:
+    LDA      WV_DTMP + 3
+    RTS
+
+; After the split (bank 6 mapped; X and Y kept by the caller): the waiting handlers run (bank 5),
+; from the last slot down (a removal moves the last slot into the one removed), then their probes
+; are answered from the map.
+awake_pass:
+    LDA      OBJ_COUNT
+    STA      WV_IDXD
+    LDX      #$00                   ; any waiting?
+    LDY      #$0A
+:   LDA      WV_DEF,X
+    BNE      @run
+    TXA
+    CLC
+    ADC      #$12
+    TAX
+    DEY
+    BNE      :-
+    RTS
+@run:
+    LDA      $0451
+    STA      WV_SAVE451
+    LDA      #$05
+    JSR      $E600
+@slot:
+    DEC      WV_IDXD
+    BMI      @done
+    LDA      WV_IDXD
+    SLOT_OFFSET
+    TAX
+    LDA      WV_DEF,X
+    BEQ      @slot
+    JSR      run_one
+    JMP      @slot
+@done:
+    LDA      WV_SAVE451
+    STA      $0451
+    LDA      #$00                   ; any left (made past the count) cleared
+    LDX      #$00
+    LDY      #$0A
+:   STA      WV_DEF,X
+    PHA
+    TXA
+    CLC
+    ADC      #$12
+    TAX
+    PLA
+    DEY
+    BNE      :-
+    JSR      $E614
+    JMP      probes_pass
+
+; The handler of the object X in a margin (bank 5 mapped).
+run_one:
+    SEC
+    SBC      #1
+    STA      $0451                  ; its number in the objects' loop (its frame parity)
+    LDA      #$00
+    STA      WV_DEF,X
+    JSR      defer_test             ; still there (WV_TX)
+    BCC      @out
+    JSR      make_fake
+    TXA
+    CLC
+    ADC      #1
+    STA      WV_CUR
+    LDA      $034F
+    STA      WV_P0
+    JSR      $8174
+    JSR      mark_probes
+    LDA      #$00
+    STA      WV_CUR
+    JSR      true_sx                ; on the screen now ($044E-$044F) or hidden again
+    LDA      OBJ_WSCREEN,X
+    ASL
+    ASL
+    ASL
+    ASL
+    STA      WV_DTMP
+    LDA      OBJ_WX,X
+    LSR
+    LSR
+    LSR
+    LSR
+    ORA      WV_DTMP
+    CMP      $044E
+    BCC      @hide
+    CMP      $044F
+    BEQ      @shown
+    BCS      @hide
+@shown:
+    JSR      $F6F9
+    JMP      @gone
+@hide:
+    LDA      OBJ_STATUS,X
+    AND      #$7F
+    STA      OBJ_STATUS,X
+    LDA      #$00
+    STA      OBJ_SY,X
+    STA      OBJ_SX,X
+    STA      $0361,X
+@gone:
+    LDA      OBJ_FLAGS,X            ; past the far band: as the objects' loop ($8086-$80DC)
+    AND      #$40
+    BEQ      @out
+    LDA      OBJ_STATUS,X
+    AND      #$7F
+    CMP      #$29
+    BCC      @remove
+    CMP      #$2D
+    BCS      @remove
+    JSR      $8120
+@remove:
+    JSR      $EE96
+@out:
+    RTS
+
+; The probes the handler queued (its $034F from WV_P0): from the object in a margin, with its
+; true x and the x shown. Keeps X.
+mark_probes:
+    LDY      WV_P0
+@one:
+    CPY      $034F
+    BCS      @out
+    TYA
+    CLC
+    ADC      #$0D
+    CMP      #PROBES
+    BCS      @out
+    STY      WV_DTMP
+    TAY
+    LDA      WV_TXL
+    STA      WV_PXL,Y
+    LDA      WV_TXH
+    STA      WV_PXH,Y
+    LDA      WV_FAKEX
+    STA      WV_PF,Y
+    LDA      #$80
+    STA      WV_PM,Y
+    LDY      WV_DTMP
+    INY
+    BNE      @one
+@out:
+    RTS
+
+; The next frame, before the first handler (wide_handler): the answers written where the vblank
+; put the nametable's ($0496 + k). Keeps X.
+apply_probes:
+    LDA      #$00
+    STA      WV_APPLY
+    LDY      #PROBES - 1
+@one:
+    LDA      WV_PM,Y
+    BPL      @next
+    LDA      WV_PRES,Y
+    STA      $0496,Y
+    LDA      #$00
+    STA      WV_PM,Y
+@next:
+    DEY
+    BPL      @one
+    RTS
+
+; The margins' probes answered from the map (as the decoder: wide_decode/clashatdemonhead.rs):
+; three passes, bank 1 (the screen, its strip and block), bank 0 (the metatile), bank 1 (its tile
+; and the room's event patch).
+probes_pass:
+    LDY      #PROBES - 1
+:   LDA      WV_PM,Y
+    BMI      @some
+    DEY
+    BPL      :-
+    RTS
+@some:
+    LDA      $00
+    STA      WV_ZP
+    LDA      $01
+    STA      WV_ZP + 1
+    JSR      $E5BA                  ; bank 1
+    JSR      probes_blocks
+    JSR      $E614
+    JSR      $E5B5                  ; bank 0
+    JSR      probes_metatiles
+    JSR      $E614
+    JSR      $E5BA                  ; bank 1
+    JSR      probes_tiles
+    JSR      $E614
+    LDA      WV_ZP
+    STA      $00
+    LDA      WV_ZP + 1
+    STA      $01
+    LDA      #$01
+    STA      WV_APPLY
+    RTS
+
+; Pass 1 (bank 1): per probe its world column (the data frame: screen $033D - 1, pixel $29), row
+; ($9350's: y + $2A, 240 lines), screen and 16-pixel column; the block of its strip.
+probes_blocks:
+    LDY      #PROBES - 1
+@one:
+    LDA      WV_PM,Y
+    BMI      :+
+    JMP      @next
+:   LDA      $047B,Y                ; its x less the shown one, signed, plus the true one
+    SEC
+    SBC      WV_PF,Y
+    STA      WV_DTMP
+    LDA      #$00
+    BIT      WV_DTMP
+    BPL      :+
+    LDA      #$FF
+:   STA      WV_DTMP + 1
+    LDA      WV_DTMP
+    CLC
+    ADC      WV_PXL,Y
+    STA      WV_DTMP
+    LDA      WV_DTMP + 1
+    ADC      WV_PXH,Y
+    STA      WV_DTMP + 1
+    LDA      WV_DTMP                ; + the data camera: ($033D - 1) x 256 + $29
+    CLC
+    ADC      SCROLL_X
+    STA      WV_DTMP
+    LDA      WV_DTMP + 1
+    ADC      SCREEN
+    SEC
+    SBC      #$01
+    BMI      @none1                 ; before the area
+    CMP      $033E
+    BEQ      :+
+    BCC      :+
+@none1:
+    JMP      @none                  ; past it
+:   STA      WV_DTMP + 1            ; the data screen
+    LDA      $0460,Y                ; the row, as $9350
+    CLC
+    ADC      SCROLL_Y
+    BCS      @carry
+    CMP      #$F0
+    BCC      @row
+    SBC      #$F0
+    JMP      @row
+@carry:
+    CLC
+    ADC      #$10
+@row:
+    LSR
+    LSR
+    LSR
+    CMP      #30
+    BCS      @none1
+    STA      WV_PXL,Y               ; the tile row
+    LSR                             ; corner: row's low bit x 2 + the column's low bit
+    LDA      #$00
+    ROL
+    ASL
+    STA      WV_DTMP + 2
+    LDA      WV_DTMP
+    AND      #$08
+    BEQ      :+
+    INC      WV_DTMP + 2
+:   LDA      WV_DTMP + 2
+    ASL
+    ASL
+    ASL
+    STA      WV_DTMP + 2            ; b3-4
+    LDA      WV_DTMP                ; the 16-pixel column in the screen
+    LSR
+    LSR
+    LSR
+    LSR
+    STA      WV_DTMP + 3
+    LDA      WV_DTMP + 1
+    ASL
+    ASL
+    ASL
+    ASL
+    ORA      WV_DTMP + 3
+    STA      WV_PC,Y
+    STY      WV_Y
+    LDA      $3A                    ; the screen's id: ($3A) + screen
+    STA      $00
+    LDA      $3B
+    STA      $01
+    LDY      WV_DTMP + 1
+    LDA      ($00),Y
+    STA      $00                    ; its record: $95DF + 4 id (+ 2 for columns 8-15)
+    LDA      #$00
+    ASL      $00
+    ROL
+    ASL      $00
+    ROL
+    STA      $01
+    LDA      $00
+    CLC
+    ADC      #<$95DF
+    STA      $00
+    LDA      $01
+    ADC      #>$95DF
+    STA      $01
+    LDY      #$00
+    LDA      WV_DTMP + 3
+    CMP      #$08
+    BCC      :+
+    LDY      #$02
+:   LDX      WV_Y
+    LDA      WV_PXL,X               ; the metatile row: the upper strip's 1-7 for rows 0-13
+    LSR
+    CMP      #$07
+    BCS      :+
+    ADC      #$01
+    BNE      :++
+:   SBC      #$07
+    INY
+:   ORA      WV_DTMP + 2
+    ORA      #$80
+    STA      WV_PM,X
+    LDA      ($00),Y                ; the strip
+    STA      $00                    ; its block: ($40) + 8 strip + (column & 7)
+    LDA      #$00
+    ASL      $00
+    ROL
+    ASL      $00
+    ROL
+    ASL      $00
+    ROL
+    STA      $01
+    LDA      WV_DTMP + 3
+    AND      #$07
+    ORA      $00
+    CLC
+    ADC      $40
+    STA      $00
+    LDA      $01
+    ADC      $41
+    STA      $01
+    LDY      #$00
+    LDA      ($00),Y
+    LDY      WV_Y
+    STA      WV_PRES,Y
+    JMP      @next
+@none:
+    LDA      #$C0                   ; no map there: blank
+    STA      WV_PM,Y
+    LDA      #$00
+    STA      WV_PRES,Y
+@next:
+    DEY
+    BMI      :+
+    JMP      @one
+:   RTS
+
+; Pass 2 (bank 0): the metatile, ($4A) + 8 block + its row.
+probes_metatiles:
+    LDY      #PROBES - 1
+@one:
+    LDA      WV_PM,Y
+    BPL      @next
+    AND      #$40
+    BNE      @next
+    STY      WV_Y
+    LDA      WV_PRES,Y
+    STA      $00
+    LDA      #$00
+    ASL      $00
+    ROL
+    ASL      $00
+    ROL
+    ASL      $00
+    ROL
+    STA      $01
+    LDA      WV_PM,Y
+    AND      #$07
+    ORA      $00
+    CLC
+    ADC      $4A
+    STA      $00
+    LDA      $01
+    ADC      $4B
+    STA      $01
+    LDY      #$00
+    LDA      ($00),Y
+    LDY      WV_Y
+    STA      WV_PRES,Y
+@next:
+    DEY
+    BPL      @one
+    RTS
+
+; Pass 3 (bank 1): the tile, ($42) + 4 (metatile & $3F) + its corner; the room's event patch.
+probes_tiles:
+    LDY      #PROBES - 1
+@one:
+    LDA      WV_PM,Y
+    BPL      @next
+    AND      #$40
+    BNE      @next
+    STY      WV_Y
+    LDA      WV_PRES,Y
+    AND      #$3F
+    STA      $00
+    LDA      #$00
+    ASL      $00
+    ROL
+    ASL      $00
+    ROL
+    STA      $01
+    LDA      WV_PM,Y
+    LSR
+    LSR
+    LSR
+    AND      #$03
+    ORA      $00
+    CLC
+    ADC      $42
+    STA      $00
+    LDA      $01
+    ADC      $43
+    STA      $01
+    LDY      #$00
+    LDA      ($00),Y
+    LDY      WV_Y
+    STA      WV_PRES,Y
+    JSR      event_tile
+@next:
+    DEY
+    BPL      @one
+    RTS
+
+; The tile the room's event puts at probe Y ($8F1D's patches, bank 1 $8FB2-$8FEC, as the
+; decoder's event_tile): WV_PRES,Y replaced. Keeps Y.
+event_tile:
+    LDX      #$08
+:   LDA      $8FB2,X
+    CMP      $0321
+    BEQ      @room
+    DEX
+    BPL      :-
+    RTS
+@room:
+    LDA      WV_PC,Y                ; its data screen
+    LSR
+    LSR
+    LSR
+    LSR
+    CMP      $8FBB,X
+    BNE      @out
+    CPX      #$08
+    BNE      @bits
+    LDA      $0591
+    BEQ      @out
+    LDX      #$07
+    BNE      @range
+@bits:
+    STX      WV_DTMP
+    LDA      $057A
+:   DEX
+    BMI      :+
+    LSR
+    JMP      :-
+:   LDX      WV_DTMP
+    AND      #$01
+    BEQ      @out
+    CPX      #$07
+    BNE      @range
+    LDA      WV_PC,Y                ; entry 7 ($8F82): columns 2-3 in rows 0-3, column 3 in 18-21
+    AND      #$0F
+    STA      WV_DTMP
+    LDA      WV_PXL,Y
+    CMP      #$04
+    BCS      :+
+    LDA      WV_DTMP
+    CMP      #$02
+    BCC      @out
+    CMP      #$04
+    BCS      @out
+    BCC      @cover
+:   CMP      #18
+    BCC      @out
+    CMP      #22
+    BCS      @out
+    LDA      WV_DTMP
+    CMP      #$03
+    BNE      @out
+@cover:
+    LDA      #$7C
+    STA      WV_PRES,Y
+@out:
+    RTS
+@range:
+    LDA      WV_PC,Y                ; first <= column < end
+    AND      #$0F
+    CMP      $8FC4,X
+    BCC      @out
+    CMP      $8FCC,X
+    BCS      @out
+    LDA      WV_PXL,Y               ; row0 <= row < row0 + count
+    SEC
+    SBC      $8FE4,X
+    BCC      @out
+    CMP      $8FDC,X
+    BCS      @out
+    LDA      $8FD4,X
+    STA      WV_PRES,Y
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1673,6 +2573,15 @@ HOOKS = [
     # Asleep enemies (margin_freeze, its bit read by the code: an entry made ahead is marked so):
     # the objects' loop's call of an object's handler (bank 5, JSR $8174).
     ((5, 0x8083), '20 74 81', lambda s: jsr(s['wide_handler'])),
+    # Awake enemies in the margins (margin_freeze off, src/wide.s awake_pass): $F6F9's hidden place
+    # ($F7A3), the distance to the player ($F42C; bank 5 $BCAB), the touch and the shots ($EED4,
+    # $EF9B), what an object makes at a screen place ($E64B's end, $E69A).
+    (0xF7A3, 'bd 50 03 29 7f 9d 50 03', lambda s: jmp(s['wide_hide'])),
+    (0xF42C, '38 bd 52 03 ed 03 03', lambda s: jmp(s['wide_dx'])),
+    ((5, 0xBCAB), 'ad 03 03 18 fd 52 03', lambda s: jsr(s['wide_pxox'])),
+    (0xEED4, 'ad 40 04', lambda s: jmp(s['wide_touch'])),
+    (0xEF9B, 'ad 3d 05', lambda s: jmp(s['wide_shot'])),
+    (0xE69A, '99 54 03 38 60', lambda s: jmp(s['wide_child'])),
 ]
 # The game's code the hack relies on: (place, length): the reset, the NMI's DMA, the far calls to
 # banks 0 and 4 and their return, the play loop's wait, the route map's number drawing (bank 2).
