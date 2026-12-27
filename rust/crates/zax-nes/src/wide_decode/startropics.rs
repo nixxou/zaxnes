@@ -1,4 +1,4 @@
-//! StarTropics (USA): the margins of the overworld, from its map screens.
+//! `StarTropics` (USA): the margins of the overworld, from its map screens.
 //!
 //! The overworld (and the villages, `GameMode` `$00` 0 or 1) is a grid of screens, 16 a row, its
 //! screen numbers at `MapScreens` (`$0400`, `DecodeMapScreens`). A screen is 16 x 15 metatiles of
@@ -133,7 +133,6 @@ impl Map {
     fn row_pointer(&self, memory: &DecoderMemory<'_>, screen: u8, wanted: usize) -> Option<u16> {
         let mut at = self.word(memory, self.screens.checked_add(u16::from(screen) * 2)?)?;
         let mut rows = 0usize;
-        let mut value = 0u16;
         while rows < 15 {
             let op = self.byte(memory, at)?;
             at = at.checked_add(1)?;
@@ -143,7 +142,7 @@ impl Map {
             let count = usize::from(op & 0x0F);
             match op >> 4 {
                 0 | 1 => {
-                    value = u16::from(self.byte(memory, at)?) << 8;
+                    let mut value = u16::from(self.byte(memory, at)?) << 8;
                     at = at.checked_add(1)?;
                     for _ in 0..count {
                         value = value.wrapping_add(u16::from(self.byte(memory, at)?));
@@ -155,7 +154,7 @@ impl Map {
                     }
                 }
                 2 => {
-                    value = self.word(memory, at)?;
+                    let value = self.word(memory, at)?;
                     at = at.checked_add(2)?;
                     if (rows..rows + count).contains(&wanted) {
                         return Some(value);
