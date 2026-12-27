@@ -1,0 +1,34 @@
+# WIDE: Destiny of an Emperor (USA)
+
+Branch `feat/wag-destinyofanemperor` (Zaxnes), `wag-destinyofanemperor` (pack sources,
+`destinyofanemperorwide`). Hack doc: `rust/docs/hacks/destinyofanemperor/WIDESCREEN-HACK.md`.
+
+## State
+
+| Point | State |
+|---|---|
+| A1 margins | done: decoder `wide_decode/destinyemperor.rs` (the world's grid, bank 9), self-checked against the centre |
+| A2 people | done (`margin_enemies`, "People in the margins"): the second sprite page from each person's block and 8-bit x |
+| A3 asleep, tint | waived: every person made at the map's entry (`$E7FC`), all moved wherever they are (`$F91B`, `$F70E`) |
+| A4 attacks 4:3 | waived: no attack on the map, the fights on their own screen |
+| A5 edge spawns | waived: no generators |
+| A6 reserve, slotless | waived: every person has its slot from the map's start; the margins' people take no game sprite |
+| A7 invincible | done: battle damage (bank 14 `$9916`), effect `$1A` (`$BA8D`), the halving event (bank 13 `$AB2F`), the field's loss (`$E5B1`) |
+| A8 no slowdown | done: `$EEFF`, 255; idle loop `$C016`-`$C018` |
+| A9 smooth scrolling | done: `$F70A`, x and y, offset 0 against the playfield |
+| A10 level select | done: B held + Select in the field, the next visited place through its door on the world map |
+| A11 parity | done: 9000 frames from power-on, RAM and PRG-RAM equal at margins 0 and 128 |
+| A12 builds | Tenchi o Kurau (Japan) and Rev 1: not done yet (code moved nearly everywhere, a port of its own) |
+| A13 disassembly, doc, probes | done (`disasm/zaxnes-local`, rebuilt byte for byte) |
+
+## Choices made without asking
+
+- The disassembly is local (no public one; the catalogue's earlier listing was taken for Mega Man 2).
+- Level select on B + Select: Select alone (held, with A) opens the field's menu (`$F152`), so the
+  hook sits in front of that test and needs B held; the places are the world map's door records,
+  found by `tools/build.py` with a fill of the walkable blocks (the records do not say which map a
+  door is in).
+- No slowdown's hook at `$EEFF`: the first place (`$EEE4`) covered the target of the NMI's task
+  loop (`$EEE6`) and broke the picture.
+- The people's overclock (56 lines) only after a frame they were drawn in, so a battle runs as
+  the original.
