@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 158] = [
+const CATALOGUE: [BuiltinPatch; 160] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4728,6 +4728,42 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         // The main loop (the game runs in its NMI): INC $23 / LDA $23 / ADC $1B / STA $23 / JMP.
         idle_loop: Some((0xFB5C, 0xFB66)),
     },
+    BuiltinPatch {
+        name: SUPERC_WORLD,
+        game: "Super C",
+        rom_name: "Super C (World) (Contra Anniversary Collection)",
+        source_crc: 0x6CA0_B45C,
+        // The USA pack by its signatures: the same code; 38 bytes of bank 0's
+        // title graphics differ, nowhere the hack or the decoder reads.
+        bps: &[],
+        pack_file: "superc-usa-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB5C, 0xFB66)),
+    },
+    BuiltinPatch {
+        name: SUPERC_WORLD_KCS,
+        game: "Super C",
+        rom_name: "Super C (World) (Konami Collector's Series) (Unl)",
+        source_crc: 0x6960_3DB7,
+        // The USA pack by its signatures: the same code; 111 bytes of bank 0's
+        // title graphics differ, nowhere the hack or the decoder reads.
+        bps: &[],
+        pack_file: "superc-usa-widescreen.zxpk",
+        options: SUPERC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFB5C, 0xFB66)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5196,6 +5232,12 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Super C (USA) widescreen patch.
 pub const SUPERC_USA: &str = "Super C (USA) widescreen";
+
+/// Name of the Super C (World) (Contra Anniversary Collection) widescreen patch.
+pub const SUPERC_WORLD: &str = "Super C (World) (Contra Anniversary Collection) widescreen";
+
+/// Name of the Super C (World) (Konami Collector's Series) widescreen patch.
+pub const SUPERC_WORLD_KCS: &str = "Super C (World) (Konami Collector's Series) widescreen";
 
 const SUPERC_USA_OPTIONS: &[HackOption] = &[
     // The horizontal levels' enemies (1, 3, 4, 8) made, moving and drawn in the margins, up to 128
