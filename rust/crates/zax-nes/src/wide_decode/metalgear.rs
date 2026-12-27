@@ -20,22 +20,44 @@
 //! byte 2 left, byte 3 right, `$FF` none; rooms `$80`-`$CF` have no walking exits). The margins
 //! show those rooms, each drawn only when its background tiles and palette are the room in
 //! play's (the CHR-RAM holds one set: another set would show the wrong graphics), nothing past a
-//! room with no exit that way. A row of the playfield whose centre does not show the room in play
-//! (a room being drawn, the title, the menus, the radio, the status bar) keeps empty margins,
-//! unless most of the screen shows it (a message box over a few rows).
+//! room with no exit that way. The playfield's rows get margins only while the screen shows the
+//! room in play (at least 320 of 384 tiles, every other column: a message box over a few rows
+//! still leaves them); a room being drawn, the title, the menus and the radio keep empty margins,
+//! and so does the status bar.
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder of Metal Gear.
-pub struct MetalGear;
+/// The decoder of Metal Gear: the places of the game's tables in its build.
+pub struct MetalGear {
+    metatile_tiles: u16,
+    metatile_attrs: u16,
+    exits: u16,
+    exits_high: u16,
+}
 
-/// The decoder.
-pub static METALGEAR: MetalGear = MetalGear;
+/// The decoder of the USA and European builds.
+pub static METALGEAR: MetalGear = MetalGear {
+    metatile_tiles: 0x8003,
+    metatile_attrs: 0x800F,
+    exits: 0x8B30,
+    exits_high: 0x8C30,
+};
+
+/// The decoder of the Japanese original (Famicom): the same data, bank 4's tables elsewhere
+/// (`$D9FC`, `$D9A3`, `$823A`).
+pub static METALGEAR_JAPAN: MetalGear = MetalGear {
+    metatile_tiles: 0x8020,
+    metatile_attrs: 0x8040,
+    exits: 0x8B66,
+    exits_high: 0x8C66,
+};
 
 /// CRC-32 of the USA build's data (PRG-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x8174_31EC;
 /// The European build: the same room data at the same places (its fixed bank's code moved).
 pub const SOURCE_CRC_EUROPE: u32 = 0x84C4_A12E;
+/// The Japanese original.
+pub const SOURCE_CRC_JAPAN: u32 = 0x805F_81BC;
 
 const ROOM: u16 = 0x0030;
 const BANK_SIZE: usize = 0x4000;
@@ -46,10 +68,6 @@ const ROOM_FLAGS: u16 = 0xFE00;
 const ROOM_SETS: u16 = 0xFD00;
 const ROOMS: u16 = 0x8001;
 const ROOMS_HIGH: u16 = 0x8101;
-const METATILE_TILES: u16 = 0x8003;
-const METATILE_ATTRS: u16 = 0x800F;
-const EXITS: u16 = 0x8B30;
-const EXITS_HIGH: u16 = 0x8C30;
 const EXIT_LEFT: u16 = 2;
 const EXIT_RIGHT: u16 = 3;
 const NO_ROOM: u8 = 0xFF;
@@ -57,10 +75,9 @@ const NO_ROOM: u8 = 0xFF;
 /// The playfield's nametable rows.
 const ROWS: usize = 24;
 const COLUMNS: usize = 32;
-/// How many of a row's 32 columns must show the room for the row to be placed.
-const ROW_MATCHES: usize = 28;
-/// Or how many of the playfield's 768 tiles (a message box over some rows).
-const SCREEN_MATCHES: usize = 640;
+/// How many of the playfield's 384 tiles compared (every other column) must show the room in
+/// play for its rows to get margins (a message box over a few rows still leaves them).
+const SCREEN_MATCHES: usize = 320;
 
 impl MarginDecoder for MetalGear {
     fn decode_row(
@@ -70,23 +87,28 @@ impl MarginDecoder for MetalGear {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        let rom = Rom { memory };
+        let rom = Rom { memory, layout: self };
         let tile_row = usize::from(row.coarse_y());
         if tile_row >= ROWS || row.nametable_x() != 0 || row.coarse_x() != 0 || row.fine_x != 0 {
             return true;
         }
         let room = memory.ram(ROOM);
-        let matches = |tile_row: usize| {
-            (0..COLUMNS)
-                .filter(|&column| {
-                    rom.tile(room, column, tile_row).is_some_and(|(tile, _)| {
-                        (memory.nametable)(0x2000 + (tile_row * COLUMNS + column) as u16) == tile
+        // The screen must show the room in play: every other column of the playfield's rows
+        // compared (a blank row alone, as on the title, also matches a room's sky).
+        let shown = (0..ROWS)
+            .map(|tile_row| {
+                (0..COLUMNS)
+                    .step_by(2)
+                    .filter(|&column| {
+                        rom.tile(room, column, tile_row).is_some_and(|(tile, _)| {
+                            (memory.nametable)(0x2000 + (tile_row * COLUMNS + column) as u16)
+                                == tile
+                        })
                     })
-                })
-                .count()
-        };
-        if matches(tile_row) < ROW_MATCHES && (0..ROWS).map(matches).sum::<usize>() < SCREEN_MATCHES
-        {
+                    .count()
+            })
+            .sum::<usize>();
+        if shown < SCREEN_MATCHES {
             return true;
         }
         let sides = [rom.neighbour(room, EXIT_LEFT), rom.neighbour(room, EXIT_RIGHT)];
@@ -119,6 +141,7 @@ impl MarginDecoder for MetalGear {
 /// The game's data, as it reads it.
 struct Rom<'a, 'b> {
     memory: &'a DecoderMemory<'b>,
+    layout: &'a MetalGear,
 }
 
 impl Rom<'_, '_> {
@@ -154,7 +177,7 @@ impl Rom<'_, '_> {
         if (0x80..0xD0).contains(&room) {
             return None;
         }
-        let table = if room < 0x80 { EXITS } else { EXITS_HIGH };
+        let table = if room < 0x80 { self.layout.exits } else { self.layout.exits_high };
         let exits = self.word(TILE_BANK, table + (u16::from(room) * 2 & 0xFF))?;
         let next = self.byte(TILE_BANK, exits.wrapping_add(exit))?;
         if next == NO_ROOM || self.background_set(next)? != self.background_set(room)? {
@@ -176,10 +199,10 @@ impl Rom<'_, '_> {
         };
         let cell = u16::try_from((tile_row / 4) * 8 + column / 4).ok()?;
         let metatile = u16::from(self.byte(ROOM_BANK, screen.wrapping_add(cell))?);
-        let tiles = self.word(TILE_BANK, METATILE_TILES + set * 2)?;
+        let tiles = self.word(TILE_BANK, self.layout.metatile_tiles + set * 2)?;
         let k = u16::try_from((tile_row % 4) * 4 + column % 4).ok()?;
         let tile = self.byte(TILE_BANK, tiles.wrapping_add(metatile * 16 + k))?;
-        let attrs = self.word(TILE_BANK, METATILE_ATTRS + set * 2)?;
+        let attrs = self.word(TILE_BANK, self.layout.metatile_attrs + set * 2)?;
         let attr = self.byte(TILE_BANK, attrs.wrapping_add(metatile))?;
         let shift = ((tile_row >> 1) & 1) * 4 + ((column >> 1) & 1) * 2;
         Some((tile, (attr >> shift) & 3))
@@ -200,7 +223,7 @@ mod tests {
             nametable: &|_| 0,
             nametable_written: &|_| 0,
         };
-        let data = Rom { memory: &memory };
+        let data = Rom { memory: &memory, layout: &METALGEAR };
         assert_eq!(data.neighbour(0x90, EXIT_LEFT), None);
     }
 }

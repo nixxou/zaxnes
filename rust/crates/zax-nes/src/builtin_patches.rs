@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 163] = [
+const CATALOGUE: [BuiltinPatch; 164] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4822,6 +4822,25 @@ const CATALOGUE: [BuiltinPatch; 163] = [
         boot_zone: true,
         zone_data: true,
         idle_loop: Some((0xC044, 0xC047)),
+    },
+    BuiltinPatch {
+        name: METALGEAR_JAPAN,
+        game: "Metal Gear",
+        rom_name: "Metal Gear (Japan)",
+        source_crc: 0x805F_81BC,
+        // The USA hack built for the Japanese original (`metalgearwide`, `tools/build.py`): the
+        // same code at other places in every bank (`JAPAN_PLACES`, `-D JAPAN`); the decoder's
+        // bank 4 tables moved (`METALGEAR_JAPAN`). The reset ends in `JMP $C056` to itself.
+        bps: &[],
+        pack_file: "metalgear-japan-widescreen.zxpk",
+        options: METALGEAR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC056, 0xC059)),
     },
 ];
 
@@ -8841,6 +8860,8 @@ mod tests {
 pub const METALGEAR_USA: &str = "Metal Gear (USA) widescreen";
 /// Name of the Metal Gear (Europe) widescreen patch.
 pub const METALGEAR_EUROPE: &str = "Metal Gear (Europe) widescreen";
+/// Name of the Metal Gear (Japan) widescreen patch.
+pub const METALGEAR_JAPAN: &str = "Metal Gear (Japan) widescreen";
 
 const METALGEAR_USA_OPTIONS: &[HackOption] = &[
     // The guards and objects of the rooms left and right drawn in the margins, still where the
