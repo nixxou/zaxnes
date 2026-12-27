@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 158] = [
+const CATALOGUE: [BuiltinPatch; 160] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4727,6 +4727,41 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         zone_data: true,
         idle_loop: Some((0xF2C9, 0xF2CF)),
     },
+    BuiltinPatch {
+        name: STREETGANGS_EUROPE,
+        game: "River City Ransom",
+        rom_name: "Street Gangs (Europe)",
+        source_crc: 0xF5A1_B8FB,
+        // The USA build's pack in PAL (`BUILDS` of `rivercityransomwide/tools/build.py`): the same code
+        // and tables at every place the hack uses, the text translated.
+        bps: &[],
+        pack_file: "rcr-europe-widescreen.zxpk",
+        options: RIVERCITYRANSOM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF2C9, 0xF2CF)),
+    },
+    BuiltinPatch {
+        name: STREETGANGS_EUROPE_VC,
+        game: "River City Ransom",
+        rom_name: "Street Gangs (Europe) (Virtual Console)",
+        source_crc: 0x3CEE_FAD6,
+        // The Virtual Console dump of the European build: the same pack.
+        bps: &[],
+        pack_file: "rcr-europe-widescreen.zxpk",
+        options: RIVERCITYRANSOM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF2C9, 0xF2CF)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5195,6 +5230,12 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the River City Ransom (USA) widescreen patch.
 pub const RIVERCITYRANSOM_USA: &str = "River City Ransom (USA) widescreen";
+
+/// Name of the Street Gangs (Europe) widescreen patch.
+pub const STREETGANGS_EUROPE: &str = "Street Gangs (Europe) widescreen";
+
+/// Name of the Street Gangs (Europe) (Virtual Console) widescreen patch.
+pub const STREETGANGS_EUROPE_VC: &str = "Street Gangs (Europe) (Virtual Console) widescreen";
 
 const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
     // The gang members, the weapons, the people and the bosses drawn in the margins (the sprite

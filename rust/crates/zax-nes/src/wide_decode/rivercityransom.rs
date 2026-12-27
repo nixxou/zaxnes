@@ -30,6 +30,11 @@ pub struct RiverCityRansom;
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xE9C3_87EC;
 
+/// The European build (Street Gangs) and its Virtual Console dump: the same tables at the same
+/// places.
+pub const SOURCE_CRC_EUROPE: u32 = 0xF5A1_B8FB;
+pub const SOURCE_CRC_EUROPE_VC: u32 = 0x3CEE_FAD6;
+
 const CAMERA_X: u16 = 0x00DC;
 const CAMERA_X_HIGH: u16 = 0x00DD;
 const SECTION: u16 = 0x0042;
