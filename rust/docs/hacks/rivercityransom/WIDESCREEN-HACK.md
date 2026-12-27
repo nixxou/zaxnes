@@ -65,7 +65,7 @@ the pad the play loop reads is `$EE` raw; the bounds table `$B9EC` is in bank 1 
 - Off the screen the game has only these tests of the camera: the running enemy's removal
   (bank 12 `$967F`: removed once off the screen), a walking enemy's turn back with a change of looks
   10 pixels past it (bank 12 `$939A`), an enemy marked as come in (bank 12 `$9BEC`, 16 to 240), a
-  boss's wait to be on the screen (bank 9 `$94AC`), a speech line (bank 13 `$952A`). No object is
+  boss's wait to be on the screen (bank 9 `$B4AC`), a speech line (bank 13 `$952A`). No object is
   removed at the screen's edge otherwise: the thrown weapons fly on in world coordinates.
 - **Damage**: bank 8 `$8CEF` (`LDA $04BF,X / SEC / SBC $07`, X the victim, `$04BF,X` the stamina of
   slots 0-3) is the only decrease of a stamina in play (the other stores are the password, the
@@ -131,8 +131,8 @@ the game's (two slots).
 The game has its own sleep off the screen (REQUIREMENTS D27): two gates hold an object until it
 is 16 to 240 pixels into the screen, a gang member's come-in mark (bank 12 `$9BEC`, its script 23,
 given at `$87E7` while `$04F3,X` bit 7 is set: off the band it sets that bit again and does
-nothing else) and a boss's wait before its fight (bank 9 `$94AC`: in the band it starts the fight,
-`$0512`). `wide_come` takes both tests (`$9BF0`, `$94AC`): with `margin_freeze` the game's band, so
+nothing else) and a boss's wait before its fight (bank 9 `$B4AC`: in the band it starts the fight,
+`$0512`). `wide_come` takes both tests (`$9BF0`, `$B4AC`): with `margin_freeze` the game's band, so
 such an object waits in a margin as it waits off the screen in the original, marked per slot
 (`WV_HELD`, the last beat's copy `WV_HELDD` for the sprite build) and its sprites in a margin greyed
 with `margin_freeze_tint` (`$5101 + 4n` bit 0, from `wide_spx`); without it the band is widened by
@@ -204,11 +204,17 @@ default) at margin 0 the RAM at frame 2400 is the original's but the stack.
   (Oak Hill Mall); Select alone: the status panel, no warp.
 - Smooth scrolling: 600 frames walking, margin 128 and 0: the report equals the picture's scroll on
   all 218 frames the camera moved.
-- Waiting in the margins: the band per option read back (`WV_WAKE` 0 and the tint `$40` with
-  both on, `WV_WAKE` 128 with `margin_freeze` off), parity with them (below). **Not checked in
-  play**: no held object was reached. Script 23 is given only by the AI's choice at `$87E7`, and
-  forcing it (pins of `$78`, `$0306`, `$51`, `$76`) was overwritten by the choice at `$8855` before
-  the script ran; the boss's wait needs a boss section. Both hooks are checked by bytes and assembled.
+- Waiting in the margins, the boss's wait (bank 9 `$B4AC`): section `$1D` reached through its entry
+  `$1D` (the game's exit writes), its gang list's fifth member (`$04E1` 4, both gang slots freed) is
+  Otis, placed at x `$2E8`. Without the pack his fight starts (`$0512` `$20`, `$04F3` `$80`) when the
+  camera reaches `$1FF` (233 pixels into the screen); with `margin_freeze` the same (held flag set
+  until then); without it at camera `$194`-`$1BF`, his line "Yo, no dirty shoes" shown with him in
+  the right margin (270 pixels past the camera at `$1DA`). A waiting boss has no sprites in the game
+  (nothing to grey); the tint greys a held object's drawn sprites only.
+- The come-in mark (script 23, bank 12 `$9BEC`): **not checked in play**. Script 23 is given only at
+  `$87E7` (the AI's choice while `$04F3,X` bit 7), and forced values (`$78`, `$0306`, `$51`, `$76`)
+  were replaced by the choice at `$8855` (script 20) before the script ran; no section where it
+  happens naturally was found.
 - Edge spawns, second round: at camera `$1A3`-`$1B3` all eight spawn points of Cross Town are in
   the wide view (M 128); a member made there took the second round (`WV_FB` 1) and was placed at a
   point the game accepts (`$2C0`, `$2F1`, `$2D8`), the same as without the option.
@@ -671,8 +677,8 @@ wide_turn:
 
 ; The game's gates that hold an object off the screen until it is 16 to 240 pixels into it: a gang
 ; member's come-in mark (bank $0C, $9BF0, in place of the distance and its tests; then BCS $9C07
-; held, else JMP $9C10) and a boss's wait for its fight (bank 9, $94AC; BCS $94A4 held, else
-; JMP $94C3). Carry clear: in the band. With margin_freeze the game's band (the object asleep in a
+; held, else JMP $9C10) and a boss's wait for its fight (bank 9, $B4AC; BCS $B4A4 held, else
+; JMP $B4C3). Carry clear: in the band. With margin_freeze the game's band (the object asleep in a
 ; margin, marked for the tint), without it the band widened by the objects' margin.
 wide_come:
     LDA      OBJ_X,X
@@ -892,11 +898,11 @@ HOOKS = [
     ((12, 0x93A1), 'b5 8c e5 dd', lambda s: jsr(s['wide_turn'])),
     # Asleep enemies (margin_freeze and its tint, their bits read by the code): the game's gates that
     # hold an object off the screen, a gang member's come-in mark (bank 12) and a boss's wait for
-    # its fight (bank 9): the 4:3 band (asleep in a margin, greyed) or the wide view's.
+    # its fight (bank 9, $B4AC): the 4:3 band (asleep in a margin, greyed) or the wide view's.
     ((12, 0x9BF0), 'b5 83 38 e5 dc 85 1a b5 8c e5 dd d0 0a a5 1a c9 10 90 04 c9 f0 90 09',
      lambda s: jsr(s['wide_come']) + bytes([0xB0, 0x12]) + jmp(0x9C10)),
-    ((9, 0x94AC), 'b5 83 38 e5 dc 85 1a b5 8c e5 dd d0 eb a5 1a c9 10 90 e5 c9 f0 b0 e1',
-     lambda s: jsr(s['wide_come']) + bytes([0xB0, 0xF3]) + jmp(0x94C3)),
+    ((9, 0xB4AC), 'b5 83 38 e5 dc 85 1a b5 8c e5 dd d0 eb a5 1a c9 10 90 e5 c9 f0 b0 e1',
+     lambda s: jsr(s['wide_come']) + bytes([0xB0, 0xF3]) + jmp(0xB4C3)),
     # Edge spawns (margin_edge_spawns, its bit read by the code): the gang spawner's search of a
     # spawn point off the view (bank 9): its start, a point's distance, its next try.
     ((9, 0xBB99), 'a9 07 85 1b', lambda s: jsr(s['wide_spawn_begin'])),
@@ -909,7 +915,7 @@ HOOKS = [
 CHECKS = [(0xFC4D, 0x03), (0xEF3D, 0x07), (0xEF4C, 0x04), (0xF293, 0x03), ((12, 0x9688), 0x08),
           ((9, 0xBC21), 0x04), ((9, 0xBB9D), 0x04), ((9, 0xBBCF), 0x01),
           ((12, 0x93A5), 0x04), ((12, 0x9C07), 0x03), ((12, 0x9C10), 0x02),
-          ((9, 0x94A4), 0x01), ((9, 0x94C3), 0x03)]
+          ((9, 0xB4A4), 0x01), ((9, 0xB4C3), 0x03)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # No slowdown: the play NMI's first call (JSR $FDF4): the overclock first.

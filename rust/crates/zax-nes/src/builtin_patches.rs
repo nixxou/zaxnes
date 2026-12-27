@@ -5300,7 +5300,7 @@ const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The game's two gates that hold an object off the screen until it is 16 to 240 pixels into it
-    // (a gang member's come-in mark, $9BF0 of bank 12; a boss's wait for its fight, $94AC of
+    // (a gang member's come-in mark, $9BF0 of bank 12; a boss's wait for its fight, $B4AC of
     // bank 9): on, kept on the 4:3 view (the object waits in a margin); off, widened to the wide
     // view (it comes in, or its fight starts, in the margin).
     HackOption {
