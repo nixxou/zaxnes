@@ -120,17 +120,18 @@ on the bank (`probes/`).
   an edge: its 8-bit compare would take one 200 pixels into a margin for one on the other side of
   the screen, and nothing in a margin can be hit by the game's rule. The turtles themselves
   cannot leave the screen and fight hand to hand.
-  With the option off the attacks are drawn in the margins but hit nothing there; making them hit
-  is not done because the enemy hit there could not be played on. The hit test skips a flagged
-  enemy before any compare (`$E813`), and its compare is of 8-bit screen x's (`$E8A6`): both could
-  be widened. But a hit puts the soldier in its hurt, thrown or dying states, and those move it
-  with `$F793` (34 calls in banks 10-11, against one of the flag-aware `$F3F1`) or write its x
-  directly (21 places): screen coordinates, clamped at 0, the flag never changed. Only the walk-in
-  state clears the flag, at the wrap (`$891D`). A soldier hit in a margin would keep its flag
-  with an x those states take for the screen's (one in the left margin clamped to x 0, 256 pixels
-  from where it was), hidden from every later hit by the same `$E813`, until the band removes
-  it: the hack would have to rewrite every state of every enemy kind for a 16-bit x, which is
-  the game's AI itself, not a hook.
+  With the option off, the margin enemies' turns are translated (`wide_obj_turn`, the object
+  loop's vector): a foot soldier flagged within the margins, or on the screen within 16 pixels
+  of an edge, plays its turn with it, the turtles and the attackers put on the screen the same
+  distance apart (turtle 1 at 128 - d / 2, the soldier d further, d at most 120 either way, the
+  offset a whole number of 16-pixel blocks: the soldiers align their x on the stage's grid,
+  `$92D6`). The game's own turn runs on those x's: its hit test (`$E811`, its flag skip and its
+  8-bit compare then true for a soldier in the margin), its moves (`$F793`, its 21 direct writes,
+  the clamp at 0). Then every x is put back on its 16-bit place and the flag `$0556` set from it;
+  anything the turn made (a shot, an item) is moved by the same offset; a turtle out of the
+  translated screen is put at its far end and an attacker out of it flagged (no hit). A soldier
+  hit in a margin is knocked back there, recovers there and is hit again there; with the option
+  on (the default) no turn is translated.
 - **Edge spawns** (`margin_edge_spawns`, bit 8, on): the generators' foot soldiers (bank 10
   `$815A`) are sent OM further out past their edge (the same `push_x`, within the stage's ends).
   The generator's own cap (its count of its kind alive, `$81C1`) and the slot pairs bound them.
@@ -150,9 +151,10 @@ on the bank (`probes/`).
   nothing to draw after its set-up (frame 0: the turrets of stage 9, the crawlers `$96` and the
   pipe `$9A` of stage 11), or with the four pictures taken, stays a sleeper in its slot instead.
 - **No CPU time without a margin**: without OM the hack's code each frame is the frame's
-  settings and, per object, two hooks that test their vector (unset, 0, in a state made without
-  the pack or with the pack turned on in play: then the game's call) and jump to the game's draw
-  and script call (10 and 11 cycles); the game's object draw and script calls are its own.
+  settings and, per object, two hooks: the draw's indirect jump (5 cycles; its vector set
+  earlier in the same sprite build) and the script call's, which tests its vector first (11
+  cycles: unset, 0, in a state made without the pack or with the pack turned on in play, it
+  takes the game's call); the game's object draw and script calls are its own.
 - **No slowdown** (component `no_slowdown`, on): the NMI's copy of the camera (`$FE47`) becomes
   `JSR wide_clock` and a jump to `$FE5D`: overclock 255, then the same copy. Off, the frame's
   settings ask for `HACK_LINES` (16) lines with OM, none without. The overclock is armed at line
@@ -215,6 +217,16 @@ With a margin of 0, or `margin_enemies` off, the game's code and data are the or
   cleared as the game's read passed them. With slotless: pictures drawn in the margin, the game
   making entry 3 itself at its trigger at x `$40` flagged right, its original place.
 - The reserve: with all five pairs taken a soldier came at the game's own `$10`.
+- Attacks in the margins (`turtle_attacks_4_3` off, options `777`), stage 1 with the bot:
+  right margin, slot 13: hit on the screen at x `$F9` (health 4 to 2, hurt state 4), knocked
+  back across the edge (`$FA`... 256 + `$03`, flagged right), recovered there (state 2), hit
+  again there at 256 + 3 (2 to 0), knocked back to 256 + `$47`, dying (state 5). Left margin
+  (a soldier put at -16, turtle 1 at `$12`, Left held): hit at -13 (4 to 2), knocked back to
+  -23, back to -13, hit again (2 to 0), knocked back to -81, dying, drawn in the left margin all
+  along. Before the offset was a whole number of blocks a soldier near the left edge was
+  aligned on the grid across the wrap (`$92ED`: x 9 to `$FF`, flag 0, the right edge); with it,
+  and the 16-pixel edge band translated, it walks on from -1 to 0. 10000 frames of stage 1 and
+  stages 3 and 6 with the waves ended: no hang.
 - Attacks limited to 4:3, stage 6 (`$42` = 5, the traffic cones a turtle kicks: kind `$87` in
   slot 4, its script bank 0 `$8A7D`, which removes it as soon as it is flagged, `$8A88`, as do
   seven other attackers' scripts: the hooks `wide_flagged`). On (the default): the kicked cone
@@ -326,8 +338,8 @@ again at its trigger.
 ; cycle less of that loop, and an interrupt lands on another cycle when the instructions it
 ; interrupts differ: code run each frame changes the random numbers. So the widescreen keeps its
 ; code each frame without a margin to the least: the frame's settings at the sprite build's first
-; call ($CE07), and per object two hooks that test their vector and jump to the game's draw
-; ($CED6) and script call ($F10A); with a margin, the copy of the draw, the bands, the list's
+; call ($CE07), and per object two hooks that jump through their vector to the game's draw
+; ($CED6) and script call ($F10A, its vector tested first); with a margin, the copy of the draw, the bands, the list's
 ; spawns and the objects made ahead. Each aid's code runs only while its option is on.
 
 EXT             = $3000
@@ -566,6 +578,10 @@ wide_frame:
     BEQ      :+
     LDA      #<wide_obj_sleep
     LDY      #>wide_obj_sleep
+    LDX      WIDE_OPTIONS           ; the attacks in the margins: the margin enemies' turns
+    BMI      :+                     ; translated (bit 7, OPT_ATTACKS_4_3, clear)
+    LDA      #<wide_obj_turn
+    LDY      #>wide_obj_turn
 :   STA      WV_OBJVEC
     STY      WV_OBJVEC + 1
     LDA      #$20
@@ -590,16 +606,10 @@ wide_frame:
 ; where it lands moves its sound and its reads of the pad (a read the DMC's fetch spoils is
 ; dropped, $FF05): a per-sprite test in the game's loop moved a pad press by a frame at margin
 ; 0. Without OM the game's loop runs untouched.
-; The vector is 0 until the frame's settings set it: a state made without the pack, or the pack
-; turned on in play, reaches this hook before them; the game's draw then. Y is the object's x
-; ($02), as the game leaves it for $CED6.
+; Its vector is always set: the frame's settings ($CE07) run earlier in the same sprite build,
+; even on the first frame of a state made without the pack.
 wide_draw:
-    LDY      WV_DRAWVEC + 1
-    BEQ      :+
-    LDY      SPR_OBJ_X
     JMP      (WV_DRAWVEC)
-:   LDY      SPR_OBJ_X
-    JMP      OBJ_DRAW
 
 ; The game's object draw ($CEA3-$D043), copied, its sprites' place tested by wide_spr ($CFED).
 ; X is the object, A its frame; the game's $00-$13 as the game uses them.
@@ -1544,6 +1554,277 @@ wide_obj_sleep:
     STA      WV_SLEEP,X
 @run:
     JMP      OBJ_RUN
+
+; ---------------------------------------------------------------------------------------------
+; The margin enemies' turns, with turtle_attacks_4_3 off (the object loop's script call through
+; WV_OBJVEC, OM set). A foot soldier (kinds $02-$2F but the generator $23, slots 7-16) flagged
+; and within the margins, or on the screen within 16 pixels of an edge, plays its turn translated: it and the turtles and attackers it compares
+; with are put on the screen the same distance apart (at most 120 pixels, the game's 8-bit
+; differences being signed), the game's own turn runs on those screen x's (its moves $F793, its
+; direct writes, its clamp at 0, its hit test $E811 with the attackers $E827 and the turtles'
+; blows), then every x is put back on its 16-bit place and the flag $0556 set from it: hurt,
+; thrown or dying in a margin it moves there as on the screen, and is hit again there. Anything
+; its turn makes (a shot, an item) is moved by the same offset. Elsewhere the game's call.
+WT_X            = EXT + $600    ; the enemy
+WT_EH           = EXT + $601    ; its 16-bit x's high byte (1 right, $FF left)
+WT_DL           = EXT + $602    ; its distance from turtle 1, then clamped
+WT_DH           = EXT + $603
+WT_T0           = EXT + $604
+WT_E            = EXT + $605    ; its screen x for the turn
+WT_OFFL         = EXT + $606    ; its 16-bit x less WT_E
+WT_OFFH         = EXT + $607
+WT_HI           = EXT + $608    ; scratch: a high byte
+WT_SAVEX        = EXT + $610    ; per slot: x and flag before the turn
+WT_SAVES        = EXT + $630
+WT_KIND         = EXT + $650    ; per slot: its kind before the turn
+WT_MOV          = EXT + $670    ; per slot: moved onto the turn's screen
+
+wide_obj_turn:
+    LDA      OBJ_KIND,X
+    CMP      #$02
+    BCC      @base
+    CMP      #$30
+    BCS      @base
+    CMP      #$23                   ; a generator: the game's
+    BEQ      @base
+    CPX      #$07
+    BCC      @base
+    CPX      #$11
+    BCS      @base
+    LDA      OBJ_SIDE,X
+    AND      #$03
+    BNE      @flagged
+    LDA      OBJ_X,X                ; on the screen within 16 pixels of an edge: translated too
+    CMP      #$10                   ; (the game's 8-bit moves, and its alignment on the grid,
+    BCC      @edge                  ; $92D6, would wrap it to the other edge)
+    CMP      #$F0
+    BCC      @base
+@edge:
+    LDA      #$00
+    BEQ      @in
+@flagged:
+    CMP      #$01
+    BNE      @left
+    LDA      OBJ_X,X                ; 256 + x, within the right margin
+    CMP      WV_OM
+    BCS      @base
+    LDA      #$01
+    BNE      @in
+@left:
+    CMP      #$02
+    BNE      @base
+    LDA      OBJ_X,X                ; x - 256, within the left margin
+    CLC
+    ADC      WV_OM
+    BCC      @base
+    LDA      #$FF
+@in:
+    STA      WT_EH
+    JMP      translated_turn
+@base:
+    JMP      wide_obj_sleep
+
+translated_turn:
+    STX      WT_X
+    SEC                             ; d = its x less turtle 1's (on the screen)
+    LDA      OBJ_X,X
+    SBC      OBJ_X
+    STA      WT_DL
+    LDA      WT_EH
+    SBC      #$00
+    STA      WT_DH
+    BMI      @neg
+    BNE      @right_far
+    LDA      WT_DL
+    CMP      #121
+    BCC      @placed
+@right_far:
+    LDA      #120
+    STA      WT_DL
+    LDA      #$00
+    STA      WT_DH
+    BEQ      @placed
+@neg:
+    CMP      #$FF
+    BNE      @left_far
+    LDA      WT_DL
+    CMP      #$88
+    BCS      @placed
+@left_far:
+    LDA      #$88
+    STA      WT_DL
+    LDA      #$FF
+    STA      WT_DH
+@placed:
+    LDA      WT_DH                  ; turtle 1 at 128 - d / 2, the enemy d further
+    CMP      #$80
+    LDA      WT_DL
+    ROR      A
+    STA      WT_T0
+    SEC
+    LDA      #$80
+    SBC      WT_T0
+    CLC
+    ADC      WT_DL
+    STA      WT_E
+    SEC                             ; the offset: its 16-bit x less WT_E
+    LDA      OBJ_X,X
+    SBC      WT_E
+    STA      WT_OFFL
+    LDA      WT_EH
+    SBC      #$00
+    STA      WT_OFFH
+    LDA      WT_OFFL                ; a whole number of 16-pixel blocks: the soldiers align
+    AND      #$0F                   ; their x on the stage's grid ($92D6: x + the camera, 4
+    CLC                             ; bits), which the offset keeps
+    ADC      WT_E
+    STA      WT_E
+    LDA      WT_OFFL
+    AND      #$F0
+    STA      WT_OFFL
+    LDY      #$11                   ; the slots' kinds before the turn
+:   LDA      OBJ_KIND,Y
+    STA      WT_KIND,Y
+    DEY
+    BPL      :-
+    LDY      #$00                   ; the turtles and the attackers onto the turn's screen
+    JSR      to_turn
+    LDY      #$02
+    JSR      to_turn
+    LDY      #$04
+    JSR      to_turn
+    LDY      #$05
+    JSR      to_turn
+    LDY      #$06
+    JSR      to_turn
+    LDX      WT_X                   ; the enemy at WT_E, on the screen
+    LDA      WT_E
+    STA      OBJ_X,X
+    LDA      OBJ_SIDE,X
+    AND      #$FC
+    STA      OBJ_SIDE,X
+    JSR      wide_obj_sleep         ; the game's turn
+    LDY      #$00                   ; back: the turtles and attackers
+    JSR      from_turn
+    LDY      #$02
+    JSR      from_turn
+    LDY      #$04
+    JSR      from_turn
+    LDY      #$05
+    JSR      from_turn
+    LDY      #$06
+    JSR      from_turn
+    LDY      #$07                   ; the enemy, and what its turn made
+@slot:
+    LDA      OBJ_KIND,Y
+    BEQ      @next
+    CPY      WT_X
+    BEQ      @back
+    LDA      WT_KIND,Y
+    BNE      @next
+@back:
+    JSR      back_slot
+@next:
+    INY
+    CPY      #$12
+    BCC      @slot
+    LDX      WT_X
+    RTS
+
+; The high byte of slot Y's 16-bit x, from its flag, in WT_HI.
+hi_of:
+    LDA      OBJ_SIDE,Y
+    AND      #$03
+    BEQ      @set
+    CMP      #$01
+    BEQ      @set
+    LDA      #$FF
+@set:
+    STA      WT_HI
+    RTS
+
+; Slot Y onto the turn's screen (its 16-bit x less the offset), kept and marked when it lands
+; there; else left out of reach: a turtle at the screen's far end, an attacker flagged (the hit
+; test skips it, wide_attacker).
+to_turn:
+    LDA      #$00
+    STA      WT_MOV,Y
+    LDA      OBJ_KIND,Y
+    BEQ      @rts
+    LDA      OBJ_X,Y
+    STA      WT_SAVEX,Y
+    LDA      OBJ_SIDE,Y
+    STA      WT_SAVES,Y
+    JSR      hi_of
+    SEC
+    LDA      OBJ_X,Y
+    SBC      WT_OFFL
+    STA      WT_T0
+    LDA      WT_HI
+    SBC      WT_OFFH
+    BNE      @out
+    LDA      WT_T0
+    STA      OBJ_X,Y
+    LDA      OBJ_SIDE,Y
+    AND      #$FC
+    STA      OBJ_SIDE,Y
+    LDA      #$01
+    STA      WT_MOV,Y
+@rts:
+    RTS
+@out:
+    CPY      #$04
+    BCC      @turtle
+    LDA      OBJ_SIDE,Y
+    ORA      #$01
+    STA      OBJ_SIDE,Y
+    RTS
+@turtle:
+    ASL      A                      ; C: its place left of the turn's screen
+    LDA      #$00
+    BCS      :+
+    LDA      #$FF
+:   STA      OBJ_X,Y
+    RTS
+
+; Slot Y back from the turn: moved by the offset, or as it was.
+from_turn:
+    LDA      WT_MOV,Y
+    BNE      back_slot
+    LDA      WT_KIND,Y
+    BEQ      @rts
+    LDA      WT_SAVEX,Y
+    STA      OBJ_X,Y
+    LDA      WT_SAVES,Y
+    STA      OBJ_SIDE,Y
+@rts:
+    RTS
+
+; Slot Y's x put back on its 16-bit place (its turn's x plus the offset), the flag from it.
+back_slot:
+    JSR      hi_of
+    CLC
+    LDA      OBJ_X,Y
+    ADC      WT_OFFL
+    STA      OBJ_X,Y
+    LDA      WT_HI
+    ADC      WT_OFFH
+    BEQ      @screen
+    BPL      @right
+    LDA      #$02
+    BNE      @flag
+@right:
+    LDA      #$01
+    BNE      @flag
+@screen:
+    LDA      #$00
+@flag:
+    STA      WT_HI
+    LDA      OBJ_SIDE,Y
+    AND      #$FC
+    ORA      WT_HI
+    STA      OBJ_SIDE,Y
+    RTS
 
 ; Is the object X asleep (greyed with margin_freeze_tint)? Into WV_TINTOBJ.
 tint_of:

@@ -53,7 +53,8 @@ worktrees the same day (`feat/wag-tmnt2`, packs `wag-tmnt2`).
 ## After the judge's review
 
 - A state made without the pack hung with it (the hooks' vectors 0 until the frame's settings):
-  the two vectored hooks fall back to the game's calls; checked with the judge's `np1700.st`,
+  the script call's hook falls back to the game's call (the draw's vector is set earlier in the
+  same sprite build); checked with the judge's `np1700.st`,
   options 0 and `7E5`.
 - A state made with the pack is no longer offered without it (`to_off` False, reason in
   `build.py`: an object made ahead asleep in a slot, its entry passed, both in the extension's
@@ -63,9 +64,12 @@ worktrees the same day (`feat/wag-tmnt2`, packs `wag-tmnt2`).
 - STAGE_SCREENS moved per build (Europe `$ECEF`, Japan `$ECEA`), checked with its table and the
   game's read (`$DDBB`).
 - A lent picture slot is given back with its three y's cleared, as `$F4D1`.
-- A4 with the attacks off: drawn in the margins, hitting nothing; why not a 16-bit hit test is in
-  the doc (the enemies' hurt and death states move with the 8-bit `$F793` and never touch the
-  flag).
+- A4 with the attacks off: the margin soldiers' turns translated (as Ninja Gaiden's
+  `wide_turn`): hit in the right and the left margins, knocked back there, hit again there;
+  the offset a whole number of 16-pixel blocks (the soldiers' grid alignment `$92D6`) and the
+  16 pixels by each edge translated too. Parity at margin 0, options off: the same as before
+  (RAM identical to frame 1683, the DMC-spoiled pad read at 1684): the draw hook keeps its
+  plain indirect jump, only the script call tests its vector.
 
 ## Not checked
 
