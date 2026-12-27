@@ -101,7 +101,7 @@ their instruction sequences where their code is laid out otherwise (section 6).
   exactly, so the wait ends on the game's own cycle. It is the base's only hook: every other is
   in its option's component (`margin_enemies` holds the frame's settings, the builder's and the
   spawner's hooks, the make, the reserve's and the slotless records' hooks, the pause's and the
-  other screens'; `margin_freeze` the handlers' call; `margin_edge_spawns` the generator's), so
+  other screens', the handlers' call; `margin_edge_spawns` the generator's), so
   with every option off no code of the hack runs after the reset.
 - **The margin** is asked for again each playing frame (`wide_frame`, at the music's call
   `$8830`, component `margin_enemies`), which also sets the objects' margin.
@@ -115,9 +115,11 @@ their instruction sequences where their code is laid out otherwise (section 6).
     OM, which cover the game's own row, not run again;
   - the sprite builder's band becomes `[-OM - 16, 256 + 16 + OM)` (`$FA87`, `wide_band`, its
     limits worked out once a frame in `wide_frame`); an object in the game's own band is drawn at
-    once, one in a margin is deferred and drawn after the screen's objects (`wide_sprites`, a
-    second pass through the game's `$FA77`), so the margins' objects never push the screen's out
-    of the 64-sprite page (the game alternates its slot order, `$F9CB`);
+    once, one in a margin is deferred and drawn after the screen's objects, in a second pass
+    through the game's `$FA77` run after the status bar's split (`wide_late`, at the pad's call
+    `$81B6`, out of the time the frame has before the split; the page is sent at the next NMI), so
+    the margins' objects never push the screen's out of the 64-sprite page (the game alternates
+    its slot order, `$F9CB`);
   - an object across an edge is drawn by the game's own loop for an object on the screen (`$FB3F`,
     flipped `$FC2D`; `wide_emit_*` at `$FB23`, `$FC0F`), its high byte kept aside: at the loop's
     end (`wide_oend`, at its `STY $68 / RTS`, `$FB67`, `$FB74`, `$FB84`, `$FC58`, `$FC65`,
@@ -125,8 +127,12 @@ their instruction sequences where their code is laid out otherwise (section 6).
     the ones whose x crosses into the next 256 (`$FB7B`, `$FC6C`, `wide_wrap_*`) one on or one
     back, or hidden past the margin; a 0-path sprite that wraps is drawn in the margin instead of
     hidden the same way;
-  - the band of the objects the game makes itself becomes `[-128 - OM, 384 + OM)` (`$CFFF`,
-    `wide_cfcf`).
+  - the band of the objects the game makes itself (`$CFCF`, `[-128, 384)` of the camera) stays
+    the game's: it already holds the wide view and more (OM at most 96);
+  - in a heavy frame (17 objects alive or more in slots 1-29, counted in `wide_frame`), an object
+    in a margin waits: the object loop's call of its handler (`$8A20`, `wide_ai`) is skipped for
+    it that frame (never for Kuros and his item shot), the handlers being the frame's costliest
+    part; it goes on once the load is down.
   Off, or with no margin, every path is the game's (OM = 0).
 - **Asleep enemies** (`margin_freeze`, tint `margin_freeze_tint`). An entry of the list made
   outside the game's band (`[-16, 272)` of the true camera; `wide_made` at the make `$F24B`)
@@ -135,7 +141,7 @@ their instruction sequences where their code is laid out otherwise (section 6).
   extension's sprite flag).
 - **Slotless sleepers** (`margin_freeze_slotless`). An asleep enemy gives its slot back: its 16
   fields the make writes (`$0522` to `$04C8`) are kept in a record (8 at most) and the slot freed;
-  after the game's sprite build (`$8857`, `wide_sprites`) each record is drawn by the game's own
+  after the status bar's split (`wide_late`, `$81B6`) each record is drawn by the game's own
   object draw (bank 3 `$FA56`) in a free slot lent for the draw alone; at the spawner's start
   (`$ED93`, `wide_spawner`) a record inside the band is put back in a free slot, its fields as
   they were, and woken; a record past the far band is dropped, its made flag cleared, as the
@@ -158,18 +164,20 @@ their instruction sequences where their code is laid out otherwise (section 6).
   object's x less Kuros' on 8 bits within 16; an object in a margin, 256 pixels off, passed it.
   The difference is taken on 16 bits: more than one screen apart is far.
 - **CPU time.** The game runs its whole frame in the NMI and must reach the status bar's
-  sprite-0 wait (`$8048`) before the split at line 183, or the status bar starts shifted. The
-  overclock is armed at line 240, before that NMI, so it cannot help the frame itself: the hack's
-  cost there is what counts. It was cut (the band's limits once a frame, the game's own sprite
-  loop for objects across an edge, the vertical spawner passes two instead of three, the reserve's
-  and the slotless records' loops only with their options) and the objects' margin is capped at
-  96. Measured from the level 1 start state, 2000 frames walking, lines from 241 to the wait: the
-  original at most 167; margin 128 with `margin_enemies` alone (options `$003`) mean 156, p99 193,
-  one frame at 209 (frame 1492, the original's heaviest stretch, 160); with the default options
-  at most 198; levels 2 and 3 at most 146 and 183. With `no_slowdown` the overclock runs until the
-  main loop's wait (`$82F5`, JMP `$82F5`; `$82CF` in Europe, `$8319` in Japan, `$82F8` in the beta),
-  where Zaxnes ends it; off, there is no overclock (`wide_frame` writes 0 lines), and the margins'
-  objects cost the game's own time.
+  sprite-0 wait (`$8048`) before the split at line 183 (204 lines after the NMI's line 241), or
+  the status bar starts shifted. The overclock is armed at line 240, before that NMI, so it cannot
+  help the frame itself: the hack's cost there is what counts. It was cut: the band's limits once
+  a frame, the game's own sprite loop for objects across an edge, the vertical spawner passes two
+  instead of three, the reserve's and the slotless records' loops only with their options, the
+  game's own band kept for the objects it makes, the margins' drawing (second pass and slotless
+  records) moved after the split, the objects' margin capped at 96, and in heavy frames (17
+  objects alive or more) the margins' objects' handlers wait. Measured (lines from 241 to the
+  wait, margin 128, the judge's line probe with this hack's own input scripts): from each of the eight level starts, 2000
+  frames walking, and from power-on, 6000 frames of play, with the default options, `$001` and
+  `$003`: no frame reaches 204; the worst 198 (defaults, power-on, frame 2591), `$003` 187,
+  `$001` 185; the original's worst 178 on the power-on run. With `no_slowdown` the overclock runs
+  until the main loop's wait (`$82F5`, JMP `$82F5`; `$82CF` in Europe, `$8319` in Japan, `$82F8`
+  in the beta), where Zaxnes ends it; off, there is no overclock (`wide_frame` writes 0 lines).
 - **No slowdown** (component `no_slowdown`, on): bank 2's frame call (`$8852`, `JSR $BC05`)
   becomes `JSR wide_clock`: overclock 255 first.
 - **The pause's letters** (`$B217`, `wide_pause`): the game writes them into sprites 1-16 itself,
@@ -183,7 +191,7 @@ their instruction sequences where their code is laid out otherwise (section 6).
   pressed, the game paused (margin 128, edge spawns and asleep enemies on, 1181 frames from a
   forest state). Zaxnes' core now lets the ports see the overclock's cycles; the pack's earlier
   workaround is gone, and the same run no longer pauses.
-- **Bank writes** (`wide_sprites`, the slotless records' draw in bank 3): written where the ROM
+- **Bank writes** (`wide_late`, the second pass and the slotless records' draw in bank 3): written where the ROM
   holds the value (`STA $8000,X`, X the value): *Densetsu no Kishi Elrond*'s board has bus
   conflicts, its banks carry `$00`-`$1F` at `$8000`, as its own writes (`STA $8010`) use.
 - **Smooth scrolling** (component `smooth_scroll`): the playing frame's last call (`$885C`,
@@ -321,6 +329,7 @@ name = value
 .endif
 .endmacro
 game_at G_880C, $880C           ; the playing frame (the NMI's handler of play)
+game_at G_8300, $8300           ; the pad's read
 game_at G_891A, $891A           ; the reset's first wait for the vertical blank
 game_at G_8A40, $8A40           ; the object loop's call of a handler
 game_at G_B19B, $B19B           ; the NMI's table of the states' handlers
@@ -491,6 +500,8 @@ WV_LIML         = EXT + $2E0    ; the sprite builder's limits of the band (see w
 WV_LIMR         = EXT + $2E1
 WV_LIML1        = EXT + $2E2
 WV_LIMR1        = EXT + $2E3
+WV_HEAVY        = EXT + $2E4    ; this frame heavy: the margins' objects wait (wide_ai)
+HEAVY           = 17            ; objects alive from which a frame is heavy (measured: see the doc)
 WV_PASS2        = EXT + $20B    ; the sprite build's second pass (the margins' objects)
 WV_NDEF         = EXT + $20C    ; the margins' objects deferred to it, and their slots
 WV_DEFER        = EXT + $2C0    ; (30 at most: $32C0-$32DD)
@@ -520,6 +531,20 @@ wide_frame:
     STY      WV_LIML1
     LDA      #0
     STA      WIDE_OVERCLOCK
+    STA      WV_HEAVY
+    LDA      WV_OM                  ; the load: the objects alive (slots 1-29), against HEAVY
+    BEQ      @music
+    LDY      #0
+    LDX      #$1D
+:   LDA      R_04C8,X
+    BEQ      :+
+    INY
+:   DEX
+    BNE      :--
+    CPY      #HEAVY
+    BCC      @music
+    INC      WV_HEAVY
+@music:
     JMP      MUSIC
 
 ; Y the margin: A $10 + it, Y $F0 less it.
@@ -1065,10 +1090,27 @@ is_asleep:
     RTS
 
 ; The object loop's call of a handler (bank 0 $8A20, in place of JSR $8A40, X the slot): not run
-; while asleep; it wakes in the game's band.
+; while asleep; it wakes in the game's band. In a heavy frame (WV_HEAVY: as many objects alive as
+; the frame's time allows, see wide_frame), an object in a margin waits too: its handler, the
+; frame's costliest part, runs again once the load is down, so the frame reaches the status bar's
+; split in time (Kuros and his item shot, slots 0 and 1, always run).
 wide_ai:
     LDA      WV_SLEEP,X             ; the fast way: not marked
+    BNE      @marked
+    LDA      WV_HEAVY
     BEQ      @run
+    CPX      #$02
+    BCC      @run
+    LDA      OBJ_X,X                ; in a margin: it waits this frame
+    SEC
+    SBC      CAMERA_X
+    STA      WV_LO
+    LDA      OBJ_XHI,X
+    SBC      CAMERA_X_HIGH
+    JSR      outside_band
+    BCC      @run
+    RTS
+@marked:
     LDA      WIDE_OPTIONS           ; margin_enemies off (its hooks gone): nothing asleep
     AND      #OPT_ENEMIES
     BEQ      @wake
@@ -1554,11 +1596,17 @@ slotless_wake:
     BPL      @next
     RTS
 
-; The sprite build (bank 0 $8857, in place of JSR $BC08, Y = 9: bank 3's $F9CB): the game's,
-; then the slotless records, each drawn by the game's draw ($FA56, bank 3 mapped for it) in a
-; free slot lent for the draw.
-wide_sprites:
-    JSR      G_BC08
+; The margins' late sprites (bank 0 $81B6, in place of JSR $8300, the pad's read, after the
+; status bar's split): the frame's logic and the screen's sprites are done and the status bar is
+; under way, so the margins' own drawing waits until here, out of the time the frame has before
+; the split (line 183): the second pass of the objects deferred by the band (WV_DEFER), then the
+; slotless records, each drawn by the game's draw ($FA56, bank 3 mapped for it) in a free slot
+; lent for the draw. The page is DMA'd at the next NMI. Then the game's pad read.
+wide_late:
+    JSR      late_sprites
+    JMP      G_8300
+
+late_sprites:
     LDA      WV_OM
     BNE      :+
     RTS
@@ -1893,11 +1941,12 @@ REV1_MOVED = {
 # back; bank 0's 38 bytes back to $C000 and 64 past it (its frame's end waits longer, $8026), the
 # calls' operands changed with it. The routines src/wide.s calls are given by their places.
 B3_EUROPE = -3
-EUROPE_GAME = {0x891A: 0x88F4, 0x880C: 0x87E6, 0x8A40: 0x8A1A, 0xB19B: 0xB175, 0xB1C1: 0xB19B, 0xB700: 0xB6DA,
+EUROPE_GAME = {0x8300: 0x82DA, 0x891A: 0x88F4, 0x880C: 0x87E6, 0x8A40: 0x8A1A, 0xB19B: 0xB175, 0xB1C1: 0xB19B, 0xB700: 0xB6DA,
                0xB843: 0xB81D, 0xBC05: 0xBBDF, 0xBC08: 0xBBE2, 0xCED4: 0xCE94, 0xCF81: 0xCF41,
                0xD011: 0xCFD1, 0xD014: 0xCFD4, 0xA61C: 0xA5F6, 0xC8BD: 0xC87D}
 EUROPE_MOVED = {place: (3, place[1] + B3_EUROPE) for place in REV1_MOVED}
 EUROPE_MOVED.update({
+    (0, 0x81B6): ((0, 0x8190), '20 da 82'),
     (0, 0x9EEC): (0, 0x9EC6),
     (3, 0xFB23): ((3, 0xFB23 + B3_EUROPE), '4c 84 fb 4c c8 fb'),
     (3, 0xFC0F): ((3, 0xFC0F + B3_EUROPE), '4c 75 fc 4c bc fc'),
@@ -1935,13 +1984,14 @@ ELROND_RAM = {0x003E: 0x003F, 0x0042: 0x0043, 0x0043: 0x0044, 0x0044: 0x0045, 0x
 ELROND_RAM.update({a: a + 0x14 for a in (0x037E, 0x03BA, 0x03D8, 0x03F6, 0x0414, 0x0432, 0x0450,
                                          0x048C, 0x04AA, 0x04C8, 0x04E6, 0x0504, 0x0522, 0x0540,
                                          0x055E, 0x057C)})
-ELROND_GAME = {0x880C: 0x888E, 0x891A: 0x89C4, 0x8A40: 0x8B3D, 0xB19B: 0xB34E, 0xB1C1: 0xB374,
+ELROND_GAME = {0x8300: 0x8324, 0x880C: 0x888E, 0x891A: 0x89C4, 0x8A40: 0x8B3D, 0xB19B: 0xB34E, 0xB1C1: 0xB374,
                0xB700: 0xB804, 0xB843: 0xB944, 0xBC05: 0xBD14, 0xBC08: 0xBD17, 0xCED4: 0xCE45,
                0xCF81: 0xCEEF, 0xD011: 0xCF85, 0xD014: 0xCF88, 0xA61C: 0xA806, 0xC8BD: 0xC8DC,
                0xFA9B: 0xF75D, 0xFAA9: 0xF76B, 0xFB87: 0xF849, 0xFBCB: 0xF88D, 0xFC78: 0xF93A,
                0xFCBF: 0xF981, 0xFB59: 0xF81B, 0xFC4A: 0xF90C, 0xFA56: 0xF718, 0xFA77: 0xF739, 0xFB3F: 0xF801, 0xFC2D: 0xF8EF,
                0xEF0C: 0xF162, 0xF024: 0xF27A, 0xF23E: 0xF494, 0xEDEF: 0xF045, 0xF12A: 0xF380}
 ELROND_MOVED = {
+    (0, 0x81B6): ((0, 0x81D7), '20 24 83'),
     (0, 0x9EEC): ((0, 0xA040), 'bd ce 03 38 ed ce 03'),
     (0, 0xFFFC): ((0, 0xFFFC), 'b7 89'),
     (0, 0x8830): ((0, 0x88B2), '20 04 b8'),
@@ -1987,13 +2037,14 @@ ELROND_DEFINES = (tuple(f'G_{usa:04X}={new}' for usa, new in ELROND_GAME.items()
                   + tuple(f'R_{usa:04X}={new}' for usa, new in ELROND_RAM.items()))
 # Tale-EnE (Japan, beta): the USA build's RAM, its code moved (aligned the same way; the hurt
 # routine and the drain go on otherwise past the bytes the aids change).
-BETA_GAME = {0x880C: 0x881E, 0x891A: 0x8954, 0x8A40: 0x8ACD, 0xB19B: 0xB2CB, 0xB1C1: 0xB2F1,
+BETA_GAME = {0x8300: 0x8303, 0x880C: 0x881E, 0x891A: 0x8954, 0x8A40: 0x8ACD, 0xB19B: 0xB2CB, 0xB1C1: 0xB2F1,
              0xB700: 0xB797, 0xB843: 0xB8D7, 0xBC05: 0xBCD9, 0xBC08: 0xBCDC, 0xCED4: 0xCDC4,
              0xCF81: 0xCE71, 0xD011: 0xCF01, 0xD014: 0xCF04, 0xA61C: 0xA78C, 0xC8BD: 0xC86D,
              0xFA9B: 0xF6EE, 0xFAA9: 0xF6FC, 0xFB87: 0xF7DA, 0xFBCB: 0xF81E, 0xFC78: 0xF8CB,
              0xFCBF: 0xF912, 0xFB59: 0xF7AC, 0xFC4A: 0xF89D, 0xFA56: 0xF6A9, 0xFA77: 0xF6CA, 0xFB3F: 0xF792, 0xFC2D: 0xF880,
              0xEF0C: 0xF091, 0xF024: 0xF1A9, 0xF23E: 0xF3C3, 0xEDEF: 0xEF74, 0xF12A: 0xF2AF}
 BETA_MOVED = {
+    (0, 0x81B6): ((0, 0x81B6), '20 03 83'),
     (0, 0x9EEC): (0, 0x9FC6),
     (0, 0xFFFC): ((0, 0xFFFC), '47 89'),
     (0, 0x8830): ((0, 0x8842), '20 97 b7'),
@@ -2086,15 +2137,16 @@ OPTIONS = [
         ((3, 0xFC0F), '4c 78 fc 4c bf fc', lambda s: jmp(s['wide_emit_fl']) + jmp(s['wide_emit_fr'])),
         ((3, 0xFB7B), 'a9 f8 99 fe 01', lambda s: jsr(s['wide_wrap_n'])),
         ((3, 0xFC6C), 'a9 f8 99 fe 01', lambda s: jsr(s['wide_wrap_f'])),
-        ((0, 0xCFFF), 'c9 01 f0 0a c9 ff d0 0d a5 5b 10 09 30 04 a5 5b 30 03',
-         lambda s: jmp(s['wide_cfcf'])),
         ((2, 0xEDC6), 'a5 42 f0 0a 4c 24 f0', lambda s: jmp(s['wide_hspawn'])),
         ((2, 0xEDCD), 'a5 43 f0 1e 4c 0c ef', lambda s: jmp(s['wide_vspawn'])),
         ((2, 0xF24B), 'b9 00 07 05 ad', lambda s: jsr(s['wide_made'])),
         ((2, 0xED93), 'a5 ad 49 ff 85 5b', lambda s: jsr(s['wide_spawner'])),
-        ((0, 0x8857), '20 08 bc', lambda s: jsr(s['wide_sprites'])),
+        ((0, 0x81B6), '20 00 83', lambda s: jsr(s['wide_late'])),
         ((0, 0xB18C), 'a6 03 bd 9b b1', lambda s: jsr(s['wide_state'])),
         ((0, 0xB217), 'a0 44 20 d4 ce', lambda s: jsr(s['wide_pause'])),
+        # The object loop's call of a handler (JSR $8A40): asleep enemies (margin_freeze, its
+        # bit read by the code) and, in heavy frames, the margins' objects wait.
+        ((0, 0x8A20), '20 40 8a', lambda s: jsr(s['wide_ai'])),
         # A handler's test of Kuros' nearness across (bank 0 $9EEC), on 16 bits.
         ((0, 0x9EEC), 'bd ba 03 38 ed ba 03', lambda s: jsr(s['wide_near'])),
         # The ends of an object's sprites (STY $68 / RTS, normal and flipped): an object across an
@@ -2108,9 +2160,6 @@ OPTIONS = [
     ]),
     # Asleep enemies (the tint's and the slotless sleepers' bits read by the code): the object
     # loop's call of a handler (JSR $8A40).
-    ('margin_freeze', 'Enemies asleep in the margins', 'Ennemis endormis dans les marges', [
-        ((0, 0x8A20), '20 40 8a', lambda s: jsr(s['wide_ai'])),
-    ]),
     # Edge spawns: the generator's x at the right edge, the left one, and across the top or
     # bottom edge (bank 0 $A5E1's paths).
     ('margin_edge_spawns', 'Edge enemies come in at the widescreen edge',
