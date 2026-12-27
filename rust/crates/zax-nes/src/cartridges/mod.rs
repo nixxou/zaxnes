@@ -2637,6 +2637,14 @@ impl Cartridge {
         }
     }
 
+    /// A CPU cycle of the widescreen zone's hold (`$5007` bit 6, `$501F`): the machine stands
+    /// still, so the board's own clocks (a CPU-cycle IRQ counter such as the FME-7's, expansion
+    /// audio) do not run; the cycle is counted, so that a board telling consecutive writes apart
+    /// by their cycle (MMC1) still sees the CPU's.
+    pub fn step_held_cpu_cycle(&mut self) {
+        self.memory.cpu_cycle += 1;
+    }
+
     /// One CPU cycle, as [`Self::step_cpu_cycles_as`] with 1.
     pub fn step_cpu_cycle_as<K: BoardKind>(&mut self) {
         self.memory.cpu_cycle += 1;
