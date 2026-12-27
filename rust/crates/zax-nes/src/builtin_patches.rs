@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 160] = [
+const CATALOGUE: [BuiltinPatch; 161] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4659,6 +4659,27 @@ const CATALOGUE: [BuiltinPatch; 160] = [
         idle_loop: Some((0xE761, 0xE76A)),
     },
     BuiltinPatch {
+        name: SAL_JAPAN,
+        game: "Life Force - Salamander",
+        rom_name: "Salamander (Japan)",
+        source_crc: 0xAC65_2B47,
+        // The Life Force pack built for the Japanese game (`lifeforcewide`, `-D SALAMANDER`): VRC3,
+        // the engine moved and partly reworked (the sprite build rewritten in bank 3, the pages
+        // packed, the blocks' tiles in PRG-RAM, terrain types), each place found by its role; the
+        // margins the decoder's (`wide_decode/lifeforce.rs`, `SALAMANDER`), the same options. The
+        // idle loop is its main loop ($E66E-$E677).
+        bps: &[],
+        pack_file: "sal-widescreen.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE66E, 0xE677)),
+    },
+    BuiltinPatch {
         name: ICEHOCKEY_USA,
         game: "Ice Hockey",
         rom_name: "Ice Hockey (USA)",
@@ -5016,6 +5037,8 @@ pub const LF_REV1: &str = "Life Force (USA) (Rev 1) widescreen";
 pub const LF_EUROPE_VC: &str = "Life Force - Salamander (Europe) (Virtual Console) widescreen";
 /// Name of the Life Force - Salamander (Europe) widescreen patch.
 pub const LF_EUROPE: &str = "Life Force - Salamander (Europe) widescreen";
+/// Name of the Salamander (Japan) widescreen patch.
+pub const SAL_JAPAN: &str = "Salamander (Japan) widescreen";
 
 const LF_USA_OPTIONS: &[HackOption] = &[
     // The enemies keep a 9-bit x by slot (the pack's high byte, tracked from each run's move):
@@ -8009,6 +8032,7 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         LF_REV1,
         LF_EUROPE_VC,
         LF_EUROPE,
+        SAL_JAPAN,
         TMNT3_USA,
         BLADESOFSTEEL_USA,
         SUPERDODGEBALL_USA,
