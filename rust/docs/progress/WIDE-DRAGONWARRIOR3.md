@@ -1,17 +1,22 @@
 # WIDE: Dragon Warrior III (USA)
 
-Night lot of 2026-12-27, game 13 of the list (`widescreen-nuit/PROMPT.md`).
+Agent lot of 2026-12-27 (worktree `wt-ag-dragonwarrior3`, branch `feat/wag-dragonwarrior3`; packs
+`zxpk-ag-dragonwarrior3`, branch `wag-dragonwarrior3`, folder `dragonwarrior3wide`).
 
-## State: not done (the disassembly only)
+## State: in progress
 
-Done: the disassembly (`dragonwarrior3wide/disasm/zaxnes-local`, rebuilt byte for byte, SHA-1
-`A867549B...`).
+| Point | State |
+|---|---|
+| A1 margins | done: `wide_decode/dragonwarrior3.rs`, the overworlds' run-length rows (bank 5), towns from PRG-RAM `$7400`, metatiles from `$7200`/`$7300`; checked 960/960 tiles on a town and the overworld, at rest and mid-step |
+| A2 people | in progress |
+| A7 invincible | done: bank 0 `$9302` takes nothing (checked in a fight: 17 kept, 17 to 14 without) |
+| A8 no slowdown | done: overclock 255 at `$C981` |
+| A9 smooth scrolling | done: x and y at `$C341`; camera - playfield constant (+48) on 48 moving frames |
+| A10 level select | done: Select in the field, the Return spell's 20 places (bank 6 `$B59D`) then `$D18B` (checked: Reeve, Romaly) |
 
-## Why it stopped there
+## Notes
 
-- The map format is not in the disassembly's notes (`HANDOFF.md` maps the camera `$06D0`/`$06D1`,
-  `$06D3` bit 0 the nametable, the player's tile `$2A`/`$2B`, the map `$8B`, the column drawers
-  `$C6C2`/`$9C21`, a tile property table `$6DE0` in PRG-RAM), and reaching the overworld goes
-  through the name entry and the personality quiz: more than the time the night left a game.
-- Next step: find where `$C6C2` reads the map's tiles (likely a decoded window in PRG-RAM, which a
-  decoder could read for the margins), from a state on the overworld.
+- The map format (not in the disassembly's notes): see the decoder's head comment.
+- To reach the overworld from a new game without the story: from the town state, the player's
+  cell poked next to the town's left edge (`$30`=1, `$31`=$1D) and Left (the mother blocks the
+  bridge until the king is met).
