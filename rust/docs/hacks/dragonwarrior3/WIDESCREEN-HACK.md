@@ -277,6 +277,15 @@ cycle.
   overworld; none reported in a fight.
 - Level select: Select on the overworld by Aliahan: Reeve (cell `$9F`, `$C1`), then Romaly (`$34`,
   `$59`); Reeve entered after it.
+- Parity (A11) from power-on, 6000 frames (`probes/parity6k.ps1`): the game without the pack
+  (`PATCH=0 OPTS=0`) against the pack with every option bit off at margin 0, the same inputs (the
+  title, the name, the house, Aliahan, then the field walked), RAM, PRG-RAM and nametables compared
+  every 500 frames, in the three builds: all the same but one byte under the stack pointer at some
+  checkpoints (USA `$01DA` `9E`>`9B` at 5500 and 6000; Japan and Rev 1 `$01E0` `77`>`74` at 1500).
+  It is the low byte of the hook's return address (`JSR` at `$C999`, the game's at `$C99C`; Japan
+  `$C972`, the game's `$C975`), pulled by the routine's `RTS` in the same NMI: freed stack, written
+  again by the next push before any pull. An instruction trace of the 61 frames around each
+  checkpoint has no read of that byte by address, and no other byte ever differs.
 - Parity (A11), against the game without the pack, RAM, PRG-RAM and nametables after 1200 frames,
   idle and played (walking in all four directions, A and B), in Reeve and on the overworld:
   - margin 0, every option off: the same but one byte of the stack under its pointer (`$01CC`, the
