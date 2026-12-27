@@ -4826,6 +4826,7 @@ const CATALOGUE: [BuiltinPatch; 163] = [
         zone_data: true,
         idle_loop: Some((0xE97B, 0xE980)),
     },
+
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5518,13 +5519,102 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 /// Name of the Vice: Project Doom (USA) widescreen patch.
 pub const VICE_USA: &str = "Vice - Project Doom (USA) widescreen";
 
+/// The options of the Vice: Project Doom pack. No `margin_edge_spawns`: every enemy comes from the
+/// stage's list (made when its column is drawn, $FE05) or from another object (its shots, bank 12
+/// $8ABE); no code makes an object at the screen's edge.
 const VICE_USA_OPTIONS: &[HackOption] = &[
-    // The objects' band (in progress).
+    // The objects' band moved out by the margin ($F28E), the list's entries made at the wide
+    // view's edge columns ($EF02, a sweep at an area's start and after a jump), each once (an
+    // entry the edge made is not made again at the game's column, $FEB3), their sprites drawn in
+    // the margins on the second sprite page (bank 10 $80B2, $80C3, $81D9), an object in the wide
+    // view hurting from afar as on the screen ($F3A8). Off or margin 0: the original.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
         label_fr: "Ennemis dans les marges",
         bit: 0,
+        default: true,
+    },
+    // The life's one subtraction made 0 ($FCD6: every hit, the hurting tiles, the crushing, the
+    // driving stages' cars) and the time's count kept at 1 ($FD7F). The pits still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill; the time stops at 1)",
+        label_fr: "Invincible (les trous tuent toujours ; le temps s'arr\u{ea}te \u{e0} 1)",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255, at the NMI's counts $E5C1): no slowdown.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($0C:$0B across, $0D down) reported before the main loop's wait for the NMI
+    // ($E427), in the side-scrolling and driving stages.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Select newly pressed in a scene (the title, the story between the stages) opens the game's
+    // own debug stage menu (mode $0D, $E4C2/$E4D2): Up and Down choose the stage, A starts it.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select on the title or a story scene: Up/Down, then A)",
+        label_fr: "Choix du niveau (Select sur le titre ou une sc\u{e8}ne : Haut/Bas, puis A)",
+        bit: 4,
+        default: false,
+    },
+    // An entry the wide edge makes runs its first frame (its picture), then waits, its script and
+    // its moves not run ($F20D, $F21D), until the game's own column makes it, it comes onto the
+    // screen or it is hit.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies ahead in the margins wait asleep",
+        label_fr: "Les ennemis en avance dans les marges attendent endormis",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies' sprites greyed (the second page's flag).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies greyed",
+        label_fr: "Ennemis endormis gris\u{e9}s",
+        bit: 6,
+        default: true,
+    },
+    // Quinn's shots, grenades and whip (slots 1-3) removed at the original's band and drawn only
+    // on the 4:3 screen ($F28E, the sprite tests). Off: they fly on into the margins and hit the
+    // enemies there.
+    HackOption {
+        key: "quinn_attacks_4_3",
+        label: "Quinn's attacks limited to 4:3",
+        label_fr: "Attaques de Quinn limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // An entry the wide edge reaches while its slot is in use (each entry has its own slot), or
+    // whose slot the game's own entry takes back, waits as a record and is made as soon as its slot
+    // is free and its place still off the screen; the game's own column makes it otherwise.
+    HackOption {
+        key: "margin_reserve",
+        label: "Enemies of the margins wait for their slot (reserve)",
+        label_fr: "Les ennemis des marges attendent leur emplacement (r\u{e9}serve)",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: its picture is kept and drawn at its place ($EBF4), the
+    // enemy made again in its slot on the screen or at the game's own column.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures)",
+        label_fr: "Les ennemis endormis ne prennent pas d'emplacement (images)",
+        bit: 10,
         default: true,
     },
 ];
