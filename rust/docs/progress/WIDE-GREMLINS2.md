@@ -70,3 +70,18 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
 - Open: with the attacks off, a kept shot and the margin enemies' hit-test pairs run in game time
   (needs a release point in bank 10's shot and hit loops); +6 a frame left in the hit list
   listing, not found.
+
+## Fourth pass (2026-12-28, coordinator's open items) - state
+
+- Done: the margin draws keep their own animation fields (a per-slot shadow at EXT+$C00 of
+  what the held branch changes, but the place, entry and class): margin enemies animate at
+  margin 128 (frames 3004-3016 of the judge's scene: the bat's wings, the tomato's squash).
+- Done: the +6 a frame was the hit list's slot of an enemy made ahead (the original's slot free,
+  its BEQ taken 3): debited 8 (15 listed). The judge's scene, DMC off: 0 a frame on frames
+  3001-3300 but one, 3088 (-60): there the original makes from the stage list (bank 0
+  $9AE0-$9B5D) an entry the hack had made ahead, code the hack skips.
+- Freeze, DMC off, pkH4/pkO4 scene to frame 3400: off, 40 lag frames, the same set; on, 39 for
+  40, the paths part at 3364 (not traced yet; lead: an asleep enemy woken at the band runs on
+  from the hack's object, the original spawns it then, as at 3088).
+- Not done: the attacks-off holds (a kept shot, the hit test's pairs) in bank 10; the play checks
+  (a shot hitting a margin enemy with the attacks on and off, a slotless record woken).
