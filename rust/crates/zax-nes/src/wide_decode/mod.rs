@@ -81,6 +81,7 @@ mod shadow_of_the_ninja;
 mod smb1;
 mod smb2;
 mod smb3;
+mod superc;
 mod tecmosuperbowl;
 mod willow;
 mod zelda1;
@@ -574,6 +575,13 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&jackiechan::JackieChan)
         }
         contra::SOURCE_CRC | contra::SOURCE_CRC_EUROPE => Some(&contra::Contra),
+        superc::SOURCE_CRC | superc::SOURCE_CRC_WORLD | superc::SOURCE_CRC_WORLD_KCS => {
+            Some(&superc::USA)
+        }
+        superc::SOURCE_CRC_PROBOTECTOR | superc::SOURCE_CRC_PROBOTECTOR_WORLD => {
+            Some(&superc::PROBOTECTOR)
+        }
+        superc::SOURCE_CRC_JAPAN => Some(&superc::JAPAN),
         rcproam::SOURCE_CRC => Some(&rcproam::USA),
         rcproam::EUROPE_CRC => Some(&rcproam::EUROPE),
         rcproam::REV1_CRC => Some(&rcproam::REV1),
