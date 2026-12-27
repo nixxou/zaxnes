@@ -135,12 +135,14 @@ impl MarginDecoder for Rygar {
             let shift = ((coarse_y & 2) << 1) | (usize::try_from(world & 2).unwrap_or(0));
             Some((tile, (attribute >> shift) & 3))
         };
-        // The self-check: the columns at the screen's two edges as the nametables show them.
+        // The self-check: the columns at the screen's two edges as the nametables show them, tile
+        // and colour (a screen of blank tiles, the status screen, would match by its tiles alone).
         let edges = (0..EDGE_COLUMNS).chain(32 - EDGE_COLUMNS..32);
         let matching = edges
             .filter(|&column| {
-                tile_at(left + column).is_some_and(|(tile, _)| {
+                tile_at(left + column).is_some_and(|(tile, palette)| {
                     (memory.nametable)(nametable_address(*row, column)) == tile
+                        && attribute_of(memory, *row, column) == palette
                 })
             })
             .count();
@@ -220,6 +222,16 @@ fn nametable_address(row: BackgroundRow, column: i32) -> u16 {
         | ((plane >> 5) << 10)
         | (u16::from(row.coarse_y()) << 5)
         | (plane & 31)
+}
+
+/// The palette the attribute table gives screen column `column` of `row`.
+fn attribute_of(memory: &DecoderMemory<'_>, row: BackgroundRow, column: i32) -> u8 {
+    let tile = nametable_address(row, column);
+    let coarse_y = tile >> 5 & 31;
+    let x = tile & 31;
+    let address = (tile & 0x2C00) | 0x03C0 | ((coarse_y >> 2) << 3) | (x >> 2);
+    let shift = ((coarse_y & 2) << 1) | (x & 2);
+    ((memory.nametable)(address) >> shift) & 3
 }
 
 /// Where a called routine returns to: the sandbox stops there.
