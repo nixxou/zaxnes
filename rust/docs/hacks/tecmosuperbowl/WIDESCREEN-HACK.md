@@ -715,14 +715,14 @@ LIMITER = [(SORT_BANK, 0x913D), (SORT_BANK, 0x9163), (SORT_BANK, 0x9189), (SORT_
 AIDS = [
     # Smooth scrolling: the field's scroll for the next picture (LDA $0054 / SEC / SBC #$10 /
     # STA $0311), in play and after an injury (bank 19, the disassembly's 20).
-    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D??filement liss?? (RAM du jeu)', [
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
         (0xDCE5, 'ad 54 00', lambda s: jsr(s['wide_smooth'])),
         ((0x13, 0xA2FE), 'ad 54 00', lambda s: jsr(s['wide_smooth'])),
     ]),
     # No flicker: the game hides a ninth sprite in a band of 16 lines and cycles which (its own
     # limit, kept in 4:3 by the console's); here none is hidden.
     ('no_flicker', 'No flicker (the game hides no sprite past 8 in a band of 16 lines)',
-     'Sans clignotement (le jeu ne cache plus de sprite au-del?? de 8 par bande de 16 lignes)',
+     'Sans clignotement (le jeu ne cache plus de sprite au-delà de 8 par bande de 16 lignes)',
      [(place, 'c9 09', 'c9 ff') for place in LIMITER]),
 ]
 
