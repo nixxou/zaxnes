@@ -20,7 +20,7 @@ from the wide view's edges, the players' shots with the option `superc_attacks_4
 | Source ROM | *Super C (USA)*, MMC3 (mapper 4), 128 KiB PRG (16 banks of 8 KiB, PRG mode 0: banks 14 and 15 fixed at `$C000` and `$E000`), 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `305B4E62` |
 | Pack | `superc-usa-widescreen.zxpk` (`python -I tools/build.py <rom> --pack <out.zxpk>`, `ZAXNES_TOOLS` set to Zaxnes' `rust/tools`), format 2, NTSC, MMC3 |
-| Code | in the extension's execution zone at `$2000` (the zone fantôme, shown to instruction fetches only, from power-on), 4096 bytes of the 4096 (the zone full); its registers and RAM at `$3000`-`$3FFF` (widescreen MMC5); the ROM keeps its size |
+| Code | in the extension's execution zone at `$2000` (the zone fantôme, shown to instruction fetches only, from power-on), 3951 bytes in page 0 (the resident 2 KiB and page 0's 2 KiB) and 295 in page 1 (file `$2000`, shown at `$2800`-`$2FFF` while `$500B` is `$C1`: the routines called once a level or on a change, `wide_mode_change`, `wide_reset_tables`, `wide_level_tables`, the kinds' pictures' seed, through resident calls that switch the page and back); its registers and RAM at `$3000`-`$3FFF` (widescreen MMC5); the ROM keeps its size |
 | Catalogue | `SUPERC_USA` in `rust/crates/zax-nes/src/builtin_patches.rs`, options `SUPERC_USA_OPTIONS`, idle loop `$FB5C`-`$FB66` |
 | Other builds | *Super C (World) (Contra Anniversary Collection)* (`6CA0B45C`, entry `SUPERC_WORLD`) and *Super C (World) (Konami Collector's Series)* (`69603DB7`, entry `SUPERC_WORLD_KCS`) by the USA pack's signatures: the same code, only bank 0's title graphics differ (38 and 111 bytes), nowhere the hack hooks, checks, or the decoder reads. *Probotector II: Return of the Evil Forces (Europe)* (`37A5EB52`, PAL) its own pack `probotector2-europe-widescreen.zxpk` (`-D PROBOTECTOR`, entry `PROBOTECTOR2_EUROPE`), which *(World) (Contra Anniversary Collection)* (`54BCF00C`, `PROBOTECTOR2_WORLD`, 19 bytes of bank 0's title differ) takes by its signatures; *Super Contra (Japan)* (`B1250D0C`) its own pack `supercontra-japan-widescreen.zxpk` (`-D JAPAN`, `SUPERCONTRA_JAPAN`). The decoder registered for every CRC, with each build's place of `level_graphic_bank_tbl` (section 9) |
 
@@ -108,6 +108,7 @@ finds them unset (`WV_MAGIC`, a state made without it).
 | level's list (bank 4 `$9150`) | read at the screen's right edge | `wide_spawn` (horizontal levels): the records moved first, then the list read ahead to the camera + 248 + `MOBJ` (two 16-pixel columns a frame at most, every column passed since the last read), the enemy made at its true place in the right margin, 16-bit, its entry marked made; the game's own read then skips the marked entries (`$9257`, `wide_list_entry`). An entry the hack cannot make (no slot to spare, not in the game's vertical window then) is made by the game at its own column, as the original does |
 | the generator (`$E91A`, bank 0 `$95BF`, `$958E`, `$9517`) | from the screen's edges | from the wide view's edges (`margin_edge_spawns`: `MEDGE = MOBJ`), the ground looked for there, the side kept, the place 16-bit |
 | background lookup (bank 3 `$BAFA`) | the screen x in the ring | in an enemy's routine, for a soldier coming in, for a shot: the half of the ring its 16-bit x falls on (the nearest high byte) |
+| a background-drawn enemy's supertiles (`$F0A9` update_nametable_supertile, bank 3 `$BC08` update_nametable_for_pos) | the x plus the scroll, the nametable half from the 8-bit sum's carry | `wide_nt_supertile`, `wide_nt_square`: in an enemy's frame, written only when its true x (S taken back) is on the original screen; outside, nothing written (the margins show the level's tiles), the caller told it was done |
 | shots' frame (`$E914`), removal (bank 0 `$9227`), drawing (bank 0 `$91A5`) | | with `superc_attacks_4_3` off: their 16-bit x, removed past `8 - MOBJ` and `256 + MOBJ`, drawn there |
 | the sprites (bank 6 `$80BE`, `$8141`, `$81A0`, `$81A7`, `$81B1`, `$81B7`, `$81C7`, `$81E7`, `$8155`) | 8-bit x + signed offset, a piece dropped when it carries; the loop stops at 64 sprites | 16-bit x, a piece shown within `[-M, 256 + M)` with its high byte (`$5100 + 4n`) and the asleep tint (`$5101 + 4n` bit 0); past the console's 64 the pieces go to the extension's second page (`$5300`, `$5400 + 4n`, only with a margin); the records (below) drawn after the game's objects |
 | the logic's start (`$E3B9`, component `no_slowdown`) | `INC $1B / LDA $18` | `JSR wide_clock`: the overclock at 255 lines, then the same |
@@ -142,7 +143,14 @@ side the game works out is then the true one, whatever routine computes it (a pl
 the screen allows is put at its edge: the side stays right, the aim's angle is the nearest the
 8-bit x allows). The movers' removal (`wide_xcheck`) and the background lookups (`wide_bg_shifted`)
 take S back to test the true x; after the frame (`wide_shift_off`) the enemy, the players and what
-it made (its bullets, from the moved frame's `$09`) are moved back. Not for a part of another enemy
+it made (its bullets, from the moved frame's `$09`; four a frame at most, `WV_SNEW`: a fifth would
+keep the moved frame's x) are moved back. A projectile (the bullets `$02`/`$0E`, the grenade `$06`,
+the mortar round `$29`, the tank soldier's bullet `$30`, the metal bullet `$33`, the spider's bullet
+`$3A`, Manooki's projectile `$3C`, the Wadder's red blob `$46`, the vent's bubbles `$6B`) copies its
+maker's place at its birth only: it and its maker are moved for their aim (a red blob homes on the
+player from its true place), the plain bullets excepted (they never look at the players). Not for
+a part that follows its maker (`FL_TRACK`) nor for its maker (`FL_PARTS`); "never a victim of the
+slot search" is a bit of its own (`FL_PART`, every enemy another one made). Not for a part of another enemy
 nor an enemy with parts (other than its bullets): their positions are each other's.
 
 **A sleeper's picture.** Most of the game's enemies set their sprite in their second routine, not in
@@ -212,7 +220,7 @@ across the one-screen levels' sides the margins are the empty screen 0, as the g
 the original's. With it on, `$5006` is written every frame by `wide_settings`, the fewest lines that
 keep the pack at or just under the original's lag frames in each configuration (measured below): 120
 with no enemy in the margins (the climbing and overhead parts, margin 0: the hooks' own work on
-every sprite), 205 with the margins' enemies, 230 with the players' shots off 4:3 as well; 255 with "No slowdown" (on by default, set at the logic's start so that a frame
+every sprite), 205 with the margins' enemies, 250 with the players' shots off 4:3 as well; 255 with "No slowdown" (on by default, set at the logic's start so that a frame
 running past line 240 has it). The idle loop `$FB5C`-`$FB66` ends it. A component turned off clears
 the overclock (Zaxnes).
 
@@ -222,7 +230,10 @@ the overclock (Zaxnes).
 
 At the reset `wide_boot` asks for 248 (`$5003`). With `margin_enemies` on, set every frame by
 `wide_settings` (from `wide_frame`, before the game's logic): `$5003 = M`,
-`$5004`/`$5005` the extents above, `$5007 = $26` (sprites free of the extents, second sprite page,
+`$5004`/`$5005` the extents above, `$5007 = $22`, `$26` from the frame's sprite build
+(`wide_draw_start`: the second page shown only on a frame that builds the sprites; its 64 entries
+hidden, y `$F4`, whenever the tables are set up, a state made without the pack included) (sprites
+free of the extents, second sprite page,
 its own high bytes), `$5006` the overclock. The hack's variables (extension RAM, `$3200`-`$3233`):
 the margin `WV_M`, the enemies' `WV_MOBJ`, the soldiers' `WV_MEDGE`, the shots' `WV_MSHOT`, the
 options' flags, the background lookups' place `WV_CTX` (1 an enemy's routine, 2 the generator, 3 a
@@ -267,6 +278,8 @@ component `margin_enemies`, applied only while that option is on.
 | margin_enemies_objects | bank 0 `$9517` | `LDA $11 / STA $053C,X` | `JSR wide_gen_place` |
 | margin_enemies_objects | `$E914` | `JSR $FE4D` | `JSR wide_shots` |
 | margin_enemies_objects | bank 0 `$9227` | `STA $0588,X / CMP #$08` | `JSR wide_shot_x` |
+| margin_enemies_objects | `$F0A9` | `LDX $1E / CLC / ADC $FD` | `JSR wide_nt_supertile` |
+| margin_enemies_objects | bank 3 `$BC08` | `CLC / ADC $FD` | `JSR wide_nt_square` |
 | no_slowdown | `$E3B9` | `INC $1B / LDA $18` | `JSR wide_clock` |
 | smooth_scroll | `$FBBF` | `JSR $FE17` | `JSR wide_smooth` |
 | invincible | `$F6AC` | `NOP` | `RTS` |
@@ -287,7 +300,7 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every fra
 |---|---|---|---|---|
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off: `MOBJ = 0`, the enemies, the list and the soldiers are the game's (the background of the margins stays) |
 | 1 | `invincible` | Invincible (pits and crushing walls still kill) / Invincible (les trous et les murs qui écrasent tuent toujours) | off | an aid: an enemy's touch or bullet kills no more |
-| 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock (else 0, or 200 with `margin_enemies` on) |
+| 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock (else 0, or with `margin_enemies` on 120 / 205 / 250: section 3) |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera reported before the sprites (`$FBBF`): x `$63:$FD`, y `$82 x 240 + $FC`, status 5, in play (`$18 = 4`, `$38 = 3`) out of the boss screens |
 | 4 | `level_select` | Level select (the game's hidden AREA menu after the title: Up/Down, then Start) / Choix du niveau (le menu AREA caché du jeu après le titre : Haut/Bas, puis Start) | off | the game's own menu, levels 1 to 8 |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis endormis dans les marges | on | an enemy the list makes in the right margin sleeps there until the original screen |
@@ -314,7 +327,10 @@ their sides.
   option off, margin 0 and margin 128, the random number `$23` pinned at each frame's start: no
   byte differs on any frame, the same lag frames (7 and 7); unpinned at margin 128, the same (7 and
   7). The same at margin 0 for Probotector II (Europe) and Super Contra (Japan), 6000 frames (7 and
-  7, 6 and 6). With `margin_enemies` off the pack runs no code each frame: the reset's 14 cycles
+  7, 6 and 6). With `margin_enemies` on at margin 0 the RAM is not the original's: its 120 lines
+  finish frames earlier, and the main loop stirs the random number `$23` as long as a frame leaves
+  time (the play then differs as two plays do); the component's code otherwise does what the code
+  it replaces does there. With `margin_enemies` off the pack runs no code each frame: the reset's 14 cycles
   end on the same cycle of the game's wait, and nothing else is hooked. (The first pack's core ran
   each frame with 64 lines: it finished frames early, which moved the random number, and lagged
   where the original did not; that is why the widescreen is now the component.)
@@ -356,9 +372,10 @@ their sides.
   without the option the title goes to level 1.
 * **CPU time** (lag frames; `lag.ps1` 2400 frames from the levels' states, firing, Right held; the
   judge's 6000 frames from power-on). The original: levels 1, 3, 4, 8: 2, 1, 5, 1; from power-on
-  7. `margin_enemies` on, "No slowdown" off, the lines kept (120 / 205 / 230): every option
-  (`7E3`) 0, 1, 0, 0; the shots off 4:3 (`763`) 0, 1, 0, 0; margin 0 (no enemy in the margins,
-  120) 0, 1, 0, 0; from power-on 6 (`7E3`, margin 0 and 128) and 5 (`763`, `7E7`); level 5's top
+  7. `margin_enemies` on, "No slowdown" off, the lines kept (120 / 205 / 250): every option
+  (`7E3`) 0, 0, 0, 0; the shots off 4:3 (`763`) 0, 1, 1, 0 (230 gave 0, 2, 6, 2 once the
+  projectiles' makers were moved for their aim too; 240: 0, 2, 1, 2); margin 0 (no enemy in the
+  margins, 120) 0, 0, 0, 0; from power-on 6 (`7E3`, margin 0 and 128) and 5 (`763`, `7E7`); level 5's top
   0. The sweep: margins' enemies at 180 / 190 / 200 / 210 lines: level 3 4 / 2 / 2 / 0 and level 4
   6 / 2 / 1 / 0 (205 kept, level 3 1); shots off 4:3 at 190 / 200 / 210 / 230: level 3 24 / 11 / 7 / 1,
   level 8 8 / 3 / 1 / 0 (230 kept); no enemy in the margins at 64 / 96 / 112 / 120 / 128: level 3
@@ -368,10 +385,24 @@ their sides.
   only an awake margin enemy with a live shot within 128 pixels runs the moved test (the first
   pack's moved touch of every enemy, all 16 slots each, gave 140 lag frames from power-on with
   `$765`).
+* **Background-drawn enemies** (a Wadder `$45`, the wall cannon `$20`, the turrets `$27`/`$28`):
+  their supertile writes go through `$F0A9` and bank 3 `$BC02`, which take the 8-bit x plus the
+  scroll; a margin enemy's 8-bit x (or a moved frame's 16 or 239) wrote its mouth on the visible
+  screen (level 8, frame 1500: a Wadder at x -115 drew it in the sky at x 135). The hooks write only
+  for a true x on the original screen. Level 8 frame 1500 again: no stray mouth; the screen's own
+  Wadders in their ledges.
+* **Projectiles and their makers** (`TYPEDIR`, level 8, 2400 frames): the red blobs `$46` while they
+  home (routine 03, re-targets left): from the left margin 987 frames toward the player, 52 away
+  (on the screen 1373 / 906, its own aim's overshoot); none homing in the right margin (the blobs
+  there have stopped homing, as on the screen). The Wadders keep `FL_SEEN` only (no `FL_PARTS`) and
+  are moved for their aim; the turret `$28` too (level 3).
+* **The second sprite page**: from power-on with every option on and margin 0 (the judge's script,
+  frame 3100), the picture equal to the original's pixel for pixel (the stray sprite at the top-left
+  gone).
 * **Margin shooters' aim** (`BULLETLOG`, `probes/aim.ps1`: each enemy bullet at its birth, its
   16-bit x, the player's, its horizontal speed; levels 1, 3, 4, 8, 2400 frames, firing, Right then
-  Left then Right): with every option, 40 bullets from the left margin toward the player, 0 away (7
-  vertical); with `margin_freeze` off (awake in the right margin too), 11 from the left and 11 from
+  Left then Right): with every option, 42 bullets from the left margin toward the player, 0 away (7
+  vertical); with `margin_freeze` off (awake in the right margin too), 10 from the left and 13 from
   the right toward him, 0 away. A test build without the move (`-D NOSHIFT`): 45 and 7 away, 0
   toward. Pictures: level 1 frame 250, a sniper at the left margin facing right, its bullet flying to
   the player; frame 215 (`7C7`), one at the right margin firing left.
@@ -441,6 +472,8 @@ every place equal but for its operands to code).
 | bank 3 `get_bg_collision`'s hook | `$BAFA` | `$BB15` | `$BAEC` |
 | bank 4 the list (`$9150`, `$9257`, `$911E`, `$91D5`, `$9229`, `$925C`) | as listed | each `+6` | as the USA's |
 | `level_graphic_bank_tbl` (the decoder) | `$FF07` | `$FF55` | `$FECB` |
+| update_nametable_supertile, bank 3 update_nametable_for_pos's sum | ``, `` | ``, `` | ``, `` |
+| the reset vector's game (past CLD / SEI) | `` | `` | `` |
 | the idle loop | `$FB5C`-`$FB66` | `$FB9F`-`$FBA9` | `$FB20`-`$FB2A` |
 
 Banks 0, 3 (but the background lookup), 6 and the others the hack uses are where the USA's are in
@@ -527,7 +560,7 @@ OVERCLOCK_NONE  = 120           ; the component on, no enemy in the margins
 OVERCLOCK_LINES = 205           ; the margins' enemies
 .endif
 .ifndef OVERCLOCK_SHOTS
-OVERCLOCK_SHOTS = 230           ; and the players' shots off 4:3
+OVERCLOCK_SHOTS = 250           ; and the players' shots off 4:3
 .endif
 LEAD_COLUMNS    = 2             ; the list's columns read a frame at most
 
@@ -617,6 +650,7 @@ FLAGS           = EXT + $5F0    ; + slot: FL_SEEN on the original screen once, F
 FL_SEEN         = $01
 FL_PART         = $02
 FL_PARTS        = $04
+FL_TRACK        = $08               ; a part that follows its maker (not a projectile)
 RS              = EXT + $600    ; the records' fields, 16 each (below)
 RECORDS         = 16
 
@@ -649,6 +683,7 @@ STOMP           = $85
 LEVEL_WIDTH     = $89
 Y_SCROLL        = $FC
 X_SCROLL        = $FD
+GFX_OFFSET      = $1E           ; GRAPHICS_BUFFER_OFFSET
 
 ; The game's routines: the USA build's (and the two World builds'), or moved in the fixed bank
 ; and bank 4 for Probotector II (-D PROBOTECTOR) and Super Contra (-D JAPAN), found there by their
@@ -720,6 +755,34 @@ wide_boot:
     NOP
     BIT     $00
     JMP     RESET_REST
+
+; ---------------------------------------------------------------------------- ;
+; The calls into the code's page 1 (resident: the first 2 KiB of the zone): the zone shows page 1
+; at $2800-$2FFF for the call (`$500B` = `$C1`, the extension's data kept), then page 0 again.
+ZONE            = EXT + $00B
+ZONE_PAGE0      = $C0
+ZONE_PAGE1      = $C1
+
+wide_mode_change:
+    JSR     wide_page1
+    JSR     p1_mode_change
+    JMP     wide_page0
+wide_reset_tables:
+    JSR     wide_page1
+    JSR     p1_reset_tables
+    JMP     wide_page0
+wide_level_tables:
+    JSR     wide_page1
+    JSR     p1_level_tables
+    JMP     wide_page0
+wide_page1:
+    LDA     #ZONE_PAGE1
+    STA     ZONE
+    RTS
+wide_page0:
+    LDA     #ZONE_PAGE0
+    STA     ZONE
+    RTS
 
 ; The frame's logic (the NMI's JSR exe_game_routine at $FBBC, component margin_enemies): the
 ; extension's settings first.
@@ -807,8 +870,8 @@ wide_settings:
     LDA     WIDE_OPTIONS2
     AND     #OPT2_SLOTLESS
     STA     WV_SLOTLESS_ON
-    LDA     #$26                        ; sprites free of the extents, second page, high bytes
-    STA     WIDE_LAYOUT                 ; kept per page
+    LDA     #$22                        ; sprites free of the extents, high bytes kept per page;
+    STA     WIDE_LAYOUT                 ; the second page only on a frame that builds the sprites
     LDA     #OVERCLOCK_NONE             ; the component's lines: none in the margins (the climbing
     LDX     WV_MOBJ                     ; and overhead parts, margin 0), the margins' enemies, and
     BEQ     @clock                      ; with the shots off 4:3 (measured: tools/doc_body.md)
@@ -839,154 +902,6 @@ wide_settings:
     STA     WV_LEVEL
     JMP     wide_level_tables
 @rts:
-    RTS
-
-; The enemies' margin changed (the level's scroll turned from across to up, the option or the
-; margin changed, or the component was off for a while): an enemy outside the original screen
-; is removed, its list entry given back to the game (which makes it at its own column), the
-; records emptied the same way; every 16-bit x set again from the game's.
-wide_mode_change:
-    LDX     #SLOTS - 1
-@slot:
-    LDA     PH,x
-    BEQ     @screen
-    LDA     ENEMY_ROUTINE,x
-    BEQ     @screen
-    LDY     SLOT_MADE,x
-    BMI     @gone
-    LDA     #$FF
-    STA     MADE_S,y
-@gone:
-    STX     WV_T1
-    JSR     CLEAR_ENEMY
-    LDX     WV_T1
-@screen:
-    LDA     ENEMY_X,x
-    STA     PL,x
-    LDA     #$00
-    STA     PH,x
-    STA     DORM,x
-    STA     CAP,x
-    LDA     #$FF
-    STA     SLOT_MADE,x
-    DEX
-    BPL     @slot
-    LDX     #$0F
-@shot:
-    LDA     BULLET_X,x
-    STA     BL,x
-    LDA     #$00
-    STA     BH,x
-    DEX
-    BPL     @shot
-    LDY     #RECORDS - 1
-@record:
-    LDA     RS_USED,y
-    BEQ     @next
-    LDA     RS_MADE,y
-    TAX
-    LDA     #$FF
-    STA     MADE_S,x
-    LDA     #$00
-    STA     RS_USED,y
-@next:
-    DEY
-    BPL     @record
-    RTS
-
-; Every enemy and shot on the original screen, awake; no record, nothing made yet.
-wide_reset_tables:
-    LDX     #$0F
-@clear:
-    LDA     #$80
-    STA     PL,x
-    STA     BL,x
-    LDA     #$00
-    STA     PH,x
-    STA     BH,x
-    STA     DORM,x
-    STA     CAP,x
-    STA     RS_USED,x
-    LDA     #FL_SEEN
-    STA     FLAGS,x
-    DEX
-    BPL     @clear
-    LDA     #$FF
-    STA     WV_LEVEL
-wide_level_tables:
-    LDX     #$1F
-    LDA     #$FF
-@made:
-    STA     MADE_S,x
-    DEX
-    BPL     @made
-    LDX     #RECORDS - 1
-    LDA     #$00
-    STA     WV_NEXTL
-    STA     WV_NEXTH
-    STA     WV_CAPN
-@records:
-    STA     RS_USED,x
-    DEX
-    BPL     @records
-    JMP     wide_seen_seed
-
-; The kinds' pictures, for a sleeper that has drawn nothing yet (its set up done, its sprite set
-; by its next routine): emptied at each level, seeded with the first sprite and attributes each
-; kind of the horizontal levels draws in the original (measured with the probes, the levels
-; played from their start), then learned from every awake enemy's first drawn frame
-; (wide_enemy). A kind that never draws a sprite (the generators, the enemies drawn in the
-; background) stays without one, as the original shows it.
-wide_seen_seed:
-    LDX     #$7F
-    LDA     #$00
-@clear:
-    STA     SEEN_SPR,x
-    STA     SEEN_ATTR,x
-    DEX
-    BPL     @clear
-    LDA     #$07                        ; flying capsule
-    STA     SEEN_SPR + $01
-    LDA     #$01
-    STA     SEEN_ATTR + $01
-    LDA     #$27                        ; grenade thrower
-    STA     SEEN_SPR + $05
-    LDA     #$01
-    STA     SEEN_ATTR + $05
-    LDA     #$26                        ; sandbag sniper
-    STA     SEEN_SPR + $07
-    LDA     #$41
-    STA     SEEN_ATTR + $07
-    LDA     #$25                        ; sniper
-    STA     SEEN_SPR + $09
-    LDA     #$41
-    STA     SEEN_ATTR + $09
-    LDA     #$5A                        ; hiding sniper
-    STA     SEEN_SPR + $26
-    LDA     #$01
-    STA     SEEN_ATTR + $26
-    LDA     #$A8                        ; red bubble
-    STA     SEEN_SPR + $2A
-    LDA     #$02
-    STA     SEEN_ATTR + $2A
-    LDA     #$43                        ; the soldier: by level
-    STA     SEEN_ATTR + $03
-    LDY     #$1B                        ; level 1 (and 4: its palette 3 unflipped)
-    LDA     CURRENT_LEVEL
-    CMP     #$02
-    BNE     @not3
-    LDY     #$1D                        ; level 3
-@not3:
-    CMP     #$03
-    BNE     @not4
-    LDX     #$03
-    STX     SEEN_ATTR + $03
-@not4:
-    CMP     #$07
-    BNE     @soldier
-    LDY     #$31                        ; level 8's
-@soldier:
-    STY     SEEN_SPR + $03
     RTS
 
 ; Enemy X ran awake: its kind's picture learned from its first drawn frame.
@@ -1259,7 +1174,7 @@ wide_enemy:
 ; x follows the moved frame during its routine (the movers' removal and the background lookups
 ; take S back); after it, it, the players and what it made (its bullets) are moved back. Not for
 ; an asleep enemy (not run), nor for a part of another enemy or an enemy with parts (their
-; positions are each other's).
+; positions are each other's); a projectile (its bullet, grenade, blob) and its maker are.
 wide_shift_on:
     LDA     #$00
     STA     WV_SHIFTED
@@ -1269,9 +1184,14 @@ wide_shift_on:
 .endif
     LDA     PH,x
     BEQ     @rts
-    LDA     FLAGS,x
-    AND     #FL_PART | FL_PARTS
+    LDA     FLAGS,x                     ; not a part that follows its maker, nor its maker
+    AND     #FL_TRACK | FL_PARTS
     BNE     @rts
+    LDA     ENEMY_TYPE,x                ; nor a plain bullet (it never looks at the players)
+    CMP     #$02
+    BEQ     @rts
+    CMP     #$0E
+    BEQ     @rts
     LDY     #16                         ; the left margin: the enemy at 16
     LDA     PH,x
     BMI     @target
@@ -1409,17 +1329,16 @@ wide_new:
     STA     PL,x
     LDA     PH,y
     STA     PH,x
-    LDA     ENEMY_TYPE,x                ; a part of its maker: neither is a victim of the slot
-    CMP     #$02                        ; search, nor moved for its aim; a bullet is a part
-    BEQ     @bullet                     ; but its maker stays alone
-    CMP     #$0E
-    BEQ     @bullet
-    LDA     FLAGS,y
-    ORA     #FL_PARTS
-    STA     FLAGS,y
-@bullet:
-    LDA     #FL_PART
+    LDA     #FL_PART                    ; made by an enemy: never a victim of the slot search
     STA     FLAGS,x
+    JSR     wide_launched                ; a projectile takes its maker's place at its birth only:
+    BCS     @launched                   ; both stay alone (moved for their aim)
+    LDA     FLAGS,y                     ; a part that follows its maker: neither moved, nor the
+    ORA     #FL_PARTS                   ; maker a victim
+    STA     FLAGS,y
+    LDA     #FL_PART | FL_TRACK
+    STA     FLAGS,x
+@launched:
     LDA     WV_SHIFTED                  ; made in a moved frame: moved back after it
     BEQ     @own
     LDY     WV_SNEWN
@@ -1439,6 +1358,114 @@ wide_new:
 @done:
     LDA     #$01
     STA     ENEMY_ROUTINE,x
+    RTS
+
+; C set when enemy X's type is a projectile: it copies its maker's place at its birth and then
+; moves on its own (the bullets $02, $0E, the grenade $06, the mortar round $29, the overhead tank
+; soldier's bullet $30, the turret's metal bullet $33, the robot spider's bullet $3A, Manooki's
+; projectile $3C, the Wadder's red blob $46, the ceiling vent's bubbles $6B).
+wide_launched:
+    LDA     ENEMY_TYPE,x
+    CMP     #$02
+    BEQ     @yes
+    CMP     #$0E
+    BEQ     @yes
+    CMP     #$06
+    BEQ     @yes
+    CMP     #$29
+    BEQ     @yes
+    CMP     #$30
+    BEQ     @yes
+    CMP     #$33
+    BEQ     @yes
+    CMP     #$3A
+    BEQ     @yes
+    CMP     #$3C
+    BEQ     @yes
+    CMP     #$46
+    BEQ     @yes
+    CMP     #$6B
+    BEQ     @yes
+    CLC
+    RTS
+@yes:
+    SEC
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; An enemy drawn in the background (a wall cannon, a Wadder's mouth, a turret: its supertiles
+; written to the nametables, update_nametable_supertile $F0A9 and update_nametable_for_pos bank 3
+; $BC02, the x plus the scroll, the nametable half from that 8-bit sum's carry): in an enemy's
+; frame, the write is made only where the original makes it, its true x on the original screen
+; (S taken back in a moved frame); outside, nothing is written (the margins show the level's own
+; tiles), as if it was done.
+wide_nt_check:
+    STA     WV_T0
+    LDA     WV_CTX
+    CMP     #$01
+    BNE     @keep
+    LDA     WV_SHIFTED
+    BEQ     @plain
+    LDA     WV_T0                       ; the moved frame: x - S
+    SEC
+    SBC     WV_SL
+    STA     WV_T0
+    LDA     #$00
+    SBC     WV_SH
+    BNE     @skip
+    BEQ     @keep
+@plain:
+    STX     WV_X                        ; the nearest 16-bit x to the enemy's own
+    LDX     SLOT
+    LDA     PH,x
+    STA     WV_T2
+    LDA     WV_T0
+    SEC
+    SBC     PL,x
+    BMI     @below
+    LDA     WV_T0
+    CMP     PL,x
+    BCS     @high
+    INC     WV_T2
+    JMP     @high
+@below:
+    LDA     WV_T0
+    CMP     PL,x
+    BCC     @high
+    DEC     WV_T2
+@high:
+    LDX     WV_X
+    LDA     WV_T2
+    BNE     @skip
+@keep:
+    LDA     WV_T0
+    CLC
+    RTS
+@skip:
+    SEC
+    RTS
+
+; $F0A9, in place of LDX $1E / CLC / ADC X_SCROLL.
+wide_nt_supertile:
+    JSR     wide_nt_check
+    BCS     wide_nt_skip
+    LDX     GFX_OFFSET
+    CLC
+    ADC     X_SCROLL
+    RTS
+; Nothing written: the routine's caller gets C clear (done).
+wide_nt_skip:
+    PLA
+    PLA
+    CLC
+    RTS
+
+; bank 3 $BC08, in place of CLC / ADC X_SCROLL (X the graphics buffer's offset, kept).
+wide_nt_square:
+    JSR     wide_nt_check
+    BCS     wide_nt_skip
+    CLC
+    ADC     X_SCROLL
     RTS
 
 ; ---------------------------------------------------------------------------- ;
@@ -2474,6 +2501,8 @@ wide_moved_touch:
 ; The sprites (bank 6). The drawing's start ($80BE, in place of LDA $24 / CLC / ADC #$4C): the
 ; page declared (its high bytes cleared), the second page's last entries hidden, the count reset.
 wide_draw_start:
+    LDA     #$26                        ; the second page on: this frame builds the sprites
+    STA     WIDE_LAYOUT
     LDA     #$02
     STA     WIDE_SPRPAGE
     LDA     #$00
@@ -2917,6 +2946,174 @@ wide_clock:
     RTS
 
 wide_end:
+
+; ---------------------------------------------------------------------------- ;
+; Page 1 of the code (file offset $2000, shown at $2800-$2FFF while `$500B` says page 1): the
+; routines called once a level or on a change, through the resident calls above. They call
+; nothing in page 0.
+.segment "PAGE1"
+.org $2800
+; The enemies' margin changed (the level's scroll turned from across to up, the option or the
+; margin changed, or the component was off for a while): an enemy outside the original screen
+; is removed, its list entry given back to the game (which makes it at its own column), the
+; records emptied the same way; every 16-bit x set again from the game's.
+p1_mode_change:
+    LDX     #SLOTS - 1
+@slot:
+    LDA     PH,x
+    BEQ     @screen
+    LDA     ENEMY_ROUTINE,x
+    BEQ     @screen
+    LDY     SLOT_MADE,x
+    BMI     @gone
+    LDA     #$FF
+    STA     MADE_S,y
+@gone:
+    STX     WV_T1
+    JSR     CLEAR_ENEMY
+    LDX     WV_T1
+@screen:
+    LDA     ENEMY_X,x
+    STA     PL,x
+    LDA     #$00
+    STA     PH,x
+    STA     DORM,x
+    STA     CAP,x
+    LDA     #$FF
+    STA     SLOT_MADE,x
+    DEX
+    BPL     @slot
+    LDX     #$0F
+@shot:
+    LDA     BULLET_X,x
+    STA     BL,x
+    LDA     #$00
+    STA     BH,x
+    DEX
+    BPL     @shot
+    LDY     #RECORDS - 1
+@record:
+    LDA     RS_USED,y
+    BEQ     @next
+    LDA     RS_MADE,y
+    TAX
+    LDA     #$FF
+    STA     MADE_S,x
+    LDA     #$00
+    STA     RS_USED,y
+@next:
+    DEY
+    BPL     @record
+    RTS
+
+; Every enemy and shot on the original screen, awake; no record, nothing made yet.
+p1_reset_tables:
+    LDX     #$00                        ; the second sprite page: every entry hidden (y $F4)
+    LDA     #$F4
+@page:
+    STA     EXTRA_OAM,x
+    INX
+    INX
+    INX
+    INX
+    BNE     @page
+    STX     WV_P2LAST
+    STX     WV_P2
+    LDX     #$0F
+@clear:
+    LDA     #$80
+    STA     PL,x
+    STA     BL,x
+    LDA     #$00
+    STA     PH,x
+    STA     BH,x
+    STA     DORM,x
+    STA     CAP,x
+    STA     RS_USED,x
+    LDA     #FL_SEEN
+    STA     FLAGS,x
+    DEX
+    BPL     @clear
+    LDA     #$FF
+    STA     WV_LEVEL
+p1_level_tables:
+    LDX     #$1F
+    LDA     #$FF
+@made:
+    STA     MADE_S,x
+    DEX
+    BPL     @made
+    LDX     #RECORDS - 1
+    LDA     #$00
+    STA     WV_NEXTL
+    STA     WV_NEXTH
+    STA     WV_CAPN
+@records:
+    STA     RS_USED,x
+    DEX
+    BPL     @records
+    JMP     p1_seen_seed
+
+; The kinds' pictures, for a sleeper that has drawn nothing yet (its set up done, its sprite set
+; by its next routine): emptied at each level, seeded with the first sprite and attributes each
+; kind of the horizontal levels draws in the original (measured with the probes, the levels
+; played from their start), then learned from every awake enemy's first drawn frame
+; (wide_enemy). A kind that never draws a sprite (the generators, the enemies drawn in the
+; background) stays without one, as the original shows it.
+p1_seen_seed:
+    LDX     #$7F
+    LDA     #$00
+@clear:
+    STA     SEEN_SPR,x
+    STA     SEEN_ATTR,x
+    DEX
+    BPL     @clear
+    LDA     #$07                        ; flying capsule
+    STA     SEEN_SPR + $01
+    LDA     #$01
+    STA     SEEN_ATTR + $01
+    LDA     #$27                        ; grenade thrower
+    STA     SEEN_SPR + $05
+    LDA     #$01
+    STA     SEEN_ATTR + $05
+    LDA     #$26                        ; sandbag sniper
+    STA     SEEN_SPR + $07
+    LDA     #$41
+    STA     SEEN_ATTR + $07
+    LDA     #$25                        ; sniper
+    STA     SEEN_SPR + $09
+    LDA     #$41
+    STA     SEEN_ATTR + $09
+    LDA     #$5A                        ; hiding sniper
+    STA     SEEN_SPR + $26
+    LDA     #$01
+    STA     SEEN_ATTR + $26
+    LDA     #$A8                        ; red bubble
+    STA     SEEN_SPR + $2A
+    LDA     #$02
+    STA     SEEN_ATTR + $2A
+    LDA     #$43                        ; the soldier: by level
+    STA     SEEN_ATTR + $03
+    LDY     #$1B                        ; level 1 (and 4: its palette 3 unflipped)
+    LDA     CURRENT_LEVEL
+    CMP     #$02
+    BNE     @not3
+    LDY     #$1D                        ; level 3
+@not3:
+    CMP     #$03
+    BNE     @not4
+    LDX     #$03
+    STX     SEEN_ATTR + $03
+@not4:
+    CMP     #$07
+    BNE     @soldier
+    LDY     #$31                        ; level 8's
+@soldier:
+    STY     SEEN_SPR + $03
+    RTS
+
+
+p1_end:
 ```
 
 ### B. `tools/build.py`
@@ -2966,6 +3163,8 @@ PROBOTECTOR_PLACES = {
     # kill_player_x: Probotector tests its testing flag $07FF first (LDA $07FF / BMI), then the NOP.
     0xF6AC: 0xF6EC,
     0xE4AE: 0xE526,
+    0xF0A9: 0xF0E4,
+    (3, 0xBC08): (3, 0xBC23),
     0xFE17: 0xFE65, 0xFE4D: 0xFE9B, 0xFE2D: 0xFE7B, 0xF74E: 0xF78E, 0xF711: 0xF751,
     (4, 0x911E): (4, 0x9124), (4, 0x91D5): (4, 0x91DB), (4, 0x9229): (4, 0x922F),
     (4, 0x925C): (4, 0x9262),
@@ -2985,6 +3184,8 @@ JAPAN_PLACES = {
     0xFBBF: (0xFB83, '20 db fd'),
     0xF6AC: 0xF670,
     0xE4AE: 0xE4BC,
+    0xF0A9: 0xF06D,
+    (3, 0xBC08): (3, 0xBBFA),
     0xFE17: 0xFDDB, 0xFE4D: 0xFE11, 0xFE2D: 0xFDF1, 0xF74E: 0xF712, 0xF711: 0xF6D5,
 }
 # The builds: (name, region, places moved from the USA's, the assembler's defines).
@@ -3051,6 +3252,10 @@ ENEMIES = [
     ((0, 0x9517), 'a5 11 9d 3c 05', lambda s: jsr(s['wide_gen_place'])),
     (0xE914, '20 4d fe', lambda s: jsr(s['wide_shots'])),
     ((0, 0x9227), '9d 88 05 c9 08', lambda s: jsr(s['wide_shot_x'])),
+    # The background-drawn enemies' supertiles (update_nametable_supertile, bank 3
+    # update_nametable_for_pos): written only where the enemy's true x is on the screen.
+    (0xF0A9, 'a6 1e 18 65 fd', lambda s: jsr(s['wide_nt_supertile'])),
+    ((3, 0xBC08), '18 65 fd', lambda s: jsr(s['wide_nt_square'])),
 ]
 # The game's code the hack calls or relies on: (place, length).
 CHECKS = [
@@ -3155,10 +3360,14 @@ def assemble(defines=()):
     build = os.path.join(ROOT, 'build')
     os.makedirs(build, exist_ok=True)
     cfg = os.path.join(build, 'wide.cfg')
+    # The zone's code: page 0 (the resident 2 KiB and page 0's 2 KiB, file $0000-$0FFF), the
+    # unshown rest of page 0 ($1000-$1FFF), page 1 (file $2000, shown at $2800-$2FFF).
     open(cfg, 'w', newline='\n').write(
         f'MEMORY {{ CODE: start = ${PACK_START:04X}, size = ${PACK_SIZE:04X}, '
-        'fill = yes, fillval = $FF, file = %O; }\n'
-        'SEGMENTS { CODE: load = CODE, type = ro; }\n')
+        'fill = yes, fillval = $FF, file = %O;\n'
+        '         GAP: start = $0000, size = $1000, fill = yes, fillval = $FF, file = %O;\n'
+        '         PAGE1: start = $2800, size = $0800, fill = yes, fillval = $FF, file = %O; }\n'
+        'SEGMENTS { CODE: load = CODE, type = ro; PAGE1: load = PAGE1, type = ro; }\n')
     obj = os.path.join(build, 'wide.o')
     binary = os.path.join(build, 'wide.bin')
     labels = os.path.join(build, 'wide.labels')
@@ -3193,6 +3402,9 @@ def pack(data, out):
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     assert used <= PACK_SIZE, f'the code takes {used} bytes'
+    page1 = sym['p1_end'] - 0x2800
+    assert page1 <= 0x800, f'page 1 takes {page1} bytes'
+    used = 0x2000 + ((page1 + 0xFF) & ~0xFF)
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
@@ -3230,7 +3442,8 @@ def pack(data, out):
     result.states(to_off=True, to_on=True)
     built = result.build(data, PRG_BANKS * 0x4000)
     open(out, 'wb').write(built)
-    print(f'{out}: {len(built)} bytes ({used} of code, {len(core.hooks) + len(enemies.hooks)} hooks), '
+    print(f'{out}: {len(built)} bytes (page 0 {sym["wide_end"] - PACK_START}, page 1 {page1} bytes of '
+          f'code, {len(core.hooks) + len(enemies.hooks)} hooks), '
           f'pack CRC {zlib.crc32(built):08X}')
 
 
