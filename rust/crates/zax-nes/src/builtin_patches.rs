@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 160] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4604,6 +4604,61 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         idle_loop: Some((0xE761, 0xE76A)),
     },
     BuiltinPatch {
+        name: LF_REV1,
+        game: "Life Force - Salamander",
+        rom_name: "Life Force (USA) (Rev 1)",
+        source_crc: 0x4061_D767,
+        // The Life Force pack built for this build (`lifeforcewide`, `-D REV1`: the sprite build one
+        // byte later, the pause's frame at $FDB2, the NMI's last call to $F54B; the engine at the
+        // USA build's places), the same margins and options.
+        bps: &[],
+        pack_file: "lf-widescreen-rev1.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
+        name: LF_EUROPE_VC,
+        game: "Life Force - Salamander",
+        rom_name: "Life Force - Salamander (Europe) (Virtual Console)",
+        source_crc: 0xD1DF_88C6,
+        // The Rev 1 layout (`-D REV1`) in a PAL pack, the same margins and options.
+        bps: &[],
+        pack_file: "lf-widescreen-europe-vc.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
+        name: LF_EUROPE,
+        game: "Life Force - Salamander",
+        rom_name: "Life Force - Salamander (Europe)",
+        source_crc: 0x7002_FE8D,
+        // The Life Force pack built for this build (`-D EUROPE`, PAL: the sprite build $11 bytes
+        // earlier, the pause's frame at $FDA0, the NMI's last call to $F539; the engine at the USA
+        // build's places), the same margins and options.
+        bps: &[],
+        pack_file: "lf-widescreen-europe.zxpk",
+        options: LF_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xE761, 0xE76A)),
+    },
+    BuiltinPatch {
         name: ICEHOCKEY_USA,
         game: "Ice Hockey",
         rom_name: "Ice Hockey (USA)",
@@ -4955,6 +5010,12 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Life Force (USA) widescreen patch.
 pub const LF_USA: &str = "Life Force (USA) widescreen";
+/// Name of the Life Force (USA) (Rev 1) widescreen patch.
+pub const LF_REV1: &str = "Life Force (USA) (Rev 1) widescreen";
+/// Name of the Life Force - Salamander (Europe) (Virtual Console) widescreen patch.
+pub const LF_EUROPE_VC: &str = "Life Force - Salamander (Europe) (Virtual Console) widescreen";
+/// Name of the Life Force - Salamander (Europe) widescreen patch.
+pub const LF_EUROPE: &str = "Life Force - Salamander (Europe) widescreen";
 
 const LF_USA_OPTIONS: &[HackOption] = &[
     // The enemies keep a 9-bit x by slot (the pack's high byte, tracked from each run's move):
@@ -7945,6 +8006,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         KI_REV1,
         KI_REV1_VC,
         LF_USA,
+        LF_REV1,
+        LF_EUROPE_VC,
+        LF_EUROPE,
         TMNT3_USA,
         BLADESOFSTEEL_USA,
         SUPERDODGEBALL_USA,
