@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 160] = [
+const CATALOGUE: [BuiltinPatch; 161] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4762,6 +4762,25 @@ const CATALOGUE: [BuiltinPatch; 160] = [
         zone_data: true,
         idle_loop: Some((0x9BD9, 0x9BDC)),
     },
+    BuiltinPatch {
+        name: NINJAGAIDEN2_EUROPE,
+        game: "Ninja Gaiden II",
+        rom_name: "Shadow Warriors II - Ninja Gaiden II (Europe)",
+        source_crc: 0xBC25_A18B,
+        // The USA pack built for the European code (PAL): the same code and RAM, bank 4 past
+        // $9700 $11 bytes earlier, bank 14 6 bytes later, bank 15 3 earlier (`ninjagaiden2wide`,
+        // `tools/build.py`, -D EUROPE). The play loop's wait at $9BC8.
+        bps: &[],
+        pack_file: "ninjagaiden2-europe-widescreen.zxpk",
+        options: NINJAGAIDEN2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x9BC8, 0x9BCB)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5236,6 +5255,9 @@ pub const NINJAGAIDEN2_VC: &str = "Ninja Gaiden II (USA, Virtual Console) widesc
 
 /// Name of the Ninja Gaiden Episode II (USA, Sample) widescreen patch.
 pub const NINJAGAIDEN2_SAMPLE: &str = "Ninja Gaiden Episode II (USA, Sample) widescreen";
+
+/// Name of the Shadow Warriors II (Europe) widescreen patch.
+pub const NINJAGAIDEN2_EUROPE: &str = "Shadow Warriors II (Europe) widescreen";
 
 const NINJAGAIDEN2_USA_OPTIONS: &[HackOption] = &[
     // The area's enemies and orbs made, living and drawn in the margins: the enemy list ($C56F) and
