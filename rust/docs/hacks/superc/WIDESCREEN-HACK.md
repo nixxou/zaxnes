@@ -218,9 +218,9 @@ across the one-screen levels' sides the margins are the empty screen 0, as the g
 
 **CPU time.** With `margin_enemies` off, none: the overclock stays 0 and the game's frames run as
 the original's. With it on, `$5006` is written every frame by `wide_settings`, the fewest lines that
-keep the pack at or just under the original's lag frames in each configuration (measured below): 120
+keep the pack at or just under the original's lag frames in each configuration (measured below): 130
 with no enemy in the margins (the climbing and overhead parts, margin 0: the hooks' own work on
-every sprite), 205 with the margins' enemies, 250 with the players' shots off 4:3 as well; 255 with "No slowdown" (on by default, set at the logic's start so that a frame
+every sprite), 205 with the margins' enemies (230 for Probotector II, whose 50 Hz frames do more), 250 with the players' shots off 4:3 as well; 255 with "No slowdown" (on by default, set at the logic's start so that a frame
 running past line 240 has it). The idle loop `$FB5C`-`$FB66` ends it. A component turned off clears
 the overclock (Zaxnes).
 
@@ -300,7 +300,7 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every fra
 |---|---|---|---|---|
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off: `MOBJ = 0`, the enemies, the list and the soldiers are the game's (the background of the margins stays) |
 | 1 | `invincible` | Invincible (pits and crushing walls still kill) / Invincible (les trous et les murs qui écrasent tuent toujours) | off | an aid: an enemy's touch or bullet kills no more |
-| 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock (else 0, or with `margin_enemies` on 120 / 205 / 250: section 3) |
+| 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock (else 0, or with `margin_enemies` on 130 / 205 / 250: section 3) |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera reported before the sprites (`$FBBF`): x `$63:$FD`, y `$82 x 240 + $FC`, status 5, in play (`$18 = 4`, `$38 = 3`) out of the boss screens |
 | 4 | `level_select` | Level select (the game's hidden AREA menu after the title: Up/Down, then Start) / Choix du niveau (le menu AREA caché du jeu après le titre : Haut/Bas, puis Start) | off | the game's own menu, levels 1 to 8 |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis endormis dans les marges | on | an enemy the list makes in the right margin sleeps there until the original screen |
@@ -326,8 +326,8 @@ their sides.
   script of play `probes/press.txt`: the title, level 1 with deaths, game over, the demo): every
   option off, margin 0 and margin 128, the random number `$23` pinned at each frame's start: no
   byte differs on any frame, the same lag frames (7 and 7); unpinned at margin 128, the same (7 and
-  7). The same at margin 0 for Probotector II (Europe) and Super Contra (Japan), 6000 frames (7 and
-  7, 6 and 6). With `margin_enemies` on at margin 0 the RAM is not the original's: its 120 lines
+  7). The same at margin 0 for Probotector II (Europe) and Super Contra (Japan), 6000 frames (8 and
+  8, 7 and 7; round 4, the judge's script: Probotector II at margin 128 too, the same). With `margin_enemies` on at margin 0 the RAM is not the original's: its 130 lines
   finish frames earlier, and the main loop stirs the random number `$23` as long as a frame leaves
   time (the play then differs as two plays do); the component's code otherwise does what the code
   it replaces does there. With `margin_enemies` off the pack runs no code each frame: the reset's 14 cycles
@@ -372,15 +372,30 @@ their sides.
   without the option the title goes to level 1.
 * **CPU time** (lag frames; `lag.ps1` 2400 frames from the levels' states, firing, Right held; the
   judge's 6000 frames from power-on). The original: levels 1, 3, 4, 8: 2, 1, 5, 1; from power-on
-  7. `margin_enemies` on, "No slowdown" off, the lines kept (120 / 205 / 250): every option
+  7. `margin_enemies` on, "No slowdown" off, the lines kept (130 / 205 / 250): every option
   (`7E3`) 0, 0, 0, 0; the shots off 4:3 (`763`) 0, 1, 1, 0 (230 gave 0, 2, 6, 2 once the
   projectiles' makers were moved for their aim too; 240: 0, 2, 1, 2); margin 0 (no enemy in the
-  margins, 120) 0, 0, 0, 0; from power-on 6 (`7E3`, margin 0 and 128) and 5 (`763`, `7E7`); level 5's top
+  margins, 120 then) 0, 0, 0, 0; from power-on 6 (`7E3`, margin 0 and 128) and 5 (`763`, `7E7`); level 5's top
   0. The sweep: margins' enemies at 180 / 190 / 200 / 210 lines: level 3 4 / 2 / 2 / 0 and level 4
   6 / 2 / 1 / 0 (205 kept, level 3 1); shots off 4:3 at 190 / 200 / 210 / 230: level 3 24 / 11 / 7 / 1,
   level 8 8 / 3 / 1 / 0 (230 kept); no enemy in the margins at 64 / 96 / 112 / 120 / 128: level 3
   126 / 7 / 3 / 1 / 1 (120 kept). The aim's move (D22) costs a few lines with the margins' enemies
-  (205 against 200 before it).
+  (205 against 200 before it). Round 4 (the judge's `lagj.ps1`, 3000 frames from power-on, the
+  level picked with "Level select", firing): USA levels 1, 3, 4, 8 at `7F3` margin 0 with 130
+  lines 6, 6, 6, 6 (120 gave 8 on level 8; the original 7); margin 128 5, 6, 5, 5. Probotector II
+  (Europe), margin 128: `7F3` 5, 6, 5, 5, `7F7` 4, 4, 4, 4, `763` 5, 5, 5, 5, `31` 5 (the original
+  7, 7 on each level); its margins' enemies at 205 lines lagged 17 on level 3 and 13 on level 8,
+  at 225 6 and 7 (230 kept).
+* **Probotector II's IRQ** (the Europe build only): its scanline IRQ handler (`$E129`) calls
+  clear_pattern_tbls (`$FFA0`), which writes `$8000` with 0 to 5 and does not restore the bank
+  select (the game's copy `$25`); an IRQ landing inside the NMI's bank switch (`$FDC4`-`$FDD2`,
+  between `STX $8000` and `STA $8001`) sends the switch to a CHR register, and the NMI then runs
+  the wrong bank: a black screen. The original's frames rarely reach the IRQ's line there; the
+  component's longer frames did (5 of 14 runs at margin 128, levels 1, 4 and 8). The component
+  hooks `$FFCA` (`STA $8001` / `RTS`) to `wide_irq_banks`, which puts `$25` back in `$8000` as
+  set_left_pattern_tbl_banks does. The judge's repro (`7F3`, margin 128, level 1) lagged 644 and
+  stalled; now 5, and levels 1, 3, 4, 8 at `7F3`, `7F7`, `763` run 3000 frames without a stall
+  (numbers above). USA and Japan call set_chr_banks there and do not have the race.
   The shots off 4:3 cost little since the shots outside the screen are parked for the enemy loop and
   only an awake margin enemy with a live shot within 128 pixels runs the moved test (the first
   pack's moved touch of every enemy, all 16 slots each, gave 140 lag frames from power-on with
@@ -554,10 +569,15 @@ MAX_ENEMIES     = 128           ; the most the enemies live in: the collision ma
 RESERVE_FREE    = 2             ; the slots a margin enemy leaves free for the game's own
 SLOTS           = 14
 .ifndef OVERCLOCK_NONE
-OVERCLOCK_NONE  = 120           ; the component on, no enemy in the margins
+OVERCLOCK_NONE  = 130           ; the component on, no enemy in the margins
 .endif
 .ifndef OVERCLOCK_LINES
+.ifdef PROBOTECTOR
+OVERCLOCK_LINES = 230           ; the margins' enemies (Probotector II: its frames for the 50 Hz
+                                ; speed do more, 205 lags at levels 3 and 8)
+.else
 OVERCLOCK_LINES = 205           ; the margins' enemies
+.endif
 .endif
 .ifndef OVERCLOCK_SHOTS
 OVERCLOCK_SHOTS = 250           ; and the players' shots off 4:3
@@ -783,6 +803,23 @@ wide_page0:
     LDA     #ZONE_PAGE0
     STA     ZONE
     RTS
+
+; Probotector II only (its IRQ handler's clear_pattern_tbls, $FFA0, in place of its last
+; STA $8001 / RTS): MMC3's bank select ($8000) put back as the game's copy $25 says, as
+; set_left_pattern_tbl_banks does. The scanline IRQ can land inside the NMI's bank switch
+; ($FDC4-$FDD2, between STX $8000 and STA $8001); without this the switch then goes to a CHR
+; register and the NMI runs the wrong bank (a black screen). The original's frames rarely reach
+; the IRQ's line there; the component's longer frames do. Resident (an IRQ may come while page 1
+; is shown); A kept.
+.ifdef PROBOTECTOR
+wide_irq_banks:
+    STA     $8001
+    PHA
+    LDA     $25
+    STA     $8000
+    PLA
+    RTS
+.endif
 
 ; The frame's logic (the NMI's JSR exe_game_routine at $FBBC, component margin_enemies): the
 ; extension's settings first.
@@ -3188,6 +3225,14 @@ JAPAN_PLACES = {
     (3, 0xBC08): (3, 0xBBFA),
     0xFE17: 0xFDDB, 0xFE4D: 0xFE11, 0xFE2D: 0xFDF1, 0xF74E: 0xF712, 0xF711: 0xF6D5,
 }
+# Hooks of one build only, in the group margin_enemies: Probotector II's IRQ handler calls
+# clear_pattern_tbls ($FFA0), which leaves MMC3's bank select on a CHR register; an IRQ inside
+# the NMI's bank switch ($FDC4-$FDD2) then sends the switch there (src/wide.s wide_irq_banks).
+BUILD_CORE = {
+    'Probotector II (Europe) widescreen': [
+        (0xFFCA, '8d 01 80 60', lambda s: jmp(s['wide_irq_banks'])),
+    ],
+}
 # The builds: (name, region, places moved from the USA's, the assembler's defines).
 BUILDS = {
     0x305B4E62: (NAME, 'ntsc', {}, ()),
@@ -3426,7 +3471,7 @@ def pack(data, out):
                            label_fr='Ennemis dans les marges')
     for place, length in CHECKS:
         core.check(*pack_place(moved_place(moved, place, '')[0]), length)
-    for place, original, new in CORE:
+    for place, original, new in CORE + BUILD_CORE.get(name, []):
         hook(core, place, original, new)
     enemies = component.group('margin_enemies_objects', label='Enemies in the margins (objects)',
                               label_fr='Ennemis dans les marges (objets)',
