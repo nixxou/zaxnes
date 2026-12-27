@@ -26,7 +26,7 @@
 //! (zone A's shaft, alone on its row of the map, had black squares beside it). Those fillers
 //! follow the pack's `margin_fill` option.
 
-use super::megaman::{column_is_current, nametable_address, nametable_tile};
+use super::megaman::{nametable_address, nametable_tile};
 use super::{
     resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder, FILLER_TILE,
 };
@@ -213,6 +213,45 @@ impl<'a> Zone<'a> {
     }
 }
 
+/// Whether screen column `column` of the nametables holds world tile column `world`, not an
+/// older column of the ring (Mega Man 2's rule, `megaman::column_is_current`, made stricter):
+/// most of its 30 rows show the map ([`MATCHING_ROWS`]) and every row that differs was written
+/// after the newest that matches (a crate taken away, a block drawn over). With 4 matching rows
+/// enough, a ring's column the game never drew for this place (its other instance off the map,
+/// the lab's right end) passed: blank rows left from an old clear matched the map's blank wall,
+/// junk written later below them passed for a change, and the margin showed it (owner's movie
+/// mv5).
+fn column_is_current(
+    memory: &DecoderMemory<'_>,
+    row: BackgroundRow,
+    column: i32,
+    world: i32,
+    tile_at: &dyn Fn(i32, i32) -> Option<(u8, u8)>,
+) -> bool {
+    let mut newest_match = 0u32;
+    let mut oldest_difference = u32::MAX;
+    let mut matching = 0;
+    for tile_row in 0i32..30 {
+        #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)] // 0..30.
+        let v = (row.v & !0x03E0) | ((tile_row as u16) << 5);
+        let address = nametable_address(BackgroundRow { v, ..row }, column);
+        let written = (memory.nametable_written)(address);
+        let same =
+            tile_at(world, tile_row).is_some_and(|(tile, _)| (memory.nametable)(address) == tile);
+        if same {
+            matching += 1;
+            newest_match = newest_match.max(written);
+        } else {
+            oldest_difference = oldest_difference.min(written);
+        }
+    }
+    newest_match > 0 && matching >= MATCHING_ROWS && oldest_difference > newest_match
+}
+
+/// The rows of 30 a current column shows as the map has them, at least: a crate taken away
+/// changes two of them.
+const MATCHING_ROWS: usize = 24;
+
 impl MarginDecoder for ChipNDale {
     fn decode_row(
         &self,
@@ -290,8 +329,15 @@ impl MarginDecoder for ChipNDale {
             // (a crate taken away, a block broken); its colours are the map's.
             let layout = zone.tile_at(world, tile_row);
             let decoded = if column_is_current(memory, *row, column, world, &layout_at) {
+                // The map's colours where the game drew the map's tile, the nametables' where
+                // it drew another: the lab's metatile $E0 (tiles $EE $EF $FE $FF, sub-palette 2)
+                // is drawn over with the wall in sub-palette 3, and the wall tile in the map's
+                // sub-palette 2 was a brown square in the margins (owner's movie mv5).
                 let (tile, palette) = nametable_tile(memory, *row, column);
-                Some((tile, layout.map_or(palette, |(_, palette)| palette)))
+                Some(match layout {
+                    Some((map_tile, map_palette)) if map_tile == tile => (tile, map_palette),
+                    _ => (tile, palette),
+                })
             } else {
                 layout
             };
