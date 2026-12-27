@@ -18,7 +18,7 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
 | Source ROM | *Double Dragon (USA)*, MMC1, 128 KiB PRG, 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `0F1CC048` |
 | Packs | `doubledragon-widescreen.zxpk` (format 2, NTSC, MMC1); `doubledragon-europe-widescreen.zxpk` (PAL) and `doubledragon-europe-vc-widescreen.zxpk` (NTSC) for the European build and its Virtual Console release |
-| Other builds | *Double Dragon - Sou Setsu Ryuu (Japan)* (`6DCE4B23`): the USA pack by its signatures (4 bytes of the PRG differ, the title's; none where the hack hooks or checks). *Double Dragon (Europe)* (`A1A0C13F`, PAL) and its *Virtual Console* release (`6F7649BD`, the same code with an NTSC header): the USA's code moved, built with `-D EUROPE` and the places of `EUROPE_PLACES` (`tools/build.py`). Not done yet: *Sou Setsu Ryuu (Japan) (Beta)* (`41462D21`), its code different everywhere (83648 bytes of 131072, the stage tables too), which needs a port of its own |
+| Other builds | *Double Dragon - Sou Setsu Ryuu (Japan)* (`6DCE4B23`): the USA pack by its signatures (4 bytes of the PRG differ, the title's; none where the hack hooks or checks). *Double Dragon (Europe)* (`A1A0C13F`, PAL) and its *Virtual Console* release (`6F7649BD`, the same code with an NTSC header): the USA's code moved, built with `-D EUROPE` and the places of `EUROPE_PLACES` (`tools/build.py`). *Sou Setsu Ryuu (Japan) (Beta)* (`41462D21`), a prototype, an earlier program (83648 bytes of 131072 differ): its routines found by role, built with `-D BETA` and the places of `BETA_PLACES`, its pack `doubledragon-japan-beta-widescreen.zxpk` (NTSC); see 6 |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank and in banks 4 and 6; nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
@@ -67,9 +67,12 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   (`$8856`), the band test, or the player's distance. Many stand drawn (frame 2) while they wait,
   where they were made: past the screen in the original. No code makes enemies at the screen's
   edge: there are no generators.
-- **The weapons** (class `$40`): one held keeps its holder in `$039E` (`$A8F3`), `$FF` once let go
-  or thrown (`$D9E9`); one in flight is removed at the screen's edges (`$DE00`: x at or below the
-  camera, or past camera + 256).
+- **The weapons** (class `$40`): one picked up (`$A8D9`: the holder's `$0396` bit 7 set, its
+  `$039E` the weapon's type, the weapon's `$039E` the holder's slot, its action 0, `$D98C`
+  following the holder) keeps its holder in `$039E` through the throw and the flight; action 1
+  (`$D9B7`, when it lands) lets it go (`$FF`, `$D9E9`). Only the knives (types 1 and `$0A`) are
+  removed at the screen's edges in flight (`$DDC2`, `$DE00`: x at or below the camera, or past
+  camera + 256); the other weapons only 512 pixels past the camera or off the depth (`$DDCE`).
 - **The damage**: a hit's (bank 4 `$AA6F`, `LDA $03B4,X ... SBC $03D0,X`) and the other path's
   (bank 6 `$B5B1`, `SBC $2D`), both on the life `$03B4`. No debug or invincibility flag was found
   in the title, menu and play code read; no stage select either (the menu has the story game for
@@ -88,6 +91,21 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   bar, the title, the "Mission" cards, the menu) keeps empty margins. Past the stage's grid the
   margins are empty. The game hides the leftmost 8 pixels and draws the next column there: the
   decoder draws that column too.
+- **The animated places** (doors that open, the belts): the game keeps a record a place, `$0446`
+  + 2e (bit 7 animating, bit 6 opening, bits 0-3 the frame; `$0447` its timer), and `$CD29` draws
+  the frame into the nametable (bank 1 `$BD81`: a column at a time at the column's nametable
+  address) then steps it. Its tables are in bank 1: `$B706` + `$3D` x 4 + `$3E` the stage's first
+  entry of the list at `$B715` (ended by bit 7); per place e, `$B661` + 4e its width, height, timer
+  and last frame, `$B69D` + 4e its frames' table (a word a column, the column's tiles from the
+  top), `$B69F` + 4e its columns' nametable addresses, `$B6D9` + 2e its first column in the stage.
+  The decoder reads them with the records: a margin tile under a place is the frame the game last
+  drew there (the record's frame, or the one before while it animates), so a door the game opened
+  shows open in the margin. Checked: mission 1 at margin 248 from power-on, the first door (place
+  0) in the right margin closed with `$0446` = 0 and open with it set to 2 (its frame 2), the
+  picture's doorway changed there and nowhere else; on the screen, `$0446` = `$C0` at camera `$100`
+  drew frame 2 into the nametable, 24 of 24 tiles as the decoder reads them. When the camera
+  streams a stage's columns, the game redraws one place per stage open (`$BDC6`, `$BD49`): its
+  record says so, which the decoder follows.
 - **The frame's settings** (`wide_nmi`, `$E136` and `$E147` in place of `JSR $EC6D`): the margin
   asked for (248), the objects' margin OM (the host's margin, at most 248, whole tiles; 0 with
   `margin_enemies` off), the CPU time, the sprites' high bytes kept per page (`$5007` bit 5); then
@@ -119,17 +137,24 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   margin here. With `margin_freeze` on, the triggers stay the game's: the enemy is asleep in the
   margin until the original wakes it (the band test's 192, `wide_band`; the screen x threshold,
   `wide_trigger`, bank 6 `$8863`), and its sprites are greyed with the tint (`sprite_tint`: an
-  enemy, action 3, its sprite in a margin; `$3101` + its offset, bit 0). With it off, both
+  enemy, action 3, its sprite in a margin; `$3101` + its offset, bit 0; checked through Zaxnes'
+  `sprite_tinted`: mission 3 at margin 248, the waiting enemy at x `$12A`, its 9 sprites tinted
+  with both options on, none with the tint off or `margin_freeze` off). With it off, both
   triggers move out by OM and the enemy wakes as soon as the wide view reaches it. Checked in
   mission 3 at margin 248: the forest's first waiting enemy (x 400, frame 2) stays asleep there with
   the option on until the camera brings it within the game's band; with it off it walks in at
   once. A hit wakes an enemy as in the game (its state changes).
 - **Billy's attacks** (`billy_attacks_4_3`, on). Billy cannot leave the screen (the camera follows
-  him within the section's box); his reach into the margins is the weapons he throws. `wide_owner`
-  (`$D9B7`, in place of `LDY $039E,X / CPY #$FF`) marks a held weapon by its holder's class while
-  it is held; the mark stays once it is thrown. On: a weapon a player threw is removed at the
-  screen's edges, as in the original (`wide_fly` with no margin for it). Off: it flies on into the
-  margins (OM past the edges) and hits the enemies there (the collisions are 16-bit).
+  him within the section's box); his reach into the margins is the knives he throws (the other
+  weapons fly past the edges in the original already). `wide_fly` reads the thrower kept in the
+  knife's `$039E` (`weapon_margin`: its class, 0 a player). On: a knife a player threw is removed
+  at the screen's edges, as in the original (no margin for it). Off: it flies on into the margins
+  (OM past the edges) and hits the enemies there (the collisions are 16-bit). Checked (mission 2,
+  margin 128, a knife given to Billy, `$0396` bit 7 and the holders set, thrown with A): to the
+  right from x `$C8` at camera 0, on: removed at x `$103`, the enemy kept at x `$130` untouched;
+  off: it flies to `$123` (the high byte carried, no 8-bit wrap) and hits that enemy (life `$0A`
+  to 0). To the left in mission 1 at camera `$76`, from x `$9C`: on, removed at `$74`; off, on
+  to `$59`, hitting the enemy kept at `$50`. A weapon an enemy throws uses OM either way.
 - **CPU time.** With `no_slowdown` off the hack asks for no overclock: measured 2400 frames from
   power-on with the same inputs (the menu, mission 1 fought), the frame counter `$0501` is `$F0`
   as the original's at margin 0 and at margin 128 with the enemies; with 1 line it is ahead (fewer
@@ -177,7 +202,7 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
 | `level_select` | 4 | off | Right / Left on the mode menu: the starting mission |
 | `margin_freeze` | 5 | on | the waiting enemies keep the game's triggers: asleep in the margins until the original wakes them |
 | `margin_freeze_tint` | 6 | on | those asleep enemies in grey |
-| `billy_attacks_4_3` | 7 | on | the weapons Billy throws removed at the 4:3 edge |
+| `billy_attacks_4_3` | 7 | on | the knives Billy throws removed at the 4:3 edge (not in the Beta: see 6) |
 
 With a margin of 0, or `margin_enemies` off, the game is the original: from power-on with the
 same inputs (the menu, mission 1 fought and walked, 6000 frames), RAM identical to the ROM without
@@ -217,15 +242,33 @@ the view, so the margins move no spawn. An enemy the original removes 64 pixels 
 on in a margin until it is beaten or leaves the wide band; the list's next entry, made when a slot
 frees, comes then (later, never lost).
 
-Not done: the animated tiles. The game animates some tiles of a stage (its `$0446` records, 14 at
-most, bank 1 tables `$B662`-`$B715`: doors that open, belts; `$CD29`, written only where the camera
-sees them). The decoder draws a margin from the stage's screens, so an animated place shows its
-ROM frame there (a door that opened shows closed) until it scrolls onto the screen.
-
 Not checked in the probe: the vertical sections (mission 1's end, mission 4's climbs: the
-decoder places rows by the camera's y, the report gives y), a weapon thrown by Billy, the grey of
-the tint (the probe's picture shows none even when every margin sprite is flagged, while the
-flags are written: a probe matter, to see in the app).
+decoder places rows by the camera's y, the report gives y); the grey itself (the probe's picture
+draws no tint; the flags are checked through `sprite_tinted`, see 3).
+
+## 6. The Japanese prototype (Beta)
+
+*Sou Setsu Ryuu (Japan) (Beta)* (`41462D21`) is an earlier program: 83648 bytes of its 131072 of
+PRG differ from the USA's, the routines at other places. Each of the hack's places was found by its
+role (its USA bytes searched for nearby in the same bank) and every hook and check is written only
+where the prototype has the USA's bytes but for its JSR/JMP targets (`tools/build.py`,
+`BETA_PLACES`; `-D BETA` for the code it goes on to: `$EBFD` the scroll write, `$FA92` the sprites'
+build, `$EB98` the main loop's scroll, `$FA19`/`$FA3B` the sprite placed / next, `$8CBC` the band
+test called at `$8CB3`, `$E604` the main loop's wait). The stage tables at `$C000`/`$C01E`/`$C03C`
+have the same layout (other addresses in them); its animated places' tables are the USA's, `$2B6`
+further in bank 1 (`$B9BC`, read at `$CECD`): the decoder `DOUBLE_DRAGON_BETA`.
+
+One option is not in its pack: `billy_attacks_4_3`. The prototype's knives have no removal at the
+screen's edges (`$DDD2`: types 1 and `$0A` branch to an RTS at `$DE15`), so a thrown knife already
+flies past the picture in the original and there is nothing to keep at the 4:3 edge; `wide_fly` is
+not hooked there.
+
+Checked: every part found; mission 1 from power-on and mission 3 (level select, two Rights) walked,
+the margins drawn and joined (camera `$80`); an enemy held at x `$1AB` drawn in the right margin;
+the first door of mission 1 in the right margin open with its record set; invincible (the life
+`$40` kept over 6000 frames among the enemies); parity (power-on, the menu and mission 1 fought,
+6000 frames): RAM identical to the ROM without the pack at margin 0 and at margin 128 with the
+options off.
 
 ### A. `src/wide.s`
 
@@ -287,7 +330,6 @@ WV_CAM          = EXT + $206    ; smooth scrolling: the camera of the next pictu
 WV_CAMOK        = EXT + $20A    ; 1 once kept
 WV_OMLEFT       = EXT + $20B    ; 256 - OM: the left margin's first sprite x
 WV_X            = EXT + $20D    ; the band test's object, kept
-WV_PLAYERW      = EXT + $210    ; per object (8): 1 for a weapon a player held last
 
 ; The game.
 ; The game's code the hack goes on to: the USA's (and the Japanese build's), or with -D EUROPE the
@@ -302,6 +344,17 @@ WEAPON_REMOVE   = $DDF6
 SPRITE_DMA      = $FE2E
 BAND_TEST       = $8C04
 REMOVAL_RETURN  = $8BFD         ; the removal's JSR of the band test at $8BFB pushes $8BFD
+.elseif .defined(BETA)
+; The Japanese prototype (Sou Setsu Ryuu, Beta): the same routines at other places.
+SCROLL_TASK     = $EBFD
+SPRITE_BUILD    = $FA92
+SCROLL_SET      = $EB98
+SPRITE_PLACE    = $FA19
+SPRITE_NEXT     = $FA3B
+WEAPON_REMOVE   = $DE10         ; (not hooked: its knives have no removal at the edges)
+SPRITE_DMA      = $FE14
+BAND_TEST       = $8CBC
+REMOVAL_RETURN  = $8CB5         ; the removal's JSR of the band test at $8CB3 pushes $8CB5
 .else
 SCROLL_TASK     = $EC6D         ; the NMI's scroll write
 SPRITE_BUILD    = $FAB1         ; the sprites' build of the frame (the objects' list by depth)
@@ -592,33 +645,28 @@ wide_fly:
 @remove:
     JMP      WEAPON_REMOVE
 
-; A weapon's holder kept ($D9B7, in place of LDY $039E,X / CPY #$FF, its BEQ kept): while it is
-; held (the holder at $039E,X; $FF once let go or thrown, $D9E9), whether that holder is a player
-; (class 0). A thrown weapon keeps the mark of the hand that threw it.
-wide_owner:
-    LDY      WEAPON_OWNER,X
-    CPY      #$FF
-    BEQ      :++
-    LDA      OBJ_STATE,Y
-    AND      #$60
-    BEQ      :+
-    LDA      #$FF                   ; an enemy's: 0
-:   CLC
-    ADC      #$01
-    STA      WV_PLAYERW,X
-    CPY      #$FF                   ; the game's compare (Y not $FF: Z clear)
-:   RTS
-
-; OMW of weapon X: OM, or 0 when a player threw it (wide_owner's mark) and billy_attacks_4_3 is
-; on. Keeps X.
+; OMW of weapon X: OM, or 0 when a player threw it and billy_attacks_4_3 is on. A weapon in flight
+; keeps its thrower in $039E,X until it lands ($D9B7 then writes $FF at $D9E9, action 1), so the
+; thrower's class (0: a player) is read there. Keeps X and Y.
 weapon_margin:
     LDA      WIDE_OPTIONS
     AND      #OPT_ATTACKS_4_3
     BEQ      @om
-    LDA      WV_PLAYERW,X
-    BEQ      @om
+    TYA
+    PHA
+    LDY      WEAPON_OWNER,X
+    CPY      #$FF
+    BEQ      @pull
+    LDA      OBJ_STATE,Y
+    AND      #$60
+    BNE      @pull
+    PLA                             ; a player's throw: the original edges
+    TAY
     LDA      #$00
     RTS
+@pull:
+    PLA
+    TAY
 @om:
     LDA      WV_OM
     RTS
@@ -775,11 +823,24 @@ SOURCE_CRC = 0x0F1CC048         # Double Dragon (USA), data without the header
 # an NTSC header (an NTSC pack of it).
 EUROPE_PLACES = {
     0xE136: 0xE12A, 0xE147: 0xE13B, 0xE608: 0xE611, 0xFA31: 0xFA4E, (6, 0x8C1D): (6, 0x8C33),
-    0xDE00: 0xDDFB, 0xD9B7: 0xD9B0, (6, 0x8863): (6, 0x8879), (6, 0xB5B1): (6, 0xB5B3),
+    0xDE00: 0xDDFB,(6, 0x8863): (6, 0x8879), (6, 0xB5B1): (6, 0xB5B3),
     0xE104: 0xE0F8, 0xE5F3: 0xE5FC, 0xE651: 0xE66A, 0xE2C9: 0xE2BD, 0xE32F: 0xE323,
     0xEC6D: 0xEC8A, 0xFAB1: 0xFACE, 0xFA1F: 0xFA3C, 0xFA38: 0xFA55, 0xFA5A: 0xFA77,
     (6, 0x8C25): (6, 0x8C3B), (6, 0x8C41): (6, 0x8C57), 0xDDFB: 0xDDF6, (6, 0x886C): (6, 0x8882),
     (6, 0x8BE5): (6, 0x8BFB), 0xE656: 0xE66F, (6, 0xB5BD): (6, 0xB5BF),
+}
+# The Japanese prototype (Sou Setsu Ryuu, Beta) is an earlier program: the same routines at other
+# places, found by their roles (each checked against the USA's bytes but for the JSR/JMP targets),
+# and none for the hook of the weapons' removal at the screen's edges: its knives (types 1 and
+# $0A) have none (their branch at $DDD4 / $DDD8 goes to an RTS), so they already fly off the
+# picture and billy_attacks_4_3 has nothing to keep there.
+BETA_PLACES = {
+    0xE136: 0xE146, 0xE147: 0xE157, 0xE608: 0xE5EE, 0xFA31: 0xFA12, (6, 0x8C1D): (6, 0x8CEB),
+    0xDE00: None, (6, 0x8863): (6, 0x8918), (4, 0xAA6F): (4, 0xAA71), (6, 0xB5B1): (6, 0xB51A),
+    0xE104: 0xE114, 0xE5F3: 0xE5D0, 0xE651: 0xE5FC, 0xE2C9: 0xE2DF, 0xE32F: 0xE345,
+    0xEC6D: 0xEBFD, 0xFAB1: 0xFA92, 0xFA1F: 0xFA00, 0xFA38: 0xFA19, 0xFA5A: 0xFA3B,
+    (6, 0x8C25): (6, 0x8CF3), (6, 0x8C41): (6, 0x8D0F), 0xDDFB: 0xDE10, (6, 0x886C): (6, 0x8921),
+    (6, 0x8BE5): (6, 0x8CB3), 0xE656: 0xE604, (6, 0xB5BD): (6, 0xB526), (4, 0xAA7C): (4, 0xAA7E),
 }
 BUILDS = {
     0x0F1CC048: (NAME, 'ntsc', {}, ()),
@@ -787,6 +848,8 @@ BUILDS = {
     0xA1A0C13F: ('Double Dragon (Europe) widescreen', 'pal', EUROPE_PLACES, ('EUROPE',)),
     0x6F7649BD: ('Double Dragon (Europe) (Virtual Console) widescreen', 'ntsc', EUROPE_PLACES,
                  ('EUROPE',)),
+    0x41462D21: ('Double Dragon - Sou Setsu Ryuu (Japan) (Beta) widescreen', 'ntsc', BETA_PLACES,
+                 ('BETA',)),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (1,)
@@ -803,10 +866,9 @@ HOOKS = [
     (0xE608, '20 b1 fa', lambda s: jsr(s['wide_spr_start'])),
     (0xFA31, 'a9 f8 9d 00 02 d0 22', lambda s: jmp(s['wide_hidden'])),
     ((6, 0x8C1D), 'd0 22 a5 25 c9 c0 b0 1c', lambda s: jsr(s['wide_band']) + bytes([0xB0, 0x1F])),
+    # Billy's attacks (billy_attacks_4_3, its bit read there): a weapon in flight keeps its thrower
+    # in $039E,X until it lands, read there to know a player's.
     (0xDE00, 'b5 62 30 f7', lambda s: jmp(s['wide_fly'])),
-    # Billy's attacks (billy_attacks_4_3, its bit read by the code): a held weapon's holder
-    # (LDY $039E,X / CPY #$FF, its BEQ kept), so that a thrown one is known as a player's.
-    (0xD9B7, 'bc 9e 03 c0 ff', lambda s: jsr(s['wide_owner'])),
     # Asleep enemies (margin_freeze, its bit read by the code): the waiting enemies' trigger by
     # their screen x (bank 6 $8863, BNE / LDA $15 / CMP $03CC,X / BCS): with margin_freeze off,
     # moved out by OM as the band's triggers.
@@ -824,7 +886,7 @@ AIDS = [
     # deadly.
     ('invincible', 'Invincible (falls still kill)', 'Invincible (les chutes tuent toujours)', [
         ((4, 0xAA6F), 'bd b4 03 f0 0b 38 fd d0 03 b0 02 a9 00',
-         lambda s: jsr(s['wide_hit']) + jmp(0xAA7C)),
+         lambda s: jsr(s['wide_hit']) + jmp(address((4, 0xAA7C)))),
         ((6, 0xB5B1), 'b9 b4 03 f0 0a 38 e5 2d b0 02 a9 00',
          lambda s: jsr(s['wide_hit_y']) + jmp(address((6, 0xB5BD)))),
     ]),
@@ -950,6 +1012,8 @@ def pack(data, out):
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place
+        if place in moved and moved[place] is None:
+            return                      # a place this build has no counterpart of
         if place in moved:
             # A moved place: the build's bytes are the USA's but the targets of its JSRs and
             # JMPs, which moved with the code; those are taken as the build has them.
