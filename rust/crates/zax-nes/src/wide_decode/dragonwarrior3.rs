@@ -1,4 +1,7 @@
-//! Dragon Warrior III (USA): the margins of every map, from the game's own map data.
+//! Dragon Warrior III (USA) and Dragon Quest III (Japan, both revisions): the margins of every
+//! map, from the game's own map data. The Japanese builds run the same map code at other places
+//! of their fixed bank (`$ECB9` is their `$E200`, Rev 1 `$E20F`); their overworld row tables are
+//! 4 bytes on (`$801C`, `$811C`, `$9A99`), the rest as here.
 //!
 //! The game draws its maps in cells of 16 x 16 pixels (2 x 2 tiles) on a plane of two
 //! nametables side by side (64 x 30 tiles), the player's cell at the screen's column 8 and row 7.
@@ -36,18 +39,37 @@ use std::sync::Mutex;
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder: the two overworlds' kinds, decoded once.
+/// The decoder: the two overworlds' kinds, decoded once, and where the build has their rows.
 pub struct DragonWarrior3 {
     worlds: Mutex<Option<[Vec<u8>; 2]>>,
+    /// Bytes from the USA's row tables to this build's.
+    rows_shift: u16,
 }
 
 /// The decoder of Dragon Warrior III (USA).
 pub static DRAGON_WARRIOR_3: DragonWarrior3 = DragonWarrior3 {
     worlds: Mutex::new(None),
+    rows_shift: 0,
+};
+
+/// The decoder of Dragon Quest III (Japan).
+pub static DRAGON_QUEST_3_JAPAN: DragonWarrior3 = DragonWarrior3 {
+    worlds: Mutex::new(None),
+    rows_shift: 4,
+};
+
+/// The decoder of Dragon Quest III (Japan) (Rev 1).
+pub static DRAGON_QUEST_3_JAPAN_REV1: DragonWarrior3 = DragonWarrior3 {
+    worlds: Mutex::new(None),
+    rows_shift: 4,
 };
 
 /// CRC-32 of the USA build's data (PRG-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xA86A_5318;
+/// CRC-32 of Dragon Quest III (Japan)'s data.
+pub const JAPAN_CRC: u32 = 0xA49B_48B8;
+/// CRC-32 of Dragon Quest III (Japan) (Rev 1)'s data.
+pub const JAPAN_REV1_CRC: u32 = 0x8695_01CA;
 
 const MAP_KIND: u16 = 0x002F;
 const WORLD_X: u16 = 0x002A;
@@ -106,7 +128,7 @@ impl MarginDecoder for DragonWarrior3 {
             return true;
         };
         if worlds.is_none() {
-            *worlds = decode_worlds(memory);
+            *worlds = decode_worlds(memory, self.rows_shift);
         }
         let map = Map {
             memory,
@@ -143,15 +165,15 @@ impl MarginDecoder for DragonWarrior3 {
 
 /// The overworlds' kinds as the run-length rows give them, 256 x 256 each (rows past a world's
 /// table read as the game's index wraps them).
-fn decode_worlds(memory: &DecoderMemory<'_>) -> Option<[Vec<u8>; 2]> {
+fn decode_worlds(memory: &DecoderMemory<'_>, shift: u16) -> Option<[Vec<u8>; 2]> {
     let upper = (0..256u16)
         .map(|y| {
             let table = if y >= 128 { UPPER_ROWS_SOUTH } else { UPPER_ROWS };
-            table + ((y * 2) & 0xFF)
+            table + shift + ((y * 2) & 0xFF)
         })
         .collect::<Vec<_>>();
     let alefgard = (0..256u16)
-        .map(|y| ALEFGARD_ROWS + ((y * 2) & 0xFF))
+        .map(|y| ALEFGARD_ROWS + shift + ((y * 2) & 0xFF))
         .collect::<Vec<_>>();
     Some([decode_world(memory, &upper)?, decode_world(memory, &alefgard)?])
 }
