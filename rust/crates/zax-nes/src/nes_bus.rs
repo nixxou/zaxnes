@@ -2239,6 +2239,10 @@ impl NesBus {
             self.ppu.wide_mut().write(address, value);
             if address == 0x500E {
                 self.answer_terrain();
+            } else if address == 0x501E {
+                // A charge from a zone without its data at $3000 (the registers at $5000): the
+                // same cycles given back.
+                self.charge_zone_cycles_as::<K>(value);
             }
         }
 
