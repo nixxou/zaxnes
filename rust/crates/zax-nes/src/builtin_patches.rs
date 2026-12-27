@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 158] = [
+const CATALOGUE: [BuiltinPatch; 160] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4726,6 +4726,44 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         zone_data: true,
         idle_loop: Some((0xC344, 0xC348)),
     },
+    BuiltinPatch {
+        name: DRAGONQUEST3_JAPAN,
+        game: "Dragon Warrior III",
+        rom_name: "Dragon Quest III - Soshite Densetsu e... (Japan)",
+        source_crc: 0xA49B_48B8,
+        // The USA hack built for the Japanese code (`dragonwarrior3wide`, `tools/build.py --pack`,
+        // -D JAPAN): the same map, people and field code and RAM, moved; its own NMI hooks
+        // (`$C967`, `$C972`). The margins are the decoder's (its overworld rows 4 bytes on).
+        bps: &[],
+        pack_file: "dragonquest3-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC344, 0xC348)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST3_JAPAN_REV1,
+        game: "Dragon Warrior III",
+        rom_name: "Dragon Quest III - Soshite Densetsu e... (Japan) (Rev 1)",
+        source_crc: 0x8695_01CA,
+        // The USA hack built for the Japanese code (`dragonwarrior3wide`, `tools/build.py --pack`,
+        // -D JAPAN -D REV1): the same map, people and field code and RAM, moved; its own NMI hooks
+        // (`$C967`, `$C972`). The margins are the decoder's (its overworld rows 4 bytes on).
+        bps: &[],
+        pack_file: "dragonquest3-japan-rev1-widescreen.zxpk",
+        options: DRAGONWARRIOR3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC344, 0xC348)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5093,6 +5131,10 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Dragon Warrior III (USA) widescreen patch.
 pub const DRAGONWARRIOR3_USA: &str = "Dragon Warrior III (USA) widescreen";
+/// Name of the Dragon Quest III (Japan) widescreen patch.
+pub const DRAGONQUEST3_JAPAN: &str = "Dragon Quest III (Japan) widescreen";
+/// Name of the Dragon Quest III (Japan) (Rev 1) widescreen patch.
+pub const DRAGONQUEST3_JAPAN_REV1: &str = "Dragon Quest III (Japan) (Rev 1) widescreen";
 
 const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
     // The people of the towns and castles (the maps' only people: the fights are random) drawn
