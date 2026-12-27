@@ -75,14 +75,22 @@ own cycle).
 A component: applied only with the option on, so with it off no code of the hack runs in a frame.
 
 - `wide_window` (`$990D`): the scan starts OM units earlier and takes OM/8 more columns each side
-  (OM = the host's margin, at most 128 pixels, in whole columns; 32 columns at most: the room). The
-  game's own first column is kept (`WV_C0`) for the rules below. With OM 0, the game's window.
+  (OM = the host's margin, at most 128 pixels, in whole columns). In a room that wraps, 32 columns
+  at most (the room); in a room that does not, the extra columns stop at column 0 and column 31,
+  the game's own 15 kept whole even where they wrap at the camera's right end. The game's own first
+  column is kept (`WV_C0`) for the rules below. With OM 0, the game's window.
 - `wide_move` (`$9980`): a moving object in a margin column runs, unless `margin_freeze`.
-- `wide_generator` (`$996A`): a generator in a margin column makes monsters only with
-  `margin_edge_spawns`, and with `margin_reserve` only while 12 slots stay free.
+- `wide_generator` (`$996A`): a generator in a margin column sleeps with `margin_freeze`; awake,
+  with `margin_reserve` it makes a monster only while 12 slots stay free.
+- `wide_hydra_body` (`$9970`), `wide_pickup` (`$997A`): the Hydra's body controller and the
+  pickup `$4B` in a margin column follow the same sleep.
 - `wide_shot_band` (bank 2 `$B0FB`): the monsters' shots live in `[2 - OM, $80 + OM)`; the heroes'
   too when their attacks are not limited to 4:3.
 - `wide_special_x` (bank 2 `$A716`): Death, the acid and the Hydra drawn when within the margins.
+  `classify` takes the side: on the screen as the game does (below `$80`); past it, in a room that
+  wraps, by the distance; in a room that does not, by the world x (left only when it is below the
+  camera's), so that nothing past the room's far edge is drawn, nor kept as a shot, on the other
+  side.
 - `wide_sprites` (`$C4BF`, after the frame's last sprites): `$5007` bit 5, the page `$02` declared
   at `$500C`, then each sprite-drawn object's and each shot's sprites get their high byte from
   their 16-bit screen x (from their world x and the camera), the asleep ones the grey flag. The
@@ -94,17 +102,17 @@ a margin touches, aims and is hit with the game's own code (D22 does not arise).
 
 ### Asleep, tint, generators, reserve
 
-- `margin_freeze`: the game's own rule kept for the margins: a monster there is not run until the
-  game's 15 columns take it, a shot can still hit it (the hit is the game's, in any column).
+- `margin_freeze`: the game's own rule kept for the margins: a monster, a generator, the Hydra's
+  body there are not run until the game's 15 columns take them; a shot can still hit them (the hit
+  is the game's, in any column).
 - `margin_freeze_tint`: the grey flag on the sprites of an asleep sprite-drawn object (Death, acid,
   the Hydra).
-- `margin_edge_spawns`: the game's generators in the margins make their monsters, each one at a
-  time beside it with its own cooldown, the cell vacancy and the free slots as the game asks.
-- `margin_reserve`: a margin's generator leaves 12 object slots free for the screen's.
+- `margin_reserve`: an awake margin generator (freeze off) leaves 12 object slots free for the
+  screen's.
 
 ### The aids
 
-- `no_slowdown` (`$C489`): overclock 255 each room frame. With it off and a margin, 32 lines
+- `no_slowdown` (`$C489`): overclock 255 each room frame. With it off and a margin, 18 lines
   (`HACK_LINES`); without an objects' margin, 1 (`HACK_LINES_0`).
 - `smooth_scroll` (`$C4B9`, after the scroll shadows of the next picture): x and y in pixels with
   their fractions, status `$0F`.
@@ -115,6 +123,12 @@ a margin touches, aims and is hit with the game's own code (D22 does not arise).
   password panel.
 
 ### Not here, for this game
+
+- **`margin_edge_spawns`**: the game has no edge generators (REQUIREMENTS C6). Its generators
+  (ids `$1C`-`$2D`) are objects placed in the room (`DecodeRoom`), run by the same object scan as
+  the monsters (`$996A`, inside `UpdateVisibleObjects`), each making a monster in a free cell beside
+  it: in the margins they follow `margin_freeze` (asleep) and `margin_reserve` (awake), as the
+  monsters do.
 
 - **`margin_freeze_slotless`**: every object of a room has its slot from the room's start
   (`DecodeRoom` `$8293`, `StoreRoomCell` `$85EC` `JSR AllocateAndLinkObject`): an asleep monster in
@@ -136,7 +150,6 @@ a margin touches, aims and is hit with the game's own code (D22 does not arise).
 | Monsters asleep in the margins | `margin_freeze` | 5 | on |
 | Asleep Death, acid and Hydra in grey (tile monsters keep their colours) | `margin_freeze_tint` | 6 | on |
 | Heroes' shots limited to 4:3 | `hero_attacks_4_3` | 7 | on |
-| Monster generators active up to the widescreen edge | `margin_edge_spawns` | 8 | on |
 | Free slots kept for the screen's generators | `margin_reserve` | 9 | on |
 | No slowdown | `no_slowdown` | 2 | on |
 | Smooth scrolling (from game RAM) | `smooth_scroll` | 3 | off |
@@ -156,9 +169,11 @@ All with the probe (`probes/`), the licensed build unless said.
   panels empty.
 - **Monsters**: room 1, the camera moved down (player y poked): over 300 frames, freeze off, two
   margin monsters moved; freeze on, the four there stayed.
-- **Generators and reserve**: 900 frames, margin generators off 31 monsters (5 in the margins),
-  on 40 (13); a test build with a reserve of 120 slots (every margin spawn waits) gave 31, the
-  original's; 55: 39.
+- **Scan window**: room 1 from its start (camera `$0B`), freeze off, 1300 frames: the ghosts at x
+  `$D8`-`$F0` (past the view's right end, 406 pixels) stay where the original keeps them.
+- **Generators and reserve**: room 1, camera moved down, 900 frames: freeze on 31 monsters (the
+  original 30), freeze off 46; a test build with a reserve of 120 slots (every margin spawn waits)
+  gave 31, 55 slots 39 (both measured before the generators followed the freeze).
 - **Shots**: a hero's shot poked 30 units left of the camera: removed at once with the 4:3 limit,
   flying left and drawn in the left margin (sprite x `$C4`, high byte `$FF`) without it.
 - **Sprite-drawn objects**: level `$1E`, the acid puddles 157 units right of the camera drawn in
@@ -169,8 +184,9 @@ All with the probe (`probes/`), the licensed build unless said.
 - **Smooth scrolling**: 400 frames walking left and right, `smoothan.py`: 133 moving frames, all at
   camera - playfield = 0.
 - **CPU time**: frames whose end found the CPU out of the idle loop, frames 1150-2400 of the played
-  script: the original 449; margin 128 without lines 510, 16 lines 490, 32 lines 433, 64 lines 199;
-  margin 0 with the component, 0 lines 452, 1 line 449; no_slowdown 39 (transitions).
+  script: the original 449; margin 128 (every widescreen option on but no_slowdown) without lines 500,
+  16 lines 452, 18 lines 450, 20 lines 436, 24 lines 414, 32 lines 286; margin 0 with the
+  component, 0 lines 452, 1 line 449; no_slowdown 39 (transitions).
 - **Unlicensed build**: its pack found whole (`PACKDBG`), run into room 1 with its margins.
 
 Not checked at runtime: the Hydra's wide heads in a margin (its room was not reached); two
@@ -215,12 +231,11 @@ OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 OPT_FREEZE      = $20           ; bit 5: margin_freeze
 OPT_TINT        = $40           ; bit 6: margin_freeze_tint
 OPT_ATTACKS     = $80           ; bit 7: hero_attacks_4_3
-OPT_EDGE        = $01           ; bit 8: margin_edge_spawns
 OPT_RESERVE     = $02           ; bit 9: margin_reserve
 
 MAX_MARGIN      = 128           ; the room is 512 pixels across: 128 a side shows all of it
 .ifndef HACK_LINES
-HACK_LINES      = 32            ; with an objects' margin: measured (see the doc)
+HACK_LINES      = 18            ; with an objects' margin: measured (see the doc)
 .endif
 .ifndef HACK_LINES_0
 HACK_LINES_0    = 1             ; the hooks' own cost without an objects' margin
@@ -248,6 +263,8 @@ CHR_LOWER       = $0C           ; $0C and up: the Hydra's room (wide special spr
 PROJ_STATE      = $39           ; the 10 shots: negative inactive
 PROJ_OWNER      = $2F           ; their owners (the Hydra's room: negative inactive)
 PROJ_X          = $43           ; their x, units
+ROOM_RULES      = $C4           ; bit 5: the room wraps across
+WRAPS           = $20
 SCAN_COLUMN     = $85           ; the scan's column
 SCAN_COUNT      = $86           ; the columns left in the scan
 OAM             = $0200
@@ -260,6 +277,8 @@ COOLDOWNS       = $9824         ; bank 1: the frame's cooldowns and health drain
 SCROLL_SHADOWS  = $A54C         ; bank 2: the PPU scroll of the next picture
 POTION_BUTTON   = $9B96         ; bank 1: a player's potion button
 EXIT_CONTACT    = $8318         ; bank 1: a player on an exit (A = $10: the next level)
+HYDRA_BODY      = $9038         ; bank 1: the Hydra's body controller
+SPECIAL_TILES   = $A7BD         ; bank 2: a special object's tiles
 FADE_OUT        = $C25D         ; the fade to black before a panel (WaitForState0D)
 
 ; The hack's RAM.
@@ -273,6 +292,8 @@ WV_BHI          = EXT + $206
 WV_FLAG         = EXT + $207    ; its sprites' flags (1: asleep tint)
 WV_X            = EXT + $208
 WV_K            = EXT + $209
+WV_C            = EXT + $20A    ; the x is the camera's or more
+WV_SIDE         = EXT + $20B    ; 0 right of the camera, $FF left
 
 .segment "CODE"
 .org $2000
@@ -358,7 +379,7 @@ wide_level:
 
 ; ---------------------------------------------------------------------------------------------
 ; Enemies in the margins (the component margin_enemies, and in its code the bits of
-; margin_freeze, margin_freeze_tint, the hero's attacks, margin_edge_spawns and margin_reserve).
+; margin_freeze, margin_freeze_tint, the hero's attacks and margin_reserve).
 
 ; OM: the host's margin, at most 128 pixels, in units of whole columns (16 pixels); 0 with
 ; margin_enemies off or no margin: the original.
@@ -389,7 +410,10 @@ wide_window:
     LSR      A
     LSR      A
     STA      WV_C0
-    LDA      WV_T
+    LDA      ROOM_RULES
+    AND      #WRAPS
+    BEQ      @flat
+    LDA      WV_T                   ; a room that wraps: OM's columns each side, 32 at most
     SEC
     SBC      WV_OM
     LSR      A
@@ -405,6 +429,37 @@ wide_window:
     BCC      :+
     LDA      #$20
 :   STA      SCAN_COUNT
+    RTS
+@flat:                              ; a room that does not wrap: the extra columns stop at its
+    LDA      WV_T                   ; edges (column 0, column 31); the game's own 15 are kept
+    SEC                             ; whole, even where they wrap (camera past $80)
+    SBC      WV_OM
+    BCS      :+
+    LDA      #$00
+:   LSR      A
+    LSR      A
+    LSR      A
+    STA      SCAN_COLUMN            ; the first column
+    LDA      WV_OM
+    LSR      A
+    LSR      A
+    LSR      A
+    CLC
+    ADC      WV_C0
+    ADC      #$0E                   ; the last: the game's last plus OM's columns
+    CMP      #$20
+    BCC      :+
+    LDA      WV_C0                  ; past column 31: the game's last, or 31
+    CLC
+    ADC      #$0E
+    CMP      #$20
+    BCS      :+
+    LDA      #$1F
+:   SEC
+    SBC      SCAN_COLUMN
+    CLC
+    ADC      #$01
+    STA      SCAN_COUNT
     RTS
 
 ; Carry set when the scan's column is in a margin: outside the game's own 15.
@@ -429,15 +484,38 @@ wide_move:
 @run:
     JMP      DISPATCH_MOVING
 
-; A generator of the scan ($996A, in place of JSR $9AAB): in a margin, only with
-; margin_edge_spawns on, and with margin_reserve on only while RESERVE_FREE slots stay free for
-; the generators of the screen (the game itself needs two).
+; The Hydra's body controller ($9970, in place of JSR $9038) and the ability pickup $4B's
+; drawing ($997A, in place of JSR $A7BD) follow the same sleep.
+wide_hydra_body:
+    JSR      in_margin
+    BCC      @run
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      @run
+    RTS
+@run:
+    JMP      HYDRA_BODY
+
+wide_pickup:
+    JSR      in_margin
+    BCC      @run
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      @run
+    RTS
+@run:
+    JMP      SPECIAL_TILES
+
+; A generator of the scan ($996A, in place of JSR $9AAB): a placed room object like the
+; monsters, so in a margin it sleeps with margin_freeze on; awake, with margin_reserve on, it makes
+; a monster only while RESERVE_FREE slots stay free for the generators of the screen (the game
+; itself needs two).
 wide_generator:
     JSR      in_margin
     BCC      @run
-    LDA      WIDE_OPTIONS_HI
-    AND      #OPT_EDGE
-    BEQ      @skip
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BNE      @skip
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_RESERVE
     BEQ      @run
@@ -460,92 +538,23 @@ wide_generator:
 @skip:
     RTS
 
-; The shots' band (bank 2 $B0FB, in place of SEC / SBC $5F / CMP #$02 / BCC / CMP #$80 / BCS,
-; the carry then read by a BCS to the removal $B179): a shot is removed outside [2, $80) of the
-; camera, the screen. The monsters' shots (slots 0-7) get the margins; the players' (8-9) only with
-; their attacks not limited to 4:3. Returns the carry set to remove.
-wide_shot_band:
+; Where an object is from the camera (A: its x in units): WV_T its distance (8 bits), WV_SIDE 0
+; right of the camera (or on the screen), $FF left. On the screen when below $80, as the game
+; takes it. Past it, in a room that wraps, right up to $80 + OM, left from there; in a room that
+; does not wrap, right when the object's x is the camera's or more (the room's own order), so that
+; nothing past the room's far edge comes back on the other side.
+classify:
     SEC
     SBC      CAMERA_X
     STA      WV_T
-    LDA      WV_OM
-    BEQ      @original
-    CPX      #$08
-    BCC      @wide
-    LDA      WIDE_OPTIONS
-    AND      #OPT_ATTACKS
-    BNE      @original
-@wide:
-    LDA      #$80                   ; [2 - OM, $80 + OM)
-    CLC
-    ADC      WV_OM
-    STA      WV_T2
+    LDA      #$00
+    ROL      A                      ; 1: the x is the camera's or more
+    STA      WV_C
     LDA      WV_T
-    CMP      WV_T2
-    BCC      @in
-    LDA      #$02
-    SEC
-    SBC      WV_OM
-    STA      WV_T2
-    LDA      WV_T
-    CMP      WV_T2
-    BCS      @in
-    SEC
-    RTS
-@in:
-    CLC
-    RTS
-@original:
-    LDA      WV_T
-    CMP      #$02
-    BCC      @out
-    CMP      #$80
-    RTS
-@out:
-    SEC
-    RTS
-
-; A sprite-drawn object's x (bank 2 $A716, in place of LDA $0480,Y / SEC / SBC $5F / CMP #$7C /
-; BCS $A77E): its distance to the camera in units, drawn when below $7C, or in a margin: below
-; $7C + OM, or from $F8 - OM up (its 16 pixels left of the screen). Returns it in A, the carry set
-; to hide.
-wide_special_x:
-    LDA      OBJ_X,Y
-    SEC
-    SBC      CAMERA_X
-    STA      WV_T
-    LDA      WV_OM
-    BEQ      @original
-    CLC
-    ADC      #$7C
-    STA      WV_T2
-    LDA      WV_T
-    CMP      WV_T2
-    BCC      @in
-    LDA      #$F8
-    SEC
-    SBC      WV_OM
-    STA      WV_T2
-    LDA      WV_T
-    CMP      WV_T2
-    BCS      @in
-    SEC
-    RTS
-@in:
-    LDA      WV_T
-    CLC
-    RTS
-@original:
-    LDA      WV_T
-    CMP      #$7C
-    RTS
-
-; The object's screen x on 16 bits from its distance to the camera in A (units): right of the
-; camera below $80 + OM (twice it), else left (twice it less 512).
-screen_x:
-    STA      WV_T
-    ASL      A
-    STA      WV_BLO
+    BPL      @right
+    LDA      ROOM_RULES
+    AND      #WRAPS
+    BEQ      @flat
     LDA      #$80
     CLC
     ADC      WV_OM
@@ -553,14 +562,114 @@ screen_x:
     LDA      WV_T
     CMP      WV_T2
     BCC      @right
+    BCS      @left
+@flat:
+    LDA      WV_C
+    BNE      @right
+@left:
     LDA      #$FF
-    STA      WV_BHI
+    STA      WV_SIDE
     RTS
 @right:
+    LDA      #$00
+    STA      WV_SIDE
+    RTS
+
+; The shots' band (bank 2 $B0FB, in place of SEC / SBC $5F / CMP #$02 / BCC / CMP #$80 / BCS,
+; the carry then read by a BCS to the removal $B179; A the shot's x): a shot is removed outside
+; [2, $80) of the camera, the screen. The monsters' shots (slots 0-7) get the margins, right below
+; $80 + OM, left from 2 - OM; the players' (8-9) only with their attacks not limited to 4:3.
+; Returns the carry set to remove.
+wide_shot_band:
+    JSR      classify
+    LDA      WV_T
+    CMP      #$02
+    BCC      :+
+    CMP      #$80
+    BCC      @in                    ; the original's band
+:   LDA      WV_OM
+    BEQ      @out
+    CPX      #$08
+    BCC      @wide
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS
+    BNE      @out
+@wide:
+    LDA      WV_SIDE
+    BNE      @left
+    LDA      #$80
+    CLC
+    ADC      WV_OM
+    STA      WV_T2
+    LDA      WV_T
+    CMP      WV_T2
+    BCC      @in
+    BCS      @out
+@left:
+    LDA      #$02
+    SEC
+    SBC      WV_OM
+    STA      WV_T2
+    LDA      WV_T
+    CMP      WV_T2
+    BCS      @in
+@out:
+    SEC
+    RTS
+@in:
+    CLC
+    RTS
+
+; A sprite-drawn object's x (bank 2 $A716, in place of LDA $0480,Y / SEC / SBC $5F / CMP #$7C /
+; BCS $A77E): its distance to the camera in units, drawn when below $7C as the game draws it, or
+; in a margin: right below $7C + OM, left from $F8 - OM up (its 16 pixels left of the screen).
+; Returns it in A, the carry set to hide.
+wide_special_x:
+    LDA      OBJ_X,Y
+    JSR      classify
+    LDA      WV_T
+    CMP      #$7C
+    BCC      @in
+    LDA      WV_OM
+    BEQ      @out
+    LDA      WV_SIDE
+    BNE      @left
+    LDA      #$7C
+    CLC
+    ADC      WV_OM
+    STA      WV_T2
+    LDA      WV_T
+    CMP      WV_T2
+    BCC      @in
+    BCS      @out
+@left:
+    LDA      #$F8
+    SEC
+    SBC      WV_OM
+    STA      WV_T2
+    LDA      WV_T
+    CMP      WV_T2
+    BCS      @in
+@out:
+    LDA      WV_T
+    SEC
+    RTS
+@in:
+    LDA      WV_T
+    CLC
+    RTS
+
+; The object's screen x on 16 bits from its x in A (units): twice its distance to the camera, less
+; 512 on the left (classify).
+screen_x:
+    JSR      classify
     LDA      WV_T
     ASL      A
-    LDA      #$00
-    ROL      A
+    STA      WV_BLO
+    LDA      WV_SIDE
+    BNE      @left
+    ROL      A                      ; A was 0: the carry of the doubling, page 0 or 1
+@left:
     STA      WV_BHI
     RTS
 
@@ -649,8 +758,6 @@ wide_sprites:
     BMI      @next
     JSR      sleeping
     LDA      OBJ_X,Y
-    SEC
-    SBC      CAMERA_X
     JSR      screen_x
     LDA      WV_X                   ; its sprites: 4 n + $48, $64, $80, $9C (and $54, $8C for
     ASL      A                      ; the Hydra's heads 0-2)
@@ -717,9 +824,7 @@ wide_sprites:
     BCC      :+
     SEC
     SBC      #$02
-:   SEC
-    SBC      CAMERA_X
-    JSR      screen_x
+:   JSR      screen_x
     LDA      WV_X
     ASL      A
     ASL      A
@@ -786,14 +891,16 @@ HOOKS = [
 ]
 # The monsters and the sprite-drawn objects in the margins, a component of their own (applied only
 # with margin_enemies on; their code reads the bits of margin_freeze, margin_freeze_tint, the
-# hero's attacks, margin_edge_spawns and margin_reserve): the object scan's column window (bank 1),
-# its moving objects' and generators' calls, the shots' band (bank 2), the sprite-drawn objects'
+# hero's attacks and margin_reserve): the object scan's column window (bank 1), its moving
+# objects', generators', Hydra body's and pickups' calls, the shots' band (bank 2), the sprite-drawn objects'
 # x (bank 2) and the room frame's last sprite call (the high bytes and the overclock).
 ENEMIES = ('margin_enemies', 'Monsters in the margins', 'Monstres dans les marges', [
     ((1, 0x990D), 'a5 5f 18 69 0c 4a 4a 4a 85 85 a9 0f 85 86',
      lambda s: jsr(s['wide_window']) + jmp(0x991B)),
     ((1, 0x9980), '20 c0 8f', lambda s: jsr(s['wide_move'])),
     ((1, 0x996A), '20 ab 9a', lambda s: jsr(s['wide_generator'])),
+    ((1, 0x9970), '20 38 90', lambda s: jsr(s['wide_hydra_body'])),
+    ((1, 0x997A), '20 bd a7', lambda s: jsr(s['wide_pickup'])),
     ((2, 0xB0FB), '38 e5 5f c9 02 90 77 c9 80 b0 73',
      lambda s: jsr(s['wide_shot_band']) + bytes([0xB0, 0xB179 - 0xB100])),
     ((2, 0xA716), 'b9 80 04 38 e5 5f c9 7c b0 5e',
@@ -818,7 +925,7 @@ AIDS = [
         (0xC489, '20 24 98', lambda s: jsr(s['wide_clock'])),
     ]),
     # Smooth scrolling: the room frame's call of the scroll shadows (JSR $A54C).
-    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'DÃ©filement lissÃ© (RAM du jeu)', [
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
         (0xC4B9, '20 4c a5', lambda s: jsr(s['wide_smooth'])),
     ]),
     # Invincible, bytes only, at the two places a player's health goes down: SubtractPlayerHealth
@@ -827,7 +934,7 @@ AIDS = [
     # before its BIT $B3C0 / BNE), and the health drain over time ($985C, one a second, more with
     # the protection effects) subtracts 0 (SBC #$01 made SBC #$00).
     ('invincible', 'Invincible (no damage, no health drain)',
-     'Invincible (aucun dÃ©gÃ¢t, la santÃ© ne baisse plus)', [
+     'Invincible (aucun d\u00e9g\u00e2t, la sant\u00e9 ne baisse plus)', [
         ((1, 0x8F64), 'b5 aa', 'a9 20'),
         ((1, 0x985F), 'e9 01', 'e9 00'),
     ]),
