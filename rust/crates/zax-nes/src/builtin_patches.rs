@@ -5864,8 +5864,8 @@ const MIGHTYFINALFIGHT_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera ($F9:$FC) reported at the NMI's scroll write ($C09D), the split's scroll of the
-    // next picture.
+    // The camera ($F9:$FC) reported by the play loop after its scroll ($C94E), the picture it
+    // makes; a lag frame of the NMI ($C09D) reports no motion.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -5873,8 +5873,9 @@ const MIGHTYFINALFIGHT_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
-    // A hit takes no health ($F928) and the special move costs none (bank 0 $8779, $8855): every
-    // health loss of the game; the player is still knocked about.
+    // A hit takes no health and the special move costs none: every
+    // health loss of the game ($F925, bank 0 $8776 and $8852 subtract 0); the player is still
+    // knocked about.
     HackOption {
         key: "invincible",
         label: "Invincible (no health lost)",
@@ -5882,8 +5883,9 @@ const MIGHTYFINALFIGHT_USA_OPTIONS: &[HackOption] = &[
         bit: 1,
         default: false,
     },
-    // Select while walking ends the section the game's own way (its exits' action $0E, $CA20):
-    // the next section, and after a stage's last the next stage.
+    // Select in play ends the section the game's own way (its exits' action $0E, asked at $C93B
+    // and run when the player is free): the next section, after a stage's last the next stage,
+    // after the last stage the ending.
     HackOption {
         key: "level_select",
         label: "Level select (Select in play: next section)",
