@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 182] = [
+const CATALOGUE: [BuiltinPatch; 183] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4942,6 +4942,27 @@ const CATALOGUE: [BuiltinPatch; 182] = [
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
     BuiltinPatch {
+        name: GOONIES2_USA,
+        game: "The Goonies II",
+        rom_name: "Goonies II, The (USA)",
+        source_crc: 0x9995_77B6,
+        // A hack pack (`goonies2wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/goonies2.rs`: the ring of two nametables, limited to the area). The game's
+        // logic runs in its NMI; the main loop stirs a random number until the next one ($C072:
+        // LDA $02 / SEC / ADC $0F / STA $0F / JMP $C072): the overclock ends there.
+        bps: &[],
+        pack_file: "goonies2-widescreen.zxpk",
+        options: GOONIES2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC072, 0xC079)),
+    },
+    BuiltinPatch {
         name: RIVERCITYRANSOM_USA,
         game: "River City Ransom",
         rom_name: "River City Ransom (USA)",
@@ -6175,6 +6196,28 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         label: "Level select (Select in play clears the stage)",
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
         bit: 4,
+        default: false,
+    },
+];
+/// Name of The Goonies II (USA) widescreen patch.
+pub const GOONIES2_USA: &str = "The Goonies II (USA) widescreen";
+
+const GOONIES2_USA_OPTIONS: &[HackOption] = &[
+    // Nearly a frame more of CPU time (overclock 255, the NMI's last call $C0BC): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll the next NMI writes ($12, $10 bit 0) and the camera's fraction $2E, reported at
+    // the play loop's copy of the camera ($E01B), in the side view only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
         default: false,
     },
 ];
