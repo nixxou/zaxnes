@@ -51,8 +51,17 @@
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct StarTropics;
+/// The decoder of a build: where its `RoomDrawOpData` is.
+pub struct StarTropics {
+    room_ops: u16,
+}
+
+/// The USA releases' decoder.
+pub const USA: StarTropics = StarTropics { room_ops: 0xAF35 };
+
+/// The European release's decoder: its bank 27 has 9 more bytes before `RoomDrawOpData`; the
+/// RAM, the maps, the room lists (bank 16) and the rest of the decoder's tables are the USA's.
+pub const EUROPE: StarTropics = StarTropics { room_ops: 0xAF3E };
 
 /// CRC-32 of the ROM's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x8891_29CB;
@@ -60,6 +69,9 @@ pub const SOURCE_CRC: u32 = 0x8891_29CB;
 /// The USA Virtual Console release: the same code (29 bytes of banks 3 and 5 differ); the
 /// decoder reads the maps from the ROM in play.
 pub const SOURCE_CRC_VC: u32 = 0xE7B3_4C02;
+
+/// The European release (PAL).
+pub const SOURCE_CRC_EUROPE: u32 = 0x9984_22FC;
 
 const GAME_MODE: u16 = 0x0000;
 const PLAYER_X: u16 = 0x0032;
@@ -85,7 +97,6 @@ const ROOM_LAYOUT_RIGHT: u16 = 0x0153;
 const ROOM_LAYOUT: u16 = 0x0154;
 const DIRECTORY_BANK: usize = 16;
 const ROOM_OPS_BANK: usize = 27;
-const ROOM_OPS: u16 = 0xAF35;
 const FIXED_PAIRS: [(u8, u8); 6] = [(5, 6), (6, 5), (5, 11), (11, 5), (6, 11), (11, 6)];
 /// The room rows of the nametables (12 metatile rows).
 const ROOM_ROWS: i32 = 24;
@@ -102,7 +113,7 @@ impl MarginDecoder for StarTropics {
     ) -> bool {
         match memory.ram(GAME_MODE) & 0x7F {
             0 | 1 => overworld_row(memory, row, columns, out),
-            3 => dungeon_row(memory, row, columns, out),
+            3 => dungeon_row(memory, self.room_ops, row, columns, out),
             _ => {}
         }
         true
@@ -352,13 +363,15 @@ struct Dungeon {
     metatiles: u16,
     layouts: u16,
     directory: u16,
+    /// `RoomDrawOpData` (bank 27).
+    room_ops: u16,
     /// The room in play: its left screen and its right one (a wide room's), as `$0150`/`$0151`.
     left: u8,
     right: Option<u8>,
 }
 
 impl Dungeon {
-    fn of(memory: &DecoderMemory<'_>) -> Option<Self> {
+    fn of(memory: &DecoderMemory<'_>, room_ops: u16) -> Option<Self> {
         let map_bank = usize::from(memory.ram(DUNGEON_MAP_BANK));
         let set = u16::from(memory.ram(DUNGEON_MAP_SET));
         let right = memory.ram(ROOM_RIGHT);
@@ -367,6 +380,7 @@ impl Dungeon {
             metatiles: bank_word(memory, map_bank, 0xC000, 0xC002 + set)?,
             layouts: bank_word(memory, map_bank, 0xC000, 0xC004 + set)?,
             directory: u16::from_le_bytes([memory.ram(DUNGEON_DIRECTORY), memory.ram(MAP_BANK)]),
+            room_ops,
             left: memory.ram(ROOM_LEFT),
             right: (right != 0xFF).then_some(right),
         })
@@ -469,7 +483,7 @@ impl Dungeon {
             let op = next()?;
             if op < 0x10 {
                 for k in 0..3 {
-                    let value = bank_byte(memory, ROOM_OPS_BANK, 0xA000, ROOM_OPS + u16::from(op) * 3 + k)?;
+                    let value = bank_byte(memory, ROOM_OPS_BANK, 0xA000, self.room_ops + u16::from(op) * 3 + k)?;
                     put(value, &mut filled);
                 }
             } else if op < 0x30 {
@@ -566,6 +580,7 @@ fn nametable_tile(memory: &DecoderMemory<'_>, ring: i32, y: i32) -> Option<(u8, 
 
 fn dungeon_row(
     memory: &DecoderMemory<'_>,
+    room_ops: u16,
     row: &BackgroundRow,
     columns: &mut dyn Iterator<Item = i32>,
     out: &mut Vec<DecodedTile>,
@@ -574,7 +589,7 @@ fn dungeon_row(
     if y >= ROOM_ROWS {
         return;
     }
-    let Some(dungeon) = Dungeon::of(memory) else {
+    let Some(dungeon) = Dungeon::of(memory, room_ops) else {
         return;
     };
     let room = i32::from(memory.ram(DUNGEON_ROOM));
