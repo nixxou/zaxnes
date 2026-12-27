@@ -38,6 +38,8 @@ pub const OTHER_CRCS: [u32; 6] = [
 
 const ROOM: u16 = 0x006E;
 const STAGE_X: u16 = 0x0051;
+const FROM_RIGHT: u16 = 0x003D;
+const ROOM_BACK: u16 = 0x006F;
 /// The area's tables in bank 1: a big block's quarters, a quarter's tiles, a big block's
 /// attribute byte.
 const QUARTERS: u16 = 0x0042;
@@ -71,7 +73,14 @@ impl MarginDecoder for NinjaGaiden {
             return true;
         };
         let camera = i32::from(memory.ram(STAGE_X)) | (i32::from(memory.ram(STAGE_X + 1)) << 8);
-        let ring_left = i32::from(row.nametable_x()) * 32 + i32::from(row.coarse_x());
+        // A room loaded from its right end (`load_room`'s `$17` = `from_right` `$3D` xor
+        // `room_back` `$6F`, bit 7) draws its last column at nametable column 30 of `$2000`
+        // (`$6B`/`$6C` = 0/`$25`, less 2 by `scroll_on_left`), so its tile column t is at
+        // nametable column `t + 32 x pages` (mod 64) instead of t.
+        let from_right = (memory.ram(FROM_RIGHT) ^ memory.ram(ROOM_BACK)) & 0x80 != 0;
+        let shift = if from_right { (room.columns / 8 - 1) * 32 } else { 0 };
+        let ring_left = (i32::from(row.nametable_x()) * 32 + i32::from(row.coarse_x()) - shift)
+            .rem_euclid(RING);
         let left = super::resolve_ring(ring_left, RING, camera >> 3);
         let matching = (0..32)
             .filter(|&column| {
