@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 138] = [
+const CATALOGUE: [BuiltinPatch; 144] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4335,6 +4335,120 @@ const CATALOGUE: [BuiltinPatch; 138] = [
         // wait_nmi: BIT $1F / BPL ($F104-$F107).
         idle_loop: Some((0xF104, 0xF108)),
     },
+    BuiltinPatch {
+        name: NG_USA_BETA,
+        game: "Ninja Gaiden",
+        rom_name: "Ninja Gaiden (USA) (Beta)",
+        source_crc: 0x6EEA_1B10,
+        // Its own pack (`ninjagaidenwide/tools/build.py`, its BUILDS): the USA's code at the same places; the
+        // decoder the USA one.
+        bps: &[],
+        pack_file: "ng-beta-widescreen.zxpk",
+        options: NG_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // wait_nmi.
+        idle_loop: Some((0xF104, 0xF108)),
+    },
+    BuiltinPatch {
+        name: NG_EUROPE_VC,
+        game: "Ninja Gaiden",
+        rom_name: "Shadow Warriors - Ninja Gaiden (Europe) (Virtual Console)",
+        source_crc: 0x2FE4_B645,
+        // Its own pack (`ninjagaidenwide/tools/build.py`, its BUILDS): the USA's code at the same places (NTSC); the
+        // decoder the USA one.
+        bps: &[],
+        pack_file: "ng-europe-vc-widescreen.zxpk",
+        options: NG_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // wait_nmi.
+        idle_loop: Some((0xF104, 0xF108)),
+    },
+    BuiltinPatch {
+        name: NG_JAPAN,
+        game: "Ninja Gaiden",
+        rom_name: "Ninja Ryuuken Den (Japan)",
+        source_crc: 0xD7CB_398F,
+        // Its own pack (`ninjagaidenwide/tools/build.py`, its BUILDS): its code moved: read_joy $E806, wait_nmi $F0F1, hurt_ryu $E1A3, the exit $E88D; the
+        // decoder the USA one.
+        bps: &[],
+        pack_file: "ng-japan-widescreen.zxpk",
+        options: NG_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // wait_nmi.
+        idle_loop: Some((0xF0F1, 0xF0F5)),
+    },
+    BuiltinPatch {
+        name: NG_JAPAN_WII,
+        game: "Ninja Gaiden",
+        rom_name: "Ninja Ryuuken Den (Japan) (Wii Virtual Console)",
+        source_crc: 0x00EB_EB79,
+        // Its own pack (`ninjagaidenwide/tools/build.py`, its BUILDS): the Japanese build's code; the
+        // decoder the USA one.
+        bps: &[],
+        pack_file: "ng-japan-wii-widescreen.zxpk",
+        options: NG_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // wait_nmi.
+        idle_loop: Some((0xF0F1, 0xF0F5)),
+    },
+    BuiltinPatch {
+        name: NG_JAPAN_WIIU,
+        game: "Ninja Gaiden",
+        rom_name: "Ninja Gaiden (Japan) (Wii U Virtual Console)",
+        source_crc: 0x7FBF_D559,
+        // Its own pack (`ninjagaidenwide/tools/build.py`, its BUILDS): the Japanese build's code; the
+        // decoder the USA one.
+        bps: &[],
+        pack_file: "ng-japan-wiiu-widescreen.zxpk",
+        options: NG_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // wait_nmi.
+        idle_loop: Some((0xF0F1, 0xF0F5)),
+    },
+    BuiltinPatch {
+        name: NG_EUROPE,
+        game: "Ninja Gaiden",
+        rom_name: "Shadow Warriors - Ninja Gaiden (Europe)",
+        source_crc: 0x709C_9399,
+        // Its own pack (`ninjagaidenwide/tools/build.py`, its BUILDS): PAL, its code moved: the NMI $ECB5, read_joy $E8A1, wait_nmi $F1A0, hurt_ryu $E1A9, the exit $E928; the
+        // decoder the USA one.
+        bps: &[],
+        pack_file: "ng-europe-widescreen.zxpk",
+        options: NG_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // wait_nmi.
+        idle_loop: Some((0xF1A0, 0xF1A4)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4388,6 +4502,24 @@ const TSB_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Ninja Gaiden (USA) widescreen patch.
 pub const NG_USA: &str = "Ninja Gaiden (USA) widescreen";
+
+/// Name of the Ninja Gaiden (USA) (Beta) widescreen patch.
+pub const NG_USA_BETA: &str = "Ninja Gaiden (USA) (Beta) widescreen";
+
+/// Name of the Shadow Warriors (Europe) (Virtual Console) widescreen patch.
+pub const NG_EUROPE_VC: &str = "Shadow Warriors (Europe) (Virtual Console) widescreen";
+
+/// Name of the Ninja Ryuuken Den (Japan) widescreen patch.
+pub const NG_JAPAN: &str = "Ninja Ryuuken Den (Japan) widescreen";
+
+/// Name of the Ninja Ryuuken Den (Japan) (Wii Virtual Console) widescreen patch.
+pub const NG_JAPAN_WII: &str = "Ninja Ryuuken Den (Japan) (Wii Virtual Console) widescreen";
+
+/// Name of the Ninja Gaiden (Japan) (Wii U Virtual Console) widescreen patch.
+pub const NG_JAPAN_WIIU: &str = "Ninja Gaiden (Japan) (Wii U Virtual Console) widescreen";
+
+/// Name of the Shadow Warriors (Europe) widescreen patch.
+pub const NG_EUROPE: &str = "Shadow Warriors (Europe) widescreen";
 
 const NG_USA_OPTIONS: &[HackOption] = &[
     // An enemy's or a shot's touch takes no health (hurt_ryu $E1AC); the knockback, the pits and

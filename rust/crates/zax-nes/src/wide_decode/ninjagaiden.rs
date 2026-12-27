@@ -24,6 +24,17 @@ pub struct NinjaGaiden;
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x7C4A_72D8;
+/// The other builds: the USA beta, the Japanese ones (Ninja Ryuuken Den, its Wii and Wii U
+/// Virtual Console), the European one (Shadow Warriors) and its Virtual Console: the rooms'
+/// layouts and the area's pointers at the same places.
+pub const OTHER_CRCS: [u32; 6] = [
+    0x6EEA_1B10,
+    0xD7CB_398F,
+    0x00EB_EB79,
+    0x7FBF_D559,
+    0x709C_9399,
+    0x2FE4_B645,
+];
 
 const ROOM: u16 = 0x006E;
 const STAGE_X: u16 = 0x0051;
