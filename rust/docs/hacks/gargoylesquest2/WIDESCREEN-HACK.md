@@ -43,8 +43,9 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   shots (free slot `$F521`/`$F531`). Every slot's handler runs each frame (bank 12 `$87E0`); after
   it, `$8816` takes the shots' hits (`$F478`) and the touch of Firebrand (`$F3DC`). All
   positions are 16-bit world positions; the hits and the touch take 16-bit distances, but for
-  `$F117` (Firebrand's distance across, its low byte only, 4 callers in the handlers) and `$F2F8`
-  (the solid and platform tests take bit 0 of the high byte only).
+  `$F117` (Firebrand's distance across, its low byte only, 4 callers in the handlers), `$F2F8`
+  (the solid and platform tests take bit 0 of the high byte only) and the block breaker's screen
+  x (bank 12 `$8B90`, 8-bit: it acts between 20 and 239).
 - **The spawn list** (side maps, bank 13 `$B520`): per map, a list per screen row; an entry
   (screen across, x, y, kind) is made when it comes into the 256 x 240 view: in it now and not in
   last frame's (`$B584`-`$B5C1`). Its rank (`$02 +` its place in the row) is kept in the slot
@@ -88,8 +89,10 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   pixels past it, removed past them); a sprite in a margin goes to the second sprite page
   (`$5300`, its high byte at `$5400`), the game's own sprite put below the screen, so the 4:3
   screen's sprites keep the game's page (`wide_spr_x`, `$822B`); `$F117` returns `$FF` past 255
-  and `$F2F8` tests the whole high byte (`wide_dx`, `$F318`). The people of the towns are drawn in
-  the margins the same way.
+  pixels, its own byte and flags within 255 or with no margin (`wide_dx`); `$F2F8` tests the whole
+  high byte (`$F318`); the block breaker's screen x is 16-bit, 0 off the 4:3 screen (its
+  `CMP #$14 / BCC` then skips it), the game's byte with no margin (`wide_brk`, bank 12 `$8B90`).
+  The people of the towns are drawn in the margins the same way.
 - **Asleep (A3, `margin_freeze`, `margin_freeze_tint`)**: an entry made in a margin sleeps: the
   object loop skips it like an empty slot (`wide_loop`, `$87E4`: no handler, no hit, no touch), its
   bit 7 is cleared after the build (`wide_spr_end`, `$803F`), its sprites are grey on the second
@@ -97,7 +100,9 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   list's entries sleep. An asleep enemy cannot be hit (out of the collisions both ways), so it
   wakes at its band only.
 - **Firebrand's shots (A4, `firebrand_attacks_4_3`)**: on, slots 1-3 keep the game's screen (removed
-  as they leave it); off, they are on the screen in the margins and removed past the wide view,
+  as they leave it), and an enemy off the 4:3 screen is not hit (`wide_hit`, bank 12 `$882A`: the
+  game leaves such an enemy out of the collisions, bit 7 of `$04CC` clear, which the margin sets for
+  it to be drawn); off, they are on the screen in the margins and removed past the wide view,
   hitting the enemies there (`$F478` takes 16-bit distances and no screen box across).
 - **The reserve (A6, `margin_reserve`)**: a margin's spawn leaves two enemy slots free and waits,
   retried each frame while its entry is in the wide view, made at the latest by the game's own test;
@@ -108,8 +113,8 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   bytes put back; the game's own spawn makes it when it comes into the 4:3 view.
 - **Invincible (A7)**: bytes only: the hurt state's `DEC $38` and the touch's `DEC $38` made
   `LDA $38`: hits knock Firebrand back (and give the game's blinking), his life kept. The floors of
-  instant death (kind `$F0`, state 6) still kill: a pit or lava has no clean way out, so the label
-  says it.
+  instant death (kind `$F0`) are made hurting ones: the play loop's `INY` to the dying state 6
+  (`$E408`) made a `NOP`, so they give state 5, as the floors `$E0` (knocked back, life kept).
 - **No slowdown (A8)**: the NMI's `STX $90 / INX` (`$C0EC`), after the core: overclock 255.
 - **Smooth scrolling (A9)**: the play loop's wait for the frame (`$E479`, `JSR $FF18`), the camera
   final for the next picture: x `$F9:$FC`, y `$FB x 240 + $FA`, and in a side map the playfield's
@@ -119,12 +124,20 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   pause allows, standing on the grid on a top-down map as the talk allows) runs the game's dead
   debug code `$E49D`: the next map from its start; Left held: the previous one. The story flags are
   not changed (a map reached early is as walked to).
-- **CPU time** (no_slowdown off): `HACK_LINES` 96 with the enemies' margin, asked only after a frame
-  of play (a frame the spawn list ran: a map's loading or a menu keeps the game's own timing), 0
-  without a margin. Measured: maps 4, 6, 7 and 8 swept 700 frames, RNG pinned: the main loop's
-  frame count `$9D` equal to the game's (as many lag frames, not fewer); 64 lines gave 11 more on
-  map 4, and lines asked on every frame gave 3 fewer on map 6 (its room loading sped up).
-  `idle_loop` `$FEA4`-`$FEB9`.
+- **CPU time** (no_slowdown off): the hack counts the cycles its own work takes in the frame as
+  its paths run (`COST_IN`: a list entry in the wide view, in the y view, a picture's entry, a
+  rank's slot test, an object drawn in a margin and each of its sprites, a sprite of the second
+  page, a picture, the lent slot) and by event (list entries far out or just out, every sprite,
+  from tables made once), plus a fixed part (the NMI's settings, the object loop's and the build's
+  slot tests, this count); the sprite build's end (`cost_lines`, the frame's last work) makes it
+  lines of 114 cycles, rounded up, the more of this frame's and the last one's (the game draws
+  its objects in turns), and writes them, asked again by the NMI; 0 once no build has run for two
+  frames (a map's loading, a menu: the game's own timing). The cycles of each path were measured
+  with the probe (`CYCLOG`: the cycles of the zone's code and of the game code it calls, per path,
+  `probes/prof.py`, `probes/fit3.py`), the game's draw of an object (182 cycles) and of a sprite
+  (152) by a least-squares fit of the original's sprite build. A list entry out of the wide view
+  takes a quick test (the game's skip) unless its rank waits or is a picture. `idle_loop`
+  `$FEA4`-`$FEB9`.
 
 **Not here, for this game.**
 
@@ -143,13 +156,13 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the map's enemies (and the town people) made, moving and drawn in the margins |
-| `invincible` | 1 | off | the touch of enemies, their shots and the hurting floors cost no life; deadly floors still kill |
+| `invincible` | 1 | off | the touch of enemies, their shots and the floors (hurting and deadly) knock Firebrand back, no life lost |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select in play: the next map (Left + Select: the previous one) |
 | `margin_freeze` | 5 | on | enemies made in a margin asleep until they come into the 4:3 view |
 | `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `firebrand_attacks_4_3` | 7 | on | Firebrand's shots removed at the 4:3 edge, as the original's |
+| `firebrand_attacks_4_3` | 7 | on | Firebrand's shots removed at the 4:3 edge, as the original's; no hit off the 4:3 screen |
 | `margin_reserve` | 9 | on | margin spawns leave two slots free and wait when they cannot |
 | `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
 
@@ -174,7 +187,18 @@ The probe (`probes/`, accessors `tools/zaxnes-probe-accessors.patch`), the USA b
   slots 4-7, their high byte 1.
 - **Shots**: `firebrand_attacks_4_3` on: removed at dx 257; off: at 386 (margin 128).
 - **Invincible**: map 4, 1500 frames into enemies: life 3 kept through hurt states; without the
-  option 3 to 1 and a death.
+  option 3 to 1 and a death. A deadly floor (`$68` = `$F0` poked in play, map 4): with the option,
+  state 5, life 3 kept, back to play; without, state 6, life 0, a life lost.
+- **Distance across (`wide_dx`)**: the game's `$F117` and the hack's compared over 400,000 pairs of
+  positions: the same result and carry for every distance within 255 pixels at margins 0 and 128,
+  and for every pair at margin 0.
+- **CPU time** (lag: the frames where the main loop's count `$9D` did not move, 2000 frames from
+  the map states, the judge's inputs: right held 60 of every 90 frames, A, B twice): the original
+  (options `02`, margin 0) against the pack (`6E3`, no_slowdown off). At margin 0 (the same game):
+  maps 4, 6, 7, 8 lag 100, 54, 16, 5 frames, the pack 95, 53, 17, 5. At margin 128 the runs part
+  ways (the enemies differ): 100, 54, 16, 5 against 42, 53, 20, 6; the inputs 40 frames later 68,
+  31, 29, 5 against 54, 47, 25, 4 (308 against 251 in all). Before (96 lines after a frame of the
+  list): 122 against 16 on map 7.
 - **Level select**: from map 3, Select 30 times: maps 4 to 29 then 0 (the overworld), each loaded
   and played; Left + Select back one. Ignored while hurt (state 5).
 - **Smooth scrolling**: map 4, 600 frames walking: on the 538 moving frames the camera equals the
@@ -194,8 +218,9 @@ The probe (`probes/`, accessors `tools/zaxnes-probe-accessors.patch`), the USA b
 
 **Not checked**: Firebrand's shots hitting an awake margin enemy (the hit test `$F478` is the game's
 16-bit one; map 4's margin kinds `$20`/`$21` cannot be shot, `$03DC` bit 6 clear, and no clean scene
-with a shootable one was found); a real broken block (its bit was set by hand); the owner's movies
-(none for the game); the Japanese build beyond its first maps.
+with a shootable one was found), nor the hit kept from one off the 4:3 screen with attacks 4:3 (code
+read only); the block breaker in a margin (code read only); a real broken block (its bit was set by
+hand); the owner's movies (none for the game); the Japanese build beyond its first maps.
 
 ### A. `src/wide.s`
 
@@ -239,12 +264,47 @@ MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .ifndef OM_MAX
 OM_MAX          = 248           ; the objects' x are 16-bit, their tests made 16-bit
 .endif
-.ifndef HACK_LINES
-HACK_LINES      = 96            ; after a frame of play with the objects' margin (measured: maps 4, 6, 7, 8
-                                ; swept 700 frames: as many lag frames as the game's at 96; 64 gave 11 more)
+; The CPU time the hack's work takes each frame, in cycles: counted as its paths run, given back
+; as overclock lines (114 cycles each) so that the game lags as without the hack (cost_lines).
+; Each value is the path's cycles more than the game's own, measured (the probe's CYCLOG).
+.ifndef COST_BASE
+COST_BASE       = 1300          ; every frame: the NMI's settings, the object loop's and the sprite
+.endif                          ; build's tests of each slot, the second page's clearing, the count
+.ifndef COST_FAR
+COST_FAR        = 15            ; a list entry a screen or more past the wide view
 .endif
-.ifndef HACK_LINES_0
-HACK_LINES_0    = 0             ; with margin_enemies on but no margin (its per-frame code only)
+.ifndef COST_NEAR
+COST_NEAR       = 90            ; a list entry just out of the wide view (its bits tested)
+.endif
+.ifndef COST_WHOLE
+COST_WHOLE      = 300           ; a list entry in the wide view, up to the y test
+.endif
+.ifndef COST_SLOW
+COST_SLOW       = 240           ; and in the y view (the whole test)
+.endif
+.ifndef COST_SPR
+COST_SPR        = 45            ; any sprite: the hack's x test
+.endif
+.ifndef COST_SPR2
+COST_SPR2       = 60            ; a sprite of the second page (the hack's copy)
+.endif
+.ifndef COST_XSPR
+COST_XSPR       = 250           ; a sprite of an object in a margin (the game's sprite, the hack's test)
+.endif
+.ifndef COST_VIS
+COST_VIS        = 250           ; an object drawn in a margin (the game's draw of an object)
+.endif
+.ifndef COST_PIC
+COST_PIC        = 340           ; a picture drawn in the lent slot (its sprites as COST_SPR2)
+.endif
+.ifndef COST_LISTPIC
+COST_LISTPIC    = 300           ; a picture's entry listed (its tests and its copy)
+.endif
+.ifndef COST_LEND
+COST_LEND       = 250           ; the slot lent to the pictures (kept and put back)
+.endif
+.ifndef COST_TAKEN
+COST_TAKEN      = 200           ; a rank's test of the slots (rank_taken)
 .endif
 RESERVE_FREE    = 2             ; enemy slots a margin's spawn leaves free for the game's own
 
@@ -258,7 +318,8 @@ WV_DOBJ         = EXT + $205    ; its slot ($FF: none)
 WV_P2           = EXT + $206    ; the second page's next sprite (x 4)
 WV_P2OLD        = EXT + $207    ; the sprites of the second page last built
 WV_BUILT        = EXT + $208    ; frames since the last sprite build
-WV_INIT         = EXT + $209    ; $A5 once the second page is cleared
+INIT_MARK       = $A6          ; (a state of an older pack makes them again)
+WV_INIT         = EXT + $209    ; INIT_MARK once the second page is cleared and the tables made
 WV_T0           = EXT + $20A    ; scratch
 WV_T1           = EXT + $20B
 WV_T2           = EXT + $20C
@@ -271,7 +332,25 @@ WV_NPIC         = EXT + $212    ; the pictures listed this frame
 WV_SAVE         = EXT + $230    ; the lent slot's bytes (13)
 WV_LEND         = EXT + $222    ; the slot lent to the pictures, the picture drawn
 WV_PIDX         = EXT + $223
-WV_PLAYED       = EXT + $224    ; the spawn list ran since the last NMI
+WV_DGREY        = EXT + $224    ; the object being drawn is asleep (1) or awake (0)
+WV_BITS         = EXT + $248    ; a byte's bits 0-7 (8): the zone has no data of its own
+WV_COSTL        = EXT + $225    ; the frame's CPU time so far, in cycles (see cost_lines)
+WV_COSTH        = EXT + $226
+WV_NSMALL       = EXT + $227    ; the frame's small events: list entries far out, sprites
+WV_NSPR         = EXT + $228
+WV_NNEAR        = EXT + $229
+WV_DEXTRA       = EXT + $22A    ; the object being drawn is in a margin
+WV_TFAR         = EXT + $600    ; count x cycles of the small events (0-63): low bytes, high at +64
+WV_TNEAR        = EXT + $680
+WV_TSPR         = EXT + $700
+WV_LINES        = EXT + $22B    ; the lines asked for
+WV_LPREV        = EXT + $22C    ; the last sprite build's own
+WV_MA           = EXT + $240    ; scratch of cost_lines
+WV_MBL          = EXT + $241
+WV_MBH          = EXT + $242
+WV_TT0          = EXT + $243
+WV_TT1          = EXT + $244
+WV_TT2          = EXT + $245
 WV_MASK         = EXT + $220    ; scratch: a rank's bit and byte
 WV_BYTE         = EXT + $221
 WV_SLEEP        = EXT + $500    ; per slot: its list rank + 1 while asleep, 0 awake (20)
@@ -321,7 +400,9 @@ LIST_ROW        = $10           ; the list's row (word), its y page $07, its fir
 .ifdef JAPAN                    ; Red Arremer II (Japan): the fixed bank's routines moved
 FREE_SLOT       = $F933         ; an enemy slot free (X, carry clear)
 REMOVE          = $FAA4         ; removes slot X
+HIT_TEST        = $F88A         ; a shot's hit on enemy X (carry clear: hit, Y the shot)
 .else
+HIT_TEST        = $F478         ; a shot's hit on enemy X (carry clear: hit, Y the shot)
 FREE_SLOT       = $F521         ; an enemy slot free (X, carry clear)
 REMOVE          = $F692         ; removes slot X
 .endif
@@ -355,6 +436,62 @@ DOOR            = $EB
 DOOR_WAIT       = $B1
 DYING           = $69
 
+; A path's cycles added to the frame's as it runs (A and the carry changed).
+.macro COST_IN cycles
+    LDA      WV_COSTL
+    CLC
+    ADC      #<(cycles)
+    STA      WV_COSTL
+    LDA      WV_COSTH
+    ADC      #>(cycles)
+    STA      WV_COSTH
+.endmacro
+
+; A small event's count (at most 63 counted) times its cycles added to the frame's, from its
+; table (cost_table); X changed.
+.macro COST_TAB count, table
+    LDX      count
+    CPX      #64
+    BCC      :+
+    LDX      #63
+:   LDA      WV_COSTL
+    CLC
+    ADC      table,X
+    STA      WV_COSTL
+    LDA      WV_COSTH
+    ADC      table + 64,X
+    STA      WV_COSTH
+.endmacro
+
+; A small event's table, made once (the second page's first clearing): n x its cycles, n 0-63.
+.macro COST_TABLE table, cycles
+    LDA      #$00
+    STA      WV_TT0
+    STA      WV_TT1
+    TAX
+:   LDA      WV_TT0
+    STA      table,X
+    CLC
+    ADC      #<(cycles)
+    STA      WV_TT0
+    LDA      WV_TT1
+    STA      table + 64,X
+    ADC      #>(cycles)
+    STA      WV_TT1
+    INX
+    CPX      #64
+    BNE      :-
+.endmacro
+; An event's count times its cycles added to the frame's (immediates: the zone has no data).
+.macro COST_ADD count, cycles
+    LDA      #<(cycles)
+    STA      WV_MBL
+    LDA      #>(cycles)
+    STA      WV_MBH
+    LDA      count
+    JSR      cost_add
+.endmacro
+
 .segment "CODE"
 .org $2000
 
@@ -386,10 +523,10 @@ wide_nmi:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
     LDA      WV_INIT
-    CMP      #$A5
+    CMP      #INIT_MARK
     BEQ      @ready
     JSR      page2_clear_all
-    LDA      #$A5
+    LDA      #INIT_MARK
     STA      WV_INIT
 @ready:
     LDA      #$04                   ; the second sprite page
@@ -405,21 +542,21 @@ wide_nmi:
     LDA      #OM_MAX
 @om:
     STA      WV_OM
-    BEQ      @lines0
+    BEQ      @shots
     LDA      WIDE_OPTIONS
     AND      #OPT_ATTACKS
     BNE      @shots
     LDA      WV_OM
     STA      WV_OMS
 @shots:
-    LDA      WV_PLAYED              ; the lines only after a frame of play (the spawn list ran):
-    BEQ      @lines0                ; a map's loading or a menu keeps the game's own timing
+    ; the CPU time of the last sprite build's frame given back (cost_lines), none once no build
+    ; has run for two frames (a map's loading, a menu: the game's own timing). A frame running
+    ; late (its build after line 240) gets the frame before's, as it needs about the same.
+    LDA      WV_BUILT
+    CMP      #$02
     LDA      #$00
-    STA      WV_PLAYED
-    LDA      #HACK_LINES
-    BNE      @clock
-@lines0:
-    LDA      #HACK_LINES_0
+    BCS      @clock
+    LDA      WV_LINES
 @clock:
     STA      WIDE_OVERCLOCK
     ; the second page cleared when no sprite build ran for 4 frames (a menu, a change of map)
@@ -472,6 +609,16 @@ page2_clear_all:
     STA      WV_SLEEP,X
     DEX
     BPL      @sleep
+    LDX      #$07                   ; the bits of a byte
+    LDA      #$80
+@bits:
+    STA      WV_BITS,X
+    LSR      A
+    DEX
+    BPL      @bits
+    COST_TABLE WV_TFAR, COST_FAR
+    COST_TABLE WV_TNEAR, COST_NEAR
+    COST_TABLE WV_TSPR, COST_SPR
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -597,6 +744,7 @@ wide_level:
 
 wide_end_aids:
 
+
 ; ---------------------------------------------------------------------------------------------
 ; Enemies in the margins (the component margin_enemies).
 ;
@@ -605,7 +753,8 @@ wide_end_aids:
 ; world position; the sprite build (bank 10 $8052) marks it on the screen (bit 7 of $04CC: drawn,
 ; it collides) or off it, removes an enemy 64 pixels past the screen and Firebrand's shots (slots
 ; 1-3) as soon as they leave it. The collisions take 16-bit distances, but for two tests ($F117,
-; $F2F8) made 16-bit here.
+; $F2F8) made 16-bit here, with the block breaker's screen x (bank 12 $8B90). With Firebrand's
+; attacks 4:3 an enemy off the 4:3 screen is not hit (bank 12 $882A), as the game's.
 ;
 ; The hack widens the list's view, the screen of the sprite build and its removal band by the
 ; enemies' margin OM; the sprites in a margin go to the second sprite page with their high byte
@@ -616,8 +765,10 @@ wide_end_aids:
 ; With margin_reserve a margin's spawn leaves two enemy slots free and waits when it cannot;
 ; and the game's own spawn takes an asleep enemy's slot when no other is free.
 
-; A rank's bit: WV_BYTE its byte (0-31), WV_MASK its bit (A = the rank). Keeps X and Y.
+; A rank's bit: WV_BYTE its byte (0-31), WV_MASK its bit (A = the rank, the bit from WV_BITS).
+; Keeps X and Y.
 rank_bit:
+    STX      WV_T2
     PHA
     LSR      A
     LSR      A
@@ -625,15 +776,10 @@ rank_bit:
     STA      WV_BYTE
     PLA
     AND      #$07
-    STA      WV_T2
-    LDA      #$01
-@shift:
-    DEC      WV_T2
-    BMI      @done
-    ASL      A
-    BNE      @shift
-@done:
+    TAX
+    LDA      WV_BITS,X
     STA      WV_MASK
+    LDX      WV_T2
     RTS
 
 ; WV_PEND / WV_PIC of the rank WV_RANK: set (A = the table's offset, 0 pending, $20 picture),
@@ -713,6 +859,7 @@ pic_test:
 ; Whether the rank WV_RANK is killed for good (the game's bit, $B5E7) or held by a slot (the
 ; game's own test of its spawn, $B5F9): Z clear when it is. Keeps nothing.
 rank_taken:
+    COST_IN  COST_TAKEN
     LDA      WV_RANK
     JSR      rank_bit
     LDX      WV_BYTE
@@ -741,8 +888,6 @@ rank_taken:
 ; the frame listed again; at a room's start (the last camera $FE, $D967) the waiting entries and
 ; the pictures forgotten. Then the game's two instructions and their flags.
 wide_list_start:
-    LDA      #$01
-    STA      WV_PLAYED
     LDA      #$00
     STA      WV_NPIC
     LDA      PREV_X_PAGE
@@ -790,6 +935,47 @@ in_view:
 ; margin (into the wide view, or waiting there) is made asleep, or made a picture, or waits for
 ; a slot. With OM = 0 the game's own results.
 wide_entry:
+    ; the quick test: an entry out of the wide view now, neither waiting nor a picture, has
+    ; nothing to make or to forget: the game's skip ($B58B; with OM = 0 its own test)
+    SEC
+    SBC      CAM_X
+    STA      WV_T0
+    LDA      $05
+    SBC      CAM_X_PAGE
+    BEQ      @whole                 ; across the 4:3 view
+    CMP      #$01
+    BNE      @quick_left
+    LDA      WV_T0                  ; right: in the margin when low < OM
+    CMP      WV_OM
+    BCC      @whole
+    BCS      @quick
+@quick_left:
+    CMP      #$FF
+    BNE      @far
+    LDA      WV_T0                  ; left: in the margin when low + OM carries
+    CLC
+    ADC      WV_OM
+    BCS      @whole
+@quick:
+    TYA                             ; the byte of its rank's bits, waiting or a picture
+    LSR      A
+    LSR      A
+    CLC
+    ADC      $02
+    LSR      A
+    LSR      A
+    LSR      A
+    TAX
+    LDA      WV_PEND,X              ; (the byte of 8 ranks: the whole test for any of them)
+    ORA      WV_PIC,X
+    BNE      @whole
+    INC      WV_NNEAR
+    JMP      LIST_SKIP
+@far:                               ; a screen or more past the wide view: no bits (an entry
+    INC      WV_NSMALL              ; leaving the view had them cleared on its way out)
+    JMP      LIST_SKIP
+@whole:
+    COST_IN  COST_WHOLE
     STY      WV_Y
     TYA
     LSR      A
@@ -813,6 +999,7 @@ wide_entry:
     BEQ      @y_now
     JMP      @out_wide
 @y_now:
+    COST_IN  COST_SLOW
     LDA      #$00
     STA      WV_FLAGS
     LDA      $06
@@ -1035,6 +1222,7 @@ wide_entry:
 
 @list_picture:
     ; listed for the sprite build (at most PIC_MAX a frame), unless killed or held
+    COST_IN  COST_LISTPIC
     JSR      rank_taken
     BNE      @gone
     LDX      WV_NPIC
@@ -1128,6 +1316,12 @@ wide_spr_start:
 ; screen; past it, 64 pixels kept as the game's off-screen, then removed. With no margin the
 ; game's own test.
 wide_vis:
+    LDA      WV_SLEEP,X             ; asleep: its sprites grey (wide_spr_x)
+    BEQ      :+
+    JSR      asleep
+:   STA      WV_DGREY
+    LDA      #$00                   ; drawn in a margin: its sprites counted (COST_XSPR)
+    STA      WV_DEXTRA
     LDA      OBJ_X,X
     SEC
     SBC      CAM_X
@@ -1151,6 +1345,12 @@ wide_vis:
 @margin:
     STA      WV_M
     BEQ      @game
+    LDA      #$01
+    STA      WV_DEXTRA
+    LDA      WV_PICT                ; (a picture's draw is counted as one, COST_PIC)
+    BNE      :+
+    COST_IN  COST_VIS
+:
     LDA      WV_DXH
     CMP      #$01
     BEQ      @right
@@ -1196,16 +1396,51 @@ wide_vis:
 ; enemy or a picture), the game's sprite put below the screen; past the margins it is left out.
 ; The carry says it to the game's next tests (kept: carry set for a sprite left of its object).
 wide_spr_x:
-    TYA
-    PHA
+    INC      WV_NSPR
     LDA      WV_DOBJ
     CMP      SPR_SLOT
-    BEQ      @world
+    BNE      @screen_object
+    LDA      WV_DXH                 ; the quick path: an awake object across the 4:3 view, its
+    ORA      WV_PICT                ; sprite on it (the game's sum without a carry out)
+    ORA      WV_DGREY
+    BNE      @whole
+    LDA      $07
+    BMI      @quick_left
+    CLC
+    ADC      WV_DXL
+    BCS      @whole
+    STA      $0203,X
+    LDA      $07                    ; carry clear: a right offset
+    ASL      A
+    RTS
+@quick_left:
+    CLC
+    ADC      WV_DXL
+    BCC      @whole
+    STA      $0203,X
+    LDA      $07                    ; carry set: a left offset
+    ASL      A
+    RTS
+@screen_object:
+    LDA      #$00
+    STA      WV_DEXTRA
     LDA      $13                    ; an object at a screen position
     STA      WV_DXL
     LDA      #$00
     STA      WV_DXH
-@world:
+    TXA                             ; asleep or not (wide_vis's for an object at a world one)
+    PHA
+    LDX      SPR_SLOT
+    JSR      asleep
+    STA      WV_DGREY
+    PLA
+    TAX
+@whole:
+    LDA      WV_DEXTRA              ; a sprite of an object in a margin: the game's work too
+    BEQ      :+
+    COST_IN  COST_XSPR
+:   TYA
+    PHA
     LDY      #$00                   ; the sprite's offset, sign-extended
     LDA      $07
     BPL      :+
@@ -1216,22 +1451,9 @@ wide_spr_x:
     TYA
     ADC      WV_DXH
     STA      WV_T1
-    ; grey: an asleep enemy or a picture (all its sprites on the second page)
-    LDA      WV_PICT
-    BNE      @grey_object
-    TXA
-    PHA
-    LDX      SPR_SLOT
-    JSR      asleep
-    STA      WV_T2
-    PLA
-    TAX
-    LDA      WV_T2
-@grey_object:
-    STA      WV_M                   ; (0: awake)
-    LDA      WV_T1
     BNE      @margin
-    LDA      WV_M
+    LDA      WV_PICT                ; grey: an asleep enemy or a picture (all its sprites on
+    ORA      WV_DGREY               ; the second page)
     BNE      @page2
     LDA      WV_T0                  ; on the screen: the game's page
     STA      $0203,X
@@ -1258,6 +1480,7 @@ wide_spr_x:
     CMP      WV_M
     BCS      @out
 @page2:
+    COST_IN  COST_SPR2
     LDY      WV_P2
     CPY      #$FC
     BCS      @out
@@ -1271,27 +1494,14 @@ wide_spr_x:
     STA      PAGE2 + 3,Y
     LDA      WV_T1
     STA      PAGE2_HI,Y
-    LDA      #$00
-    STA      WV_T2
     LDA      WV_PICT
-    BNE      @grey
-    TXA
-    PHA
-    LDX      SPR_SLOT
-    JSR      asleep
-    STA      WV_T2
-    PLA
-    TAX
-    LDA      WV_T2
+    ORA      WV_DGREY
     BEQ      @tint
-@grey:
     LDA      WIDE_OPTIONS
     AND      #OPT_TINT
     BEQ      @tint
     LDA      #$01
-    STA      WV_T2
 @tint:
-    LDA      WV_T2
     STA      PAGE2_HI + 1,Y
     INY
     INY
@@ -1314,7 +1524,9 @@ wide_spr_x:
 ; instructions.
 wide_spr_end:
     LDA      WV_NPIC
-    BEQ      @asleep
+    BNE      :+
+    JMP      @asleep
+:
     LDX      #$13                   ; an empty enemy slot
 @empty:
     LDA      OBJ_TYPE,X
@@ -1322,13 +1534,15 @@ wide_spr_end:
     DEX
     CPX      #$03
     BNE      @empty
-    BEQ      @asleep
+    JMP      @asleep
 @lend:
     STX      WV_LEND                  ; the lent slot
+    COST_IN  COST_LEND
     JSR      slot_save
     LDA      #$00
     STA      WV_PIDX
 @picture:
+    COST_IN  COST_PIC
     LDY      WV_PIDX
     LDX      WV_LEND
     LDA      WV_PICK,Y
@@ -1360,12 +1574,16 @@ wide_spr_end:
     INC      WV_PIDX
     LDA      WV_PIDX
     CMP      WV_NPIC
-    BNE      @picture
+    BEQ      :+
+    JMP      @picture
+:
     LDX      WV_LEND
     JSR      slot_restore
 @asleep:
     LDX      #$13
 @clear:
+    LDA      WV_SLEEP,X
+    BEQ      :+
     JSR      asleep
     BEQ      :+
     LDA      OBJ_FLAGS,X
@@ -1374,6 +1592,7 @@ wide_spr_end:
 :   DEX
     BPL      @clear
     JSR      page2_clear
+    JSR      cost_lines
 .ifdef JAPAN
     LDA      MAP                    ; the Japanese build's LDA $40 / CMP #$03
     CMP      #$03
@@ -1442,9 +1661,120 @@ slot_restore:
     STA      OBJ_0418,X
     RTS
 
+; The frame's CPU time (the end of the sprite build, the frame's last work before its wait): the
+; cycles the hack's paths counted as they ran (COST_IN), the frame's fixed part and its small
+; events (list entries far out, sprites) times their cycles, made lines of 114 cycles (rounded
+; up, at most 255) for the next NMI to ask ($5006 is armed at line 240: this frame's own when it
+; runs late, written here too). The count then starts again.
+cost_lines:
+    LDA      WV_COSTL
+    CLC
+    ADC      #<COST_BASE
+    STA      WV_COSTL
+    LDA      WV_COSTH
+    ADC      #>COST_BASE
+    STA      WV_COSTH
+    COST_TAB WV_NSMALL, WV_TFAR
+    COST_TAB WV_NNEAR, WV_TNEAR
+    COST_TAB WV_NSPR, WV_TSPR
+.ifdef COST_LOG                         ; (a test build: the counts kept for the probe)
+    LDA      WV_NSMALL
+    STA      EXT + $250
+    LDA      WV_NSPR
+    STA      EXT + $253
+    LDA      WV_NNEAR
+    STA      EXT + $254
+    LDA      WV_NPIC
+    STA      EXT + $255
+    LDA      WV_P2
+    STA      EXT + $256
+    LDA      WV_COSTL
+    STA      EXT + $251
+    LDA      WV_COSTH
+    STA      EXT + $252
+.endif
+    LDA      #$00
+    STA      WV_NSMALL
+    STA      WV_NSPR
+    STA      WV_NNEAR
+    ; lines = cycles x 9 / 1024 (114 cycles: 9 / 1024 is 1 / 113.8)
+    LDA      WV_COSTL
+    STA      WV_TT0
+    LDA      WV_COSTH
+    STA      WV_TT1
+    LDA      #$00
+    STA      WV_TT2
+    LDX      #$03
+@x8:
+    ASL      WV_TT0
+    ROL      WV_TT1
+    ROL      WV_TT2
+    DEX
+    BNE      @x8
+    LDA      WV_TT0
+    CLC
+    ADC      WV_COSTL
+    LDA      WV_TT1
+    ADC      WV_COSTH
+    STA      WV_TT1
+    LDA      WV_TT2
+    ADC      #$00
+    LSR      A
+    ROR      WV_TT1
+    LSR      A
+    ROR      WV_TT1
+    CMP      #$00                   ; past 255 lines
+    BNE      @most
+    LDA      WV_TT1
+    CMP      #$FF
+    BCS      @most
+    ADC      #$01                   ; (carry clear) rounded up
+    BNE      @lines
+@most:
+    LDA      #$FF
+@lines:
+    TAX                             ; the more of this frame's and the last one's: the game
+    CMP      WV_LPREV               ; draws its objects in turns, a frame's work as the last
+    BCS      :+                     ; but one's
+    LDA      WV_LPREV
+:   STX      WV_LPREV
+    STA      WV_LINES
+    STA      WIDE_OVERCLOCK
+    LDA      #$00                   ; the next frame's count
+    STA      WV_COSTL
+    STA      WV_COSTH
+    RTS
+
+; The count A times the cycles WV_MBL/WV_MBH added to the frame's (at most $FFFF).
+cost_add:
+    STA      WV_MA
+@loop:
+    LSR      WV_MA
+    BCC      @shift
+    LDA      WV_COSTL
+    CLC
+    ADC      WV_MBL
+    STA      WV_COSTL
+    LDA      WV_COSTH
+    ADC      WV_MBH
+    STA      WV_COSTH
+    BCC      @shift
+    LDA      #$FF
+    STA      WV_COSTL
+    STA      WV_COSTH
+    RTS
+@shift:
+    ASL      WV_MBL
+    ROL      WV_MBH
+    LDA      WV_MA
+    BNE      @loop
+    RTS
+
 ; Firebrand's distance across to slot X (the fixed bank's $F117, a JMP in place of its first
-; LDA $0328): the game's 8-bit |dx| made 16-bit, $FF past 255 (an enemy in a margin can be more
-; than 256 pixels away, the game's byte would wrap); the carry set when Firebrand is right of it.
+; LDA $0328): with a margin, the game's 8-bit |dx| made 16-bit, $FF past 255 (an enemy in a
+; margin can be more than 256 pixels away, the game's byte would wrap); the carry set when
+; Firebrand is right of it. Within 255 pixels, or without a margin, the game's own result and
+; flags (its byte wrapped).
 wide_dx:
     LDA      OBJ_X
     SEC
@@ -1453,26 +1783,74 @@ wide_dx:
     LDA      OBJ_X_PAGE
     SBC      OBJ_X_PAGE,X
     BCC      @left
-    BNE      @far_right
+    BEQ      @right
+    LDA      WV_OM
+    BEQ      @right
+    LDA      #$FF                   ; past 255 on the right
+    SEC
+    RTS
+@right:
     LDA      WV_T0
-    RTS                             ; carry set
-@far_right:
-    LDA      #$FF
     SEC
     RTS
 @left:
     CMP      #$FF
     BNE      @far_left
     LDA      WV_T0
-    BEQ      @far_left
-    EOR      #$FF
-    ADC      #$01                   ; carry clear: |dx|
-    CLC
-    RTS
+    BNE      @near_left
 @far_left:
-    LDA      #$FF
+    LDA      WV_OM
+    BEQ      @near_left
+    LDA      #$FF                   ; past 255 on the left
     CLC
     RTS
+@near_left:
+    LDA      WV_T0
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    CLC
+    RTS
+
+; The block breaker's x on the screen (bank 12 $8B90, in place of LDA $0328,X / SEC / SBC $FC):
+; with a margin, 16-bit: off the 4:3 screen it reads 0 (the game's CMP #$14 / BCC then skips it,
+; as for an object at the screen's left edge). Without a margin the game's own byte.
+wide_brk:
+    LDA      OBJ_X,X
+    SEC
+    SBC      CAM_X
+    STA      WV_T0
+    LDA      OBJ_X_PAGE,X
+    SBC      CAM_X_PAGE
+    BEQ      @screen
+    LDA      WV_OM
+    BEQ      @screen
+    LDA      #$00
+    RTS
+@screen:
+    LDA      WV_T0
+    RTS
+
+; A shot's hit on enemy X (bank 12 $882A, in place of JSR $F478): with Firebrand's attacks 4:3
+; and a margin, an enemy off the 4:3 screen is missed (the carry set, as $F478's miss): the game
+; leaves such an enemy out of the collisions (its bit 7 of $04CC clear), the margin's marks it
+; drawn. Otherwise the game's test.
+wide_hit:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS
+    BEQ      @game
+    LDA      WV_OM
+    BEQ      @game
+    LDA      OBJ_X,X
+    SEC
+    SBC      CAM_X
+    LDA      OBJ_X_PAGE,X
+    SBC      CAM_X_PAGE
+    BEQ      @game
+    SEC
+    RTS
+@game:
+    JMP      HIT_TEST
 
 wide_end:
 ```
@@ -1505,7 +1883,7 @@ JAPAN_PLACES = {
     (10, 0x8062): (10, 0x805E), (10, 0x822B): (10, 0x8227), (10, 0x807F): (10, 0x807B),
     (10, 0x80AD): (10, 0x80A9), (10, 0x8052): (10, 0x804E),
     0xF117: 0xF529, 0xF318: 0xF72A, 0xF521: 0xF933, 0xF692: 0xFAA4, 0xFF18: 0xFF48,
-    0xFDD0: 0xFE00, 0xE380: 0xE390, 0xE388: 0xE398, 0xE3AE: 0xE3BE, 0xE479: 0xE489, 0xE49D: 0xE4AD,
+    0xFDD0: 0xFE00, 0xE408: 0xE418, 0xE380: 0xE390, 0xE388: 0xE398, 0xE3AE: 0xE3BE, 0xE479: 0xE489, 0xE49D: 0xE4AD,
 }
 # The hooks whose bytes differ in the Japanese build: (USA place) -> (its place, its bytes).
 JAPAN_HOOKS = {
@@ -1513,6 +1891,7 @@ JAPAN_HOOKS = {
     (10, 0x803F): ((10, 0x803D), 'a5 40 c9 03'),        # LDA $40 / CMP #$03
     0xE479: (0xE489, '20 48 ff'),                       # JSR $FF48, its wait for the frame
     0xFFFC: (0xFFFC, '00 fe'),                          # the reset vector, $FE00
+    (12, 0x882A): ((12, 0x882A), '20 8a f8'),           # JSR $F88A, a shot's hit
 }
 # The builds: (name, region, places moved from the USA's, wide.s defines, hooks of other bytes).
 BUILDS = {
@@ -1557,25 +1936,32 @@ AIDS = [
         ((10, 0x803F), 'c6 95 a5 40', lambda s: jsr(s['wide_spr_end'])),
         (0xF117, 'ad 28 03', lambda s: jmp(s['wide_dx'])),
         (0xF318, '29 01', '29 ff'),
+        # The block breaker's x on the screen made 16-bit (bank 12), a shot's hit on an enemy off
+        # the 4:3 screen missed with Firebrand's attacks 4:3 (bank 12).
+        ((12, 0x8B90), 'bd 28 03 38 e5 fc', lambda s: jsr(s['wide_brk'])),
+        ((12, 0x882A), '20 78 f4', lambda s: jsr(s['wide_hit'])),
     ]),
     # No slowdown: the NMI's STX $90 / INX, after the core's settings: the overclock 255.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
         (0xC0EC, '86 90 e8', lambda s: jsr(s['wide_clock'])),
     ]),
     # Smooth scrolling: the play loop's wait for the frame (JSR $FF18), its camera final.
-    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'DÃ©filement lissÃ© (RAM du jeu)', [
+    ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'D\u00e9filement liss\u00e9 (RAM du jeu)', [
         (0xE479, '20 18 ff', lambda s: jsr(s['wide_smooth'])),
     ]),
     # Invincible, bytes only: the hurt state's DEC $38 (bank 12, the touch of an enemy or its
     # shot, the hurting floors $E0) and the touch's DEC $38 of the hurting kinds made LDA $38: the
-    # hit knocks Firebrand back, his life kept. The floors of instant death ($F0) still kill.
-    ('invincible', 'Invincible (deadly floors still kill)', 'Invincible (les sols mortels tuent toujours)', [
+    # hit knocks Firebrand back, his life kept. The floors of instant death ($F0) made hurting ones
+    # (the play loop's INY to the dying state 6 at $E408 made a NOP: the hurt state 5).
+    ('invincible', 'Invincible (hits and deadly floors only knock back)',
+     'Invincible (coups et sols mortels : recul seulement)', [
         ((12, 0x8390), 'c6 38', 'a5 38'),
         ((12, 0x88F5), 'c6 38', 'a5 38'),
+        (0xE408, 'c8', 'ea'),
     ]),
     # Level select: Select in play runs the game's dead debug code (next map, Left: previous).
     ('level_select', 'Level select (Select in play: next map, Left + Select: previous)',
-     'Choix du niveau (Select en jeu : carte suivante, Gauche + Select : prÃ©cÃ©dente)', [
+     'Choix du niveau (Select en jeu : carte suivante, Gauche + Select : pr\u00e9c\u00e9dente)', [
         (0xE388, 'a5 b1 d0 22', lambda s: jsr(s['wide_level'])),
     ]),
 ]
