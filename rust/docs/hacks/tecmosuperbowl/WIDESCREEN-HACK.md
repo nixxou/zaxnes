@@ -139,6 +139,13 @@ lag frames: see section 5).
 - Smooth scrolling (the probe's `SMOOTHLOG`, a run play from the play select with Right held, 560
   frames, M = 128): 79 moving frames, the reported camera against the PPU's field scroll a
   constant +16 on all (the field's split is the camera less 16: harmless).
+- The other builds: Japan (*Tecmo Super Bowl (Japan)*, data CRC `022589B9`, NTSC) has the USA's
+  code and field tables at the same places (every hook's bytes and check found by the builder):
+  its own pack `tsb-japan-widescreen.zxpk` of the same code, the USA decoder. Played from power-on
+  into a pass play at M = 128: the field in the margins, a receiver in the right one. Not done
+  yet: the USA beta (a prototype, data CRC `DB2D4F9D`): its field tables are 5 bytes earlier and
+  the players' screen test and the NMI's call are not the release's bytes; it needs a port of its
+  own.
 - Parity (margin 0, options off, against the ROM without the pack, 4400 frames from power-on
   through the menus, a kickoff and two plays): the same code paths; the RAM the same at frames
   1000 and 2000 but the frame counter (one frame: the zone's boot), the stack and the NMI's saved
@@ -593,6 +600,7 @@ SOURCE_CRC = 0x179A0D57         # Tecmo Super Bowl (USA), data without the heade
 # The builds: (name, region, places moved from the USA's).
 BUILDS = {
     0x179A0D57: (NAME, 'ntsc', {}),
+    0x022589B9: ('Tecmo Super Bowl (Japan) widescreen', 'ntsc', {}),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (4,)
