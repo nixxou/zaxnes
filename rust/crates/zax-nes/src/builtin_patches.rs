@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 145] = [
+const CATALOGUE: [BuiltinPatch; 146] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4469,6 +4469,23 @@ const CATALOGUE: [BuiltinPatch; 145] = [
         zone_data: true,
         idle_loop: Some((0xC123, 0xC129)),
     },
+    BuiltinPatch {
+        name: BC_EUROPE,
+        game: "Bionic Commando",
+        rom_name: "Bionic Commando (Europe)",
+        source_crc: 0xFA7E_E642,
+        // Its own pack (PAL) of the USA's code, at the same places; the decoder the USA one.
+        bps: &[],
+        pack_file: "bc-europe-widescreen.zxpk",
+        options: BC_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC123, 0xC129)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4598,6 +4615,9 @@ const BC_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+
+/// Name of the Bionic Commando (Europe) widescreen patch.
+pub const BC_EUROPE: &str = "Bionic Commando (Europe) widescreen";
 
 /// The options of the Kirby's Adventure pack.
 const KIRBY_OPTIONS: &[HackOption] = &[

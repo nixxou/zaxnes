@@ -25,6 +25,8 @@ pub struct BionicCommando;
 
 /// CRC-32 of the USA build's data (iNES header excluded; CHR-RAM).
 pub const SOURCE_CRC: u32 = 0xD257_4720;
+/// The same of the European build: the same fixed bank and screen tables.
+pub const SOURCE_CRC_EUROPE: u32 = 0xFA7E_E642;
 
 const CAMERA_X_HIGH: u16 = 0x00B6;
 const CAMERA_X: u16 = 0x00B7;
