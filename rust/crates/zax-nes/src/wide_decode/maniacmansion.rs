@@ -18,6 +18,21 @@ pub struct ManiacMansion;
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x0D9F_5BD1;
+/// The other builds with the same RAM (the room's width, the room, the split; checked in their
+/// code): the USA beta, and the European ones (PAL), a later engine whose code moved.
+pub const BETA_CRC: u32 = 0xDE0C_29A9;
+/// Maniac Mansion (Europe).
+pub const EUROPE_CRC: u32 = 0xF59C_FC3D;
+/// Maniac Mansion (France).
+pub const FRANCE_CRC: u32 = 0xF4B7_0BFE;
+/// Maniac Mansion (Germany).
+pub const GERMANY_CRC: u32 = 0x60EA_98A0;
+/// Maniac Mansion (Italy).
+pub const ITALY_CRC: u32 = 0xDC52_9482;
+/// Maniac Mansion (Spain).
+pub const SPAIN_CRC: u32 = 0xF5B2_AFCA;
+/// Maniac Mansion (Sweden).
+pub const SWEDEN_CRC: u32 = 0x3F2B_DA65;
 
 /// The NMI's split on: a room is shown (PRG-RAM `$6D41`).
 const SPLIT_ON: usize = 0x0D41;

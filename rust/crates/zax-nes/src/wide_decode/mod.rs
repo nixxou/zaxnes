@@ -399,7 +399,14 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
         tmnt3::SOURCE_CRC => Some(&tmnt3::Tmnt3),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
-        maniacmansion::SOURCE_CRC => Some(&maniacmansion::ManiacMansion),
+        maniacmansion::SOURCE_CRC
+        | maniacmansion::BETA_CRC
+        | maniacmansion::EUROPE_CRC
+        | maniacmansion::FRANCE_CRC
+        | maniacmansion::GERMANY_CRC
+        | maniacmansion::ITALY_CRC
+        | maniacmansion::SPAIN_CRC
+        | maniacmansion::SWEDEN_CRC => Some(&maniacmansion::ManiacMansion),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
         startropics::SOURCE_CRC => Some(&startropics::StarTropics),
         crc if kidicarus::OTHER_CRCS.contains(&crc) => Some(&kidicarus::KidIcarus),

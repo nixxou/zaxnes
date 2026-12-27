@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 158] = [
+const CATALOGUE: [BuiltinPatch; 165] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4644,6 +4644,30 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         idle_loop: Some((0xC126, 0xC12D)),
     },
     BuiltinPatch {
+        name: MANIACMANSION_USA_BETA,
+        game: "Maniac Mansion",
+        rom_name: "Maniac Mansion (USA) (Beta)",
+        source_crc: 0xDE0C_29A9,
+        // The pack of Maniac Mansion (USA): its hooks find their bytes in the beta too (its code
+        // is the USA's at every place; its scripts and texts differ).
+        bps: &[],
+        pack_file: "maniacmansion-wide.zxpk",
+        options: MANIACMANSION_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC126, 0xC12D)),
+    },
+    maniacmansion_europe(MANIACMANSION_EUROPE, "Maniac Mansion (Europe)", 0xF59C_FC3D, "maniacmansion-europe-wide.zxpk"),
+    maniacmansion_europe(MANIACMANSION_FRANCE, "Maniac Mansion (France)", 0xF4B7_0BFE, "maniacmansion-france-wide.zxpk"),
+    maniacmansion_europe(MANIACMANSION_GERMANY, "Maniac Mansion (Germany)", 0x60EA_98A0, "maniacmansion-germany-wide.zxpk"),
+    maniacmansion_europe(MANIACMANSION_ITALY, "Maniac Mansion (Italy)", 0xDC52_9482, "maniacmansion-italy-wide.zxpk"),
+    maniacmansion_europe(MANIACMANSION_SPAIN, "Maniac Mansion (Spain)", 0xF5B2_AFCA, "maniacmansion-spain-wide.zxpk"),
+    maniacmansion_europe(MANIACMANSION_SWEDEN, "Maniac Mansion (Sweden)", 0x3F2B_DA65, "maniacmansion-sweden-wide.zxpk"),
+    BuiltinPatch {
         name: TMNT3_USA,
         game: "Teenage Mutant Ninja Turtles III - The Manhattan Project",
         rom_name: "Teenage Mutant Ninja Turtles III - The Manhattan Project (USA)",
@@ -5047,6 +5071,48 @@ const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Maniac Mansion (USA) widescreen patch.
 pub const MANIACMANSION_USA: &str = "Maniac Mansion (USA) widescreen";
+/// Name of the Maniac Mansion (USA) (Beta) widescreen patch.
+pub const MANIACMANSION_USA_BETA: &str = "Maniac Mansion (USA) (Beta) widescreen";
+/// Names of the European builds' Maniac Mansion widescreen patches.
+pub const MANIACMANSION_EUROPE: &str = "Maniac Mansion (Europe) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_FRANCE: &str = "Maniac Mansion (France) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_GERMANY: &str = "Maniac Mansion (Germany) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_ITALY: &str = "Maniac Mansion (Italy) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_SPAIN: &str = "Maniac Mansion (Spain) widescreen";
+/// See [`MANIACMANSION_EUROPE`].
+pub const MANIACMANSION_SWEDEN: &str = "Maniac Mansion (Sweden) widescreen";
+
+/// A European build of Maniac Mansion (PAL; English, French, German, Italian, Spanish, Swedish):
+/// a later version of the engine, the same RAM, its code moved; a pack each, built by
+/// `maniacmansionwide/tools/build.py` from the build's places. The main loop's wait for its next
+/// tick, scaled for 50 Hz ($C2E9-$C2FD).
+const fn maniacmansion_europe(
+    name: &'static str,
+    rom_name: &'static str,
+    source_crc: u32,
+    pack_file: &'static str,
+) -> BuiltinPatch {
+    BuiltinPatch {
+        name,
+        game: "Maniac Mansion",
+        rom_name,
+        source_crc,
+        bps: &[],
+        pack_file,
+        options: MANIACMANSION_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC2E9, 0xC2FE)),
+    }
+}
 
 const MANIACMANSION_USA_OPTIONS: &[HackOption] = &[
     // The room's characters (the kids, the Edisons, the tentacles...) drawn in the margins: the
