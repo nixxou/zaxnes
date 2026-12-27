@@ -11,8 +11,8 @@ the game runs from a bank mapped at `$A000` (the strip drawer of bank 0, the ene
 banks 0-8) was read from the ROM's bytes with a 6502 disassembler at its `$A000` addresses, as
 this document gives them.
 
-**Partial: the USA build only.** Every option of the list is here; the European and Japanese
-builds are on the disk but their code moved (section 3, "Not here").
+Every option of the list is here, in the three builds: the USA's, the European (PAL) and the
+Japanese *Pajama Hero Nemo* (section 3, "The other builds").
 
 ---
 
@@ -23,6 +23,7 @@ builds are on the disk but their code moved (section 3, "Not here").
 | Source ROM | *Little Nemo: The Dream Master (USA)*, MMC3, 128 KiB PRG, 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `5B4B6056` |
 | Pack | `littlenemo-widescreen.zxpk` (format 2, NTSC, MMC3) |
+| Other builds | *Little Nemo: The Dream Master (Europe)*, `E0FFFBD2`, `littlenemo-europe-widescreen.zxpk` (PAL); *Pajama Hero Nemo (Japan)*, `3BE91A23`, `pajamahero-japan-widescreen.zxpk` |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed banks and in banks 5, 6 and 10; nothing in the game's free space |
 
 ## 2. The game
@@ -158,11 +159,19 @@ builds are on the disk but their code moved (section 3, "Not here").
   dream, Start begins it. Its story flags are the game's (a dream reached so is as the select
   gives it).
 
-Not here, for this game: the other builds (A12). *Little Nemo: The Dream Master (Europe)*
-(`E0FFFBD2`, PAL) and *Pajama Hero Nemo (Japan)* (`3BE91A23`) are on the disk (the Hackset's
-archive); the fixed bank's code is moved by a few bytes in each (Europe 4 to 5 bytes down, Japan
-2 to 3 up, and every absolute operand with it), so each needs a port of its own listing its places;
-not done yet.
+**The other builds** (`tools/build.py`, `BUILDS`). *Little Nemo: The Dream Master (Europe)*
+(`E0FFFBD2`, PAL) and *Pajama Hero Nemo (Japan)* (`3BE91A23`), from the Hackset's archive, share
+one RAM layout, found against the USA's code (`probes/reloc.py`, `probes/zpmap.py`): the hooks of
+banks 5, 6 and 10 are the USA's; the fixed bank's code is moved by a few bytes (Europe 4 to 5
+bytes down, Japan 2 to 3 up, the Japanese title's select 7 up), every absolute operand with it;
+their zero page is one byte lower than the USA's from `$7B` up (the scan's counter `$A4` is their
+`$A3`, the area `$99` their `$98`, the dream `$97` their `$96`, the opened locks' count and tiles
+`$9D`/`$9E` their `$9C`/`$9D`). Each build's pack lists its places, the game's bytes its two
+relocated calls and the scan's counter have there, and the `wide.s` defines of its addresses
+(`SCAN_TRY`, `AREA`, `LIST_SPAWN`, `AI_DISPATCH`, `SELECT_MODE`); the decoder reads their locks
+at their own zero page (`EUROPE_JAPAN`). The European pack is a PAL pack.
+
+Not here, for this game: nothing of the list.
 
 ## 4. Options and aids
 
@@ -217,9 +226,16 @@ All with the probe (`probes/`), from power-on, margin 128 unless said.
   but the stack at frames 4000 and 6000; every option off at margin 128: the same at 4000, then
   one lag frame of the original avoided by 6000 (`$14`, `$A3` one ahead), from where the run
   differs. Without the pin, the same run differs by its RNG from 4000 on.
+- The other builds, each with its pack (every part found, 28 of 28 hooks and checks): Dream 2
+  reached through the game's own code, its margins and enemies drawn (pictures); the made entries
+  of Dreams 2 and 8 against the build's original over 4000 frames: none lost (Europe 4 and 1 more
+  from the wide band, Japan 1 and 1); the level select gives Dream 3 after A twice (`$96` = 2);
+  invincible: Dream 2, life 3 kept at frame 3200 (without it: Europe 0, Japan 2 at frame 2600).
 - Not checked in play: a lock opened (no key carried that far by the probe; the decoder reads the
   list as `$B80B`-`$B83F`), the edge spawns of banks 5 and 6 other than the bee (Dreams 2-7 not
-  played far), the vertical smooth y against the picture (only x measured).
+  played far), the vertical smooth y against the picture (only x measured), the smooth scrolling,
+  Nemo's attacks and the CPU lines in the European and Japanese builds (the USA's code at their
+  places; the PAL build's longer frame leaves the same lines enough).
 
 ### A. `src/wide.s`
 
@@ -287,8 +303,12 @@ CAMERA_Y        = $59
 CAMERA_Y_FRAC   = $5A
 SPLIT_ON        = $15           ; the status bar's IRQ split (0 on the title and story screens)
 FRAME_FLAG      = $13           ; the NMI's flag for the scheduler
+.ifndef AREA
 AREA            = $99           ; the dream's area
+.endif
+.ifndef SCAN_TRY
 SCAN_TRY        = $A4           ; the spawn scan's screen across (0-2, the hack's 0-3)
+.endif
 ENTRY           = $42           ; the list entry being made
 CHR_GROUP2      = $48           ; the CHR bank of the enemies of group 2 (the one that changes)
 CHR_GROUP3      = $49           ; the CHR bank of the enemies of group 3 (the area's)
@@ -308,11 +328,17 @@ OBJ_FRAME       = $05C0
 OBJ_FLAGS       = $05E0
 OBJ_HURT        = $0630
 OBJ_STUN        = $0650
+.ifndef LIST_SPAWN
 LIST_SPAWN      = $D424         ; the list's spawn of entry $42 (its kind's handler)
+.endif
+.ifndef AI_DISPATCH
 AI_DISPATCH     = $D6C3         ; an object's handler
+.endif
 SPRITE_BUILD    = $8000         ; bank 10: the sprite build (the sprite task, $D0F6)
 SPRITE_OBJECT   = $8043         ; bank 10: one object's sprites
+.ifndef SELECT_MODE
 SELECT_MODE     = $CA1E         ; the title's dream select (after its code is entered)
+.endif
 
 ; Hack RAM.
 WV_LO           = EXT + $200    ; scratch
@@ -1336,9 +1362,34 @@ and the ROM keeps its size. The margins are the decoder's (Zaxnes, wide_decode/l
 
 NAME = 'Little Nemo: The Dream Master (USA) widescreen'
 SOURCE_CRC = 0x5B4B6056         # Little Nemo: The Dream Master (USA), data without the header
-# The builds: (name, region, places moved from the USA's).
+# The builds: (name, region, places moved from the USA's, wide.s defines, the game's bytes at a
+# hook when they differ from the USA's: a relocated operand). Europe and Japan share one RAM
+# layout, which differs from the USA's from $7B up (the scan's counter $A4 is their $A3, the area
+# $99 their $98): their fixed bank's code moved by a few bytes, banks 5, 6 and 10 the USA's.
+def moved_by(deltas):
+    """The places of the fixed banks, each moved by its delta."""
+    return {place: place + delta for place, delta in deltas.items()}
+
+
+EUROPE = moved_by({
+    0xF9C0: -5, 0xD35C: -4, 0xD3C5: -4, 0xD3F7: -4, 0xD44D: -4, 0xD49C: -4, 0xD5B9: -4,
+    0xD0F6: -4, 0xD41E: -4, 0xD599: -4, 0xD8B4: -5, 0xE038: -5, 0xDDB6: -5, 0xD8FB: -5,
+    0xF4E0: -5, 0xFC2F: -5, 0xE0BE: -5, 0xD424: -4, 0xD6C3: -5, 0xD90B: -5, 0xD8B9: -5})
+JAPAN = moved_by({
+    0xF9C0: 2, 0xD35C: 3, 0xD3C5: 3, 0xD3F7: 3, 0xD44D: 3, 0xD49C: 3, 0xD5B9: 3,
+    0xD0F6: 3, 0xD41E: 3, 0xD599: 3, 0xD8B4: 2, 0xE038: 2, 0xDDB6: 2, 0xD8FB: 2,
+    0xF4E0: 2, 0xFC2F: 2, 0xE0BE: 2, 0xD424: 3, 0xD6C3: 2, 0xD90B: 2, 0xD8B9: 2,
+    0xCA0A: 7, 0xCA1E: 7})
 BUILDS = {
-    0x5B4B6056: (NAME, 'ntsc', {}),
+    0x5B4B6056: (NAME, 'ntsc', {}, (), {}),
+    0xE0FFFBD2: ('Little Nemo: The Dream Master (Europe) widescreen', 'pal', EUROPE,
+                 ('SCAN_TRY=$A3', 'AREA=$98', 'LIST_SPAWN=$D420', 'AI_DISPATCH=$D6BE',
+                  'SELECT_MODE=$CA1E'),
+                 {0xD41E: '20 20 d4', 0xD599: '20 be d6', 0xD3C5: 'a5 a3 c9 03'}),
+    0x3BE91A23: ('Pajama Hero Nemo (Japan) widescreen', 'ntsc', JAPAN,
+                 ('SCAN_TRY=$A3', 'AREA=$98', 'LIST_SPAWN=$D427', 'AI_DISPATCH=$D6C5',
+                  'SELECT_MODE=$CA25'),
+                 {0xD41E: '20 27 d4', 0xD599: '20 c5 d6', 0xD3C5: 'a5 a3 c9 03'}),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (4,)
@@ -1510,13 +1561,13 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
-    code, sym = assemble(extra)
+    name, region, moved, defines, originals = BUILD
+    code, sym = assemble(extra + list(defines))
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    name, region, moved = BUILD
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
-        original = bytes.fromhex(original)
+        original = bytes.fromhex(originals.get(place, original))
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place

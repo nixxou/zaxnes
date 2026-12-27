@@ -31,11 +31,31 @@
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct LittleNemo;
+/// The decoder of one build: where its zero page keeps the opened locks.
+pub struct LittleNemo {
+    changed_count: u16,
+    changed_tiles: u16,
+}
+
+/// The USA build.
+pub const USA: LittleNemo = LittleNemo {
+    changed_count: 0x009D,
+    changed_tiles: 0x009E,
+};
+
+/// The European and Japanese builds (*Pajama Hero Nemo*): the same map and drawer, their zero
+/// page one byte lower than the USA's from `$7B` up (the count `$9C`, the tiles `$9D`-`$A0`).
+pub const EUROPE_JAPAN: LittleNemo = LittleNemo {
+    changed_count: 0x009C,
+    changed_tiles: 0x009D,
+};
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x5B4B_6056;
+/// The same of the European build (PAL).
+pub const SOURCE_CRC_EUROPE: u32 = 0xE0FF_FBD2;
+/// The same of *Pajama Hero Nemo* (Japan).
+pub const SOURCE_CRC_JAPAN: u32 = 0x3BE9_1A23;
 
 const CAMERA_X_HIGH: u16 = 0x0055;
 const CAMERA_X: u16 = 0x0056;
@@ -47,8 +67,6 @@ const BANK_8000: u16 = 0x004A;
 const BANK_A000: usize = 0;
 const ROW_TABLE: u16 = 0x0067;
 const MAP: u16 = 0x006D;
-const CHANGED_COUNT: u16 = 0x009D;
-const CHANGED_TILES: u16 = 0x009E;
 const CHANGED_LIST: u16 = 0x06A2;
 /// The area's screens: across `$69`-`$6A`, down `$6B`-`$6C` (the spawn scan's bounds,
 /// `$D36C`-`$D392`, and the camera's): the map past them is another area, never shown.
@@ -77,7 +95,7 @@ impl MarginDecoder for LittleNemo {
         if memory.ram(SPLIT_ON) == 0 {
             return true;
         }
-        let dream = Dream::of(memory);
+        let dream = Dream::of(memory, self);
         let camera_x = word(memory, CAMERA_X, CAMERA_X_HIGH);
         let camera_y = word(memory, CAMERA_Y, CAMERA_Y_HIGH);
         // The world row down whose nametable row is this one, the nearest the line's.
@@ -129,16 +147,20 @@ struct Dream {
     bank: usize,
     across: (u16, u16),
     down: (u16, u16),
+    changed_count: u16,
+    changed_tiles: u16,
 }
 
 impl Dream {
-    fn of(memory: &DecoderMemory<'_>) -> Self {
+    fn of(memory: &DecoderMemory<'_>, build: &LittleNemo) -> Self {
         let pointer =
             |address: u16| u16::from(memory.ram(address)) | (u16::from(memory.ram(address + 1)) << 8);
         Self {
             map: pointer(MAP),
             rows: pointer(ROW_TABLE),
             bank: usize::from(memory.ram(BANK_8000)),
+            changed_count: build.changed_count,
+            changed_tiles: build.changed_tiles,
             across: (u16::from(memory.ram(SCREEN_X_MIN)), u16::from(memory.ram(SCREEN_X_MAX))),
             down: (u16::from(memory.ram(SCREEN_Y_MIN)), u16::from(memory.ram(SCREEN_Y_MAX))),
         }
@@ -193,7 +215,7 @@ impl Dream {
         if kind & 0x0F == 6 {
             #[allow(clippy::cast_possible_truncation)] // Low bytes, as the game keeps them.
             let place = ((y & 0xF0) as u8) | (((x & 0xFF) >> 4) as u8);
-            let count = u16::from(memory.ram(CHANGED_COUNT)).min(0x5E);
+            let count = u16::from(memory.ram(self.changed_count)).min(0x5E);
             #[allow(clippy::cast_possible_truncation)] // 0..256.
             let index = index as u8;
             let changed = (0..count / 2).any(|k| {
@@ -201,7 +223,7 @@ impl Dream {
                     && memory.ram(CHANGED_LIST + 2 * k + 1) == index
             });
             if changed {
-                return Some((memory.ram(CHANGED_TILES + corner), kind >> 6));
+                return Some((memory.ram(self.changed_tiles + corner), kind >> 6));
             }
         }
         let tile = self.data(memory, 0x8000 + corner * 0x100 + u16::from(metatile))?;

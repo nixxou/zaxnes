@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 159] = [
+const CATALOGUE: [BuiltinPatch; 161] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4751,6 +4751,42 @@ const CATALOGUE: [BuiltinPatch; 159] = [
         zone_data: true,
         idle_loop: Some((0xFC33, 0xFC36)),
     },
+    BuiltinPatch {
+        name: LITTLENEMO_EUROPE,
+        game: "Little Nemo - The Dream Master",
+        rom_name: "Little Nemo - The Dream Master (Europe)",
+        source_crc: 0xE0FF_FBD2,
+        // The USA's pack ported (`littlenemowide`, BUILDS): PAL, the fixed bank's places 4 to 5 bytes
+        // down, the zero page one byte lower from $7B up; the scheduler's wait at $FC2E.
+        bps: &[],
+        pack_file: "littlenemo-europe-widescreen.zxpk",
+        options: LITTLENEMO_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFC2E, 0xFC31)),
+    },
+    BuiltinPatch {
+        name: LITTLENEMO_JAPAN,
+        game: "Little Nemo - The Dream Master",
+        rom_name: "Pajama Hero - Nemo (Japan)",
+        source_crc: 0x3BE9_1A23,
+        // The USA's pack ported (`littlenemowide`, BUILDS): the fixed bank's places 2 to 3 bytes up
+        // (the title's 7), the zero page one byte lower from $7B up; the scheduler's wait at $FC35.
+        bps: &[],
+        pack_file: "pajamahero-japan-widescreen.zxpk",
+        options: LITTLENEMO_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFC35, 0xFC38)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5330,6 +5366,12 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Little Nemo: The Dream Master (USA) widescreen patch.
 pub const LITTLENEMO_USA: &str = "Little Nemo: The Dream Master (USA) widescreen";
+
+/// Name of the Little Nemo: The Dream Master (Europe) widescreen patch.
+pub const LITTLENEMO_EUROPE: &str = "Little Nemo: The Dream Master (Europe) widescreen";
+
+/// Name of the Pajama Hero Nemo (Japan) widescreen patch.
+pub const LITTLENEMO_JAPAN: &str = "Pajama Hero Nemo (Japan) widescreen";
 
 const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
     // The area's enemies made, moving and drawn in the margins (up to 160 pixels): the list's scan

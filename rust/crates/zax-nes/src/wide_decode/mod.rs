@@ -398,7 +398,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         superdodgeball::SOURCE_CRC => Some(&superdodgeball::SuperDodgeBall),
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
         tmnt3::SOURCE_CRC => Some(&tmnt3::Tmnt3),
-        littlenemo::SOURCE_CRC => Some(&littlenemo::LittleNemo),
+        littlenemo::SOURCE_CRC => Some(&littlenemo::USA),
+        littlenemo::SOURCE_CRC_EUROPE | littlenemo::SOURCE_CRC_JAPAN => {
+            Some(&littlenemo::EUROPE_JAPAN)
+        }
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
         lifeforce::SOURCE_CRC => Some(&lifeforce::LIFE_FORCE),
         startropics::SOURCE_CRC => Some(&startropics::StarTropics),

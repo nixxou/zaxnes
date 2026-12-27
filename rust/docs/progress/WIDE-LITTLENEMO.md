@@ -3,7 +3,7 @@
 Lot of 2026-12-27 (agent branch `feat/wag-littlenemo`, packs `wag-littlenemo`), game 20 of the
 night's list. Model: `crystaliswide` (MMC3); reference for the options: Adventure Island II.
 
-## State: USA done, every option; other builds not done yet (partial for A12)
+## State: done, every option, three builds (USA, Europe PAL, Japan)
 
 | Point | State |
 |---|---|
@@ -18,7 +18,7 @@ night's list. Model: `crystaliswide` (MMC3); reference for the options: Adventur
 | A9 smooth | done: x and y with fractions, at the scheduler's end of frame |
 | A10 level select | done: Select on the title opens the game's hidden dream select |
 | A11 parity | logic equal (RAM but the stack) over 4000-6000 frames, then lag-frame timing (explained in the doc) |
-| A12 builds | not done yet: Europe (`E0FFFBD2`, PAL) and Japan (`3BE91A23`) are on the disk (Hackset archive); their fixed bank is shifted by a few bytes, every absolute operand with it: a port of its own each |
+| A12 builds | done: Europe (`E0FFFBD2`, PAL pack) and Pajama Hero Nemo (Japan, `3BE91A23`), from the Hackset archive: their fixed bank moved by a few bytes, their zero page one byte lower from `$7B`; places, relocated bytes and defines per build in `BUILDS`, decoder `EUROPE_JAPAN`; checked into Dreams 2 and 8 (no entry lost, level select, invincible) |
 | A13 | disassembly (`zaxnes-local`, checked byte-identical), doc, probes in `littlenemowide/` |
 
 ## Choices written down
