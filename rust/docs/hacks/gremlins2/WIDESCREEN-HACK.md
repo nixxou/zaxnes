@@ -245,11 +245,17 @@ Sunsoft FME-7) and the USA beta are done (section 4).
     scene one for one, RAM the same over 3800 frames; with Gizmo kept alive too (hearts pinned,
     more objects left), 54 lag frames one for one to frame 3121, one shifted by a frame at 3122,
     then the original crashes at 3166 (its latent bank bug above), the hack goes on;
-  - margin 128, the same scene, freeze on: 58 lag frames for the original's 57 to frame 3165;
-  - margin 128, freeze off: 39 for 57. The paths part at the first borderline frame (3001, the
-    hack 15 cycles shorter): with its enemies awake in the margins the game marks them on the
-    screen, so it runs its hit tests and contacts for them, and other paths shorter; the hack
-    then lags less. Not resolved (section 6).
+  - margin 128: the scene's copies left out of slot 4, where the hack keeps entry `$14` (the
+    original has it in slot 3; the hack's slot 1 holds entry `$12`, made ahead in the left
+    margin, its handler run held): the same objects on both sides apart from `$12`. Frame 3000,
+    the game's cycles out of its waits: 28022 for the original's 28019. Freeze off: the
+    original's 40 lag frames one for one to frame 3280; at 3281 the hack takes 86 cycles more
+    (its pad read `$C18B` runs a third pass: a DMC fetch corrupts a read, the fetches drifting
+    by the DMC lead of FIDELITY-LEADS), lags at 3282 for the original's 3285, and the paths part
+    (64 lag frames for 62 to frame 3400). Freeze on: 63 for 62 to frame 3400, all one for one
+    but 3098 for 3099 and the run's end. The earlier copy over slot 4 had taken entry `$14` from
+    the hack's scene (39 lag frames for 57, the 15 cycles of frame 3000 a sum of its missing
+    753 and its extra work).
 - **Status split**: the IRQ (cut scenes, the stage's intros) at the same scanline as the
   original's on all 740 frames with an IRQ (USA, 6000 frames, two stage changes), its dot within
   one instruction but on 1; Japan (the FME-7's counter of CPU cycles): the same scanline on 271 of
@@ -280,7 +286,6 @@ Sunsoft FME-7) and the USA beta are done (section 4).
 
 - A shot of Gizmo's hitting an enemy in a margin with `gizmo_attacks_4_3` off was not seen in
   play: his shots live a few frames near him and he stays in the screen's middle.
-- Margin 128 with `margin_freeze` off lags less than the original in the heavy scene (above).
 
 ## Appendices
 
