@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 158] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4623,6 +4623,26 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         idle_loop: Some((0x8050, 0x8059)),
     },
     BuiltinPatch {
+        name: MANIACMANSION_USA,
+        game: "Maniac Mansion",
+        rom_name: "Maniac Mansion (USA)",
+        source_crc: 0x0D9F_5BD1,
+        // A hack pack (`maniacmansionwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. No decoder: the game keeps each room
+        // whole in its two nametables, which give the margins, bounded to the room by the pack.
+        // The main loop's wait for its next tick ($C126-$C12C: LDA $B8 / CMP $6119 / BCC).
+        bps: &[],
+        pack_file: "maniacmansion-wide.zxpk",
+        options: MANIACMANSION_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC126, 0xC12D)),
+    },
+    BuiltinPatch {
         name: TMNT3_USA,
         game: "Teenage Mutant Ninja Turtles III - The Manhattan Project",
         rom_name: "Teenage Mutant Ninja Turtles III - The Manhattan Project (USA)",
@@ -5020,6 +5040,48 @@ const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
         label: "Smooth scrolling (from game RAM)",
         label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
         bit: 3,
+        default: false,
+    },
+];
+
+/// Name of the Maniac Mansion (USA) widescreen patch.
+pub const MANIACMANSION_USA: &str = "Maniac Mansion (USA) widescreen";
+
+const MANIACMANSION_USA_OPTIONS: &[HackOption] = &[
+    // The room's characters (the kids, the Edisons, the tentacles...) drawn in the margins: the
+    // actors' visibility test (bank 0 $97DE), their screen x ($F377) and each sprite's x
+    // ($ED2F) widened to 16 bits, the bit read by the pack's code. Every actor of the room has
+    // its slot from the room's entry and acts off the screen: only the drawing changes.
+    HackOption {
+        key: "margin_enemies",
+        label: "Characters in the margins",
+        label_fr: "Personnages dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's $E37F): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The playfield's scroll ($07) reported after the NMI's split ($E3E0), in a room.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // In the pause menu, Select moves the kid played to the next room of the house (Left +
+    // Select the previous one), loaded on "Back to the Mansion" ($F7B1, the keys' read).
+    HackOption {
+        key: "level_select",
+        label: "Room select (pause, Select: next room, Left + Select: previous; then Back to the Mansion)",
+        label_fr: "Choix de la pi\u{e8}ce (pause, Select : pi\u{e8}ce suivante, Gauche + Select : pr\u{e9}c\u{e9}dente ; puis Back to the Mansion)",
+        bit: 4,
         default: false,
     },
 ];
