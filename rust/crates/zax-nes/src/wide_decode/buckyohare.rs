@@ -34,6 +34,7 @@ const LEVEL_ATTR: u16 = 0x0080;
 const LEVEL_TILES: u16 = 0x0082;
 const LEVEL_BANK: u16 = 0x0079;
 const AREA_INFO: u16 = 0x0039;
+const AREA_SCROLL: u16 = 0x0033;
 const CUR_AREA: u16 = 0x0037;
 /// The playfield's nametable rows: 6 rows of 32 x 32 metatiles.
 const PLAYFIELD_ROWS: u8 = 24;
@@ -52,7 +53,9 @@ impl MarginDecoder for BuckyOHare {
         columns: &mut dyn Iterator<Item = i32>,
         out: &mut Vec<DecodedTile>,
     ) -> bool {
-        if row.coarse_y() >= PLAYFIELD_ROWS {
+        // Only an area scrolling across (`AreaScrollFlags` $33 bit 0 clear): an area scrolling
+        // down stacks its screens, 256 pixels wide, with nothing of the level beside them.
+        if row.coarse_y() >= PLAYFIELD_ROWS || memory.ram(AREA_SCROLL) & 1 != 0 {
             return true;
         }
         let area = Area::of(memory);
