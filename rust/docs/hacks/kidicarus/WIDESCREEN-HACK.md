@@ -44,12 +44,41 @@ MMC1, not UNROM as `HANDOFF.md` says, and the sprite page is rotated, section 2)
   Two lists place objects by the camera: the items (slot `$50`, `$AA07`: the entry at `$A1`, made
   at the camera `screen x 256 + column x 16` exactly, if the slot is free; skipped once passed)
   and the moving platforms (kind `$78`, `$A936`: each of the slots `$60`-`$90` has a list of 8
-  entries, an entry made at its camera exactly, at x `$F8`, whatever the slot held). The other
-  enemies come from the screen itself: the Rokman wave of four at the player's column from the
-  top when slots `$60`-`$90` are all free (`$9F54`), the snakes out of the pots of the screen
-  (`$A65B`: a cell of the screen, sampled from the frame counter, holding tile `$6F`).
+  entries, an entry made at its camera exactly, at x `$F8`, whatever the slot held).
+- Waves: when the four slots `$60`-`$90` are free, world 2 (`$9F54`) and the sky world (bank 3
+  `$A202`) make a wave of four of the kind the screen's entry names (`$BC3F`, `$BEF7`, by
+  `$04D1`); each member waits (state 0) for its time, then is made where its kind is made. World
+  2 has a second wave in the 8-byte slots `$C0`-`$D8` (`$A597`, `$BCF9`). Where each kind is
+  born:
+
+  | World | Kind | Born | Time |
+  |---|---|---|---|
+  | 2 | `$40` | x `$F0`, y `$A0` (`$9E0E`) | `(slot + frame) & $7F` = 0 (`$9EE6`) |
+  | 2 | `$28` | x `$F7`, y `$9A` (`$A3A4`) | the scroll `$FE & $60` = `((slot - $60) & $30) x 2` (`$A425`) |
+  | 2 | `$38` | x `$F0`, y the frame x 16 on a free tile (`$A0CC`) | `$FE & $60` = `(slot - $60) x 2 & $60` (`$A136`) |
+  | 2 | `$48` (slot `$C0`) | x `$F7`, y the frame x 16 - 8 over ground (`$A6DF`) | at once, on a free tile (`$A78A`) |
+  | 2 | `$20` | y 0, x random (`$26`, `$A533`): from the top | timer |
+  | 2 | `$50` | y `$F0`, x `$40` + 2 (slot - `$60`) (`$9FBC`): from the bottom | `(slot - $60) x 2` = frame (`$A03C`) |
+  | 2 | `$10` (`$C0`-`$D8`) | a pot of the screen (`$A65B`: a cell sampled from the frame counter holding tile `$6F`) | |
+  | 2 | `$18` (`$C0`, `$D0`) | Pit's x +/- `$20`, his y (`$A24D`) | timer |
+  | sky | `$30` | x 8, y by slot (`$A0DD`; `$A090`) | `(slot + frame) & $7F` = 0 (`$A1AB`) |
+  | sky | `$40` | x `$F7`, y Pit's when the wave was made (`$75`; `$A090`) | the same |
+  | sky | `$38` | x `$F0`, y `$80` (`$A3BE`) | the scroll `$FE` = `$20` + (slot - `$60`) x 2 (`$A455`) |
+  | sky | `$20` | the page's column x = `$D7 - $FE`, y `$30`, falling (`$A6E5`) | `(slot - $60) & $30` = frame & `$3F` |
+  | sky | `$50` | y `$F0`, x `$40` + 2 (slot - `$60`) (`$A2B9`): from the bottom | `(slot - $60) x 2` = frame (`$A3A1`) |
+
+  A vertical stage's wave (slots `$C0`-`$D8`, `$8EBC`, `$7D3A` by screen) and the kind `$68` (at
+  its list's height and column, `$8F09`) are born at fixed places inside the screen (bank 2
+  `$81A2` x `$20`, `$84DF` `$50`, `$881A` `$20`, `$89D9` `$B0`, `$8B7B` `$80`, `$8F5B` `$80`,
+  `$9B30` `$34`; bank 3 for world 3 `$81A3`, `$84B8`, `$87EE`, `$8BBE`, `$8E16`, `$9200`), the
+  flyers such as the Monoeyes included: a vertical stage has no side edge to enter from, it closes
+  on itself across (what leaves one side comes in at the other). A fortress's enemies are made
+  with its room, in the room (bank 5: `$8154`, `$92B3`, `$A82B`, `$A967`, `$B8C2`; `$B058` x `$F0`
+  is the boss room's guardian, in its room).
 - Collisions are 8-bit compares of screen coordinates: an arrow's hit (`$D941`/`$D95C`), a touch
-  (`$D963`), Pit's touch (`$DA09`). Pit's arrows end on a timer, about 48 pixels from him.
+  (`$D963`), Pit's touch (`$DA09`). Pit's arrows (slots `$38` and `$3C`, each two sprites: its
+  page bytes and 8 bytes on, `$D501`) are removed at x `$FC` and more (`$D675`), on their timer
+  (127 frames in the sky world) or past `$40` of distance elsewhere (`$E035`).
 - Pit's health is `$A6`. A touch or a shot takes its amount from a table (`$DB2E`); the hurting
   tiles take 1 every 32 frames (`$CFA3`); the sky world's damage `$07FF` (bank 3 `$B149`). A fall
   ends a life. Paused is `$38` = 2; the buttons pressed this frame `$18` (Select `$20`).
@@ -110,6 +139,33 @@ MMC1, not UNROM as `HANDOFF.md` says, and the sprite page is rotated, section 2)
   - the items do not act: they are pictures whatever the options;
   - a margin object in a slot is kept out of every collision (`$D948`, `$D963`, `$DA09`: no hit
     when the object or the other one is one), its x high byte in hack RAM.
+- **The waves born at the edges** (`margin_edge_spawns`, on; world 2's `$40`, `$28`, `$38` and
+  the sky world's `$30`, `$40`, `$38`): a waiting member is at the wide view's edge, where it
+  reaches the screen's edge when and where the game makes it: the timed ones 2 pixels a frame
+  before their time (x = the edge + 2 x the frames left, or - for the sky's `$30` at the left),
+  the scroll ones at the camera's distance to their scroll (x = the edge + the scroll left; for
+  world 2's bands, within 128, none while the scroll is in its band). Their slot is the wave's,
+  taken by the game when it made the wave:
+  - with `margin_freeze` on, a picture there (the game's drawing of its set: the sky `$91`/`$93`,
+    `$40`/`$42`, `$46`; world 2 `$55`, `$50`/`$52`, `$64`/`$66`, at y `$78` for world 2's `$38`,
+    whose y the game picks at its making), greyed with `margin_freeze_tint`; the game makes it as
+    the original, its slots untouched;
+  - with `margin_freeze` off, made at once in its slot (the game's own maker: sky `$A090` and
+    `$A3BE`, world 2 `$9E0E`, `$A3A4`, `$A0CC` with `$A0B7`), awake: its handler (hooked at its
+    move with the camera, sky `$A0EC`, `$A3F6`, world 2 `$A0F5`, `$A3E3`, or at its removal test,
+    world 2 `$9E39`) runs it 16 pixels inside its edge, its move of the frame added to its 16-bit
+    x and its sprites moved there; it is handed to the game at that place, and removed 32 pixels
+    past the wide view. Out of Pit's and the enemies' collisions; Pit's arrows hit it in its
+    margin with `pit_attacks_4_3` off;
+  - `margin_reserve` and `margin_freeze_slotless` change nothing for them: no slot is taken that
+    the wave did not already hold.
+- **Pit's arrows** (`pit_attacks_4_3`, on: removed at the screen's edge as the game removes them,
+  `$D675`). Off, in world 2 and the sky world with a margin: at that test (in place of `LDA
+  $0703,X / CMP #$FC`) the arrows `$38` and `$3C` fly on across 256 (a 9th bit of x, set from Pit's
+  side when the arrow is new, its timer `$7F`), removed past the wide view; both their sprites
+  drawn there; in its margin an arrow hits a margin object of the same side (`$D963`: the game's
+  distances, y within 12 and x within 8, on the arrow's x and the object's 16-bit one; the hit
+  leaves the test as the game's does).
 - **No slowdown** (component `no_slowdown`, on): the NMIs' sprite copy (`$EB2E`, in place of
   `LDA #$00 / STA $2003`): overclock 255 first. Off, the frame's end asks for 48 lines with an
   objects' margin and 4 without (section 5).
@@ -130,18 +186,23 @@ MMC1, not UNROM as `HANDOFF.md` says, and the sprite page is rotated, section 2)
 
 Not here, for this game:
 
-- **Attacks limited to 4:3** (A4): nothing Pit can hit is ever in a margin. His arrows end on a
-  timer about 48 pixels from him. In a vertical stage the margins are the same places as the
-  screen (the stage closes on itself): their objects are the screen's, drawn again, and an arrow
-  past the edge would be an arrow going round the stage, which the game does not do. In world 2
-  the margins hold the items and the platforms (the platforms' handler has no hit test) and
-  pictures; a fortress's margins are other rooms, whose enemies the game makes only when Pit
-  enters them.
-- **Edge spawns** (A5) in the stages and the fortresses: no generator there makes enemies at the
-  screen's edge: the Rokman wave falls at the player's column from the top (`$9F54`, `$A3D7`),
-  the snakes come out of the pots of the screen (`$A65B`), a vertical stage's enemies are made by
-  height from its list (`$8434`), a fortress's with its room. The sky world's waves enter at the
-  edges: see the limits.
+- **Attacks limited to 4:3** (A4) in a vertical stage and a fortress: in a vertical stage the
+  margins are the same places as the screen (the stage closes on itself): their objects are the
+  screen's, drawn again, and an arrow past the edge would be an arrow going round the stage, which
+  the game does not do; a fortress's margins are other rooms, whose enemies the game makes only
+  when Pit enters them. The option acts in world 2 and the sky world (above).
+- **Edge spawns** (A5) in the vertical stages and the fortresses: nothing is born at a side edge
+  (the table of section 2: fixed places inside the screen, a vertical stage closing on itself, a
+  fortress's room its screen). World 2's and the sky world's kinds not at a side are not moved:
+  from the top or the bottom (`$20`, `$50`), out of the screen's pots (`$10`), by Pit (`$18`), at
+  the page's column (the sky's `$20`).
+- **World 2's kind `$48` at the wide edge**: it is made at x `$F7` the frame its wave is made
+  (`$A78A`), at a y the game picks only where the tile there is free and ground is under it
+  (`$E053`: the tiles `$04D3`-`$04D6` read from the screen's map at `$0500`, `$AAE1`), and it
+  walks by those reads (`$A7C4`). The wide edge is outside that map (the margins are the
+  decoder's): it could be neither made nor walk there. It would take the tile reads extended to
+  the margins' screens (the decoder's work, in the game's RAM); not done. It enters at the
+  screen's edge as in the original.
 - **Enemies in a fortress's margins** (A2, A3, A6): a room's enemies are made when Pit enters it
   (all eight slots, state `$48`, bank 5), and fly within it; the rooms of the margins have none in
   the game's state, so none is drawn (no picture of enemies that do not exist).
@@ -153,10 +214,12 @@ Not here, for this game:
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the objects drawn in the margins: a vertical stage's sprites at the stage's other side, world 2's items and platforms ahead, the objects leaving left, the sprites across the edges |
-| `margin_freeze` | 5 | on | world 2's platforms ahead asleep (not run) until the game makes them |
+| `margin_freeze` | 5 | on | world 2's platforms ahead asleep (not run) until the game makes them; the waves at the wide edges pictures until the game makes them (off: awake in their slots) |
 | `margin_freeze_tint` | 6 | on | the asleep objects and the pictures in grey |
 | `margin_reserve` | 9 | on | a platform ahead takes its slot only while the game's wave of four cannot come |
 | `margin_freeze_slotless` | 10 | on | an asleep platform takes no slot: a picture until the game makes it |
+| `margin_edge_spawns` | 8 | on | the waves born at the screen's edges (world 2, the sky world) come from the wide view's edges |
+| `pit_attacks_4_3` | 7 | on | Pit's arrows end at the screen's edge; off, in world 2 and the sky world they fly into the margins and hit what is there |
 | `invincible` | 1 | off | touches, shots, hurting tiles and the sky world's damage take nothing; falls still end a life |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes: y in a vertical stage, x across |
@@ -183,7 +246,27 @@ original's objects on the screen only.
   game.
 - **Leaving**: 2-1, the harp and the Rokman drawn on in the left margin after the game removed
   them at the edge.
-- **Invincible**: 1500 frames of 2-1 into the enemies: health 7 kept, 7 to 5 without.
+- **Invincible**: 1500 frames of 2-1 into the enemies: health 7 kept, 7 to 5 without. The hurting
+  tiles: 2-1 with the free cells of the screen's map (`$0500`-`$06DF`) made hurting tiles (`$30`)
+  under a still Pit: health 7 to 0 and a life lost in 240 frames without, 7 kept for 300 with.
+- **The waves at the wide edges**: the sky world (stage 4-1 from a play, its screens 2, 7 and 10
+  for the kinds `$30`, `$40`, `$38`) and world 2 (two of its stages, waves of `$40`, `$28` and `$38`
+  written into the slots): with the defaults the members waiting drawn grey at the wide edge,
+  the timed ones coming in 2 pixels a frame, the `$38`s still with the camera, each reaching the
+  screen's edge as the game makes it there. Against margin 0 without the pack over 600 frames
+  (sky, screens 7 and 10) and 300 (world 2): the RAM the same but `$26` (with world 2's `$40`,
+  whose path the random number picks, its data byte as well). `margin_freeze` off: the sky's
+  `$30` of slot `$60` made at the wave at x -28, run at x 24, handed at 24; the sky's `$40` at
+  x 309, handed at 231; the sky's `$38`s bobbing in the right margin, handed at 224; world 2's
+  `$40`s and `$28`s woken in the right margin and handed at the edge. `margin_edge_spawns` off:
+  nothing at the edges (the sky, screen 7: the only change against the defaults the picture at
+  x 279-294). Rev 1: the sky world reached by the level select, its kind `$30` wave drawn at the
+  left edge with the defaults, awake and handed at x 24 without `margin_freeze`.
+- **Pit's arrows**: the sky world, Pit at x 245 shooting right at a `$40` coming in awake:
+  `pit_attacks_4_3` on, the arrows removed at x 253 (`$FD`); off, both arrows (and their second
+  sprites) flying on to x 393, the `$40` hit at x 281 (its health 2 to 1, then with health 1
+  killed there, the kill counted, `$C9` 0 to 1); shooting left from x 34, the arrows across 0 to
+  -130 and removed.
 - **Level select**: 1-1 to 1-2 and on; 2-1 to 2-2, 2-3, the fortress 2-4, then world 3; the sky
   world to Medusa's part (`$C9` = `$32`).
 - **Smooth scrolling**: world 2, 600 frames: the reported x against the picture's scroll, a
@@ -208,13 +291,15 @@ original's objects on the screen only.
 
 ## 6. Limits
 
-- The sky world's objects: its enemies come in timed waves at the screen's edges (bank 3, slots
-  `$60`-`$90`, kinds `$20`/`$21`, `$30`/`$31`); they are not pushed to the wide view's edge nor
-  made in the margins (not done yet). Its objects leaving left and its sprites across the edges
-  are drawn in the margins.
-- World 2's other enemies (the Rokman, the snakes) live in the screen's coordinates only, by the
-  game's design (made at the player's column, out of the screen's pots): the pots of the margins
-  give no snake.
+- World 2's kind `$48` enters at the screen's edge (section 3, "Not here").
+- An awake wave member (`margin_freeze` off) comes in sooner than the original's (it starts at
+  the wide edge at its first speed instead of waiting); world 2's `$38` woken so takes y `$78`
+  without the game's test of a free tile. One killed in a margin by an arrow
+  (`pit_attacks_4_3` off) ends there, its heart there too, out of Pit's reach.
+- The sky's `$20` whose page column is past x `$F7` (the scroll from `$D8` on) is removed by the
+  game at once (`$DD08`), as in the original; it is not made in the right margin either.
+- World 2's other enemies (from the top or the bottom, out of the pots, by Pit) live in the
+  screen's coordinates only: the pots of the margins give no snake.
 - No sprite in the vertical margins (the extension has no y high byte): the vertical stages'
   margins are across only.
 - The sprites of the margins share the console's 64 sprites with the screen's and the second
@@ -263,6 +348,8 @@ OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 OPT_FREEZE      = $20           ; bit 5: margin_freeze
 OPT_TINT        = $40           ; bit 6: margin_freeze_tint
+OPT_ATT43       = $80           ; bit 7: pit_attacks_4_3
+OPT_EDGE        = $01           ; bit 8 (second byte): margin_edge_spawns
 OPT_RESERVE     = $02           ; bit 9 (second byte): margin_reserve
 OPT_SLOTLESS    = $04           ; bit 10 (second byte): margin_freeze_slotless
 
@@ -296,13 +383,17 @@ WV_N            = EXT + $20F
 WV_LG           = EXT + $240    ; a sprite's place in the slots' order
 WV_OI           = EXT + $241    ; scratch of oam_of
 WV_XHIF         = EXT + $242    ; a margin object was made (xhi_clear to do out of world 2)
-WV_SAVE         = EXT + $210   ; 16 bytes: the scratch slot's object bytes
+WV_ARL          = EXT + $243    ; 2 bytes: the low byte of x of Pit's arrows $38 and $3C last frame
+WV_GY           = EXT + $245    ; scratch of gate_touch
+WV_SHOW         = EXT + $246    ; slot_hi: 1 a wave's margin object (shown on the screen too)
+WV_SAVE         = EXT + $210  ; 16 bytes: the scratch slot's object bytes
 WV_OAMSV        = EXT + $220    ; 32 bytes: the scratch slot's sprites
 WV_QL           = EXT + $250    ; by slot / 16: the list entry of a margin object in that slot
 WV_QH           = EXT + $260
 WV_SLT          = EXT + $270    ; by slot / 16: the x its sprites were drawn at, 16 bits
 WV_STH          = EXT + $280
 WV_STN          = EXT + $290    ; by slot / 16: greyed
+WV_ZP           = EXT + $2B0    ; 16 bytes: the zero page $00-$0F the pictures' drawing uses, kept
 WV_XHI          = EXT + $500    ; by object offset: the high byte of a margin object's x
 LEAVE           = EXT + $600    ; 8 records of 32 bytes: a picture of an object leaving left
 LEAVE_N         = 8
@@ -326,7 +417,29 @@ K78_BODY        = $A9A9         ; bank 2: the rest of the kind $78 handler
 PIT_TOUCH_GO    = $DA0D         ; the player's touch test after its first test (Rev 1: $DA45)
 PIT_TOUCH_NO    = $DA05         ; its "no touch" exit (Rev 1: $DA3D)
 .endif
-CODE_BANK       = $BE           ; the bank at $8000: 2 the stages, 3 world 3 and the sky, 5 fortresses
+; The sky world (bank 3; Rev 1: 5 bytes before) and the fixed bank's removal (Rev 1: $DD55).
+.ifndef SKY_INIT_LR
+SKY_INIT_LR     = $A090         ; a wave's kind $30 or $40 made at its edge (y, x, speeds)
+SKY_Y30         = $A0DD         ; the kind $30's y by slot
+SKY_BODY        = $A0EF         ; the kinds $30 and $40's handler after its JSR $A1D4
+SKY_INIT_38     = $A3BE         ; the kind $38 made at the right edge
+SKY_BODY_38     = $A3F9         ; its handler after its JSR $A1D4
+SKY_SCROLL      = $A1D4         ; an object moved with the camera (x - $27)
+REMOVE          = $DD1D         ; an object removed
+REMOVE_TEST     = $DD08         ; an object removed when at x or y $F8 and more
+.endif
+; World 2 (bank 2).
+W2_INIT_40      = $9E0E         ; the kind $40 made at the right edge
+W2_INIT_28      = $A3A4         ; the kind $28
+W2_INIT_38      = $A0CC         ; the kind $38, then its speeds ($A0B7)
+W2_INIT_38B     = $A0B7
+W2_BODY_40      = $9E3C         ; their handlers after the patched call
+W2_BODY_28      = $A3E6
+W2_BODY_38      = $A0F8
+W2_SCROLL       = $9F17         ; an object moved with the camera (x - $27)
+PLAYER_Y_WAVE   = $75           ; the sky world: Pit's y when the wave was made ($A266)
+FRAME           = $14           ; the frame counter
+CODE_BANK       = $BE          ; the bank at $8000: 2 the stages, 3 world 3 and the sky, 5 fortresses
 PAUSED          = $38           ; 2 paused
 PAD_EDGE        = $18           ; the buttons pressed this frame
 STAGE_FLAGS     = $AB           ; bit 7: the stage cleared (bank 2, $809C)
@@ -434,8 +547,8 @@ wide_late:
     JSR      frame_mode
     LDA      WV_MODE
     CMP      #$02
-    BEQ      :+
-    LDA      WV_XHIF                ; out of world 2: no margin object in a slot
+    BCS      :+
+    LDA      WV_XHIF                ; out of world 2 and the sky: no margin object in a slot
     BEQ      :+
     JSR      xhi_clear
 :   LDA      WV_OM
@@ -451,7 +564,8 @@ wide_late:
     JMP      @done
 :   CMP      #$03
     BNE      @done
-    JSR      leave_frame            ; the sky world: no list of the kinds above
+    JSR      sky_frame              ; the sky world: its waves at the wide edges, Pit's arrows
+    JSR      leave_frame
     JSR      wrap_frame
 @done:
     JSR      page2_finish
@@ -707,17 +821,21 @@ oam_of:
 world2_frame:
     JSR      pic_begin              ; the scratch slot set aside for this frame's pictures
     JSR      k78_frame
+    JSR      wave_slots
     JSR      items_frame
     JSR      pic_end
     JSR      leave_frame
     JSR      wrap_frame
-    RTS
+    JMP      arrows_hi
 
-; The scratch slot set aside: its object bytes and its 8 sprites.
+; The scratch slot set aside: its object bytes and its 8 sprites, and the zero page's first 16
+; bytes (the drawing's scratch).
 pic_begin:
     LDX      #$0F
 :   LDA      OBJ_Y + SCRATCH,X
     STA      WV_SAVE,X
+    LDA      $00,X
+    STA      WV_ZP,X
     DEX
     BPL      :-
     LDX      #$1F
@@ -731,6 +849,8 @@ pic_end:
     LDX      #$0F
 :   LDA      WV_SAVE,X
     STA      OBJ_Y + SCRATCH,X
+    LDA      WV_ZP,X
+    STA      $00,X
     DEX
     BPL      :-
     LDX      #$1F
@@ -839,9 +959,14 @@ k78_frame:
     LDA      OBJ_KIND,X
     CMP      #$78
     BNE      :+
+    LDA      #$00
+    STA      WV_SHOW
     JSR      k78_kept               ; still ahead of the game, or handed over
     JMP      @entries
-:   LDA      #$00                   ; the slot taken for something else: it is the game's
+:   AND      #$F8                   ; a wave's (wave_slots)
+    JSR      wave_kind
+    BCS      @entries
+    LDA      #$00                   ; the slot taken for something else: it is the game's
     STA      WV_XHI,X
 @entries:
     LDA      WV_SX                  ; its list: 8 entries from (slot - $60) x 2
@@ -892,14 +1017,18 @@ k78_kept:
     LDA      WV_QH,Y
     SBC      SCREEN_X
     BMI      @handed
-    BNE      @ahead
+    BNE      slot_hi
     LDA      WV_LO
-    BNE      @ahead
+    BNE      slot_hi
 @handed:
     LDA      #$00
     STA      WV_XHI,X
     RTS
-@ahead:
+
+; The sprites of the margin object in slot X (Y = X / 16) drawn at the 16-bit x WV_STH:WV_SLT
+; (the low byte the x the game's drawing had), greyed by WV_STN: each one's high byte, from its
+; offset to that x; one in the centre, where the original has nothing yet, hidden.
+slot_hi:
     LDA      WV_SLT,Y
     STA      WV_TL
     LDA      WV_STH,Y
@@ -934,6 +1063,11 @@ k78_kept:
     STA      WV_HI
     JSR      in_margin
     BCS      :+
+    LDA      WV_SHOW                ; a wave's: on the screen too (made where the game makes it,
+    BEQ      @hide                  ; it is there in the original as well)
+    LDA      WV_HI
+    BEQ      :+
+@hide:
     LDA      #$F8                   ; past the wide view, or in the centre where the original has
     STA      OAM,X                  ; nothing yet: hidden as the game hides a sprite
     BNE      @nexts
@@ -1258,7 +1392,10 @@ leave_frame:
 ; sprites (drawn last frame) are all at the left edge (below 16, or wrapped from 240) is kept as
 ; a picture leaving left. Then the game's two instructions.
 wide_removed:
-    LDA      WV_MODE
+    LDA      WV_XHI,X               ; a margin object of the sky world: not leaving the screen
+    BEQ      :+
+    JMP      @done
+:   LDA      WV_MODE
     CMP      #$02
     BCC      @out
     LDA      WV_OM
@@ -1436,6 +1573,673 @@ wrap_frame:
     RTS
 
 ; ---------------------------------------------------------------------------------------------
+; The sky world (bank 3, $A202): when its four slots $60-$90 are free, the game makes a wave of
+; four of the kind its screen's entry names ($BEF7, by $04D1), each waiting (state 0) until its
+; time. Three kinds are born at the screen's edges:
+;
+; - $30 at x 8 (y by slot, $A0DD) and $40 at x $F7 (Pit's y when the wave was made), when
+;   (slot + frame) & $7F is 0 ($A1AB, $A090): a timer;
+; - $38 at x $F0, y $80, when the scroll $FE reaches $20 + (slot - $60) x 2 ($A455): by page.
+;
+; ($20 falls from the top at the page's column $D7, $A6E5; $50 rises from the bottom at x $40 to
+; $A0, $A3A1: neither at a side.) World 2 has the same waves (bank 2, $9F54) with its own edge
+; kinds: $40 at x $F0 on the timer ($9EE6), $28 at x $F7 and $38 at x $F0 by bands of the scroll
+; ($A425, $A136); see w2_place. With margin_edge_spawns, a waiting one of the three is at the
+; wide view's edge: at 2 pixels a frame before its time (the timed ones) or at the camera's
+; distance to its scroll ($38), so that it reaches the screen's edge when and where the game
+; makes it. With margin_freeze it is a picture there (the game's drawing of its set, greyed with
+; margin_freeze_tint), taking no slot of its own (its slot is the wave's, the game's from the
+; wave's making); without margin_freeze it is made at once in its slot, awake: run at the edge
+; the game makes it at, its moves kept on a 16-bit x until it is on the screen (sky_handler), out
+; of the collisions but for Pit's arrows in its margin with pit_attacks_4_3 off.
+
+sky_frame:
+    JSR      pic_begin
+    JSR      wave_slots
+    JSR      pic_end
+    JMP      arrows_hi
+
+; The slots $60-$90 of a wave (the sky world or world 2): a margin object of an edge kind, its
+; sprites' high bytes; a waiting one of an edge kind with margin_edge_spawns, at the wide view's
+; edge: a picture (margin_freeze) or made there awake.
+wave_slots:
+    LDA      #$60
+    STA      WV_SX
+@slot:
+    LDX      WV_SX
+    LDA      WV_XHI,X
+    BEQ      @wait
+    LDA      OBJ_KIND,X
+    AND      #$F8
+    JSR      wave_kind
+    BCS      :+
+    LDA      WV_MODE                ; world 2: the platforms' (k78_frame)
+    CMP      #$03
+    BNE      @next
+    LDA      #$00                   ; the slot taken for something else: the game's
+    STA      WV_XHI,X
+    BEQ      @next
+:   TXA
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    TAY
+    LDA      #$01
+    STA      WV_SHOW
+    JSR      slot_hi
+    JMP      @next
+@wait:
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_EDGE
+    BEQ      @next
+    LDA      OBJ_KIND,X
+    BEQ      @next
+    AND      #$07
+    BNE      @next
+    LDA      OBJ_KIND,X
+    JSR      wave_kind
+    BCC      @next
+    JSR      wave_place
+    JSR      in_margin
+    BCC      @next
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      :+
+    JSR      wave_picture
+    JMP      @next
+:   JSR      wave_wake
+@next:
+    LDA      WV_SX
+    CLC
+    ADC      #$10
+    STA      WV_SX
+    CMP      #$A0
+    BCC      @slot
+    RTS
+
+; Pit's arrows in a margin (pit_attacks_4_3 off), and the second sprite of each, 8 pixels behind
+; ($D501: $0240 and $0244), on its side of 256.
+arrows_hi:
+    LDX      #$38
+    JSR      @arrow
+    LDX      #$3C
+@arrow:
+    LDA      OBJ_KIND,X
+    BPL      @none
+    LDA      WV_XHI,X
+    BEQ      @none
+    STA      WIDE_SPRHI,X
+    STA      WV_HI
+    LDA      #$00
+    STA      WIDE_SPRHI + 1,X
+    LDA      OAM + 3,X
+    STA      WV_LO
+    LDA      OAM + $0B,X
+    CMP      #$C0
+    BCC      :+
+    LDA      WV_LO
+    CMP      #$40
+    BCS      @follow
+    DEC      WV_HI
+    JMP      @follow
+:   CMP      #$40
+    BCS      @follow
+    LDA      WV_LO
+    CMP      #$C0
+    BCC      @follow
+    INC      WV_HI
+@follow:
+    LDA      WV_HI
+    STA      WIDE_SPRHI + 8,X
+    LDA      #$00
+    STA      WIDE_SPRHI + 9,X
+@none:
+    RTS
+
+; Carry set when A (a kind, its state bits clear) is one born at an edge: the sky world's $30,
+; $38 and $40; world 2's $28, $38 and $40.
+wave_kind:
+    LDY      WV_MODE
+    CPY      #$03
+    BNE      @w2
+    CMP      #$30
+    BEQ      @yes
+    BNE      @both
+@w2:
+    CMP      #$28
+    BEQ      @yes
+@both:
+    CMP      #$38
+    BEQ      @yes
+    CMP      #$40
+    BEQ      @yes
+    CLC
+    RTS
+@yes:
+    SEC
+    RTS
+
+; The waiting one in slot X: WV_HI:WV_LO its x at the wide edge this frame, WV_E its y, WV_D
+; the edge the game makes it at.
+wave_place:
+    LDA      WV_MODE
+    CMP      #$03
+    BEQ      :+
+    JMP      w2_place
+:   LDA      OBJ_KIND,X
+    AND      #$F8
+    CMP      #$38
+    BEQ      @page
+    JSR      wave_timer
+    LDA      OBJ_KIND,X
+    CMP      #$30
+    BNE      @right
+    LDA      #$08                   ; from x 8 leftwards
+    STA      WV_D
+    SEC
+    SBC      WV_N
+    STA      WV_LO
+    LDA      #$00
+    SBC      #$00
+    STA      WV_HI
+    TXA
+    SEC
+    SBC      #$60
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    TAY
+    LDA      SKY_Y30,Y
+    STA      WV_E
+    RTS
+@right:
+    LDA      #$F7                   ; from x $F7 rightwards
+    JSR      wave_right
+    LDA      PLAYER_Y_WAVE
+    STA      WV_E
+    RTS
+@page:
+    TXA                             ; its scroll: $20 + (slot - $60) x 2
+    SEC
+    SBC      #$60
+    ASL      A
+    CLC
+    ADC      #$20
+    SEC
+    SBC      SCROLL_X               ; the camera's distance to it
+    STA      WV_N
+    LDA      #$F0
+    JSR      wave_right
+    LDA      #$80
+    STA      WV_E
+    RTS
+
+; WV_N = 2 x the frames to the time of slot X: -(slot + frame) & $7F ($A1AB, world 2 $9EE6).
+wave_timer:
+    STX      WV_N
+    LDA      #$00
+    SEC
+    SBC      WV_N
+    SEC
+    SBC      FRAME
+    AND      #$7F
+    ASL      A
+    STA      WV_N
+    RTS
+
+; WV_HI:WV_LO = A + WV_N, WV_D = A (the right edge it is made at).
+wave_right:
+    STA      WV_D
+    CLC
+    ADC      WV_N
+    STA      WV_LO
+    LDA      #$00
+    ADC      #$00
+    STA      WV_HI
+    RTS
+
+; World 2 (bank 2, $9F54): the kind $40 at x $F0, y $A0, on the timer ($9EE6, $9E0E); $28 at x
+; $F7, y $9A, when the scroll $FE & $60 is ((slot - $60) & $30) x 2 ($A425, $A3A4); $38 at x
+; $F0 when $FE & $60 is (slot - $60) x 2 & $60 ($A136, $A0CC), its y the frame's x 16 on a free
+; tile (the picture at $78).
+w2_place:
+    LDA      OBJ_KIND,X
+    CMP      #$40
+    BNE      :+
+    JSR      wave_timer
+    LDA      #$F0
+    JSR      wave_right
+    LDA      #$A0
+    STA      WV_E
+    RTS
+:   TXA
+    SEC
+    SBC      #$60
+    LDY      OBJ_KIND,X
+    CPY      #$28
+    BNE      :+
+    AND      #$30
+:   ASL      A
+    AND      #$60
+    STA      WV_N
+    LDA      SCROLL_X               ; in its band: the game makes it at its edge as soon as it can
+    AND      #$60
+    CMP      WV_N
+    BNE      :+
+    LDA      #$00
+    BEQ      @band
+:   LDA      WV_N                   ; the scroll to its band, within 128
+    SEC
+    SBC      SCROLL_X
+    AND      #$7F
+@band:
+    STA      WV_N
+    LDA      #$9A
+    STA      WV_E
+    LDA      #$F7
+    CPY      #$28
+    BEQ      :+
+    LDA      #$78
+    STA      WV_E
+    LDA      #$F0
+:   JMP      wave_right
+
+; The waiting one in slot X drawn at WV_HI:WV_LO as the game draws it: the sky world's $30
+; facing right, $40 left, flapping every 8 frames ($A1E0), $38 ($A468); world 2's $40 ($9F23),
+; $28 ($A4E6), $38 ($A210, every 16 frames).
+wave_picture:
+    LDA      WV_LO
+    STA      WV_TL
+    LDA      WV_HI
+    STA      WV_TH
+    LDA      OBJ_KIND,X
+    STA      WV_K
+    JSR      asleep_tint
+    JSR      pic_clear
+    LDX      #SCRATCH
+    LDA      WV_E
+    STA      OBJ_Y,X
+    LDA      WV_TL
+    STA      OBJ_X,X
+    LDA      WV_K
+    STA      OBJ_KIND,X
+    LDY      WV_K
+    LDA      WV_MODE
+    CMP      #$03
+    BNE      @w2
+    LDA      #$46
+    CPY      #$38
+    BEQ      @draw
+    LDA      #$91
+    CPY      #$30
+    BEQ      :+
+    LDA      #$40
+:   TAY
+    LDA      FRAME
+    AND      #$08
+    BNE      @set
+    INY
+    INY
+@set:
+    TYA
+@draw:
+    JSR      DRAW_SET2
+    JMP      pic_copy
+@w2:
+    LDA      #$55
+    CPY      #$40
+    BEQ      @draw
+    LDA      #$50
+    CPY      #$28
+    BNE      :+
+    TAY
+    LDA      FRAME
+    AND      #$08
+    BEQ      @set
+    INY
+    INY
+    BNE      @set
+:   LDY      #$64
+    LDA      FRAME
+    AND      #$10
+    BNE      @set
+    INY
+    INY
+    BNE      @set
+
+; The waiting one in slot X made now, awake, at the 16-bit x WV_HI:WV_LO: made as the game makes
+; it at its edge (its state 1), its margin's sign the slot's high byte.
+wave_wake:
+    LDA      WV_MODE
+    CMP      #$03
+    BNE      @w2
+    LDA      OBJ_KIND,X
+    CMP      #$38
+    BEQ      :+
+    JSR      SKY_INIT_LR
+    JMP      @made
+:   JSR      SKY_INIT_38
+    JMP      @made
+@w2:
+    LDA      OBJ_KIND,X
+    CMP      #$40
+    BNE      :+
+    JSR      W2_INIT_40
+    JMP      @made
+:   CMP      #$28
+    BNE      :+
+    JSR      W2_INIT_28
+    JMP      @made
+:   JSR      W2_INIT_38              ; and its speeds ($A15B); its y the picture's
+    JSR      W2_INIT_38B
+    LDA      WV_E
+    STA      OBJ_Y,X
+@made:
+    INC      OBJ_KIND,X
+    LDA      WV_HI
+    STA      WV_XHI,X
+    STA      WV_XHIF
+    TXA
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    TAY
+    LDA      WV_LO
+    STA      WV_SLT,Y
+    LDA      WV_HI
+    STA      WV_STH,Y
+    LDA      WV_D                   ; run 16 pixels inside the edge, its moves of a frame never
+    CLC                             ; at the game's removal ($DD08: x from $F8), handed to the
+    ADC      #$10                   ; game there
+    LDX      WV_HI
+    BMI      :+
+    SEC
+    SBC      #$20
+:   LDX      WV_SX
+    STA      WV_QL,Y
+    STA      OBJ_X,X
+    LDA      #$00
+    STA      WV_STN,Y
+    RTS
+
+; The handlers of the edge kinds, in place of their move with the camera (the sky world's $30 and
+; $40 at $A0EC, $38 at $A3F6: JSR $A1D4; world 2's $38 at $A0F5 and $28 at $A3E3: JSR $9F17) or
+; of their removal test (world 2's $40 at $9E39: JSR $DD08, it does not move with the camera):
+; the game's objects as the original; a margin object (WV_XHI,X not 0) moved with the camera on
+; its 16-bit x, run 16 pixels inside its edge (WV_QL), its move added to that x, its sprites moved
+; there; handed to the game once there, removed past the wide view. Both leave the handler (its
+; rest run here).
+sky_handler:
+    LDA      WV_XHI,X
+    BNE      :+
+    JMP      SKY_SCROLL
+:   JSR      sky_pre
+    JSR      SKY_BODY
+    JMP      sky_post
+
+sky_handler_38:
+    LDA      WV_XHI,X
+    BNE      :+
+    JMP      SKY_SCROLL
+:   JSR      sky_pre
+    JSR      SKY_BODY_38
+    JMP      sky_post
+
+w2_handler_38:
+    LDA      WV_XHI,X
+    BNE      :+
+    JMP      W2_SCROLL
+:   JSR      sky_pre
+    JSR      W2_BODY_38
+    JMP      sky_post
+
+w2_handler_28:
+    LDA      WV_XHI,X
+    BNE      :+
+    JMP      W2_SCROLL
+:   JSR      sky_pre
+    JSR      W2_BODY_28
+    JMP      sky_post
+
+w2_handler_40:
+    LDA      WV_XHI,X
+    BNE      :+
+    JMP      REMOVE_TEST
+:   JSR      sky_pre_still
+    JSR      W2_BODY_40
+    JMP      sky_post
+
+sky_pre:
+    TXA
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    TAY
+    LDA      WV_SLT,Y
+    SEC
+    SBC      CAM_MOVED
+    STA      WV_SLT,Y
+    LDA      WV_STH,Y
+    SBC      #$00
+    STA      WV_STH,Y
+    LDA      WV_QL,Y
+    STA      OBJ_X,X
+    RTS
+
+sky_pre_still:
+    TXA
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    TAY
+    LDA      WV_QL,Y
+    STA      OBJ_X,X
+    RTS
+
+sky_post:
+    LDA      OBJ_KIND,X
+    BNE      :+
+    LDA      #$00                   ; it ended itself: the game's slot again
+    STA      WV_XHI,X
+    JMP      @leave
+:   TXA
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    TAY
+    LDA      OBJ_X,X                ; its move: x - its edge, signed
+    SEC
+    SBC      WV_QL,Y
+    STA      WV_LO
+    LDA      #$00
+    BIT      WV_LO
+    BPL      :+
+    LDA      #$FF
+:   STA      WV_HI
+    LDA      WV_SLT,Y
+    CLC
+    ADC      WV_LO
+    STA      WV_SLT,Y
+    LDA      WV_STH,Y
+    ADC      WV_HI
+    STA      WV_STH,Y
+    LDA      WV_SLT,Y               ; its sprites moved by its x less the game's
+    SEC
+    SBC      OBJ_X,X
+    STA      WV_D
+    LDA      #$04
+    STA      WV_K
+    STX      WV_N
+@sprite:
+    LDA      OAM,X
+    CMP      #$F0
+    BCS      :+
+    LDA      OAM + 3,X
+    CLC
+    ADC      WV_D
+    STA      OAM + 3,X
+:   INX
+    INX
+    INX
+    INX
+    DEC      WV_K
+    BNE      @sprite
+    LDX      WV_N
+    LDA      WV_STH,Y               ; at its edge or past it on the screen: the game's (the
+    BNE      @out                   ; pixels the game leaves it before its removal kept)
+    LDA      WV_XHI,X
+    BMI      :+
+    LDA      WV_QL,Y
+    CMP      WV_SLT,Y
+    BCS      @hand
+    BCC      @out
+:   LDA      WV_SLT,Y
+    CMP      WV_QL,Y
+    BCC      @out
+@hand:
+    LDA      WV_SLT,Y
+    STA      OBJ_X,X
+    LDA      #$00
+    STA      WV_XHI,X
+    JMP      @leave
+@out:
+    LDA      WV_STH,Y               ; past the wide view by 32: removed
+    BMI      @left
+    LDA      WV_SLT,Y
+    SEC
+    SBC      WV_OM
+    LDA      WV_STH,Y
+    SBC      #$01
+    BCC      @leave                 ; x < 256 + OM
+    BNE      @gone
+    LDA      WV_SLT,Y
+    SEC
+    SBC      WV_OM
+    CMP      #$20
+    BCC      @leave
+    BCS      @gone
+@left:
+    LDA      WV_SLT,Y               ; x + OM + 32 < 0
+    CLC
+    ADC      WV_OM
+    STA      WV_LO
+    LDA      WV_STH,Y
+    ADC      #$00
+    STA      WV_HI
+    LDA      WV_LO
+    CLC
+    ADC      #$20
+    LDA      WV_HI
+    ADC      #$00
+    BPL      @leave
+@gone:
+    JSR      REMOVE
+    LDA      #$00
+    STA      WV_XHI,X
+@leave:
+    PLA                             ; the handler left, as its own RTS does
+    PLA
+    RTS
+
+; Pit's arrow at its edge test ($D675, in place of LDA $0703,X / CMP #$FC, before its BCS to the
+; removal): with pit_attacks_4_3 off in world 2 or the sky world with a margin, the arrows $38 and $3C fly on
+; across the screen's edges, their x 16-bit (WV_XHI), removed past the wide view; otherwise the
+; game's test (removed at the screen's edge). An arrow is new at its first test (its timer $7F).
+arrow_edge:
+    LDA      WV_MODE
+    CMP      #$02
+    BCS      :+
+@game:
+    LDA      #$00                   ; no high byte left from the sky world
+    STA      WV_XHI,X
+    LDA      OBJ_X,X
+    CMP      #$FC
+    RTS
+:
+    LDA      WV_OM
+    BEQ      @game
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATT43
+    BNE      @game
+    CPX      #$38
+    BEQ      :+
+    CPX      #$3C
+    BNE      @game
+:   TXA
+    SEC
+    SBC      #$38
+    LSR      A
+    LSR      A
+    TAY
+    LDA      OBJ_DATA,X
+    CMP      #$7F
+    BNE      :+
+    LDA      #$00                   ; new: on Pit's side of 256 (shot from x 248 on, it may
+    STA      WV_XHI,X               ; start past it)
+    LDA      OBJ_X + $20
+    CMP      #$C0
+    BCC      @pit_low
+    LDA      OBJ_X,X
+    CMP      #$40
+    BCS      @store
+    INC      WV_XHI,X
+    BNE      @store
+@pit_low:
+    CMP      #$40
+    BCS      @store
+    LDA      OBJ_X,X
+    CMP      #$C0
+    BCC      @store
+    DEC      WV_XHI,X
+    BNE      @store
+:   LDA      WV_ARL,Y               ; across 256 since last frame
+    CMP      #$C0
+    BCC      @low
+    LDA      OBJ_X,X
+    CMP      #$40
+    BCS      @store
+    INC      WV_XHI,X               ; right across ($FF to 0, 0 to 1)
+    BNE      @store                 ; (the flags of the INC: carry kept)
+    BEQ      @store
+@low:
+    CMP      #$40
+    BCS      @store
+    LDA      OBJ_X,X
+    CMP      #$C0
+    BCC      @store
+    DEC      WV_XHI,X               ; left across (1 to 0, 0 to $FF)
+@store:
+    LDA      OBJ_X,X
+    STA      WV_ARL,Y
+    LDA      WV_XHI,X
+    BEQ      @keep
+    CMP      #$01
+    BNE      :+
+    LDA      OBJ_X,X                ; right margin: removed at 256 + OM
+    CMP      WV_OM
+    RTS
+:   CMP      #$FF
+    BNE      @away
+    LDA      OBJ_X,X                ; left margin: removed below -OM
+    CLC
+    ADC      WV_OM
+    BCC      @away
+@keep:
+    CLC
+    RTS
+@away:
+    LDA      #$00
+    STA      WV_XHI,X
+    SEC
+    RTS
+
+; ---------------------------------------------------------------------------------------------
 ; The collisions of the margin objects (WV_XHI not 0): kept out, the game's 8-bit compares of
 ; the low bytes being wrong across 256. An arrow's hit ($D948, in place of LDA $0700,Y / CLC /
 ; ADC #$06 / SEC / SBC $0700,X) and a touch ($D963, in place of LDA $0700,Y / SEC /
@@ -1452,13 +2256,57 @@ gate_arrow:
     SBC      OBJ_Y,X
     RTS
 
+; The touch test is the arrows' too ($D95C, Y = $38 or $3C; Pit's is Y = $20). With
+; pit_attacks_4_3 off, an arrow in the same margin as a margin object of the sky world is tested
+; there: the game's distances (y within 12, x within 8) on the arrow's x and the object's 16-bit
+; one; a hit leaves the test as the game's does (its caller's caller, the carry clear).
 gate_touch:
     LDA      WV_XHI,X
     ORA      WV_XHI,Y
+    BNE      @margin
+    LDA      OBJ_Y,Y
+    SEC
+    SBC      OBJ_Y,X
+    RTS
+@margin:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATT43
+    BNE      gate_no
+    CPY      #$38
+    BEQ      :+
+    CPY      #$3C
+    BNE      gate_no
+:   LDA      WV_XHI,X
+    BEQ      gate_no
+    CMP      WV_XHI,Y
     BNE      gate_no
     LDA      OBJ_Y,Y
     SEC
     SBC      OBJ_Y,X
+    BCS      :+
+    EOR      #$FF
+:   CMP      #$0C
+    BCS      gate_no
+    STY      WV_GY
+    TXA
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    TAY
+    LDA      WV_SLT,Y
+    LDY      WV_GY
+    SEC
+    SBC      OBJ_X,Y
+    BCS      :+
+    EOR      #$FF
+:   CMP      #$08
+    BCS      gate_no
+    PLA
+    PLA
+    PLA
+    PLA
+    CLC
     RTS
 
 gate_no:
@@ -1602,11 +2450,15 @@ SOURCE_CRC = 0xD9F0749F         # Kid Icarus (USA, Europe), data without the hea
 # bank's code from the damage on by $38 bytes; bank 2's stage loop is where the first build has
 # it, its calls to the moved routines changed.
 FIRST = {'damage': 0xDB2E, 'sprites': 0xEB2E, 'stir': 0xEB21, 'pause': 0xE198, 'removed': 0xDD2B,
-         'hurt': 0xCFA3, 'arrow': 0xD948, 'touch': 0xD963, 'pit': 0xDA09, 'sky': 0xB149}
+         'hurt': 0xCFA3, 'arrow': 0xD948, 'touch': 0xD963, 'pit': 0xDA09, 'sky': 0xB149,
+         'edge': 0xD675, 'remove': 0xDD1D, 'sky_lr': 0xA0EC, 'sky_38': 0xA3F6, 'init_lr': 0xA090,
+         'y30': 0xA0DD, 'init_38': 0xA3BE, 'scroll': 0xA1D4, 'remove_test': 0xDD08}
 # Rev 1: the fixed bank's code from the hurting tiles on is $38 bytes further; bank 3's sky world
 # damage 5 bytes before.
 REV1 = {'damage': 0xDB66, 'sprites': 0xEB66, 'stir': 0xEB59, 'pause': 0xE1D0, 'removed': 0xDD63,
-        'hurt': 0xCFDB, 'arrow': 0xD980, 'touch': 0xD99B, 'pit': 0xDA41, 'sky': 0xB144}
+        'hurt': 0xCFDB, 'arrow': 0xD980, 'touch': 0xD99B, 'pit': 0xDA41, 'sky': 0xB144,
+        'edge': 0xD6AD, 'remove': 0xDD55, 'sky_lr': 0xA0E7, 'sky_38': 0xA3F1, 'init_lr': 0xA08B,
+        'y30': 0xA0D8, 'init_38': 0xA3B9, 'scroll': 0xA1CF, 'remove_test': 0xDD40}
 BUILDS = {
     0xD9F0749F: (NAME, 'ntsc', FIRST),
     0xD67FD6A6: ('Kid Icarus (USA, Europe) (Rev 1) widescreen', 'ntsc', REV1),
@@ -1631,8 +2483,14 @@ def configure(places):
     global HOOKS, CHECKS, AIDS
     damage, sprites, stir, pause, removed = (places[k] for k in ('damage', 'sprites', 'stir', 'pause', 'removed'))
     hurt, arrow, touch, pit, sky = (places[k] for k in ('hurt', 'arrow', 'touch', 'pit', 'sky'))
+    edge, remove, sky_lr, sky_38 = (places[k] for k in ('edge', 'remove', 'sky_lr', 'sky_38'))
+    init_lr, y30, init_38, scroll = (places[k] for k in ('init_lr', 'y30', 'init_38', 'scroll'))
+    remove_test = places['remove_test']
     os.environ['WIDE_DEFINES'] = (f'STIR=${stir:04X},PAUSE_TASK=${pause:04X},'
-                                  f'PIT_TOUCH_GO=${pit + 4:04X},PIT_TOUCH_NO=${pit - 4:04X}')
+                                  f'PIT_TOUCH_GO=${pit + 4:04X},PIT_TOUCH_NO=${pit - 4:04X},'
+                                  f'SKY_INIT_LR=${init_lr:04X},SKY_Y30=${y30:04X},SKY_BODY=${sky_lr + 3:04X},'
+                                  f'SKY_INIT_38=${init_38:04X},SKY_BODY_38=${sky_38 + 3:04X},'
+                                  f'SKY_SCROLL=${scroll:04X},REMOVE=${remove:04X},REMOVE_TEST=${remove_test:04X}')
     # The widescreen's patches: (place, the game's bytes, the new bytes); a place is a CPU address
     # of the fixed bank, or (bank, address). The reset, before the wait for the PPU (the margin
     # asked for once); the NMIs' last call (the frame's settings and sprites); world 2's kind
@@ -1646,6 +2504,16 @@ def configure(places):
         (arrow, 'b9 00 07 18 69 06 38 fd 00 07', lambda s: jsr(s['gate_arrow'])),
         (touch, 'b9 00 07 38 fd 00 07', lambda s: jsr(s['gate_touch'])),
         (pit, 'a5 a2 30 f8', lambda s: jmp(s['gate_pit'])),
+        # The sky world: the handlers of the kinds born at the edges (their JSR to the move with
+        # the camera); Pit's arrows at the screen's edge.
+        ((3, sky_lr), '20 ' + le(scroll), lambda s: jsr(s['sky_handler'])),
+        ((3, sky_38), '20 ' + le(scroll), lambda s: jsr(s['sky_handler_38'])),
+        (edge, 'bd 03 07 c9 fc', lambda s: jsr(s['arrow_edge'])),
+        # World 2's kinds born at the right edge: $38 and $28 (their move with the camera), $40
+        # (its removal test, its first instruction).
+        ((STAGE_BANK, 0xA0F5), '20 17 9f', lambda s: jsr(s['w2_handler_38'])),
+        ((STAGE_BANK, 0xA3E3), '20 17 9f', lambda s: jsr(s['w2_handler_28'])),
+        ((STAGE_BANK, 0x9E39), '20 ' + le(remove_test), lambda s: jsr(s['w2_handler_40'])),
     ]
     # The game's code the hack relies on: (place, length): the reset's wait after the hook, the
     # NMIs' last call's rest, the damage's store, the vertical stage loop, world 2's kind $78 handler,
@@ -1656,7 +2524,15 @@ def configure(places):
               ((STAGE_BANK, 0xA9A9), 0x1F), ((STAGE_BANK, 0xA9F4), 0x05), ((STAGE_BANK, 0xA936), 0x2A),
               ((STAGE_BANK, 0xA960), 0x30), ((STAGE_BANK, 0xAA07), 0x63), ((STAGE_BANK, 0xAA98), 0x0F),
               (0xC4CD, 0x08), (0xC667, 0x10), (removed + 5, 0x0F), (arrow + 10, 0x08), (touch + 7, 0x1A),
-              (pit - 4, 0x04), (pit + 4, 0x0E)]
+              (pit - 4, 0x04), (pit + 4, 0x0E),
+              # the sky world: the makers of the edge kinds, their y, the handlers' rest, the move
+              # with the camera, the arrows' removal branch, the removal of an object
+              ((3, init_lr), 0x4D), ((3, y30), 0x04), ((3, init_38), 0x1B), ((3, sky_lr + 3), 0x10),
+              ((3, sky_38 + 3), 0x10), ((3, scroll), 0x0C), (edge + 5, 0x02), (remove, 0x20),
+              # world 2: the makers of its edge kinds, the handlers' rest, the move with the camera
+              ((STAGE_BANK, 0x9E0E), 0x20), ((STAGE_BANK, 0xA3A4), 0x22), ((STAGE_BANK, 0xA0B7), 0x24),
+              ((STAGE_BANK, 0x9E3C), 0x08), ((STAGE_BANK, 0xA3E6), 0x10), ((STAGE_BANK, 0xA0F8), 0x10),
+              ((STAGE_BANK, 0x9F17), 0x0C), (remove_test, 0x15)]
     # The aids: (component, label, label_fr, hooks).
     AIDS = [
         # Invincible: the damage of a touch or a shot taken from the health (SBC ($00),Y at $DB2E:
