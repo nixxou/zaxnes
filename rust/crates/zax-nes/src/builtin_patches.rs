@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 160] = [
+const CATALOGUE: [BuiltinPatch; 162] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4762,6 +4762,41 @@ const CATALOGUE: [BuiltinPatch; 160] = [
         zone_data: true,
         idle_loop: Some((0xF2C9, 0xF2CF)),
     },
+    BuiltinPatch {
+        name: DOWNTOWN_NEKKETSU_JAPAN,
+        game: "River City Ransom",
+        rom_name: "Downtown - Nekketsu Monogatari (Japan)",
+        source_crc: 0x2A3C_A509,
+        // The Japanese original's own pack (`-D JAPAN`): the sprite tests, the scroll call and the
+        // Select test moved in the fixed bank, the calls the hooks replace to moved routines.
+        bps: &[],
+        pack_file: "rcr-japan-widescreen.zxpk",
+        options: RIVERCITYRANSOM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF2C9, 0xF2CF)),
+    },
+    BuiltinPatch {
+        name: DOWNTOWN_NEKKETSU_JAPAN_VC,
+        game: "River City Ransom",
+        rom_name: "Downtown - Nekketsu Monogatari (Japan) (Virtual Console)",
+        source_crc: 0x39A1_8397,
+        // The Virtual Console dump of the Japanese build (bank 5 and the CHR differ): the same pack.
+        bps: &[],
+        pack_file: "rcr-japan-widescreen.zxpk",
+        options: RIVERCITYRANSOM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF2C9, 0xF2CF)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5236,6 +5271,13 @@ pub const STREETGANGS_EUROPE: &str = "Street Gangs (Europe) widescreen";
 
 /// Name of the Street Gangs (Europe) (Virtual Console) widescreen patch.
 pub const STREETGANGS_EUROPE_VC: &str = "Street Gangs (Europe) (Virtual Console) widescreen";
+
+/// Name of the Downtown Nekketsu Monogatari (Japan) widescreen patch.
+pub const DOWNTOWN_NEKKETSU_JAPAN: &str = "Downtown Nekketsu Monogatari (Japan) widescreen";
+
+/// Name of the Downtown Nekketsu Monogatari (Japan) (Virtual Console) widescreen patch.
+pub const DOWNTOWN_NEKKETSU_JAPAN_VC: &str =
+    "Downtown Nekketsu Monogatari (Japan) (Virtual Console) widescreen";
 
 const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
     // The gang members, the weapons, the people and the bosses drawn in the margins (the sprite

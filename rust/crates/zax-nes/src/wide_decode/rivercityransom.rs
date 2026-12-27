@@ -25,7 +25,17 @@
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
 /// The decoder.
-pub struct RiverCityRansom;
+pub struct RiverCityRansom {
+    /// The camera bounds' table in the PRG image (8 KiB bank 1, at `$A000`).
+    bounds: usize,
+}
+
+/// The USA and European builds: the bounds at `$B9EC`.
+pub const USA: RiverCityRansom = RiverCityRansom { bounds: 0x2000 + 0x19EC };
+
+/// Downtown Nekketsu Monogatari (Japan) and its Virtual Console dump: the same records' format and
+/// section table, the bounds at `$B942`.
+pub const JAPAN: RiverCityRansom = RiverCityRansom { bounds: 0x2000 + 0x1942 };
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xE9C3_87EC;
@@ -34,6 +44,8 @@ pub const SOURCE_CRC: u32 = 0xE9C3_87EC;
 /// places.
 pub const SOURCE_CRC_EUROPE: u32 = 0xF5A1_B8FB;
 pub const SOURCE_CRC_EUROPE_VC: u32 = 0x3CEE_FAD6;
+pub const SOURCE_CRC_JAPAN: u32 = 0x2A3C_A509;
+pub const SOURCE_CRC_JAPAN_VC: u32 = 0x39A1_8397;
 
 const CAMERA_X: u16 = 0x00DC;
 const CAMERA_X_HIGH: u16 = 0x00DD;
@@ -42,8 +54,6 @@ const SECTION: u16 = 0x0042;
 const SECTIONS: usize = 0x1C000 + 0x0599;
 /// How many sections the table holds (`$C599`-`$C5FF`, then the records from `$C602`).
 const SECTION_COUNT: u8 = 0x23;
-/// The camera bounds in 8 KiB bank 1 (`$B9EC` with the bank at `$A000`).
-const BOUNDS: usize = 0x2000 + 0x19EC;
 /// How many of a row's 32 visible columns must show the street.
 const CENTRE_MATCHES: usize = 20;
 
@@ -58,7 +68,7 @@ impl MarginDecoder for RiverCityRansom {
         if row.coarse_y() >= 30 {
             return true;
         }
-        let Some(street) = Street::of(memory) else {
+        let Some(street) = Street::of(memory, self.bounds) else {
             return true;
         };
         let camera = i32::from(memory.ram(CAMERA_X)) | (i32::from(memory.ram(CAMERA_X_HIGH)) << 8);
@@ -101,7 +111,7 @@ struct Street {
 }
 
 impl Street {
-    fn of(memory: &DecoderMemory<'_>) -> Option<Self> {
+    fn of(memory: &DecoderMemory<'_>, bounds_table: usize) -> Option<Self> {
         let section = memory.ram(SECTION);
         if section >= SECTION_COUNT {
             return None;
@@ -110,7 +120,7 @@ impl Street {
         let entry = SECTIONS + usize::from(section) * 3;
         let pointer = usize::from(*rom.get(entry)?) | (usize::from(*rom.get(entry + 1)?) << 8);
         let records = 0x1C000 + pointer.checked_sub(0xC000)?;
-        let bounds = BOUNDS + usize::from(section) * 4;
+        let bounds = bounds_table + usize::from(section) * 4;
         let word = |at: usize| -> Option<i32> {
             Some(i32::from(*rom.get(at)?) | (i32::from(*rom.get(at + 1)?) << 8))
         };

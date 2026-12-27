@@ -19,7 +19,7 @@ the pad the play loop reads is `$EE` raw; the bounds table `$B9EC` is in bank 1 
 |---|---|
 | Source ROM | *River City Ransom (USA)*, MMC3, 128 KiB PRG, 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `E9C387EC` |
-| Packs | `rcr-widescreen.zxpk` (NTSC); `rcr-europe-widescreen.zxpk` (PAL, *Street Gangs (Europe)* `F5A1B8FB` and its Virtual Console dump `3CEEFAD6`) |
+| Packs | `rcr-widescreen.zxpk` (NTSC); `rcr-europe-widescreen.zxpk` (PAL, *Street Gangs (Europe)* `F5A1B8FB` and its Virtual Console dump `3CEEFAD6`); `rcr-japan-widescreen.zxpk` (NTSC, *Downtown Nekketsu Monogatari (Japan)* `2A3CA509` and its Virtual Console dump `39A18397`, `-D JAPAN`) |
 | Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed banks and in banks 8, 9 and 12; nothing in the game's free space |
 
 ## 2. The game
@@ -144,12 +144,16 @@ the game's (two slots).
 
 ### Not here, for this game
 
-- **A3 Asleep enemies and their tint** (`margin_freeze`, `margin_freeze_tint`): nothing is made
-  ahead. The section's list makes its objects at the section's start, at their places; the gang
-  spawner makes a member off the view and it walks in awake, as in the game (with the edge spawns it
-  is made off the wide view, not earlier). The game's own "come in" mark (bank 12 `$9BEC`) and the
-  boss's wait (`$94AC`) are kept: an enemy in a margin walks to the screen as the original's does off
-  it.
+- **A3 Asleep enemies and their tint** (`margin_freeze`, `margin_freeze_tint`): no object acts in
+  a margin where the original keeps it idle off the screen, because the hack moves none of the
+  game's gates. The section's list makes its objects at the section's start (bank 13 `$B659`); the
+  gang spawner's members walk in awake, off the screen, in the original too (measured: slot 2 from
+  x `$241` at camera 0 walked to `$0CA` in 240 frames, all of it off the screen); the two waits the
+  game has off the screen are kept on the 4:3 view: an enemy's "come in" mark (bank 12 `$9BEC`, x
+  16 to 240 of the screen, `$76,X` bit 7 and `$04F3,X` bit 7) and a boss's wait to start its fight
+  (bank 9 `$94AC`, the same 16 to 240, then `$0512`). An object they hold waits in the margin as it
+  waits off the screen in the original. Nothing is made ahead of the game (the edge spawns make a
+  member farther, not earlier).
 - **A4 Attacks limited to 4:3** (`alex_attacks_4_3`): the game has no limit to keep. Punches and
   kicks are boxes in world coordinates (bank 3 `$80A3`), the thrown weapons are objects that fly on
   in world x, and no code removes them at the screen's edge (the camera tests of section 2 are all
@@ -158,10 +162,6 @@ the game's (two slots).
   a fixed number of enemies by design, two gang slots (2-3) filled one member at a time by the
   spawner (`$04E1`), and three list slots made at the section's start. The hack makes no enemy the
   game would not make, so it takes no slot from it.
-- **A12 Downtown Nekketsu Monogatari (Japan)** and its Virtual Console dump (`2A3CA509`, `39A18397`):
-  looked at; the fixed bank's code is moved at ten of the hack's places (the sprite tests at
-  `$EF68`, the Select test elsewhere, the VRAM drain's jump at `$FC0D`) and the decoder's screen
-  records and bounds are at other addresses. A port of its own: not done yet.
 
 ## 4. Options
 
@@ -197,10 +197,27 @@ default) at margin 0 the RAM at frame 2400 is the original's but the stack.
   (Oak Hill Mall); Select alone: the status panel, no warp.
 - Smooth scrolling: 600 frames walking, margin 128 and 0: the report equals the picture's scroll on
   all 218 frames the camera moved.
+- Edge spawns, second round: at camera `$1A3`-`$1B3` all eight spawn points of Cross Town are in
+  the wide view (M 128); a member made there took the second round (`WV_FB` 1) and was placed at a
+  point the game accepts (`$2C0`, `$2F1`, `$2D8`), the same as without the option.
 - Street Gangs (Europe): its pack found every part (19 of 19 and the four aids) and plays into Cross
   Town with its margins and objects.
+- Downtown Nekketsu Monogatari (Japan): its own pack (section 7) found every part, plays into the
+  first street with both margins and the objects; invincible (stamina `$3F` kept, `$23` without),
+  level select (Down + Select: section 2), smooth scrolling (173 of 173 moving frames equal).
 
-## 7. Files
+## 7. The Japanese build
+
+*Downtown Nekketsu Monogatari (Japan)* and its Virtual Console dump (they differ in bank 5 and the
+CHR) have the USA's RAM, the same banked code at every banked hook (banks 8, 9 and 12) and the same
+section table `$C599` and districts' table `$F49A`. Found by matching each place's bytes in the
+fixed bank (`jpmap.py`): the sprite tests at `$EF68` (left out `$EF7A`, placed `$EF89`), the play
+loop's scroll call at `$F29F` (`JSR $E312`), the Select test at `$F7AE`, the VRAM drain at `$FC0D`
+(its three calls `JSR $FC0D` at the USA's places), the sprite DMA call and the build's start where
+the USA has them. The decoder's camera bounds are at `$B942` of bank 1; the screen records have the
+same format. `BUILDS` gives the places, the bytes and `-D JAPAN` (the two moved routines).
+
+## 8. Files
 
 - `src/wide.s`, `tools/build.py`, `tools/doc_body.md`, `tools/make_doc.py`;
 - `probes/`: the probe and the scripts used, `tools/zaxnes-probe-accessors.patch`;
@@ -271,9 +288,14 @@ MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
 
 ; The game.
+.ifdef JAPAN                    ; Downtown Nekketsu Monogatari: the same routines, moved
+VRAM_DRAIN      = $FC0D
+SCROLL_SET      = $E312
+.else
 VRAM_DRAIN      = $FC4D         ; the NMI's call that empties the VRAM queue (all three NMIs)
-OAM_DMA         = $FDF4         ; the play NMI's first call: the sprite page's DMA
 SCROLL_SET      = $E2A2         ; the play loop's scroll for the next picture ($F6 = $DC - $3B)
+.endif
+OAM_DMA         = $FDF4         ; the play NMI's first call: the sprite page's DMA
 CAMERA_X        = $DC           ; the camera across, $DD:$DC, world pixels
 CAMERA_XH       = $DD
 SHAKE           = $3B           ; the picture's offset (the scroll is the camera less it)
@@ -724,14 +746,23 @@ size. The margins are the decoder's (Zaxnes, wide_decode/rivercityransom.rs).
 
 NAME = 'River City Ransom (USA) widescreen'
 SOURCE_CRC = 0xE9C387EC         # River City Ransom (USA), data without the header
-# The builds: (name, region, places moved from the USA's). Street Gangs (Europe) and its Virtual
-# Console dump have the USA's code and tables at every place the hack uses (a PAL pack); the
-# Japanese Downtown Nekketsu Monogatari has its fixed bank's code and the decoder's tables moved,
-# a port of its own, not done yet.
+# The builds: (name, region, places moved from the USA's, the game's bytes where they differ, the
+# assembler's defines). Street Gangs (Europe) and its Virtual Console dump have the USA's code and
+# tables at every place the hack uses (a PAL pack). Downtown Nekketsu Monogatari (Japan) and its
+# Virtual Console dump (they differ in bank 5 and the CHR only) have the same RAM and banked code;
+# in the fixed bank the sprite tests, the play loop's scroll call and Select test are moved, and the
+# calls the hooks replace go to moved routines (the VRAM drain $FC0D, the scroll $E312): -D JAPAN.
+JAPAN_MOVED = {0xEF2B: 0xEF68, 0xEF3D: 0xEF7A, 0xEF4C: 0xEF89, 0xF2A2: 0xF29F, 0xF7AC: 0xF7AE,
+               0xFC4D: 0xFC0D}
+JAPAN_BYTES = {0xF114: '20 0d fc', 0xF13D: '20 0d fc', 0xF18C: '20 0d fc', 0xF2A2: '20 12 e3'}
 BUILDS = {
-    0xE9C387EC: (NAME, 'ntsc', {}),
-    0xF5A1B8FB: ('Street Gangs (Europe) widescreen', 'pal', {}),
-    0x3CEEFAD6: ('Street Gangs (Europe) widescreen', 'pal', {}),
+    0xE9C387EC: (NAME, 'ntsc', {}, {}, ()),
+    0xF5A1B8FB: ('Street Gangs (Europe) widescreen', 'pal', {}, {}, ()),
+    0x3CEEFAD6: ('Street Gangs (Europe) widescreen', 'pal', {}, {}, ()),
+    0x2A3CA509: ('Downtown Nekketsu Monogatari (Japan) widescreen', 'ntsc', JAPAN_MOVED, JAPAN_BYTES,
+                 ('JAPAN',)),
+    0x39A18397: ('Downtown Nekketsu Monogatari (Japan) widescreen', 'ntsc', JAPAN_MOVED, JAPAN_BYTES,
+                 ('JAPAN',)),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (4,)
@@ -749,7 +780,7 @@ HOOKS = [
     # tests (then the game's $EF3D left out, $EF4C placed), a running enemy's removal (bank 12).
     (0xF28E, 'a9 fc 8d 2d 05', lambda s: jsr(s['wide_spr_start'])),
     (0xEF2B, 'a5 08 c9 04 90 0c a5 0a c9 33 90 06 a5 09 05 0b f0 07',
-     lambda s: jsr(s['wide_spx']) + bytes([0xB0, 0x0D]) + jmp(0xEF4C)),
+     lambda s: jsr(s['wide_spx']) + bytes([0xB0, 0x0D]) + jmp(BUILD[2].get(0xEF4C, 0xEF4C))),
     ((12, 0x967F), 'b5 83 38 e5 dc b5 8c e5 dd', lambda s: jsr(s['wide_gone'])),
     # A walking enemy's turn back 10 pixels past the screen (bank 12): past the wide view.
     ((12, 0x93A1), 'b5 8c e5 dd', lambda s: jsr(s['wide_turn'])),
@@ -880,14 +911,14 @@ def pack(data, out):
         sys.exit('ZAXNES_TOOLS: the rust/tools folder of Zaxnes (its hackpack.py) is needed')
     sys.path.insert(0, tools)
     import hackpack
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d] + list(BUILD[4])
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    name, region, moved = BUILD
+    name, region, moved, originals, _ = BUILD
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
-        original = bytes.fromhex(original)
+        original = bytes.fromhex(originals.get(place, original))
         new = new_bytes(new, sym)
         new = new + bytes([NOP]) * (len(original) - len(new))
         assert len(new) == len(original), place

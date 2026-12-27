@@ -1,4 +1,4 @@
-# River City Ransom widescreen (2026-12-27) - USA and Europe done, Japan not done yet
+# River City Ransom widescreen (2026-12-27) - USA, Europe and Japan done
 
 Branches: Zaxnes `feat/wag-rivercityransom` (worktree `wt-ag-rivercityransom`), packs
 `wag-rivercityransom` (`zxpk-ag-rivercityransom`, folder `rivercityransomwide`). Hack doc:
@@ -13,7 +13,7 @@ as the drawer does; it matched the nametables on every row it draws.
 |---|---|
 | A1 margins | done: decoder from the screen records, the section's camera bounds (bank 1 `$B9EC`) |
 | A2 objects | done (`margin_enemies`): all 7 slots act off the screen; sprites drawn in the margins (`$EF2B`), the running enemy's removal and the walking enemy's turn back moved past the wide view |
-| A3 asleep / tint | waived: nothing made ahead (the list at the section's start, the gang spawner's members walk in awake) |
+| A3 asleep / tint | waived: no game gate moved; the gang members walk in active off the screen in the original (measured), the two off-screen waits (bank 12 ``, bank 9 ``) stay on the 4:3 view, the list is made at the section's start |
 | A4 attacks | waived: no 4:3 limit in the game (world boxes, thrown weapons never removed at the edge) |
 | A5 edge spawns | done (`margin_edge_spawns`): the gang spawner's points off the wide view, the game's test as fallback |
 | A6 reserve / slotless | waived: fixed number of enemies (two gang slots, three list slots) |
@@ -22,12 +22,12 @@ as the drawer does; it matched the nametables on every row it draws.
 | A9 smooth | done: `$F2A2`, 218 of 218 moving frames equal to the picture |
 | A10 level select | done: Down / Up + Select, the five districts' starts (`$F49A`) through the game's exit |
 | A11 parity | margin 0, defaults: RAM equal but the stack's return addresses |
-| A12 builds | Street Gangs (Europe) and its VC: PAL pack, run into Cross Town. Downtown Nekketsu Monogatari (Japan) and its VC: code moved, not done yet |
+| A12 builds | Street Gangs (Europe) and its VC: PAL pack, run into Cross Town. Downtown Nekketsu Monogatari (Japan) and its VC: own pack (`-D JAPAN`, places moved in the fixed bank, bounds ``), run into the first street, aids checked |
 | A13 | disassembly, doc, probes and the accessors patch in `rivercityransomwide` |
 
 Choices made without asking: the level select's warp list is the game's respawn table, not its
 dead debug skip (which needs `$F0` bit 7 and goes to `$42 + 1`); the decoder shows nothing past a
 section's camera bounds.
 
-Not checked at run time: a gang member made by the spawner with no point off the wide view (the
-second round of tries); the 2-player game; the Europe build past its first street.
+Checked: the spawner's second round (all eight points in the wide view at camera ``-``).
+Not checked at run time: the 2-player game; the Europe and Japan builds past their first street.
