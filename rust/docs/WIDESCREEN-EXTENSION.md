@@ -156,7 +156,9 @@ until then.
 | `$5009` | R/W | PRG window: first 256-byte page of that bank it shows |
 | `$500A` | R | the options of the ROM's built-in patch the player turned on, one bit each (see 7) |
 | `$501D` | R | the same options' bits 8-15 (a patch with more than eight options; power-on: as the host set them) |
-| `$500B` | R/W | execution zone: bit 7 on, bit 6 its data at `$3000`-`$3FFF`, bits 0-5 the page of the hack pack's code shown at `$2800`-`$3FFF` (`$2FFF` with bit 6) (below) |
+| `$500B` | R/W | execution zone: bit 7 on, bit 6 its data at `$3000`-`$3FFF`, bit 5 its time held (below), bits 0-4 the page of the hack pack's code shown at `$2800`-`$3FFF` (`$2FFF` with bit 6) (below) |
+| `$501E` | R/W | the zone's instructions only (bit 6): read, the machine's CPU cycle count, low byte, its high byte latched for `$501F`; write, n write cycles (n below `$80`) for the zone's exit to run (below) |
+| `$501F` | R/W | the zone's instructions only: read, the count's high byte `$501E` latched; write, n read cycles (n below `$80`), or n cycles owed (the value negative, two's complement) for the zone's exit (below) |
 | `$5100`-`$51FF` | W | high byte of the x of sprite *n* = (address & `$FF`) / 4 |
 | `$5300`-`$53FF` | RAM | with `$5007` bit 2: a second page of 64 sprites, OAM format |
 | `$5400`-`$54FF` | RAM | with `$5007` bit 2: high byte of the x of its sprite *n* at `$5400 + 4n`; its flags at `$5401 + 4n` (bit 0: drawn in the "asleep" tint, grey, as `$5101 + 4n` for the console's page) |
@@ -204,6 +206,28 @@ Details:
   bytes read as 0 at the fetches of dots 257-320, which still take place; the evaluation keeps the
   OAM index of each sprite it copies for that): a hardware PPU, which only knows the low byte,
   would draw a sprite at x = 298 at x = 42. Nor does such a sprite take one of the eight places of a line in the evaluation, or raise the overflow: the sprites on the screen all show.
+* **The zone's time** (lot WAG-POWERBLADE, opt-in: `$500B` bit 5, which a reset clears and a
+  state keeps). While it is set, every instruction fetched from the execution zone runs with the
+  machine held, as the overclock holds it (`WideExtension::enter_zone`, from the first fetch in
+  the zone to the first one out of it, `NesBus::leave_zone_as`): the PPU, the APU and the IRQ's
+  line stand still, so the pack's code takes none of the game's time. What is left is the
+  hook's own game bytes against the game's instructions they replace, which the pack's code
+  queues as the game's cycles for the zone's exit to run, in the game's order: `$501F` n read
+  cycles, `$501E` n write cycles (the bus runs them with the CPU halted; a read cycle is a
+  dummy read of the address the CPU is about to fetch, so that a DMC fetch starts on it as on
+  the game's own read). A negative `$501F` owes n cycles instead: the CPU's next n cycles hold
+  the machine (the yield at the game's wait does not drop them). `$501E` and `$501F` read the
+  machine's cycle count (the held cycles not counted), so that the pack measures the game code
+  it runs for objects the original does not have and owes that time back. An interrupt whose
+  entry starts with the program counter in the zone (it came at the end of the game's JMP or
+  JSR there, `CpuBus::interrupt_entry`) runs its entry and handler in the game's time, the zone's
+  queue kept for its exit. Two cycles cross the boundary: an RTS from the zone reads its return
+  address in the game (one cycle of the game's), and a game routine's RTS back into the zone
+  reads it there (one cycle held). A hook that is a JMP (three reads: the first three cycles of
+  any instruction) or a JSR in place of the game's JSR then gives the game its own cycle at each
+  instruction: Power Blade's RAM, the NMI's entry, the pads' read and the main loop's number
+  `$22` are the original's over 6000 frames at margin 0 with the widescreen's options on.
+
 * **Overclock.** At the start of line 240 the PPU arms `$5006` x 114 CPU cycles
   (`arm_overclock()`). For each of them `NesBus::tick()` runs the CPU and the cartridge only
   (`take_stall_cycle()`): the PPU and the APU stay still, so the picture, the sound and their
