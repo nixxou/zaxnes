@@ -8821,4 +8821,49 @@ mod tests {
 /// Name of the Metal Gear (USA) widescreen patch.
 pub const METALGEAR_USA: &str = "Metal Gear (USA) widescreen";
 
-const METALGEAR_USA_OPTIONS: &[HackOption] = &[];
+const METALGEAR_USA_OPTIONS: &[HackOption] = &[
+    // The guards and objects of the rooms left and right drawn in the margins, still where the
+    // game makes them when Snake walks in (their room's list, bank 4 `$801C`): pictures on the
+    // extension's second sprite page, built by the core's hook at the NMI's sprite build
+    // (`$C0A4`) once a room; with the bit off nothing is drawn.
+    HackOption {
+        key: "margin_enemies",
+        label: "Guards of the rooms beside in the margins (still until Snake walks in)",
+        label_fr: "Gardes des salles voisines dans les marges (immobiles jusqu'\u{e0} l'entr\u{e9}e de Snake)",
+        bit: 0,
+        default: true,
+    },
+    // Snake's life `$6D` kept at every damage: touch, bullets, the hurting floors, the traps.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (Snake loses no life)",
+        label_fr: "Invincible (Snake ne perd pas de vie)",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255) at the NMI's call of the frame's logic.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The play routine's Select test (`$D7FB`): with Left or Right held, a warp to the next or
+    // previous of the game's five start places (the new game's, its four demos').
+    HackOption {
+        key: "level_select",
+        label: "Warp (hold Left / Right, press Select in play: the game's 5 start places)",
+        label_fr: "T\u{e9}l\u{e9}portation (Gauche / Droite tenu, Select en jeu : les 5 d\u{e9}parts du jeu)",
+        bit: 4,
+        default: false,
+    },
+    // The margins' pictures drawn grey (their second-page flag, `$5401 + 4n` bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Grey the still guards in the margins",
+        label_fr: "Gardes immobiles des marges en gris",
+        bit: 6,
+        default: true,
+    },
+];
