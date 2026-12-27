@@ -31,6 +31,33 @@ impl History {
         Self { inner: Mutex::new(None) }
     }
 
+    /// Records the 32 columns of the screen of `row`, the first at world column `first` (as
+    /// [`History::decode`] does), without writing any margin.
+    pub fn record(&self, memory: &DecoderMemory<'_>, row: &BackgroundRow, key: u32, first: i32) {
+        let Ok(mut guard) = self.inner.lock() else {
+            return;
+        };
+        let record = guard.get_or_insert_with(|| Record { key, tiles: HashMap::new() });
+        if record.key != key || record.tiles.len() > MAX_ENTRIES {
+            record.key = key;
+            record.tiles.clear();
+        }
+        let nametable_row = row.coarse_y();
+        for column in 0..32 {
+            record
+                .tiles
+                .insert((first + column, nametable_row), nametable_tile(memory, *row, column));
+        }
+    }
+
+    /// The tile and sub-palette the screen showed at world column `world` of nametable row
+    /// `row` of the stage `key`, if it showed it.
+    pub fn recorded(&self, key: u32, world: i32, row: u8) -> Option<(u8, u8)> {
+        let guard = self.inner.lock().ok()?;
+        let record = guard.as_ref().filter(|record| record.key == key)?;
+        record.tiles.get(&(world, row)).copied()
+    }
+
     /// Records the 32 columns of the screen of `row`, the first at world column `first`, then
     /// writes the margin columns of `columns`: those left of the screen from the record (else the
     /// nametables), those right of it from the nametables. `key` names the stage.
