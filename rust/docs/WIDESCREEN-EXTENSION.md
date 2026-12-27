@@ -146,7 +146,7 @@ until then.
 | `$5004` | R/W | how far left of x = 0 the picture may show, in pixels (power-on `$FF`) |
 | `$5005` | R/W | how far right of x = 255 the picture may show, in pixels (power-on `$FF`) |
 | `$5006` | R/W | overclock: extra CPU time each frame, in scanlines (power-on 0) |
-| `$5007` | R/W | bit 0: four separate nametables; bit 1: sprites free of the extents; bit 2: second sprite page; bit 3: sprite high bytes kept from one page to the next; bit 5: sprite high bytes and flags kept per sprite page, see `$500C` (power-on 0) |
+| `$5007` | R/W | bit 0: four separate nametables; bit 1: sprites free of the extents; bit 2: second sprite page; bit 3: sprite high bytes kept from one page to the next; bit 5: sprite high bytes and flags kept per sprite page, see `$500C`; bit 6: the execution zone's code takes no time (below) (power-on 0) |
 | `$500C` | R/W | with `$5007` bit 5: the CPU page of the sprite page the ROM builds (`$02` for `$0200`); a write clears that page's high bytes and flags, which `$5100`-`$51FF` then write, and an OAM DMA takes those of its source page. The ROM writes them as it builds the page, nothing in the NMI (whose time a game counts) |
 | `$500D` | W | terrain port (lot WIDE-PARITY): the world column asked, low byte. Only for a game whose margin decoder knows its terrain (Super Mario Bros.); for any other the port does not exist (reads as the cartridge's) |
 | `$500E` | W | terrain port: the world column's high byte; the write asks, and the core answers at once from the margin decoder and the memory as it is then (mid-frame) |
@@ -156,6 +156,9 @@ until then.
 | `$5009` | R/W | PRG window: first 256-byte page of that bank it shows |
 | `$500A` | R | the options of the ROM's built-in patch the player turned on, one bit each (see 7) |
 | `$501D` | R | the same options' bits 8-15 (a patch with more than eight options; power-on: as the host set them) |
+| `$501E` | W | with `$5007` bit 6, from the zone: the machine runs that many CPU cycles now, the time of the game's code a hook stands in for (below) |
+| `$501F` | W | with `$5007` bit 6, from the zone: bit 0, the hold kept through the game's code until cleared (the game's routines a hack runs for things the original game does not have) |
+| `$5020` | W | with `$5007` bit 6, from the zone: CPU cycles the machine stays held once the zone is left (a hook's own cycles over the code it stands in for) |
 | `$500B` | R/W | execution zone: bit 7 on, bit 6 its data at `$3000`-`$3FFF`, bits 0-5 the page of the hack pack's code shown at `$2800`-`$3FFF` (`$2FFF` with bit 6) (below) |
 | `$5100`-`$51FF` | W | high byte of the x of sprite *n* = (address & `$FF`) / 4 |
 | `$5300`-`$53FF` | RAM | with `$5007` bit 2: a second page of 64 sprites, OAM format |
@@ -211,6 +214,24 @@ Details:
   cartridge must keep counting cycles: MMC1 ignores a write that follows another on the next
   cycle, and a frozen cartridge clock turns every bank switch made during the overclock into
   such a write (the game then jumps into the wrong bank).
+* **Timeless zone** (lot WIDE-AG, TMNT). With `$5007` bit 6, every instruction fetched from the
+  execution zone runs with the machine held, as the overclock holds it (`hold_for_zone()`, the
+  stall set to `HOLD`): the PPU, the APU and the frame do not move while the hack's code runs, the
+  cartridge still counts its cycles. The hold ends at the first instruction fetched outside the
+  zone (`take_stall_cycle(zone_instruction)`); an overclock in progress goes on after it. The last
+  cycle of an `RTS`, its dummy read of the return address, is the `RTS`'s own
+  (`CpuBus::read_return_address`): a return from the zone into the game is held whole, a return
+  into the zone is the game's. A hook so takes none of the game's frame time: the game keeps its
+  own lag frames, and its idle loop its count. What the hook stands in for, it gives back: a
+  `$501E` write runs the machine that many cycles at once (the game's instructions the patch
+  replaced, less the patch's own JSR), a `$5020` write holds the machine that many cycles more
+  once the zone is left (a JSR of 6 cycles in place of a `CMP abs` of 4), and `$501F` bit 0 keeps
+  the hold through the game's routines the hack runs for objects of its own (the original game
+  never runs them). A DMA unit's stolen cycles always run the machine (`dma_steal`), and one that
+  wants the bus during a `$501E` charge takes it there. Not saved in states (a state is made
+  between frames, never in a hold); a state with the stall at `HOLD` loads with no stall. Cost:
+  the hold is the stall's own test, made on the overclock's cold branch; the `RTS` read is the
+  fetch it was.
 * **Four nametables.** `$5007` bit 0 lays the console's 2 KiB of VRAM plus 2 KiB more out as
   2 x 2 nametables whatever mirroring the cartridge selects (`Ppu2C02::layout_of(cart)`, used by
   the renderer, the capture and the nametable accesses). The plane is then 512 x 480: a game that
