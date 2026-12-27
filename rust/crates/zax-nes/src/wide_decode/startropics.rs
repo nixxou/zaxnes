@@ -101,6 +101,24 @@ const ROOM_LAYOUT_RIGHT: u16 = 0x0153;
 const ROOM_LAYOUT: u16 = 0x0154;
 const DIRECTORY_BANK: usize = 16;
 const ROOM_OPS_BANK: usize = 27;
+/// The bank of the room features (`RoomDataBank`, 19 or 20), its feature table's pointer.
+const ROOM_DATA_BANK: u16 = 0x0134;
+const FEATURE_TABLE: u16 = 0xC002;
+/// The rooms' flags (`RoomFlagsTable`): bits 0 and 1 the doors of tile class `$A8` and `$A9`
+/// opened.
+const ROOM_FLAGS_TABLE: u16 = 0x0740;
+/// The tile records' table set (`RoomTileSet`, 0 or 2) and their tables (bank 20,
+/// `RoomTileMetatilePtrs`).
+const ROOM_TILE_SET: u16 = 0x0139;
+const TILE_RECORDS_BANK: usize = 20;
+const TILE_RECORD_TABLES: u16 = 0xD810;
+/// The seven exits (bank 28 at `$A000`): their room tile map address (`ExitTileLo/Hi`) and
+/// VRAM address (`ExitTileVram`, `ExitTileAttr`).
+const EXITS_BANK: usize = 28;
+const EXIT_LO: u16 = 0xADC5;
+const EXIT_HI: u16 = 0xADCC;
+const EXIT_VRAM: u16 = 0xADD3;
+const EXIT_VRAM_LO: u16 = 0xADDA;
 const FIXED_PAIRS: [(u8, u8); 6] = [(5, 6), (6, 5), (5, 11), (11, 5), (6, 11), (11, 6)];
 /// The room rows of the nametables (12 metatile rows).
 const ROOM_ROWS: i32 = 24;
@@ -362,6 +380,15 @@ fn nametable_address(row: BackgroundRow, column: i32) -> u16 {
 // ------------------------------------------------------------------------------------------------
 // The dungeons.
 
+/// A room screen's record in the dungeon's lists.
+struct Record {
+    layout: u8,
+    slot: u8,
+    feature: u8,
+    /// The right half of a wide room.
+    right_half: bool,
+}
+
 /// A dungeon's room data: the map bank and set, the lists of rooms.
 struct Dungeon {
     map_bank: usize,
@@ -398,8 +425,27 @@ impl Dungeon {
     /// The layout of room screen `screen`, as `Room_FindRecord` finds its record: list A (wide
     /// rooms) by its right screen, then list B, then list C. `None` when no room is there.
     fn layout_of(&self, memory: &DecoderMemory<'_>, screen: u8) -> Option<u8> {
+        Some(self.record_of(memory, screen)?.layout)
+    }
+
+    /// The record of room screen `screen` (`Room_FindRecord`). A wide room's record (list A) is
+    /// its right screen, its left one, the flag slot, the right and left layouts, the feature;
+    /// list B's and C's are the screen, the flag slot, the layout, the feature.
+    fn record_of(&self, memory: &DecoderMemory<'_>, screen: u8) -> Option<Record> {
         let list = |offset: u16| {
             bank_word(memory, DIRECTORY_BANK, 0xC000, self.directory.checked_add(offset)?)
+        };
+        let byte = |at: u16, k: u16| Self::directory_byte(memory, at.checked_add(k)?);
+        let wide = |at: u16, right_half: bool| {
+            Some(Record {
+                layout: byte(at, if right_half { 3 } else { 4 })?,
+                slot: byte(at, 2)?,
+                feature: byte(at, 5)?,
+                right_half,
+            })
+        };
+        let single = |at: u16| {
+            Some(Record { layout: byte(at, 2)?, slot: byte(at, 1)?, feature: byte(at, 3)?, right_half: false })
         };
         let mut at = list(1)?;
         loop {
@@ -408,11 +454,11 @@ impl Dungeon {
                 break;
             }
             if right == screen {
-                return Self::directory_byte(memory, at.checked_add(3)?);
+                return wide(at, true);
             }
             if right > screen {
-                if Self::directory_byte(memory, at.checked_add(1)?)? == screen {
-                    return Self::directory_byte(memory, at.checked_add(4)?);
+                if byte(at, 1)? == screen {
+                    return wide(at, false);
                 }
                 break;
             }
@@ -425,14 +471,99 @@ impl Dungeon {
                 break;
             }
             if first == screen {
-                return Self::directory_byte(memory, at.checked_add(2)?);
+                return single(at);
             }
             at = at.checked_add(7)?;
         }
         let at = list(5)?;
-        (Self::directory_byte(memory, at)? == screen)
-            .then(|| Self::directory_byte(memory, at.checked_add(2)?))
-            .flatten()
+        (Self::directory_byte(memory, at)? == screen).then(|| single(at)).flatten()
+    }
+
+    /// The tile the game draws over room screen `screen`'s layout at tile column `column`, row
+    /// `y`, for an open door, as it draws it when the room is entered (`RoomScroll_03/04`, bank
+    /// 27): the doors are tile classes `$A8` and `$A9` that the room's feature record pokes into
+    /// the room tile map (`RoomFeatures_Done`); a door whose flag (`RoomFlagsTable` bit 0 or 1)
+    /// is set is drawn open, tile record 8 + (exit & 3) at the exit's VRAM address
+    /// (`RoomTileReq_ShowStairs2`). The exits looked at are the half's: 3-6 for a room of one
+    /// screen or a wide room's left half, 0-2 for its right half (`RoomScroll_DrawColumn`).
+    fn door_tile(&self, memory: &DecoderMemory<'_>, screen: u8, column: i32, y: i32) -> Option<u8> {
+        let record = self.record_of(memory, screen)?;
+        let flags = memory.ram(ROOM_FLAGS_TABLE + u16::from(record.slot & 0x0F)) & 3;
+        if flags == 0 {
+            return None;
+        }
+        let bank = usize::from(memory.ram(ROOM_DATA_BANK));
+        let table = bank_word(memory, bank, 0xC000, FEATURE_TABLE)?;
+        let entry = bank_word(memory, bank, 0xC000, table.checked_add(u16::from(record.feature) * 2)?)?;
+        let feature = (entry & 0x1FFF) | 0xC000;
+        let half_offset = bank_byte(memory, bank, 0xC000, feature + u16::from(!record.right_half))?;
+        let half_bit = if record.right_half { 0x10 } else { 0 };
+        let wanted = u16::try_from(y * 32 + column).ok()?;
+        let exits = if record.right_half { 0..3u16 } else { 3..7u16 };
+        for exit in exits {
+            let map = u16::from_le_bytes([
+                bank_byte(memory, EXITS_BANK, 0xA000, EXIT_LO + exit)?,
+                bank_byte(memory, EXITS_BANK, 0xA000, EXIT_HI + exit)?,
+            ]);
+            // The class the feature's pokes give the exit's place (the last one there wins).
+            let mut class = None;
+            let mut at = feature.checked_add(u16::from(half_offset))?;
+            loop {
+                let address = bank_byte(memory, bank, 0xC000, at)?;
+                if address == 0 {
+                    break;
+                }
+                let page = if address & 0x10 != 0 { 0x0700 } else { 0x0600 };
+                if page | u16::from((address & 0xEF) | half_bit) == map {
+                    class = Some(bank_byte(memory, bank, 0xC000, at + 1)?);
+                }
+                at = at.checked_add(2)?;
+            }
+            let open = match class {
+                Some(0xA8) => flags & 1 != 0,
+                Some(0xA9) => flags & 2 != 0,
+                _ => false,
+            };
+            if !open {
+                continue;
+            }
+            let base = (u16::from(bank_byte(memory, EXITS_BANK, 0xA000, EXIT_VRAM + exit)? & 3) << 8)
+                | u16::from(bank_byte(memory, EXITS_BANK, 0xA000, EXIT_VRAM_LO + exit)?);
+            if let Some(tile) = Self::record_tile(memory, 8 + (exit & 3), base, wanted) {
+                return Some(tile);
+            }
+        }
+        None
+    }
+
+    /// The tile tile record `number` (bank 20, `RoomTiles_Draw`) puts at nametable place `wanted`
+    /// when drawn from place `base`: a VRAM offset (sign, offset), a row stride, rows (count with
+    /// bit 7 for a column, then the tiles) up to a 0.
+    fn record_tile(memory: &DecoderMemory<'_>, number: u16, base: u16, wanted: u16) -> Option<u8> {
+        let byte = |address: u16| bank_byte(memory, TILE_RECORDS_BANK, 0xC000, address);
+        let set = u16::from(memory.ram(ROOM_TILE_SET) & 2);
+        let table = bank_word(memory, TILE_RECORDS_BANK, 0xC000, TILE_RECORD_TABLES + set)?;
+        let mut at = bank_word(memory, TILE_RECORDS_BANK, 0xC000, table.checked_add(number * 2)?)?;
+        let sign = byte(at)?;
+        let offset = u16::from(byte(at + 1)?);
+        let mut place = if sign == 0 { base.wrapping_add(offset) } else { base.wrapping_sub(offset) };
+        let stride = u16::from(byte(at + 2)?);
+        at += 3;
+        for _ in 0..32 {
+            let control = byte(at)?;
+            let step = if control & 0x80 != 0 { 32 } else { 1 };
+            for k in 0..u16::from(control & 0x7F) {
+                if place.wrapping_add(k * step) & 0x3FF == wanted {
+                    return byte(at + 1 + k);
+                }
+            }
+            at += 1 + u16::from(control & 0x7F);
+            if byte(at)? == 0 {
+                break;
+            }
+            place = place.wrapping_add(stride);
+        }
+        None
     }
 
     fn map_byte(&self, memory: &DecoderMemory<'_>, address: u16) -> Option<u8> {
@@ -557,6 +688,7 @@ impl Dungeon {
         let corner = u16::try_from((y & 1) * 2 + (column & 1)).ok()?;
         let tile = self.map_byte(memory, entry.checked_add(1 + corner)?)?;
         let palette = self.map_byte(memory, entry)? & 3;
+        let tile = self.door_tile(memory, screen, column, y).unwrap_or(tile);
         Some((tile, palette))
     }
 
