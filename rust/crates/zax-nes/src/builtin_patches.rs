@@ -5489,6 +5489,26 @@ const TMNT_USA_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: false,
     },
+    // A spawn of the game's own (its list's pass, its generators) finding every slot taken takes
+    // the slot of an object in a margin (one the original would not have); that object waits in
+    // hack RAM, its slot's bytes kept and drawn still, and is put back once its slot is free.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy of a margin gives its slot back once its picture is set: a picture drawn by
+    // the game's own sprite build in a slot lent for the draw alone, made again by the game's own
+    // list pass where it would have made it.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
 ];
 
 /// The options of the Kirby's Adventure pack.
