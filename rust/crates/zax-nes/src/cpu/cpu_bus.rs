@@ -22,6 +22,14 @@ pub trait CpuBus {
         self.read_code(address)
     }
 
+    /// One of the two dummy reads of the program counter `pc` an NMI's or an IRQ's entry makes
+    /// (not `BRK`'s): [`CpuBus::read_code`], but the entry is the game's time, never a hold of the
+    /// widescreen extension's zone (`$5007` bit 6), even taken while the program counter is in
+    /// the zone.
+    fn read_interrupt_dummy(&mut self, pc: u16) -> u8 {
+        self.read_code(pc)
+    }
+
     /// The opcode the CPU decodes from the byte `opcode` it fetched: the byte itself, unless
     /// the cartridge's famiclone CPU scrambles its opcode fetches (NES20DB step 7). No cycle.
     #[allow(clippy::inline_always)]
