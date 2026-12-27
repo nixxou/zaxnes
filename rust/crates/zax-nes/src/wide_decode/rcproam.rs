@@ -22,23 +22,46 @@
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder.
-pub struct RcProAm;
+/// The decoder of one build: where its track tables are (the RAM is the same in every build).
+pub struct RcProAm {
+    map_rows: u16,
+    halves_low: u16,
+    halves_high: u16,
+    blocks_low: u16,
+    blocks_high: u16,
+    tile_tables: u16,
+}
 
 /// CRC-32 of the USA build's data (iNES header excluded).
 pub const SOURCE_CRC: u32 = 0xDD06_2F9C;
+/// The European build (PAL, AxROM): the cells' tables 5 bytes further.
+pub const EUROPE_CRC: u32 = 0xE5A9_72BE;
+
+/// The USA build.
+pub const USA: RcProAm = RcProAm {
+    map_rows: 0x9BC8,
+    halves_low: 0xE6FA,
+    halves_high: 0xE729,
+    blocks_low: 0xE7B6,
+    blocks_high: 0xE7F8,
+    tile_tables: 0x9B1D,
+};
+
+/// The European build.
+pub const EUROPE: RcProAm = RcProAm {
+    map_rows: 0x9BC8,
+    halves_low: 0xE6FF,
+    halves_high: 0xE72E,
+    blocks_low: 0xE7BB,
+    blocks_high: 0xE7FD,
+    tile_tables: 0x9B1D,
+};
 
 const GAME_MODE: u16 = 0x000D;
 const MODE_RACE: u8 = 2;
 const CAMERA_X: u16 = 0x0032;
 const CAMERA_Y: u16 = 0x0036;
 const MAP: u16 = 0x064C;
-const MAP_ROWS: u16 = 0x9BC8;
-const HALVES_LOW: u16 = 0xE6FA;
-const HALVES_HIGH: u16 = 0xE729;
-const BLOCKS_LOW: u16 = 0xE7B6;
-const BLOCKS_HIGH: u16 = 0xE7F8;
-const TILE_TABLES: u16 = 0x9B1D;
 /// Cells across and down.
 const CELLS_ACROSS: i32 = 13;
 const CELLS_DOWN: i32 = 14;
@@ -63,7 +86,7 @@ impl MarginDecoder for RcProAm {
         let left = resolve_ring(i32::from(row.coarse_x()), 32, camera_x >> 3);
         let matching = (0..32)
             .filter(|&column| {
-                tile(memory, (left + column) * 8, py)
+                self.tile(memory, (left + column) * 8, py)
                     .is_some_and(|tile| (memory.nametable)(nametable_address(*row, column)) == tile)
             })
             .count();
@@ -71,7 +94,7 @@ impl MarginDecoder for RcProAm {
             return true;
         }
         for column in columns {
-            if let Some(tile) = tile(memory, (left + column) * 8, py) {
+            if let Some(tile) = self.tile(memory, (left + column) * 8, py) {
                 out.push(DecodedTile {
                     column,
                     tile,
@@ -108,7 +131,7 @@ impl MarginDecoder for RcProAm {
         };
         let left = resolve_ring(i32::from(row.coarse_x()), 32, word(memory, CAMERA_X) >> 3);
         for column in columns {
-            if let Some(tile) = tile(memory, (left + column) * 8, py) {
+            if let Some(tile) = self.tile(memory, (left + column) * 8, py) {
                 out.push(DecodedTile {
                     column,
                     tile,
@@ -150,22 +173,25 @@ fn rom_word(memory: &DecoderMemory<'_>, low: u16, high: u16) -> Option<u16> {
     Some(u16::from(rom(memory, low)?) | (u16::from(rom(memory, high)?) << 8))
 }
 
-/// The tile at plane point (`px`, `py`), as the drawers read it.
-fn tile(memory: &DecoderMemory<'_>, px: i32, py: i32) -> Option<u8> {
-    if px < 0 || py < 0 || (px >> 8) >= CELLS_ACROSS || (py >> 7) >= CELLS_DOWN {
-        return None;
+impl RcProAm {
+    /// The tile at plane point (`px`, `py`), as the drawers read it.
+    fn tile(&self, memory: &DecoderMemory<'_>, px: i32, py: i32) -> Option<u8> {
+        if px < 0 || py < 0 || (px >> 8) >= CELLS_ACROSS || (py >> 7) >= CELLS_DOWN {
+            return None;
+        }
+        let row_start = rom(memory, self.map_rows + u16::try_from(py >> 7).ok()?)?;
+        let cell = row_start.wrapping_add(u8::try_from(px >> 8).ok()?);
+        let cell = u16::from(memory.ram(MAP + u16::from(cell)));
+        let halves = rom_word(memory, self.halves_low + cell, self.halves_high + cell)?;
+        let half = u16::from(rom(memory, halves.wrapping_add(u16::try_from((px >> 7) & 1).ok()?))?);
+        let blocks = rom_word(memory, self.blocks_low + half, self.blocks_high + half)?;
+        let within = u16::try_from(((py >> 5) & 3) * 4 + ((px >> 5) & 3)).ok()?;
+        let block = rom(memory, blocks.wrapping_add(within))?;
+        let table_at =
+            self.tile_tables + u16::try_from(((py >> 3) & 3) * 8 + ((px >> 3) & 3) * 2).ok()?;
+        let table = rom_word(memory, table_at, table_at + 1)?;
+        rom(memory, table.wrapping_add(u16::from(block)))
     }
-    let row_start = rom(memory, MAP_ROWS + u16::try_from(py >> 7).ok()?)?;
-    let cell = row_start.wrapping_add(u8::try_from(px >> 8).ok()?);
-    let cell = memory.ram(MAP + u16::from(cell));
-    let halves = rom_word(memory, HALVES_LOW + u16::from(cell), HALVES_HIGH + u16::from(cell))?;
-    let half = rom(memory, halves.wrapping_add(u16::try_from((px >> 7) & 1).ok()?))?;
-    let blocks = rom_word(memory, BLOCKS_LOW + u16::from(half), BLOCKS_HIGH + u16::from(half))?;
-    let within = u16::try_from(((py >> 5) & 3) * 4 + ((px >> 5) & 3)).ok()?;
-    let block = rom(memory, blocks.wrapping_add(within))?;
-    let table_at = TILE_TABLES + u16::try_from(((py >> 3) & 3) * 8 + ((px >> 3) & 3) * 2).ok()?;
-    let table = rom_word(memory, table_at, table_at + 1)?;
-    rom(memory, table.wrapping_add(u16::from(block)))
 }
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row` (one screen).
