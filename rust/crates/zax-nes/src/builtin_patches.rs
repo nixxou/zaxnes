@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 157] = [
+const CATALOGUE: [BuiltinPatch; 158] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4706,6 +4706,26 @@ const CATALOGUE: [BuiltinPatch; 157] = [
         zone_data: true,
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
+    BuiltinPatch {
+        name: NINJAGAIDEN2_USA,
+        game: "Ninja Gaiden II",
+        rom_name: "Ninja Gaiden II - The Dark Sword of Chaos (USA)",
+        source_crc: 0xB780_521C,
+        // A hack pack (`ninjagaiden2wide`, `tools/build.py --pack`): the code in the zone fantome,
+        // the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/ninjagaiden2.rs`: the areas' layouts in PRG-ROM). The play loop waits for
+        // the NMI at $9BD9 (bank 4: BIT $15 / BPL): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "ninjagaiden2-widescreen.zxpk",
+        options: NINJAGAIDEN2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x9BD9, 0x9BDC)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5167,6 +5187,103 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Level select (Select in play clears the stage)",
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Ninja Gaiden II (USA) widescreen patch.
+pub const NINJAGAIDEN2_USA: &str = "Ninja Gaiden II (USA) widescreen";
+
+const NINJAGAIDEN2_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies and orbs made, living and drawn in the margins: the enemy list ($C56F) and
+    // the orbs' list ($9F30) read up to M / 16 blocks ahead, the removal band ($D478, $D494) moved
+    // out by M, the enemies that come from behind Ryu made at the wide view's edge, the behaviours
+    // translated and the ground read from the layout outside the screen (`wide_nmi`, WV_MO).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the list makes ahead runs its first turns, then sleeps (no behaviour, no move of
+    // its own, no collisions) until it is on the screen, where the game would have made it, or a
+    // reaching attack hits it (`wide_behaviour`, SLEEP).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Ryu's special weapons removed at the screen's edge and nothing outside the screen hit
+    // (`wide_hit_x`, `move_gate`). Off: the weapons fly on in the margins and the sword and the
+    // weapons hit what is there, from the 16-bit distances.
+    HackOption {
+        key: "ryu_attacks_4_3",
+        label: "Ryu's attacks limited to 4:3",
+        label_fr: "Attaques de Ryu limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // Awake enemies made ahead (margin_freeze off) live in four records of the extension's RAM,
+    // run each frame through a lent slot, not in the game's slots, which the game's own enemies
+    // always find (`reserve_run`). Off: they take the game's slots, three kept free.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn through a slot lent for the sprite build
+    // alone, made again by the game at its own block (`slotless_capture`).
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255), written at the NMI's start: no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($3B:$3A, fraction $39) reported at the play loop's wait ($E242), its logic done.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The touch of enemies and their shots, the spikes and the fire take no health ($CBFC,
+    // $CC6D); the knockback stays, pits and the timer still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits and the timer still kill)",
+        label_fr: "Invincible (les trous et le temps tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // The game's own debug stage select ($DC37), whose call at a new game the game left out
+    // ($CD36): A+Right / A+Left change the area, Start plays it.
+    HackOption {
+        key: "level_select",
+        label: "Level select (new game: A+Right / A+Left, then Start)",
+        label_fr: "Choix du niveau (nouvelle partie : A+Droite / A+Gauche, puis Start)",
         bit: 4,
         default: false,
     },
