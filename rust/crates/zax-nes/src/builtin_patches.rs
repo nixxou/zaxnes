@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 219] = [
+const CATALOGUE: [BuiltinPatch; 220] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5802,12 +5802,32 @@ const CATALOGUE: [BuiltinPatch; 219] = [
         zone_data: true,
         idle_loop: Some((0xFED0, 0xFED2)),
     },
+    BuiltinPatch {
+        name: MIGHTYFINALFIGHT_JAPAN,
+        game: "Mighty Final Fight",
+        rom_name: "Mighty Final Fight (Japan)",
+        source_crc: 0x2B16_0BF0,
+        // The USA hack built for the Japanese code (`mightyfinalfightwide`, -D JAPAN: the same
+        // code and RAM, the play loop and the object drawer 29 bytes lower).
+        bps: &[],
+        pack_file: "mff-japan-widescreen.zxpk",
+        options: MIGHTYFINALFIGHT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFED0, 0xFED2)),
+    },
 ];
 
 /// Name of the Mighty Final Fight (USA) widescreen patch.
 pub const MIGHTYFINALFIGHT_USA: &str = "Mighty Final Fight (USA) widescreen";
 /// Name of the Mighty Final Fight (Europe) widescreen patch.
 pub const MIGHTYFINALFIGHT_EUROPE: &str = "Mighty Final Fight (Europe) widescreen";
+/// Name of the Mighty Final Fight (Japan) widescreen patch.
+pub const MIGHTYFINALFIGHT_JAPAN: &str = "Mighty Final Fight (Japan) widescreen";
 
 const MIGHTYFINALFIGHT_USA_OPTIONS: &[HackOption] = &[
     // The enemies and objects drawn and alive in the margins (up to 128 pixels): DrawObject's band
