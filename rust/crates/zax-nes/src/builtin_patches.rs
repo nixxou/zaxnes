@@ -8034,8 +8034,9 @@ pub const POWERBLADE_EUROPE: &str = "Power Blade (Europe) widescreen";
 
 const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
     // The sector's list makes its enemies at the wide view's edges and they live, move and are
-    // drawn in the margins (up to 56 pixels: the game's 8-bit x and page bit, its collision map),
-    // their distances to Nova on 16 bits, their shots and children on their own page with
+    // drawn in the whole margin (their page kept by the pack, -2 to 2; past the game's collision
+    // map the sector's terrain from ROM through the decoder's terrain port), their distances to
+    // Nova on 16 bits, their shots and children on their own page with
     // margin_freeze off; the game code run for them owed back to the game's time (no lag of their
     // own): the pack's `margin_enemies` component.
     HackOption {
