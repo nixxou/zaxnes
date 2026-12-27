@@ -18,7 +18,12 @@ Branch `feat/wag-vice`, packs from `vicewide` (branch `wag-vice` of the packs' s
   game's own entry refused for its slot kept in the reserve (made while in the band, its holder
   removed when past the original band); eviction only of objects still ahead of their column,
   children marked by parent slot; a new area keeps the live objects' records; pictures drawn from
-  a turning start; overclock 18 lines at margin 0, 98 + OM x 70 / 128 with a margin.
+  a turning start.
+- Second review: the overclock with a margin is the frame's counted work (objects kept and past
+  the original band, asleep skips, sprites, entries read and spawned, pictures, second-page
+  sprites) times cycles from the probe's CYCLOG profile, plus a fixed part set by lag measures;
+  the drawn object's asleep state cached for its sprites (the hack's own time about halved).
+  Merged feat/wide-new (4db06ee3).
 - Not here (code reasons in the hack doc): margin_edge_spawns (no generators), driving stages'
   margins (road = screen width), climbing stages' margins, smooth scrolling in the parallax modes.
 
@@ -28,7 +33,8 @@ Branch `feat/wag-vice`, packs from `vicewide` (branch `wag-vice` of the packs' s
 - Entries: ENTRYLOG build, 10 stages, 2000 frames: all made with the defaults plus invincible; with
   the defaults alone one entry of 8-1 waits in the reserve for a slot its live in-band holder
   never frees (the plays differ: the original's player stalls and dies elsewhere).
-- Lag: measures in the hack doc (section 5).
+- Lag: missed NMIs at matched cameras, 7 runs of 5 stages: 430 original, 408 at margin 128, 406
+  at 64 (per run in the hack doc, section 5).
 - Aids checked in the probe (level select, invincible, time, smooth report).
 
 ## Not checked
