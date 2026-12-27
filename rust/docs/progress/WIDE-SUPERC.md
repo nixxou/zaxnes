@@ -22,11 +22,15 @@ with our own ca65/ld65 and its labels) and `supercwide/disasm/cyneprepou4uk`.
       shots off 4:3 kill in the right margin (3 against 0), REVIEW 2 entry sets equal (levels 1, 3;
       4 and 8 only extra entries), the reserve seen with a FEW_SLOTS test build.
 - [x] Aids: invincible (2 lives kept against 0), no slowdown (0 lag), level select (level 4 picked),
-      smooth x (394/394 level 3) and y (69/69 level 7).
+      smooth x (394/394 level 3) and y (69/69 level 7, 185/185 level 2, 988/988 level 6).
+- [x] Sleepers' pictures: a sleeper whose sprite is still 0 drawn with its kind's (seeded per level
+      from the original's first frames, then learned); only kinds that never draw stay unseen.
 - [x] CPU time: 160 lines with enemies in the margins (0-2 lag frames measured; 128 lines gave 9).
 - [x] A12: Super C (World) Anniversary `6CA0B45C` and Konami Collector's Series `69603DB7` by
-      signatures (catalogue entries, decoder CRCs), first level played. Not done yet: Probotector II
-      Europe/World and Super Contra (Japan), code moved everywhere.
+      signatures (catalogue entries, decoder CRCs), first level played. Probotector II Europe
+      (own pack, -D PROBOTECTOR; World by signatures) and Super Contra (own pack, -D JAPAN): places
+      found by bank alignment then by routine, first level at M128 with margins and enemies,
+      invincible, level select, smooth x checked; parity Japan equal, Probotector RNG only.
 - [x] Doc, probes (`supercwide/probes`, `tools/zaxnes-probe-accessors.patch`), pack in `packs/`.
 
 ## Choices made
