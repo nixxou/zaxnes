@@ -234,7 +234,17 @@ Details:
   once the zone is left (a JSR of 6 cycles in place of a `CMP abs` of 4), and `$501F` bit 0 keeps
   the hold through the game's routines the hack runs for objects of its own (the original game
   never runs them). A DMA unit's stolen cycles always run the machine (`dma_steal`), and one that
-  wants the bus during a `$501E` charge takes it there. Not saved in states (a state is made
+  wants the bus during a `$501E` charge takes it there. The board's own clocks stand still too
+  through a hold and its debt (`WideExtension::take_stall` tells `StallCycle::Timeless` from an
+  overclock cycle, `Cartridge::step_held_cpu_cycle`: an FME-7's IRQ counter of CPU cycles,
+  expansion audio, as for Gremlin 2's Japanese FME-7 build), the cycle still counted in
+  `memory.cpu_cycle` for a board that tells writes apart by it (MMC1); the overclock's cycles at
+  line 240 stay the board's time. Five boards still time something from `memory.cpu_cycle` and so
+  see a hold's cycles: `bandai_fcg` (its EEPROM port), `mega_type3` (the coin window),
+  `nrs_mmc1`, `nrs_mmc3` and `misc_n`; none has a pack yet. The stall branch of
+  `NesBus::tick_as` is out of line (`stalled_cycle_as`, `#[cold]`): a game with no stall pays
+  its test alone. The debt's cycles still to run, and the `$5022` latch, ride in a state's hold
+  block (flags in its first byte, which an earlier build wrote as a `bool`). Not saved in states (a state is made
   between frames, never in a hold); a state with the stall at `HOLD` loads with no stall. Cost:
   the hold is the stall's own test, made on the overclock's cold branch; the `RTS` read is the
   fetch it was.
