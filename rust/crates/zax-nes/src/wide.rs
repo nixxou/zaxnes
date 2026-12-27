@@ -144,6 +144,19 @@ const CLOCK_HIGH: u16 = 0x5022;
 /// first instruction fetched outside the zone gives the overclock left back.
 const HOLD: u32 = u32::MAX;
 
+/// What one CPU cycle is to the machine, as [`WideExtension::take_stall`] tells it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StallCycle {
+    /// The machine runs.
+    Run,
+    /// An overclock cycle: the PPU and the APU still, the board's clocks running (MMC1 tells
+    /// consecutive writes apart by their cycle, an IRQ counter of CPU cycles counts on).
+    Overclock,
+    /// A cycle of a zone hold (`$5007` bit 6, `$501F`) or of the debt it left (`$5020`): no time
+    /// for the machine at all, the board's own clocks included.
+    Timeless,
+}
+
 /// The execution zone: `$2000`-`$27FF` shows the code's first bytes, always; `$2800`-`$3FFF` a
 /// page of it.
 const ZONE_FIRST: u16 = 0x2000;
@@ -295,11 +308,14 @@ pub struct WideExtension {
     /// `$501F` bit 0: the hold goes on through the game's code too, until cleared (a hack running
     /// the game's routines for objects the original game does not have).
     explicit_hold: bool,
-    /// `$5022` as `$5021` latched it.
+    /// `$5022` as the last `$5021` read latched it (saved with the hold's block when not 0).
     clock_high: u8,
     /// `$5020`: CPU cycles the machine stays held for once the zone's code is left (the game's
     /// time a hook took over and above the code it stands in for).
     debt: u32,
+    /// The debt's cycles still to run, the first ones of the stall after the hold: zone time, no
+    /// time for the board's clocks either ([`StallCycle::Timeless`]). Saved with the hold's block.
+    debt_run: u32,
 }
 
 impl Default for WideExtension {
@@ -344,6 +360,7 @@ impl WideExtension {
             explicit_hold: false,
             clock_high: 0,
             debt: 0,
+            debt_run: 0,
         }
     }
 
@@ -933,6 +950,7 @@ impl WideExtension {
         self.stall = 0;
         self.held_stall = 0;
         self.debt = 0;
+        self.debt_run = 0;
         self.explicit_hold = false;
     }
 
@@ -950,23 +968,40 @@ impl WideExtension {
         if self.stall == 0 {
             return false;
         }
+        self.take_stall(zone_instruction) != StallCycle::Run
+    }
+
+    /// [`WideExtension::take_stall_cycle`], telling a cycle of the overclock (the board's time)
+    /// from one of a hold or of the debt a hook left (no time for the machine at all, the board's
+    /// own clocks included).
+    pub fn take_stall(&mut self, zone_instruction: bool) -> StallCycle {
+        if self.stall == 0 {
+            return StallCycle::Run;
+        }
 
         if self.stall == HOLD {
             if zone_instruction || self.explicit_hold {
-                return true;
+                return StallCycle::Timeless;
             }
-            // Back in the game's code: the overclock left, if any, goes on, and the cycles the
-            // hooks owe.
+            // Back in the game's code: the cycles the hooks owe first, then the overclock left,
+            // if any.
             self.stall = self.held_stall.saturating_add(self.debt);
+            // A debt still running when this hold began kept its rest in `debt_run`: the new
+            // debt adds to it, so neither runs the board's clocks.
+            self.debt_run = self.debt_run.saturating_add(self.debt);
             self.held_stall = 0;
             self.debt = 0;
             if self.stall == 0 {
-                return false;
+                return StallCycle::Run;
             }
         }
 
         self.stall -= 1;
-        true
+        if self.debt_run > 0 {
+            self.debt_run -= 1;
+            return StallCycle::Timeless;
+        }
+        StallCycle::Overclock
     }
 
     /// An instruction fetch in the execution zone: with `$5007` bit 6, the machine is held
@@ -979,19 +1014,15 @@ impl WideExtension {
         }
     }
 
-    /// The machine's cycle count `$5021` reads: its low byte, the high one latched for `$5022`.
-    pub fn read_clock(&mut self, cycles: i64) -> u8 {
+    /// `$5021` read with the machine's cycle count `cycles`: its low byte, the high one latched
+    /// for `$5022`; `None` while the window is locked (the read is then the cartridge's).
+    pub fn read_clock(&mut self, cycles: i64) -> Option<u8> {
+        if !self.unlocked {
+            return None;
+        }
         let [low, high, ..] = cycles.to_le_bytes();
         self.clock_high = high;
-        low
-    }
-
-    /// Whether the code at `pc` is the execution zone's and runs with the machine held (`$5007`
-    /// bit 6): its instruction boundaries are none of the game's, so an interrupt waits for the
-    /// game's next one.
-    #[must_use]
-    pub fn timeless_at(&self, pc: u16) -> bool {
-        self.layout & ZONE_TIMELESS != 0 && self.zone_offset(pc).is_some()
+        Some(low)
     }
 
     /// Whether the zone's code holds the machine (`$5007` bit 6) at this moment.
@@ -1022,19 +1053,37 @@ impl WideExtension {
         self.explicit_hold = false;
     }
 
-    /// Whether a hold or what it owes is in progress, for the state's extended block.
+    /// Whether a hold or what it owes is in progress, or a `$5022` latch is set, for the state's
+    /// extended block.
     #[must_use]
     pub const fn has_hold_state(&self) -> bool {
-        self.stall == HOLD || self.explicit_hold || self.debt != 0 || self.held_stall != 0
+        self.stall == HOLD
+            || self.explicit_hold
+            || self.debt != 0
+            || self.held_stall != 0
+            || self.clock_high != 0
+            || self.debt_run != 0
     }
 
     /// Appends the hold in progress ([`WideExtension::has_hold_state`]): a frame may end inside
-    /// a `$501E` charge or a DMA stolen in a hold.
+    /// a `$501E` charge or a DMA stolen in a hold. The first byte is a set of flags: bit 0 the
+    /// hold (the only one an earlier block has, as a `bool`), bit 1 the `$5022` latch after the
+    /// four fields, bit 2 the debt's cycles still to run after it.
     pub fn save_hold_state(&self, writer: &mut StateWriter) {
-        writer.write_bool(self.stall == HOLD);
+        let clock = self.clock_high != 0;
+        let debt_run = self.debt_run != 0;
+        writer.write_u8(
+            u8::from(self.stall == HOLD) | (u8::from(clock) << 1) | (u8::from(debt_run) << 2),
+        );
         writer.write_u32(self.held_stall);
         writer.write_u32(self.debt);
         writer.write_bool(self.explicit_hold);
+        if clock {
+            writer.write_u8(self.clock_high);
+        }
+        if debt_run {
+            writer.write_u32(self.debt_run);
+        }
     }
 
     /// Restores the block [`WideExtension::save_hold_state`] wrote, after
@@ -1043,11 +1092,17 @@ impl WideExtension {
     /// # Errors
     /// [`InvalidState`] when the block is truncated.
     pub fn load_hold_state(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
-        let holding = reader.read_bool()?;
+        let flags = reader.read_u8()?;
         self.held_stall = reader.read_u32()?;
         self.debt = reader.read_u32()?;
         self.explicit_hold = reader.read_bool()?;
-        if holding {
+        if flags & 2 != 0 {
+            self.clock_high = reader.read_u8()?;
+        }
+        if flags & 4 != 0 {
+            self.debt_run = reader.read_u32()?;
+        }
+        if flags & 1 != 0 {
             self.stall = HOLD;
         }
         Ok(())
@@ -1108,6 +1163,9 @@ impl WideExtension {
         self.held_stall = 0;
         self.explicit_hold = false;
         self.debt = 0;
+        // The hold's block, when the state has one, sets it again.
+        self.clock_high = 0;
+        self.debt_run = 0;
         self.zone = if with_zone { reader.read_u8()? } else { 0 };
         Ok(())
     }
@@ -1298,6 +1356,84 @@ mod tests {
         assert!(other.holding());
         let held = std::iter::from_fn(|| other.take_stall_cycle(false).then_some(())).count();
         assert_eq!(held, 114 - 14 + 2);
+    }
+
+    #[test]
+    fn the_cycle_count_reads_low_then_its_latched_high_byte_and_the_latch_is_saved() {
+        let mut locked = WideExtension::new();
+        assert_eq!(
+            locked.read_clock(0x1234),
+            None,
+            "locked: the cartridge's read"
+        );
+        let mut wide = unlocked(0);
+        assert_eq!(wide.read_clock(0x0012_3456), Some(0x56));
+        assert_eq!(
+            wide.read(0x5022),
+            Some(0x34),
+            "the high byte as $5021 latched it"
+        );
+        assert!(wide.has_hold_state(), "the latch rides in the hold's block");
+        let mut writer = StateWriter::with_capacity(0);
+        wide.save_hold_state(&mut writer);
+        let block = writer.into_vec();
+        let mut other = unlocked(0);
+        other
+            .load_hold_state(&mut StateReader::new(&block, 0).unwrap())
+            .unwrap();
+        assert_eq!(other.read(0x5022), Some(0x34));
+        assert!(!other.holding());
+        // A block of an earlier build: the hold as a `bool`, no latch.
+        let mut writer = StateWriter::with_capacity(0);
+        writer.write_bool(false);
+        writer.write_u32(0);
+        writer.write_u32(0);
+        writer.write_bool(false);
+        let old = writer.into_vec();
+        let mut earlier = unlocked(0);
+        earlier
+            .load_hold_state(&mut StateReader::new(&old, 0).unwrap())
+            .unwrap();
+        assert_eq!(earlier.read(0x5022), Some(0));
+    }
+
+    #[test]
+    fn a_hold_and_its_debt_are_timeless_the_overclock_is_not() {
+        let mut wide = unlocked(0);
+        wide.write(0x5007, 0x40);
+        wide.write(0x5006, 1);
+        wide.arm_overclock();
+        assert_eq!(wide.take_stall(false), StallCycle::Overclock);
+        wide.hold_for_zone();
+        assert_eq!(wide.take_stall(true), StallCycle::Timeless, "the hold");
+        wide.write(0x5020, 2);
+        assert_eq!(
+            wide.take_stall(false),
+            StallCycle::Timeless,
+            "the debt's first"
+        );
+        // A state taken in the middle of the debt keeps what is left of it.
+        let mut writer = StateWriter::with_capacity(0);
+        wide.save_state(&mut writer);
+        assert!(wide.has_hold_state());
+        wide.save_hold_state(&mut writer);
+        let block = writer.into_vec();
+        let mut other = unlocked(0);
+        let mut reader = StateReader::new(&block, 0).unwrap();
+        other.load_state(&mut reader, true, true).unwrap();
+        other.load_hold_state(&mut reader).unwrap();
+        for wide in [&mut wide, &mut other] {
+            assert_eq!(
+                wide.take_stall(false),
+                StallCycle::Timeless,
+                "the debt's last"
+            );
+            assert_eq!(
+                wide.take_stall(false),
+                StallCycle::Overclock,
+                "the overclock left"
+            );
+        }
     }
     #[test]
     fn the_zone_holds_the_machine_until_code_outside_it_runs() {

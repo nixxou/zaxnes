@@ -10,7 +10,7 @@ use crate::cpu::CpuBus;
 use crate::input::InputPorts;
 use crate::ppu::Ppu2C02;
 use crate::state::{InvalidState, StateReader, StateWriter};
-use crate::wide::WideExtension;
+use crate::wide::{StallCycle, WideExtension};
 use std::marker::PhantomData;
 
 /// Size of CPU work RAM.
@@ -246,9 +246,6 @@ pub struct NesBus {
     /// data accesses at `$3000`-`$3FFF` reach the extension when the zone holds its data there
     /// (`WideExtension::zone_data`), the game's still reach the PPU.
     zone_instruction: bool,
-    /// The dummy fetches an interrupt's entry still makes at a program counter in the execution
-    /// zone (`CpuBus::interrupt_entry`): the game's time, the zone's hold not taken for them.
-    zone_interrupt: u8,
     /// A DMA unit is stealing cycles from the CPU: during a hold of the extension's zone
     /// (`$5007` bit 6) they still run the machine, as the original game's own would.
     dma_steal: bool,
@@ -337,7 +334,6 @@ impl NesBus {
             fast_limit: i64::MAX,
             apu_quiet: 0,
             zone_instruction: false,
-            zone_interrupt: 0,
             dma_steal: false,
             rom_patches: None,
         }
@@ -848,18 +844,35 @@ impl NesBus {
         self.ppu.wide_mut().hold_for_zone();
     }
 
+    /// A cycle of [`Self::tick_as`] while the widescreen extension owes stall cycles: true when the
+    /// machine stays still for it (the CPU alone runs it). A DMA unit's stolen cycles in a hold
+    /// still run the machine (`dma_steal`). The cartridge sees an overclock cycle; a hold's or a
+    /// debt's is no time for its clocks (an FME-7's IRQ counter would bring its split up by the
+    /// hold's length), only counted. Out of line: the game without a stall pays the test alone.
+    #[cold]
+    #[inline(never)]
+    fn stalled_cycle_as<K: BoardKind>(&mut self) -> bool {
+        let cycle = self.ppu.wide_mut().take_stall(self.zone_instruction);
+        if cycle == StallCycle::Run || (self.dma_steal && self.ppu.wide().holding()) {
+            return false;
+        }
+        self.stall_cycles += 1;
+        if let Some(cartridge) = self.cartridge.as_mut() {
+            if cycle == StallCycle::Timeless {
+                cartridge.step_held_cpu_cycle();
+            } else {
+                cartridge.step_cpu_cycle_as::<K>();
+            }
+        }
+        true
+    }
+
     /// [`Self::tick`] with the board reached through `K` (lot CORE-2).
     pub fn tick_as<K: BoardKind>(&mut self) {
         // Widescreen extension overclock: the PPU and the APU stay still for this cycle. The
         // cartridge still sees it: MMC1 tells consecutive writes apart by their cycle, and a
         // bank switch is five writes in a row.
-        if self.ppu.wide_mut().take_stall_cycle(self.zone_instruction)
-            && !(self.dma_steal && self.ppu.wide().holding())
-        {
-            self.stall_cycles += 1;
-            if let Some(cartridge) = self.cartridge.as_mut() {
-                cartridge.step_cpu_cycle_as::<K>();
-            }
+        if self.ppu.wide().has_stall_cycles() && self.stalled_cycle_as::<K>() {
             return;
         }
 
@@ -1745,7 +1758,10 @@ impl NesBus {
             if let Some(register) = self.zone_data_address(address) {
                 if register == crate::wide::CLOCK_LOW {
                     let cycles = self.cycles;
-                    return self.ppu.wide_mut().read_clock(cycles);
+                    return match self.ppu.wide_mut().read_clock(cycles) {
+                        Some(value) => value,
+                        None => self.external_bus(),
+                    };
                 }
                 return match self.ppu.wide().read(register) {
                     Some(value) => value,
@@ -2019,6 +2035,13 @@ impl NesBus {
             if let Some(value) = self.wide_window_read(address) {
                 return Some(value);
             }
+            if address == crate::wide::CLOCK_LOW {
+                // The cycle count from a zone with its registers at $5000, as at $3021.
+                let cycles = self.cycles;
+                if let Some(value) = self.ppu.wide_mut().read_clock(cycles) {
+                    return Some(value);
+                }
+            }
             if let Some(value) = self.ppu.wide().read(address) {
                 return Some(value);
             }
@@ -2243,6 +2266,9 @@ impl NesBus {
                 // A charge from a zone without its data at $3000 (the registers at $5000): the
                 // same cycles given back.
                 self.charge_zone_cycles_as::<K>(value);
+            } else if address == 0x5023 {
+                // Likewise a charge of write cycles.
+                self.charge_zone_write_cycles_as::<K>(value);
             }
         }
 
@@ -2638,14 +2664,8 @@ impl NesBus {
         let zone = self.ppu.wide().zone_offset(address);
         self.zone_instruction = zone.is_some();
         if let Some(offset) = zone {
-            if self.zone_interrupt > 0 {
-                // An interrupt's entry from the zone: the game's time.
-                self.zone_interrupt -= 1;
-                self.zone_instruction = false;
-            } else {
-                // `$5007` bit 6: the hack's code takes none of the game's time.
-                self.ppu.wide_mut().hold_for_zone();
-            }
+            // `$5007` bit 6: the hack's code takes none of the game's time.
+            self.ppu.wide_mut().hold_for_zone();
             self.zone_read_cycle_as::<K>(address);
             let value = self.ppu.wide().code().get(offset).copied().unwrap_or(0xFF);
             self.data_bus = value;
@@ -2667,6 +2687,22 @@ impl NesBus {
             return value;
         }
         self.cpu_read_as::<K>(address)
+    }
+
+    /// An NMI's or an IRQ's dummy read of the program counter ([`CpuBus::read_interrupt_dummy`]):
+    /// at a program counter in the execution zone, the zone's code byte, but the entry's seven
+    /// cycles (these two reads, the pushes, the vector) are the game's time, no hold taken and the zone's
+    /// instruction over (`$5007` bit 6: the machine runs, a hold in progress ends and pays what
+    /// it owes). Stateless: whether the entry is the zone's is the address alone.
+    fn cpu_read_interrupt_dummy_as<K: BoardKind>(&mut self, pc: u16) -> u8 {
+        self.zone_instruction = false;
+        if let Some(offset) = self.ppu.wide().zone_offset(pc) {
+            self.zone_read_cycle_as::<K>(pc);
+            let value = self.ppu.wide().code().get(offset).copied().unwrap_or(0xFF);
+            self.data_bus = value;
+            return value;
+        }
+        self.cpu_read_as::<K>(pc)
     }
 
     fn cpu_write_as<K: BoardKind>(&mut self, address: u16, value: u8) {
@@ -2854,6 +2890,10 @@ impl CpuBus for NesBus {
         self.cpu_read_return_as::<AnyBoard>(address)
     }
 
+    fn read_interrupt_dummy(&mut self, pc: u16) -> u8 {
+        self.cpu_read_interrupt_dummy_as::<AnyBoard>(pc)
+    }
+
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn decode_opcode(&self, opcode: u8) -> u8 {
@@ -2888,14 +2928,6 @@ impl CpuBus for NesBus {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.dma_gave_back
-    }
-
-    fn interrupt_entry(&mut self, pc: u16) {
-        self.zone_interrupt = if (0x2000..0x4000).contains(&pc) { 2 } else { 0 };
-    }
-
-    fn defers_interrupt(&self, pc: u16) -> bool {
-        self.ppu.wide().timeless_at(pc) || (self.zone_instruction && self.ppu.wide().timeless_at(0x2000))
     }
 }
 
@@ -2937,6 +2969,10 @@ impl<K: BoardKind> CpuBus for KindBus<'_, K> {
         self.bus.cpu_read_return_as::<K>(address)
     }
 
+    fn read_interrupt_dummy(&mut self, pc: u16) -> u8 {
+        self.bus.cpu_read_interrupt_dummy_as::<K>(pc)
+    }
+
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn decode_opcode(&self, opcode: u8) -> u8 {
@@ -2969,15 +3005,6 @@ impl<K: BoardKind> CpuBus for KindBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
-    }
-
-    fn interrupt_entry(&mut self, pc: u16) {
-        self.bus.zone_interrupt = if (0x2000..0x4000).contains(&pc) { 2 } else { 0 };
-    }
-
-    fn defers_interrupt(&self, pc: u16) -> bool {
-        self.bus.ppu.wide().timeless_at(pc)
-            || (self.bus.zone_instruction && self.bus.ppu.wide().timeless_at(0x2000))
     }
 }
 
@@ -3016,6 +3043,10 @@ impl<K: BoardKind> CpuBus for FidelityBus<'_, K> {
         self.bus.cpu_read_return_as::<Fid<K>>(address)
     }
 
+    fn read_interrupt_dummy(&mut self, pc: u16) -> u8 {
+        self.bus.cpu_read_interrupt_dummy_as::<Fid<K>>(pc)
+    }
+
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn decode_opcode(&self, opcode: u8) -> u8 {
@@ -3044,15 +3075,6 @@ impl<K: BoardKind> CpuBus for FidelityBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
-    }
-
-    fn interrupt_entry(&mut self, pc: u16) {
-        self.bus.zone_interrupt = if (0x2000..0x4000).contains(&pc) { 2 } else { 0 };
-    }
-
-    fn defers_interrupt(&self, pc: u16) -> bool {
-        self.bus.ppu.wide().timeless_at(pc)
-            || (self.bus.zone_instruction && self.bus.ppu.wide().timeless_at(0x2000))
     }
 }
 
@@ -3462,6 +3484,18 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
         self.read(address)
     }
 
+    fn read_interrupt_dummy(&mut self, pc: u16) -> u8 {
+        if (0x2000..0x4000).contains(&pc) {
+            let bus = &mut *self.bus;
+            bus.flush_fast_as::<K>();
+            let value = bus.cpu_read_interrupt_dummy_as::<K>(pc);
+            bus.fast_left = bus.fast_horizon();
+            return value;
+        }
+        self.bus.zone_instruction = false;
+        self.read(pc)
+    }
+
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn decode_opcode(&self, opcode: u8) -> u8 {
@@ -3505,15 +3539,6 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
-    }
-
-    fn interrupt_entry(&mut self, pc: u16) {
-        self.bus.zone_interrupt = if (0x2000..0x4000).contains(&pc) { 2 } else { 0 };
-    }
-
-    fn defers_interrupt(&self, pc: u16) -> bool {
-        self.bus.ppu.wide().timeless_at(pc)
-            || (self.bus.zone_instruction && self.bus.ppu.wide().timeless_at(0x2000))
     }
 }
 

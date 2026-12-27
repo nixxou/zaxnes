@@ -273,10 +273,6 @@ impl Cpu6502 {
 
         if self.jammed {
             self.read_code(bus, self.pc);
-        } else if (self.poll_nmi || self.poll_irq) && bus.defers_interrupt(self.pc) {
-            let opcode = self.read_pc(bus);
-            let opcode = bus.decode_opcode(opcode);
-            self.execute(bus, OpcodeTable::get(opcode));
         } else if self.poll_nmi {
             // Cleared before the sequence runs, so that an edge arriving during the seven
             // cycles of the handler entry is still latched for the next boundary.
@@ -315,6 +311,14 @@ impl Cpu6502 {
         let value = bus.read_code(address);
         self.end_cycle(bus);
         value
+    }
+
+    /// One of an interrupt entry's dummy reads of the program counter
+    /// ([`CpuBus::read_interrupt_dummy`]).
+    #[inline]
+    fn read_interrupt_dummy<B: CpuBus + ?Sized>(&mut self, bus: &mut B) {
+        bus.read_interrupt_dummy(self.pc);
+        self.end_cycle(bus);
     }
 
     #[inline]
@@ -396,9 +400,9 @@ impl Cpu6502 {
             // BRK has already consumed its opcode; it also skips the signature byte.
             self.read_pc(bus);
         } else {
-            bus.interrupt_entry(self.pc);
-            self.read_code(bus, self.pc);
-            self.read_code(bus, self.pc);
+            // An NMI or an IRQ: the entry is the game's time, whatever the program counter.
+            self.read_interrupt_dummy(bus);
+            self.read_interrupt_dummy(bus);
         }
 
         let [pc_lo, pc_hi] = self.pc.to_le_bytes();
