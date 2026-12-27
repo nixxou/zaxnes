@@ -5919,7 +5919,7 @@ const MIGHTYFINALFIGHT_USA_OPTIONS: &[HackOption] = &[
     HackOption {
         key: "invincible",
         label: "Invincible (no health lost)",
-        label_fr: "Invincible (aucune vie perdue)",
+        label_fr: "Invincible (aucun point de vie perdu)",
         bit: 1,
         default: false,
     },
