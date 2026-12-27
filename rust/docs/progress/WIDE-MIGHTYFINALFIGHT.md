@@ -18,7 +18,8 @@ Night lot of 2026-12-27 (`widescreen-nuit/PROMPT.md`). The hack's document:
 | smooth_scroll | done (bit 3): reported from the play loop after the camera's move; none on lag frames |
 | invincible | done (bit 1): the hit's and the special move's health losses subtract 0 (every loss of `$3A` in the game) |
 | level_select | done (bit 4): Select in play ends the section the game's own way (action `$0E`), through the stages to the ending |
-| parity | core = reset vector + checks only; options off, margin 0: all RAM equal at 24 points of 6000 frames in the three builds; margins on, no_slowdown off: 96 lines (16 at margin 0) give the original's lag (USA no real lag in both; Europe 54/55; Japan 51/51; margin 0 frame for frame) |
+| parity | core = reset vector + checks only; options off, margin 0: all RAM equal at 24 points of 6000 frames in the three builds; margins on, no_slowdown off: 96 lines (16 at margin 0) give the original's lag (USA no real lag in both; Europe 56/55; Japan 53/51, the extra frames in fights the margins changed; margin 0 frame for frame) |
+| judge round 1 | fixed: margin sprites hidden when the page is given up (pause, game over, continue); beaten only on the game's defeat, other removals drop the made-ahead mark; no slots ahead in stage 4 section 2 nor with a stage-bank object; awake made-ahead foes counted on screen; screen-coordinate sprites and far pages keep the game's tests; grey flag read from the right bit; French label |
 | A12 | done: Europe (PAL, same places), Japan (play loop and object drawer 29 bytes lower, `-D JAPAN`) |
 
 ## Lessons
