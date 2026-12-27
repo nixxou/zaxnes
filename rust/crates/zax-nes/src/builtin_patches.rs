@@ -6203,6 +6203,34 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
 pub const GOONIES2_USA: &str = "The Goonies II (USA) widescreen";
 
 const GOONIES2_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies made, moving and drawn in the margins (up to 88 pixels): list A's window
+    // and list B's read-ahead moved out, the removal band past the wide view, the sprites' high
+    // bytes. The pack's component of that name: every widescreen hook, so that off the game is the
+    // original.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the hack makes in a margin waits, its handler and animation not run, until it is on
+    // the screen's page, where the game makes its enemies (`wide_ai`).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies' sprites drawn grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
     // Nearly a frame more of CPU time (overclock 255, the NMI's last call $C0BC): no lag frames.
     HackOption {
         key: "no_slowdown",
