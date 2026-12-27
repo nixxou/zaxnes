@@ -106,10 +106,38 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
   (`builtin_patches::margin_at_reset`), as the reset would have.
 - **The frame's settings** (component `margin_enemies`, `wide_nmi`, `$C0C3` in place of
   `JSR $C60B`, every NMI): the margin again, the people's margin (below) and their band, the
-  second sprite page's mode (`$5007` bit 2, once the page is cleared), and the CPU time: without
-  `no_slowdown`, 128 lines after a frame the people loop drew a person (`wide_draw` sets the flag,
-  the NMI clears it), 0 otherwise: a map's load, the menus' screen and the battles keep the
-  original's time.
+  second sprite page's mode (`$5007` bit 2, once the page is cleared), and the CPU time's count
+  started again (below).
+- **The CPU time** (with `margin_enemies`, `no_slowdown` off): every hook counts the cycles it
+  adds to the game's (`ADD`, constants of each path in `src/costs_us.inc` / `costs_jp.inc`, worked
+  out from the assembled code by `tools/costs.py` with the cycle walker `tools/cycles.py`, page
+  crossings included; every branch of a hook's path has the same cycles both ways, or its own
+  constant; some routines are aligned or padded for it). `pay16` pays the count at once:
+  L = (count + 113) / 114 lines added to `$5006` (at most 255 in a frame), and the lines' cycles
+  past the count (0 to 113) spent in a sled of `NOP`s in `pay16` itself, so that the game gets
+  back exactly what the hooks took. Zaxnes grants the lines at line 240, so a payment counts in
+  its frame when it is made before then:
+  - the NMI's own cost is a constant: its lines (`NMI_LINES`) and its sled (`NMI_SLED_N`) are
+    worked out by `tools/costs.py`, the NMI writes them without touching the main loop's count
+    (an NMI can come in the middle of a payment); it counts the frames (`WV_FRM`), and the main
+    loop's lines are those of the frame its payment is made in (a payment that an NMI cut is made
+    again for the new frame);
+  - after each person drawn in a margin (`grant`, the end of the person's sprites): the whole
+    lines owed so far, at once, so that a long people loop still gets, at line 240, the lines of
+    the people drawn before it;
+  - at the end of the people loop (`wide_paid`, USA `$DBB6` / Japanese `$D9C5`, in place of
+    `STX $3A / LDA $03`), and at the wait for the NMI (smooth scrolling, `wide_wait`).
+  - A second people pass in the same frame (the game runs one when its frame ends early) draws
+    nothing more: the page keeps the first pass's people (`wide_paid` sets the people's margin
+    to 0 until the NMI; `wide_pass` keeps the page when the pass's own call finds it 0).
+- **The wait for the NMI** (`margin_enemies`, `wide_wait`, USA `$C1E5` / Japanese `$C0E7`, in
+  place of the loop `LDA $00 / BNE`): with `no_slowdown` on, the game's loop, through its own
+  place each turn, so that Zaxnes ends the overclock there (`idle_loop`). Off, what is still owed
+  is paid, then the same loop turns in the zone, where Zaxnes does not end the overclock: every
+  line granted is taken, and the loop turns as the original's from the original's arrival on
+  (Zaxnes ending the overclock at the game's own loop would leave the loop's turns out of step
+  with the original's by up to 5 cycles after the NMI). With nothing owed, the path to the loop
+  is 24 cycles: four of the loop's turns. The game's end of the wait (`$FF` in `$00`) follows.
 - **The people in the margins** (`margin_enemies`, labelled "People in the margins": the maps'
   only moving things are their people, the fights are random and on their own screen). The
   game's logic, sprite groups and sprites stay the original's; a person past the screen's edges
@@ -132,13 +160,17 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
 
   A person crossing the screen's edge is drawn by the game on its side and by the page on the
   other, from the same x. The 8-sprites-per-line limit now counts the margins' people too.
-- **Still people** (`margin_freeze`, off by default: the game's own rule is that every person
-  walks wherever it is; and `margin_freeze_tint`, on by default), read by `wide_still` at the
+- **Still people** (`margin_freeze`, on by default as in Dragon Warrior III; off, the game's own
+  rule that every person walks wherever it is; and `margin_freeze_tint`, on by default), read by
+  `wide_still` at the
   people's moves (`$D924`, in place of `LDA $03 / AND #$0F`, X the person, with the people's
   margin only): a person past the game's own band (its x less the player's plus 128 from -7 to
   262 and its y plus `$6F` from -13 to 242, the tests of the people's drawing `$DB41` and `$DB58`)
   keeps its place, its step and its facing (the moves' next person, `$DB29`) and walks again from
-  where it stood once it is in the band; the RNG is not drawn for it meanwhile. With the tint, its
+  where it stood once it is in the band; the RNG is not drawn for it meanwhile. Two kinds always
+  move: every person while a scripted walk runs (`$38` bit 7: the prologue's soldier, King
+  Midenhall's walk to the stairs; the field loop `$CCD2` waits on it, `JSR $D8CB / LDA $38 / BMI`)
+  and a person on a set path (its motion nibble `$0540,X & $F0` = `$20`). With the tint, its
   sprites on the second page carry the asleep flag (`$3400 + 4 n + 1` bit 0: drawn grey).
 - **The joypad in the overclock**: the first build of the pack kept the last buttons when a read
   gave `$FF`; Zaxnes' core now counts the overclock's cycles for the controller ports (a `$4016`
@@ -150,14 +182,17 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
 - **Smooth scrolling** (component `smooth_scroll`): `wide_smooth` at the wait for the NMI (`$C1DC`,
   in place of `LDA #$00 / STA $6007`), the frame's work done: the player's pixel less the screen's
   offset (`$2A:$2B` - 128, `$2C:$2D` - 112), x and y in whole pixels (status 5: the game moves a
-  pixel a frame, there is no fraction). Only in the field (`$1F` not `$FF`, `$8E` 0); the battles
-  and the menus' screen report nothing.
+  pixel a frame, there is no fraction). Only in the field (`$1F` not `$FF`, `$8E` 0, a map loaded:
+  `$31` not 0); the battles, the menus' screen, the title and the name entry report nothing
+  (status 0).
 - **Invincible** (component `invincible`), every path by which a party member's hit points go
   down:
   - the battles' damage (bank 4 `$AF31`, `LDA $B0` / `LDA $B1` made `LDA #$00`): the subtraction
     takes 0; its message still says the damage (`$AEFF` is the only way to it, through `$AF9B`);
   - an enemy's Defeat and Sacrifice (bank 4 `$AD63`, `wide_defeat` in place of `JSR $AF55`): the
-    member resists, the game's own message of a resisted Defeat (`$40`, as at `$AD5A`);
+    member resists, the game's own message of a resisted Defeat (`$40`, as at `$AD5A`), for an
+    enemy's Sacrifice too (`$AD69` goes to the same `$AD63`): the battle then says the Defeat
+    was resisted;
   - the member's own Sacrifice (bank 4 `$A394`, `RTS` in place of `LDA #$27`): the enemies are
     hit, the caster lives;
   - the field (bank 6 `$A1C7`, `RTS` in place of `STA $0C`): the only routine that takes hit
@@ -185,7 +220,7 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the people of the towns, castles and shrines drawn in the margins |
-| `margin_freeze` | 5 | off | the people past the game's band stand still until they come into it |
+| `margin_freeze` | 5 | on | the people past the game's band stand still until they come into it |
 | `margin_freeze_tint` | 6 | on | the still people of the margins drawn grey |
 | `invincible` | 1 | off | no hit points lost: the battles' damage, Defeat, Sacrifice, the poison, the swamps, the floors |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
@@ -222,25 +257,38 @@ and PRG-RAM are the original's byte for byte (5, Parity).
   20000 frames from power-on through the title, the name entry, the prologue and the King's speech
   to walking in Midenhall's throne room with Select pressed, `probes/press_par.txt`): RAM
   (`$0000`-`$07FF`, the stack page included) and PRG-RAM the same byte for byte at frames 2000,
-  6000, 12000, 16000 and 20000, at margin 0 and at margin 128. With `margin_enemies` on at margin 0
-  the game's logic is the original's (only the stack differs at frame 6000), but its hooks take
-  cycles and the timing drifts: the random numbers (`$32`, drawn at each joypad read) differ by
-  frame 16000.
-- **Lag and the CPU time**: walking 2400 frames in Tantegel (14 people), with the people on and
-  `no_slowdown` off: 0 lines diverge from the original at margin 128 (the player's place and the
-  random numbers), 32 and 64 lines give the original's place and random numbers there. The
-  Japanese build, walking out of Cannock (map 6) onto the overworld: 64 lines diverge at margin
-  248 (more people drawn), 128 and 192 give the original's place and random numbers at frames 1200
-  and 2400; with the lines given after any frame, the overworld's load (the people's margin set,
-  nothing drawn) took fewer frames than the original's: hence the lines only after a frame the
-  people were drawn. The pack asks for 128; USA Tantegel and Cannock at margins 128 and 248, 2400
-  frames: the original's place and random numbers. With the core's controller fix the command
-  menu never opens by itself (Tantegel, margin 248, the people on, with and without
-  `no_slowdown`, 1200 frames, `$35` watched every frame: 0 frames open; the same in the Japanese
-  build's Cannock).
+  6000, 12000, 16000 and 20000, at margin 0 and at margin 128; again with this build, every 1000
+  frames from 1000 to 20000, margins 0 and 128 (`probes/par2.ps1`).
+- **Lag and the CPU time** (`margin_enemies` on, `no_slowdown` off, `OPTS=1`, from power-on with
+  `probes/press_par.txt`, against the ROM without the pack): the frames whose end finds the game
+  outside its wait (`$00` not 1 at the frame's end, `probes/busy00.ps1`; by the PC,
+  `probes/busy.ps1`, the hack's own loop counted as the wait) the original's 298 of 9000, the
+  same frames, at margins 0, 128 and 248; RAM (the stack page aside) and PRG-RAM the same byte
+  for byte every 1000 frames from 1000 to 9000 at the three margins. From frame 9279 the game
+  walks in a crowded room whose people loop takes 20000 cycles of the original's frame, its wait
+  reached at 28200 to 28800 of the 29780 (line 227 to 232): the hooks' cycles of the people met
+  after line 240 cannot be paid in that frame (Zaxnes grants the lines at line 240 only), the
+  hack has a lag frame every second frame there and the RAM differs from frame 10000 on, at the
+  three margins (12000 frames: 161 to 165 frames differ). The walker's counts against the
+  measured cycles: the NMI from `$C0C3` to `$C0C6` 1026 cycles more than the original's with the
+  accounting's first build (9 lines, its payment then made in the NMI), to the cycle; this
+  build's 228 (2 lines); the Japanese NMI's 342 (3 lines) from `$C09C` to `$C09F`; the wait's
+  arrival (`$C1DC`) and the people loop's places are the original's plus the cycles counted,
+  frame by frame. The Japanese build (`OPTS=1`,
+  `probes/press_jp_par.txt`): the original's 38 lag frames of 9000 by `$00`, the same frames, at
+  margins 0, 128 and 248; RAM and PRG-RAM the same at every 1000 frames from 1000 to 20000 but
+  one byte of the sound's work at frame 9000 (`$F4`, `$AE` against `$AF`: its sound runs in the
+  APU's IRQ, which the overclock's stall can let finish earlier, so the NMI cuts it elsewhere;
+  the next shot the same again). By the PC its sound IRQ, cut by the frame's end in the
+  original, counts as lag there (231 frames against the hack's 111): the main loop waits in both.
+  With the core's controller fix the command menu never opens by itself (Tantegel, margin 248,
+  the people on, with and without `no_slowdown`, 1200 frames, `$35` watched every frame: 0
+  frames open; the same in the Japanese build's Cannock).
 - **Smooth scrolling**: on the overworld walking right, the camera reported against the PPU's
   playfield on each of the 16 frames it moved, a constant offset (-128); in Tantegel walking up
-  and down, the reported y against the scroll `$06` a constant 192 (mod 240) on every frame.
+  and down, the reported y against the scroll `$06` a constant 192 (mod 240) on every frame. The
+  title and the name entry (`$31` 0, frames 1 to 1100 from power-on): nothing reported on any
+  frame.
 - **Invincible**: a battle from the overworld by Cannock (three Big Slugs), 4000 frames with A
   pressed: without the option the hit points `$063B` 28 down to 0 by frame 2000, then the death's
   return to Midenhall; with it 28 throughout, a slug dying. Sacrifice forced (the attack `$06E1`
@@ -264,13 +312,24 @@ and PRG-RAM are the original's byte for byte (5, Parity).
   margin drawn grey with the tint and in colour without it; walking right 100 frames, the two
   people of the right margin come into the band and walk again (x 320 to 237 then 256). With the
   option on at margin 0 nothing is still (Tantegel, 900 frames: the same 4 people walk as without it).
+  The prologue and King Midenhall's walk to the stairs with the option on (margin 128, `OPTS=21`,
+  power-on and `probes/press_par.txt`, 9000 frames): the scripted walks end (`$38` `$84` at
+  frames 4800-4900, `$82` at 6400, `$81` at 7100, `$85` at 8100, each back below `$80`), `$38`,
+  `$31`, the player's place `$2A`-`$2D` and the frame counter `$03` every 100 frames the same as
+  with the option off. Before the fix the soldier of the prologue (person `$84`, at `$0574`,
+  y +144, below the band) stood still and `$38` stayed `$84`.
 - **States**: a state made without the pack (Midenhall's throne room) loaded with it: the game goes
   on, the level select and the people work.
 - **Not checked (untested)**: the people of the later towns, shrines and Hargon's castle (the same
   people code); the ship (no state with the ship); the shoals, the watergate and Malroth's
   places on the overworld (the decoder follows their code; not seen in pictures); a still
   person whose script must walk it off the screen (it waits at the band's edge while the
-  option is on); the swamps (the same field routine as the floors and the poison).
+  option is on); the swamps (the same field routine as the floors and the poison). The cycle
+  walker counts an indexed read without a page crossing: the pictures' reads (`LDA ($12),Y`, Y 0
+  to 7) would take a cycle more where a picture crosses a page (not met in the checks above).
+  The crowded room from frame 9279 (5, Lag) lags with the people on and `no_slowdown` off: an
+  exact count there needs Zaxnes to grant the lines at the write (the stall at once), not at line
+  240.
 
 ## 6. Other builds
 
@@ -283,10 +342,11 @@ and PRG-RAM are the original's byte for byte (5, Parity).
   - the reset `$C4BB` (SEI, then CLD and the polls at `$C4BC`: `wide_boot` 14 cycles more, a NOP
     and a BIT of the zero page in place of the MMC1 reset);
   - the NMI (`$C000`) has no bank work and no sound: the sound runs in the APU frame IRQ (`$C49D`,
-    bank 3 `$8000`); the people's frame settings go at the NMI's release of the main loop's wait
-    (`$C096`, `LDA #$00 / STA $00`, after the picture's writes), no_slowdown at the IRQ's sound
-    bank switch (`$C4A7`, `LDA #$03 / JSR $C2D5`; the frame settings then leave the overclock to
-    it); the wait at `$C0E3` (`LDA #$01 / STA $00`, smooth scrolling), `$C0E7` (`idle_loop`);
+    bank 3 `$8000`); the people's frame settings go at the NMI's end (`$C09C`, in place of
+    `PLA / TAX / PLA`, every NMI, the busy one too), no_slowdown at the IRQ's sound bank switch
+    (`$C4A7`, `LDA #$03 / JSR $C2D5`; the frame settings then leave the overclock to it); the
+    wait at `$C0E3` (`LDA #$01 / STA $00`, smooth scrolling), its loop `$C0E7` (`idle_loop`,
+    `wide_wait`);
   - the people: their moves `$D724`, their loop's x test `$D94D` (29 bytes, written with JMPs), its
     y test `+$11` (-17 to 238), their drawing `$D9A0`, the sprite group `$DB7D`, the next person
     `$D9AD`, the picture `$DB45` (its attribute from the table, no follower's case), bank 3 `$FE9A`,
@@ -341,11 +401,12 @@ and PRG-RAM are the original's byte for byte (5, Parity).
 ; $D8CB, two of them each frame, on or off the screen); the pass draws those near the screen
 ; ($DB35-$DBB3: x on 16 bits from the player's, -7 to 255; then the window cover and the roof
 ; tests) in 13 sprite groups it lends in turn ($DDCB). Here (margin_enemies) the people past the
-; screen's edges that are in a margin pass the game's own row, cover and roof tests, then are
-; drawn on the extension's second sprite page ($3300, 64 sprites, their high bytes at $3400 + 4 n)
-; from their own place and picture, so that the game's sprite groups and logic stay the
-; original's. The halves of a person the game draws that are past the screen's edge go on that
-; page too.
+; screen's edges that are in a margin go through the game's row and roof tests in the hack's
+; code, then are drawn on the extension's second sprite page ($3300, 64 sprites, their high bytes
+; at $3400 + 4 n) from their own place and picture, so that the game's sprite groups, logic and
+; RAM stay the original's. The halves of a person the game draws that are past the screen's edge
+; go on that page too. Every cycle the hooks add is counted and paid with overclock lines in the
+; same frame (below), so that the game's frames end where the original's do.
 
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
@@ -356,6 +417,7 @@ WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 OPT_ENEMIES     = $01           ; margin_enemies (the people)
 OPT_FREEZE      = $20           ; margin_freeze (the people past the screen still)
 OPT_TINT        = $40           ; margin_freeze_tint (and drawn grey)
+OPT_NO_SLOWDOWN = $04           ; no_slowdown
 PAGE2           = EXT + $300    ; the second sprite page: 64 sprites, OAM format
 PAGE2_HI        = EXT + $400    ; + 4 n: the high byte of the x of its sprite n
 PAGE2_GREY      = EXT + $401    ; + 4 n: bit 0, its sprite n drawn grey (asleep)
@@ -395,13 +457,9 @@ WV_SAVE         = EXT + $223    ; the game's own save point, kept
 WV_OUT          = EXT + $224    ; the person being drawn is past the game's band (0 or 1)
 WV_S0           = EXT + $225    ; the still test's scratch
 WV_S1           = EXT + $226
-WV_DRAWN        = EXT + $227    ; 1: the people loop drew since the last NMI (its CPU time)
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
-.endif
-.ifndef HACK_LINES
-HACK_LINES      = 128           ; the CPU time the people's drawing takes, without no_slowdown
 .endif
 
 ; The game.
@@ -443,7 +501,10 @@ FIELD_LOOP      = $C579
 NPC_MOVED       = $D932         ; the moves' next person (X the person)
 DEFEAT_MESSAGE  = $9C8C         ; bank 4: the battle message A
 Y_BAND          = $80           ; the people's y band test: + $6F + $11 (-17 to 238)
-OPT_NO_SLOWDOWN = $04
+Y_TEST          = $11
+WAIT_LOOP       = $C0E7         ; the wait for the NMI's loop
+PASS_RETURN     = $D6E2         ; the people pass's call of the page clear ($D6E0), returning
+BANK_REC        = $C2D0         ; A the bank, recorded ($05F6, X at $43)
 .else
 PICTURE_PTR     = $DD3F         ; Y the person: $12/$13 its picture, $6D its number
 PARTY_ATTR      = $DD75         ; a follower's sprite attribute (carry set: A)
@@ -459,7 +520,84 @@ FIELD_LOOP      = $C700
 NPC_MOVED       = $DB29         ; the moves' next person (X the person)
 DEFEAT_MESSAGE  = $9CE5         ; bank 4: the battle message A
 Y_BAND          = $7C           ; the people's y band test: + $6F + $0D (-13 to 242)
+Y_TEST          = $0D
+WAIT_LOOP       = $C1E5         ; the wait for the NMI's loop
+PASS_RETURN     = $D8E2         ; the people pass's call of the page clear ($D8E0), returning
+BANK_REC        = $FFBB         ; A the bank, recorded ($05F6, X at $43)
 .endif
+MAP_NUMBER      = $31
+
+; The cycles of each hook's paths (tools/cycles.py writes them).
+.ifdef JAPAN
+.include "costs_jp.inc"
+.else
+.include "costs_us.inc"
+.endif
+
+; ---------------------------------------------------------------------------------------------
+; The CPU time (margin_enemies). Every hook counts the cycles it adds to the game's frame: the
+; ADD of each path is the path's own cycles (its ADD's 22 included) less the cycles of the game's
+; instructions it replaces on that path, worked out on the assembled code (tools/cycles.py:
+; every instruction, the branches' page crossings, the extension's RAM reads). They are owed in
+; WV_CL:WV_CH; pay16 adds them to the remainder WV_REM and turns each 114 cycles into a line of
+; overclock written to $3006 at once (no_slowdown off), so that the main loop is paid in the
+; frame the cost was taken, before the picture's end (line 240, where Zaxnes arms it), at the
+; people loop's end ($DBB6) and in the NMI. A line's own loop (PAY_STEP cycles) is counted in it.
+; At an NMI that finds the main loop at its wait ($00 not negative: the frame ended in time),
+; the game and the hack are again at the same point and the remainder starts again from half a
+; line (PAY_BIAS: the hack within 57 cycles of the original either way); at a busy NMI ($00
+; negative) the remainder carries on. With no_slowdown on (WV_PAYS 0) nothing is written: its
+; 255 lines cover all of it.
+WV_REM          = EXT + $228    ; 16 bits ($228, $229): the cycles owed past the lines granted
+WV_LINES        = EXT + $22A    ; the lines granted this frame
+WV_PAYS         = EXT + $22B    ; 1: write them (no_slowdown off)
+WV_CL           = EXT + $22C    ; the cost taken since the last payment, 16 bits
+WV_CH           = EXT + $22D
+WV_T9           = EXT + $22E
+WV_T8           = EXT + $22F
+WV_SAVE12       = EXT + $230    ; the game's $12, $13 (and $6D) kept around a person's drawing
+WV_SAVE13       = EXT + $231
+WV_SAVE6D       = EXT + $232
+WV_BANK         = EXT + $233    ; the game's recorded bank ($05F6) kept
+WV_S43          = EXT + $234    ; and its bank switch's X ($43)
+WV_BX           = EXT + $235    ; a roof's block, across and down
+WV_BY           = EXT + $236
+WV_END          = EXT + $237    ; the roof runs' end
+WV_MASK         = EXT + $238
+WV_VEC          = EXT + $239    ; the PRG-RAM read's stub (2 bytes)
+WV_PL           = EXT + $23B    ; the town map's offset, 16 bits
+WV_PH           = EXT + $23C
+WV_MC           = EXT + $23D    ; the multiplicand
+WV_MB           = EXT + $23E    ; the multiplier
+WV_FRM          = EXT + $240    ; the NMIs counted (the frame of the lines)
+WV_LF           = EXT + $241    ; the frame WV_LINES is of
+WV_NL           = EXT + $242    ; the NMI's own lines this frame
+WV_NA           = EXT + $243    ; the NMI's own temporaries
+WV_NB           = EXT + $244
+WV_NC           = EXT + $245
+WV_GF           = EXT + $246    ; the frame a grant began in
+WV_Q            = EXT + $247    ; the frame a payment began in
+GRANT_LINES     = EXT + $500    ; 256 bytes: floor(h x 256 / 114), at most 255 (page2_init)
+
+PAY_BIAS        = 57
+PAY_STEP        = 55            ; the cycles of one line's turn of pay16
+BANK_RECORD     = $05F6
+BANK_X          = $43
+PLAYER_ROOF     = $1D
+ROOFS           = $25           ; the roofs' pointer (Japan) / their presence (USA)
+WIDTH           = $21
+HEIGHT          = $22
+MOVING_SCRIPT   = $38           ; bit 7: a scripted walk runs (the game waits for it)
+
+.macro ADD n
+    LDA      WV_CL
+    CLC
+    ADC      #<(n)
+    STA      WV_CL
+    LDA      WV_CH
+    ADC      #>(n)
+    STA      WV_CH
+.endmacro
 
 .segment "CODE"
 .org $2000
@@ -500,103 +638,288 @@ wide_boot:
     JMP      RESET_GO
 .endif
 
-; The NMI's MMC1 refresh ($C0C3, in place of JSR $C60B, every NMI): the settings of the frame.
-wide_nmi:
-    LDA      WIDE_HOST
-    CMP      #MAX_MARGIN
-    BCC      :+
-    LDA      #MAX_MARGIN
-:   AND      #$F8
+; pay16: the cost owed (WV_CL:WV_CH, PAY_COST of this routine in it) paid at once, to the cycle:
+; L = (cost + 113) / 114 lines added (written to $3006, no_slowdown off), and the lines' cycles
+; past the cost (113 less the division's remainder, 0 to 113) spent here in a sled of NOPs (an
+; odd count ending with a BIT of the zero page; 1 cycle, which no instruction takes, as a line
+; more and 115), so that the hack takes exactly the lines' cycles. The division in 16 steps of
+; the same cycles; every way through the same cycles but the sled's. A and the flags not kept, X
+; and Y kept.
+pay16:
+    TXA
+    PHA
+    LDA      WV_CL                  ; + 113
+    CLC
+    ADC      #113
+    STA      WV_CL
+    LDA      WV_CH
+    ADC      #$00
+    STA      WV_CH
+    LDA      #$00                   ; the remainder
+    LDX      #16
+@div:
+    ASL      WV_CL
+    ROL      WV_CH
+    ROL
+    BCS      @big
+    CMP      #114
+    BCC      @small
+    SBC      #114
+    INC      WV_CL
+    JMP      @step
+@big:
+    SBC      #114
+    INC      WV_CL
+    BIT      $00
+    JMP      @step
+@small:
+    NOP
+    NOP
+    BIT      $00
+    JMP      @step
+@step:
+    DEX
+    BNE      @div
+    EOR      #$FF                   ; the cycles to spend: 113 - the remainder
+    SEC
+    ADC      #113
+    CMP      #$01
+    BNE      @spend
+    LDA      #115                   ; 1 cycle: a line more
+    INC      WV_CL
+    JMP      @lines
+@spend:
+    NOP
+    NOP
+    BIT      $00
+    BIT      $00
+@lines:
+    STA      WV_REM
+@frame:
+    LDA      WV_FRM                 ; the lines of this frame: 0 at its first payment
+    STA      WV_Q
+    CMP      WV_LF
+    BEQ      @same
+    STA      WV_LF
+    LDA      #$00
+    STA      WV_LINES
+    JMP      @sum
+@same:
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+@sum:
+    LDA      WV_LINES               ; + the lines (at most 255 in all)
+    CLC
+    ADC      WV_CL
+    BCS      @full
+    LDX      WV_CH
+    BNE      @full2
+    JMP      @count
+@full:
+    NOP
+    NOP
+    NOP
+@full2:
+    LDA      #$FF
+@count:
+    STA      WV_LINES
+    CLC                             ; and the NMI's
+    ADC      WV_NL
+    BCC      @put
+    LDA      #$FF
+    JMP      @write
+@put:
+    NOP
+    NOP
+@write:
+    LDX      WV_PAYS
+    BEQ      @nopay
+    STA      WIDE_OVERCLOCK
+    JMP      @check
+@nopay:
+    NOP
+    NOP
+    NOP
+@check:
+    LDA      WV_FRM                 ; an NMI since: this frame's lines again
+    CMP      WV_Q
+    BNE      @frame
+    LDA      #$00
+    STA      WV_CL
+    STA      WV_CH
+@sled:
+    LDA      WV_REM                  ; the sled: an even count's NOPs, an odd count's NOPs + BIT
+    LSR
+    BCS      @odd
+    EOR      #$FF                   ; even: sled_even + 57 - n / 2
+    SEC
+    ADC      #57
+    CLC
+    ADC      #<sled_even
+    STA      WV_VEC
+    LDA      #>sled_even
+    ADC      #$00
+    STA      WV_VEC + 1
+    NOP
+    JMP      @go
+@odd:
+    SEC                             ; odd: sled_odd + 57 - (n - 1) / 2 (the BIT 3 cycles of them)
+    SBC      #$01
+    EOR      #$FF
+    SEC
+    ADC      #56
+    CLC
+    ADC      #<sled_odd
+    STA      WV_VEC
+    LDA      #>sled_odd
+    ADC      #$00
+    STA      WV_VEC + 1
+@go:
+    JSR      @jump
+    PLA
+    TAX
+    RTS
+@jump:
+    JMP      (WV_VEC)
+
+sled_even:
+    .res     57, $EA
+    RTS
+sled_odd:
+    .res     56, $EA
+    BIT      $00
+    RTS
+.if (NMI_SLED_N .mod 2) = 0
+NMI_SLED        = sled_even + 57 - NMI_SLED_N / 2
+.else
+NMI_SLED        = sled_odd + 56 - (NMI_SLED_N - 3) / 2
+.endif
+
+; The NMI's settings of the frame (every NMI; the USA's at $C0C3 in place of JSR $C60B, the
+; Japanese build's at the NMI's end $C09C): the payment's start (above), the margin again, the
+; people's margin and their band, the still people's flags, the second sprite page's mode
+; ($5007 bit 2, once the page is cleared). Its cycles the same on every path.
+nmi_body:
+    INC      WV_FRM                 ; a new frame for the lines
+    LDA      WIDE_OPTIONS           ; WV_PAYS: no_slowdown off
+    AND      #OPT_NO_SLOWDOWN
+    CMP      #$01
+    LDA      #$00
+    ROL
+    EOR      #$01
+    STA      WV_PAYS
+    LDA      WIDE_HOST              ; the margin (the host offers at most 248)
+    AND      #$F8
     STA      WIDE_REQ
     STA      WV_M
-    ; The people's margin (margin_enemies).
-    LDY      #$00
-    LDA      WV_M
-    BEQ      :+
-    LDA      WIDE_OPTIONS
-    AND      #OPT_ENEMIES
-    BEQ      :+
-    LDY      WV_M
-:   STY      WV_MO
-    ; Still people (margin_freeze) and grey (margin_freeze_tint): with the people only.
+    STA      WV_MO
+    CMP      #$01                   ; still people (bit 5) and grey (bit 6), with a margin
     LDA      #$00
+    ROL
+    STA      WV_NA
+    LDA      WIDE_OPTIONS
+    LSR
+    LSR
+    LSR
+    LSR
+    LSR
+    AND      WV_NA
     STA      WV_FZ
+    LDA      WIDE_OPTIONS
+    LSR
+    LSR
+    LSR
+    LSR
+    LSR
+    LSR
+    AND      WV_FZ
     STA      WV_GREY
-    CPY      #$00
-    BEQ      @awake
-    LDA      WIDE_OPTIONS
-    AND      #OPT_FREEZE
-    BEQ      @awake
-    INC      WV_FZ
-    LDA      WIDE_OPTIONS
-    AND      #OPT_TINT
-    BEQ      @awake
-    INC      WV_GREY
-@awake:
-    TYA                             ; a sprite of the left margin: from x 256 - M - 7 (low byte)
+    LDA      WV_M                   ; a sprite of the left margin: from x 256 - M - 7
     CLC
     ADC      #$07
-    BCC      :+
-    LDA      #$FF
-:   EOR      #$FF
+    EOR      #$FF
     CLC
     ADC      #$01
     STA      WV_LV
-    TYA                             ; the band: 2 M + 271 wide
+    LDA      WV_M                   ; the band: 2 M + 271 wide
     ASL
-    STA      WV_NT
+    STA      WV_NA
     LDA      #$00
     ADC      #$01
     STA      WV_LIMHI
-    LDA      WV_NT
+    LDA      WV_NA
     CLC
     ADC      #$0F
     STA      WV_LIMLO
-    BCC      @mode
-    INC      WV_LIMHI
-    ; The second page on once it is cleared.
-@mode:
-    LDA      #$00
-    LDX      WV_INIT
+    LDA      WV_LIMHI
+    ADC      #$00
+    STA      WV_LIMHI
+    LDX      WV_INIT                ; the second page on once it is cleared
     CPX      #$A5
-    BNE      :+
+    LDA      #$00
+    BNE      @notyet
     LDA      #$04
-:   STA      WIDE_MODE
-    ; Without no_slowdown (its own 255): the lines that pay for the people's drawing (Zaxnes ends
-    ; them at the game's wait, $C1E5; the Japanese build's $C0E7).
+    BNE      @mode
+@notyet:
+    NOP
+    NOP
+@mode:
+    STA      WIDE_MODE
+    LDA      #NMI_LINES             ; the NMI's own cycles: its lines, the rest spent (the main
+    STA      WV_NL                  ; loop's count and lines left as they are)
+    LDX      WV_PAYS
+    BEQ      @nopay
+    STA      WIDE_OVERCLOCK
+    JMP      @sled
+@nopay:
+    NOP
+    NOP
+    NOP
+@sled:
+    JSR      NMI_SLED
+    RTS
+
 .ifdef JAPAN
-    ; The Japanese build's no_slowdown asks in the sound's IRQ: left to it when on.
-    LDA      WIDE_OPTIONS
-    AND      #OPT_NO_SLOWDOWN
-    BNE      @clocked
-.endif
-    LDA      #$00
-    LDX      WV_MO
-    BEQ      :+
-    LDX      WV_DRAWN               ; only after a frame the people loop ran: a map's load, the
-    BEQ      :+                     ; menus' screen and the battles keep the original's time
-    LDA      #HACK_LINES
-:   STA      WIDE_OVERCLOCK
-@clocked:
-    LDA      #$00
-    STA      WV_DRAWN
-.ifdef JAPAN
-    LDA      #$00                   ; the NMI's release of the wait (its two instructions)
-    STA      $00
+; The Japanese NMI's end ($C09C, in place of PLA / TAX / PLA, every NMI): the settings, then the
+; game's two pulls (X, then its Y into A for the TAY that follows).
+wide_nmi:
+    JSR      nmi_body
+    PLA
+    STA      WV_NA
+    PLA
+    STA      WV_NB
+    PLA
+    TAX
+    PLA
+    STA      WV_NC
+    LDA      WV_NB
+    PHA
+    LDA      WV_NA
+    PHA
+    LDA      WV_NC
     RTS
 .else
+wide_nmi:
+    JSR      nmi_body
     JMP      NMI_PART
 .endif
 
-; No slowdown (the component no_slowdown): the NMI's bank switch to the sound ($C0C6, in place
-; of LDA #$03 / JSR $C3D8), after the frame's settings: nearly a frame more of CPU time.
+; No slowdown (the component no_slowdown): the overclock 255 (the USA's NMI bank switch to the
+; sound $C0C6, in place of LDA #$03 / JSR $C3D8; the Japanese build's IRQ, $C4A7, in place of
+; LDA #$03 / JSR $C2D5).
 wide_clock:
     LDA      #$FF
     STA      WIDE_OVERCLOCK
     LDA      #$03
     JMP      BANK_SWITCH
 
-; The second page cleared once (y 247 everywhere, x high bytes 0), then on.
+; The second page cleared once (y 247 everywhere, high bytes and flags 0), then on; the grant's
+; table made (floor(h x 256 / 114), at most 255: 256 = 2 x 114 + 28 a step), in the extension's
+; RAM (the zone's own bytes are code only: a read there is the PPU's).
 page2_init:
     LDX      #$00
 @clear:
@@ -606,50 +929,138 @@ page2_init:
     STA      PAGE2_HI,X
     INX
     BNE      @clear
+    STA      WV_T8                  ; A, X 0
+    TAY
+@fill:
+    TYA
+    STA      GRANT_LINES,X
+    LDA      WV_T8
+    CLC
+    ADC      #28
+    CMP      #114
+    BCC      @under
+    SBC      #114
+    JMP      @rest
+@under:
+    NOP
+    NOP
+@rest:
+    STA      WV_T8
+    TYA
+    ADC      #$02
+    BCC      @room
+    LDA      #$FF
+    JMP      @next
+@room:
+    NOP
+    NOP
+@next:
+    TAY
+    INX
+    BNE      @fill
     LDA      #$A5
     STA      WV_INIT
+    ADD      C_INIT
     RTS
 
 ; The game's sprite page cleared ($C468, in place of LDX #$00 / LDA #$F0: the people pass's
-; start $D8E0, a change of map, a battle, the menus' screen): the second page's sprites of the
-; last pass hidden too, the page started again (the ones the pass makes are drawn again); the
-; rotation when they were more than the page holds. X and A as the game's two instructions.
+; start, a change of map, a battle, the menus' screen): the second page's sprites of the last
+; pass hidden too (16 cycles each, counted), the page started again; the rotation when they were
+; more than the page holds. X and A as the game's two instructions.
 wide_pass:
+    TSX                             ; the people pass's own call ($D8E0 / $D6E0) with the
+    LDA      $0104,X                ; people's margin 0 (a second pass in a frame: wide_paid
+    EOR      #>PASS_RETURN          ; puts it at 0 till the NMI; or no margin): the page kept
+    STA      WV_T0                  ; as the frame's first pass left it, nothing drawn again
+    LDA      $0103,X
+    EOR      #<PASS_RETURN
+    ORA      WV_T0
+    ORA      WV_MO
+    BNE      @pass
+    ADD      C_PASS_SKIP
+    LDX      #$00
+    LDA      #$F0
+    RTS
+@pass:
     LDA      WV_INIT
     CMP      #$A5
-    BNE      @counts
+    BEQ      @inited
+    LDA      #$00
+    STA      WV_T0
+    ADD      C_PASS_NEW
+    JMP      @counts
+@inited:
     LDA      WV_OLD
     CMP      WV_N
-    BCS      :+
+    BCS      @old
     LDA      WV_N
-:   ASL
+    JMP      @n
+@old:
+    NOP
+    NOP
+    NOP
+@n:
+    STA      WV_T0
     ASL
-    BEQ      @counts
+    ASL
+    BEQ      @zero
     TAX
     LDA      #$F7
-:   DEX
+@hide:
+    DEX
     DEX
     DEX
     DEX
     STA      PAGE2,X
-    BNE      :-
+    BNE      @hide
+    JMP      @counted
+@zero:
+    NOP
+    BIT      $00
+@counted:
+    LDA      #$00                   ; 16 cycles a sprite hidden
+    STA      WV_T1
+    LDA      WV_T0
+    ASL
+    ROL      WV_T1
+    ASL
+    ROL      WV_T1
+    ASL
+    ROL      WV_T1
+    ASL
+    ROL      WV_T1
+    CLC
+    ADC      WV_CL
+    STA      WV_CL
+    LDA      WV_T1
+    ADC      WV_CH
+    STA      WV_CH
+    ADD      C_PASS
 @counts:
     LDA      WV_N
     STA      WV_OLD
     LDA      WV_R                   ; the sprites asked for last pass: more than 64, the first
     STA      WV_RL                  ; drawn moves on by 16 (4 people)
     CMP      #65
-    BCS      :+
+    BCS      @rot
     LDA      #$00
     STA      WV_K
-    BEQ      @start
-:   LDA      WV_K
+    JMP      @start
+@rot:
+    LDA      WV_K
     CLC
     ADC      #16
     CMP      WV_RL
-    BCC      :+
+    BCC      @keep
     SBC      WV_RL
-:   STA      WV_K
+    JMP      @set
+@keep:
+    NOP
+    NOP
+    NOP
+@set:
+    STA      WV_K
+    ADD      C_PASS_ROT
 @start:
     LDA      #$00
     STA      WV_N
@@ -658,9 +1069,12 @@ wide_pass:
     LDA      #$F0
     RTS
 
-; The people loop's test of a person's x ($DB41, in place of the game's 21 bytes, A its x less
-; the player's plus 128, $0F:$0E): the game's band, -7 to 255, widened to the margins
-; (-M-15 to 255+M) with the people's margin. Z set: in the band. X (the person) and Y kept.
+; The people loop's test of a person's x (the USA's $DB41, the Japanese $D94D, in place of the
+; game's test, its x less the player's plus 128 at $0F:$0E, X the person): $0E + 7 as the game
+; leaves it; the game's band (-7 to 255): Z set, the game's tests and drawing go on. Past it, with
+; the people's margin M, a person in the margins (-M-15 to 255+M) goes through the game's own
+; row and roof tests here (margin_person) and is drawn on the second page; Z clear: the loop's
+; next person, as the game. X and Y kept.
 wide_band:
     LDA      X_REL_LO
     CLC
@@ -669,19 +1083,29 @@ wide_band:
     LDA      X_REL_HI
     ADC      #$00
     STA      WV_T1
-    LDA      WV_MO
-    BNE      @wide
-    LDA      WV_T1                  ; the game's: high byte 0, or 1 below 263
-    BEQ      @in
+    BEQ      @in0
     CMP      #$01
-    BNE      @out
+    BNE      @far
     LDA      X_REL_LO
     CMP      #$07
-    BCS      @out
-@in:
+    BCC      @in1
+    ADD      C_BAND_NEAR
+    JMP      @past
+@far:
+    ADD      C_BAND_FAR
+    JMP      @past
+@in0:
+    ADD      C_BAND_IN0
     LDA      #$00
     RTS
-@out:
+@in1:
+    ADD      C_BAND_IN1
+    LDA      #$00
+    RTS
+@past:
+    LDA      WV_MO
+    BNE      @wide
+    ADD      C_BAND_M0
     LDA      #$01
     RTS
 @wide:
@@ -702,68 +1126,421 @@ wide_band:
     CMP      WV_LIMLO
     LDA      WV_T2
     SBC      WV_LIMHI
-    BCC      @in
-    BCS      @out
+    BCC      @margin
+    ADD      C_BAND_OUT
+    LDA      #$01
+    RTS
+@margin:
+    JSR      margin_person
+    ADD      C_BAND_MARGIN
+    LDA      #$01
+    RTS
 
-; A person past the game's tests ($DB91, in place of TXA / TAY / JSR $DDCB, X the person, its x
-; less the player's plus 128 at $0F:$0E, its y at $10): its sprites past the screen's edges that
-; are in a margin drawn on the second page; then, one of the game's band, the game's drawing
-; (its sprite group); one past it, the people loop's next person.
+; A person in a margin (X): the game's row test ($DB58, $DC65: its y less the player's plus $6F,
+; drawn from -13 to 242; the Japanese -17 to 238) and roof test ($E218: its block's roof the
+; player's, $1D), as the game's but here (counted, the game's RAM untouched); then its sprites
+; on the second page (people_sprites, from its x and y). The game's window test leaves it alone:
+; the windows cover the screen's blocks only. X kept.
+margin_person:
+    LDA      NPC_Y,X                ; block y 16 + pixel - the player's + $6F
+    STA      WV_S1
+    LDA      #$00
+    LSR      WV_S1
+    ROR
+    LSR      WV_S1
+    ROR
+    LSR      WV_S1
+    ROR
+    LSR      WV_S1
+    ROR
+    ORA      NPC_SUB_Y,X
+    SEC
+    SBC      PLAYER_Y_PX
+    STA      WV_S0
+    LDA      WV_S1
+    SBC      PLAYER_Y_PX + 1
+    STA      WV_S1
+    LDA      WV_S0
+    CLC
+    ADC      #$6F
+    STA      WV_Y
+    LDA      WV_S1
+    ADC      #$00
+    STA      WV_S1
+    LDA      WV_Y                   ; the row: + $0D (+ $11), high byte 0
+    CLC
+    ADC      #Y_TEST
+    LDA      WV_S1
+    ADC      #$00
+    BEQ      @row
+    ADD      C_MP_ROW
+    RTS
+@row:
+    JSR      person_roof
+    CMP      PLAYER_ROOF
+    BEQ      @roof
+    ADD      C_MP_ROOF
+    RTS
+@roof:
+    LDA      X_REL_LO               ; its x: the game's $0F:$0E before its + 7
+    SEC
+    SBC      #$07
+    STA      WV_XL
+    LDA      X_REL_HI
+    STA      WV_XH
+    LDA      #$01
+    STA      WV_OUT
+    TXA
+    PHA
+    TAY
+    JSR      people_sprites
+    PLA
+    TAX
+    ADD      C_MP_DRAW
+    RTS
+
+; The roof of person X's block (the game's $E218: the block halved in a dungeon; 0 without
+; roofs, $25 | $26 0, or past the map's width $21 or height $22). A the roof; X kept.
+    .res     3, $EA ; pad
+person_roof:
+    LDA      NPC_X,X
+    STA      WV_BX
+    LDA      NPC_Y,X
+    STA      WV_BY
+    LDA      MAP_TYPE
+    CMP      #$02
+    BCC      @whole
+    LSR      WV_BX
+    LSR      WV_BY
+    JMP      @half
+@whole:
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+@half:
+    LDA      ROOFS
+    ORA      ROOFS + 1
+    BEQ      @none
+    LDA      WIDTH
+    CMP      WV_BX
+    BCC      @outw
+    LDA      HEIGHT
+    CMP      WV_BY
+    BCC      @outh
+.ifdef JAPAN
+    JMP      roof_runs
+.else
+    JMP      roof_map
+.endif
+@none:
+    ADD      C_ROOF_NONE
+    LDA      #$00
+    RTS
+@outw:
+    ADD      C_ROOF_OUTW
+    LDA      #$00
+    RTS
+@outh:
+    ADD      C_ROOF_OUTH
+    LDA      #$00
+    RTS
+
+.ifdef JAPAN
+; The Japanese roofs ($E046): runs in bank 2 at ($25), a row's last with bit 7, each
+; (byte & mask) + 1 blocks long (mask $3F in a town, $0F in a dungeon), its roof the bits above
+; the mask. Each byte read counts its own cycles (and the page its read crossed). Bank 2 through
+; the game's switch ($C2D0), its record and X ($05F6, $43) put back.
+roof_runs:
+    TXA
+    PHA
+    LDA      BANK_RECORD
+    STA      WV_BANK
+    LDA      BANK_X
+    STA      WV_S43
+    LDA      #$02
+    JSR      BANK_REC
+    LDA      MAP_TYPE               ; the mask: $3F in a town, $0F in a dungeon
+    CMP      #$02
+    LDA      #$00
+    ROL
+    ASL
+    ASL
+    ASL
+    ASL
+    STA      WV_T8
+    ASL
+    ORA      WV_T8
+    EOR      #$3F
+    STA      WV_MASK
+    LDY      #$FF
+    LDX      WV_BY
+@row:
+    CPX      #$00
+    BEQ      @found
+    DEX
+    ADD      K_ROW
+@skip:
+    INY
+    LDA      (ROOFS),Y
+    STA      WV_T9
+    TYA                             ; carry: the read crossed a page
+    CLC
+    ADC      ROOFS
+    LDA      WV_CL
+    ADC      #K_SKIP
+    STA      WV_CL
+    LDA      WV_CH
+    ADC      #$00
+    STA      WV_CH
+    LDA      WV_T9
+    BPL      @skip
+    JMP      @row
+@found:
+    LDA      #$FF
+    STA      WV_END
+@entry:
+    INY
+    LDA      (ROOFS),Y
+    STA      WV_T9
+    TYA
+    CLC
+    ADC      ROOFS
+    LDA      WV_CL
+    ADC      #K_ENTRY
+    STA      WV_CL
+    LDA      WV_CH
+    ADC      #$00
+    STA      WV_CH
+    LDA      WV_T9
+    AND      WV_MASK
+    SEC
+    ADC      WV_END
+    STA      WV_END
+    CMP      WV_BX
+    BCS      @hit
+    LDA      WV_T9
+    BPL      @entry
+    LDA      #$00
+    STA      WV_T8
+    ADD      C_RUNS_ENDED
+    JMP      @back
+@hit:
+    LDA      MAP_TYPE
+    CMP      #$02
+    LDA      WV_T9
+    AND      #$7F
+    BCS      @four
+    LSR
+    LSR
+    LSR
+    LSR
+    LSR
+    LSR
+    STA      WV_T8
+    ADD      C_RUNS_HIT6
+    JMP      @back
+@four:
+    LSR
+    LSR
+    LSR
+    LSR
+    STA      WV_T8
+    ADD      C_RUNS_HIT4
+@back:
+    LDA      WV_BANK
+    JSR      BANK_REC
+    LDA      WV_S43
+    STA      BANK_X
+    PLA
+    TAX
+    LDA      WV_T8
+    RTS
+.else
+; The USA's roofs ($E222): the town map decoded in PRG-RAM at $7800, ($21 + 1) x y + x, the roof
+; in bits 5-7. The product in 8 steps of the same cycles; the byte read through a stub of its
+; page ($7800-$7FFF; past it, no roof). Aligned so that its loop's branches stay in one page.
+    .align   128
+roof_map:
+    TXA
+    PHA
+    LDA      WIDTH
+    CLC
+    ADC      #$01
+    STA      WV_MC
+    LDA      WV_BY
+    STA      WV_MB
+    LDA      #$00
+    STA      WV_PL
+    STA      WV_PH
+    LDX      #$08
+@mul:
+    ASL      WV_PL
+    ROL      WV_PH
+    ASL      WV_MB
+    BCC      @zero
+    LDA      WV_PL
+    CLC
+    ADC      WV_MC
+    STA      WV_PL
+    LDA      WV_PH
+    ADC      #$00
+    STA      WV_PH
+    JMP      @next
+@zero:
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+@next:
+    DEX
+    BNE      @mul
+    LDA      WV_PL                  ; + x
+    CLC
+    ADC      WV_BX
+    TAY
+    LDA      WV_PH
+    ADC      #$00
+    CMP      #$08
+    BCS      map_past
+    STA      WV_T9                  ; the stub: stubs + 6 x page
+    ASL
+    CLC
+    ADC      WV_T9
+    ASL
+    CLC
+    ADC      #<stubs
+    STA      WV_VEC
+    LDA      #>stubs
+    ADC      #$00
+    STA      WV_VEC + 1
+    JMP      (WV_VEC)
+stubs:
+    LDA      $7800,Y
+    JMP      map_read
+    LDA      $7900,Y
+    JMP      map_read
+    LDA      $7A00,Y
+    JMP      map_read
+    LDA      $7B00,Y
+    JMP      map_read
+    LDA      $7C00,Y
+    JMP      map_read
+    LDA      $7D00,Y
+    JMP      map_read
+    LDA      $7E00,Y
+    JMP      map_read
+    LDA      $7F00,Y
+    JMP      map_read
+map_read:
+    LSR
+    LSR
+    LSR
+    LSR
+    LSR
+    STA      WV_T8
+    ADD      C_MAP_READ
+    PLA
+    TAX
+    LDA      WV_T8
+    RTS
+map_past:
+    ADD      C_MAP_PAST
+    PLA
+    TAX
+    LDA      #$00
+    RTS
+.endif
+
+; A person the game draws (the USA's $DB91, the Japanese $D9A0, in place of TXA / TAY / JSR to
+; its sprite group, X the person, its x at $0F:$0E, its y at $10): its half past the screen's
+; edge (x from -7 to -1, or 248 to 255) on the second page; then the game's sprite group. Aligned so
+; that its branches stay in one page.
+    .align   32
 wide_draw:
     TXA
     TAY
     LDA      WV_MO
     BEQ      @game
-    LDA      #$01
-    STA      WV_DRAWN
+    LDA      X_REL_HI
+    BEQ      @right
+    LDA      X_REL_LO               ; high byte $FF (x -7 to -1): its left half
+    NOP
+    NOP
+    JMP      @halves
+@right:
     LDA      X_REL_LO
+    CMP      #$F8
+    BCC      @inside
+    NOP
+@halves:
     STA      WV_XL
     LDA      X_REL_HI
     STA      WV_XH
     LDA      Y_REL_LO
     STA      WV_Y
-    LDA      #$00                   ; the game's band: -7 to 255
-    LDY      WV_XH
-    BEQ      @band
-    CPY      #$FF
-    BNE      @out
-    LDY      WV_XL
-    CPY      #$F9
-    BCS      @band
-@out:
-    LDA      #$01
-@band:
+    LDA      #$00
     STA      WV_OUT
     TXA
-    TAY
     PHA
     JSR      people_sprites
     PLA
     TAX
     TAY
-    LDA      WV_OUT
-    BEQ      @game
-    PLA                             ; this JSR's return: the loop's next person, X the person
-    PLA
-    JMP      NPC_NEXT
+    ADD      C_DRAW_HALVES
+    JMP      NPC_GROUP
+@inside:
+    ADD      C_DRAW_INSIDE
+    JMP      NPC_GROUP
 @game:
+    ADD      C_DRAW_M0
     JMP      NPC_GROUP
 
 ; The four sprites of person Y at WV_XL:WV_XH, WV_Y, as the game's $DCDD places them: 8 pixels
-; apart, two rows (the overworld's from y, the other maps' from y - 4); those in a margin (the
-; game draws those of high byte 0) on the second page. X and Y not kept.
+; apart, two rows (the overworld's from y, the other maps' from y - 4), the picture of the game's
+; own pointer ($DD3F / $DB45, in bank 3); those in a margin on the second page. The game's $12,
+; $13 ($6D), its bank and its record put back. X and Y not kept.
+    .res     9, $EA ; pad
 people_sprites:
-    JSR      PICTURE_PTR            ; $12/$13 and $6D, as the game's drawing
-    JSR      LOAD_BANK3
+    LDA      PICTURE
+    STA      WV_SAVE12
+    LDA      PICTURE + 1
+    STA      WV_SAVE13
+.ifndef JAPAN
+    LDA      PICTURE_ID
+    STA      WV_SAVE6D
+.endif
+    LDA      BANK_RECORD
+    STA      WV_BANK
+    LDA      BANK_X
+    STA      WV_S43
+    JSR      PICTURE_PTR
+    LDA      #$03
+    JSR      BANK_REC
+    LDA      MAP_TYPE               ; y - 4 but on the overworld
+    CMP      #$01
     LDA      #$00
-    LDX      MAP_TYPE
-    BEQ      :+
-    LDA      #$FC
-:   CLC
+    ADC      #$FF
+    EOR      #$FF
+    AND      #$FC
+    CLC
     ADC      WV_Y
     STA      WV_SY
     LDA      #$00
     STA      WV_K4
+    ADD      C_PS_START
 @sprite:
     LDA      WV_K4                  ; its x: + 8 for the right column
     AND      #$01
@@ -779,15 +1556,27 @@ people_sprites:
     CMP      #$01
     BEQ      @right
     CMP      #$FF
-    BNE      @next
+    BEQ      @left
+    ADD      C_PS_SCREEN
+    JMP      @next
+@left:
     LDA      WV_HX                  ; the left margin: from 256 - M - 7
     CMP      WV_LV
-    BCS      @margin
-    BCC      @next
+    BCS      @lyes
+    ADD      C_PS_LEFT_NO
+    JMP      @next
+@lyes:
+    ADD      C_PS_LEFT_YES
+    JMP      @margin
 @right:
     LDA      WV_HX                  ; the right margin: below M
     CMP      WV_MO
-    BCS      @next
+    BCS      @rno
+    ADD      C_PS_RIGHT_YES
+    JMP      @margin
+@rno:
+    ADD      C_PS_RIGHT_NO
+    JMP      @next
 @margin:
     LDA      WV_R                   ; asked for: drawn when within the 64 of the rotation
     INC      WV_R
@@ -795,28 +1584,62 @@ people_sprites:
     SBC      WV_K
     BCS      :+
     ADC      WV_RL
-:   CMP      #64
-    BCS      @next
+    JMP      @rotated
+:   NOP
+    NOP
+    NOP
+@rotated:
+    CMP      #64
+    BCS      @skip
     LDA      WV_N
     CMP      #64
-    BCS      @next
+    BCS      @skip
     JSR      sprite
+    ADD      C_PS_DRAWN
+    JMP      @next
+@skip:
+    ADD      C_PS_SKIP
 @next:
     LDA      WV_K4
     CMP      #$01                   ; the second row 8 lines down
-    BNE      :+
+    BNE      @same
     LDA      WV_SY
     CLC
     ADC      #$08
     STA      WV_SY
-:   INC      WV_K4
+    JMP      @count
+@same:
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+@count:
+    INC      WV_K4
     LDA      WV_K4
     CMP      #$04
-    BCC      @sprite
-    RTS
+    BCS      @last
+    JMP      @sprite
+@last:
+    LDA      WV_BANK
+    JSR      BANK_REC
+    LDA      WV_S43
+    STA      BANK_X
+    LDA      WV_SAVE12
+    STA      PICTURE
+    LDA      WV_SAVE13
+    STA      PICTURE + 1
+.ifndef JAPAN
+    LDA      WV_SAVE6D
+    STA      PICTURE_ID
+.endif
+    ADD      C_PS_END
+    JMP      grant
 
 ; A sprite of the second page at WV_HX:WV_HH, WV_SY: picture sprite WV_K4 (its tile and
-; attribute at ($12),2k and 2k+1, a follower's attribute as the game's $DD75 gives it).
+; attribute at ($12),2k and 2k+1); grey when the person is still (past the band, the tint on).
 sprite:
     LDA      WV_INIT
     CMP      #$A5
@@ -834,38 +1657,147 @@ sprite:
     LDA      (PICTURE),Y
     STA      PAGE2 + 1,X
     INY
-.ifndef JAPAN
-    LDA      PICTURE_ID
-    CMP      #$03
-    BCS      @table
-    STX      WV_T0
-    JSR      PARTY_ATTR
-    LDX      WV_T0
-    BCS      @attr
-@table:
-.endif
     LDA      (PICTURE),Y
-@attr:
     STA      PAGE2 + 2,X
     LDA      WV_HX
     STA      PAGE2 + 3,X
     LDA      WV_HH
     STA      PAGE2_HI,X
-    LDA      WV_OUT                 ; grey: a still person (past the game's band), the tint on
+    LDA      WV_OUT
     AND      WV_GREY
     STA      PAGE2_GREY,X
     INC      WV_N
     RTS
 
-; Still people (margin_freeze, with the people): the people's moves ($D924, in place of
-; LDA $03 / AND #$0F, X the person, A and the flags as they leave them). The game moves every
-; person of the map wherever it is (two a frame); here a person past the game's own band (its x
-; less the player's plus 128 from -7 to 262, its y plus $6F from -13 to 242, the tests of the
-; people's drawing $DB41 and $DB58) keeps its place and its step (the moves' next person,
-; $DB29), and moves again once in the band. The game's RNG is not drawn for it meanwhile.
+; The lines owed so far granted at once (after each person drawn in a margin), without waiting
+; for the people loop's end: whole lines only, floor(the count's high byte x 256 / 114), at most
+; 3 lines less than owed (the count and the lines kept: pay16 pays all at the loop's end). So a
+; frame whose loop ends late still gets, at line 240, the lines of the people drawn before it.
+; X and Y kept.
+grant:
+    ADD      C_GRANT
+    TXA
+    PHA
+@again:
+    LDA      WV_FRM                 ; this frame's lines so far (none yet: 0)
+    STA      WV_GF
+    CMP      WV_LF
+    BEQ      @same
+    LDA      #$00
+    JMP      @base
+@same:
+    LDA      WV_LINES
+@base:
+    LDX      WV_CH
+    CLC
+    ADC      GRANT_LINES,X
+    BCC      @low
+    LDA      #$FF
+    JMP      @nmi
+@low:
+    NOP
+    NOP
+@nmi:
+    CLC
+    ADC      WV_NL
+    BCC      @low2
+    LDA      #$FF
+    JMP      @write
+@low2:
+    NOP
+    NOP
+@write:
+    LDX      WV_PAYS
+    BEQ      @nopay
+    STA      WIDE_OVERCLOCK
+    JMP      @done
+@nopay:
+    NOP
+    NOP
+    NOP
+@done:
+    LDA      WV_FRM                 ; an NMI since: again, for the new frame
+    CMP      WV_GF
+    BNE      @again
+    PLA
+    TAX
+    RTS
+
+; The wait for the NMI's loop (the USA's $C1E5, the Japanese $C0E7, in place of LDA $00 / BNE,
+; $00 just made 1). No_slowdown on: the game's loop, through its own place each turn (Zaxnes ends
+; the overclock there). Off: the cost not yet paid paid, then the same loop here, out of the
+; place where Zaxnes would end the overclock, so that the lines granted are all taken: the loop
+; then turns as the original's from the original's arrival on (nothing owed: 24 cycles here
+; before the loop, four of its turns). Then the game's end of the wait ($FF in $00).
+    .align   64
+wide_wait:
+    LDA      WV_PAYS
+    BEQ      @game
+    LDA      WV_CL
+    ORA      WV_CH
+    BEQ      @paid
+    ADD      C_WAIT_PAY
+    JSR      pay16
+    JMP      @spin
+@paid:
+    NOP
+    NOP
+@spin:
+    LDA      $00
+    BNE      @spin
+    LDA      #$FF
+    STA      $00
+    RTS
+@game:
+    LDA      $00
+    BEQ      @over
+    JMP      WAIT_LOOP
+@over:
+    LDA      #$FF
+    STA      $00
+    RTS
+
+; The people loop's end (the USA's $DBB6, the Japanese $D9C5, in place of STX $3A / LDA $03):
+; the cost of the loop's hooks paid before the frame's end.
+wide_paid:
+    STX      $3A
+    ADD      C_PAID
+    JSR      pay16
+    LDA      #$00                   ; a second pass in this frame draws nothing (wide_pass)
+    STA      WV_MO
+    LDA      FRAMES
+    RTS
+
+; Still people (margin_freeze, with the people): the people's moves (the USA's $D924, the
+; Japanese $D724, in place of LDA $03 / AND #$0F, X the person, A and the flags as they leave
+; them). The game moves every person of the map wherever it is (two a frame); here a person past
+; the game's own band (its x less the player's plus 128 from -7 to 262, its y plus $6F within
+; the row test) keeps its place and its step (the moves' next person), and moves again once in
+; the band. A scripted walk ($38 bit 7: the game waits for it, the King's walk to the stairs,
+; the prologue's soldier) and a person on a path (motion $20) always move.
 wide_still:
     LDA      WV_FZ
-    BEQ      @move
+    BNE      @on
+    ADD      C_STILL_FREE
+    LDA      FRAMES
+    AND      #$0F
+    RTS
+@on:
+    LDA      MOVING_SCRIPT
+    BMI      @scripted
+    LDA      NPC_FLAGS,X
+    AND      #$F0
+    CMP      #$20
+    BNE      @test
+    ADD      C_STILL_PATH
+    JMP      @move
+@scripted:
+    ADD      C_STILL_SCRIPT
+@move:
+    LDA      FRAMES
+    AND      #$0F
+    RTS
+@test:
     LDA      NPC_X,X                ; across: block x 16 + pixel - the player's + 128 + 7
     STA      WV_S1
     LDA      #$00
@@ -897,7 +1829,7 @@ wide_still:
     CMP      #$07
     BCS      @still
 @down:
-    LDA      NPC_Y,X                ; down: block y 16 + pixel - the player's + $6F + 13
+    LDA      NPC_Y,X                ; down: block y 16 + pixel - the player's + $6F, the row test
     STA      WV_S1
     LDA      #$00
     LSR      WV_S1
@@ -921,25 +1853,27 @@ wide_still:
     LDA      WV_S1
     ADC      #$00
     BNE      @still
-@move:
-    LDA      FRAMES
-    AND      #$0F
-    RTS
+    ADD      C_STILL_IN
+    JMP      @move
 @still:
+    ADD      C_STILL_STILL
     PLA                             ; this JSR's return
     PLA
     JMP      NPC_MOVED
 
-; Smooth scrolling (the component smooth_scroll): the wait for the NMI ($C1DC, in place of
-; LDA #$00 / STA $6007), the frame's work done: the camera of the next picture, the player's
-; place less the screen's offset (x 128, y 112; the step's scroll $05 moves with it), x and y in
-; pixels. Only in the field (not the menus' screen, not a battle).
+; Smooth scrolling (the component smooth_scroll): the wait for the NMI (the USA's $C1DC, in place
+; of LDA #$00 / STA $6007; the Japanese $C0E3, LDA #$01 / STA $00), the frame's work done: the
+; camera of the next picture, the player's place less the screen's offset (x 128, y 112), x and y
+; in pixels. Only in the field (a map, $31 not 0; not the menus' screen; not a battle). Its
+; cycles paid at once when the people's accounting runs (margin_enemies on).
 wide_smooth:
+    LDA      MAP_NUMBER
+    BEQ      @none
     LDA      MAP_TYPE
     CMP      #$FF
-    BEQ      @none
+    BEQ      @none2
     LDA      IN_BATTLE
-    BNE      @none
+    BNE      @none3
     LDA      PLAYER_X_PX
     SEC
     SBC      #$80
@@ -955,10 +1889,27 @@ wide_smooth:
     SBC      #$00
     STA      REPORT + 5
     LDA      #$05                   ; x and y, whole pixels
-    BNE      :+
+    STA      REPORT
+    ADD      C_SMOOTH_ON
+    JMP      @pay
 @none:
+    NOP
+    NOP
+    NOP
+@none2:
+    NOP
+    NOP
+    NOP
+@none3:
     LDA      #$00
-:   STA      REPORT
+    STA      REPORT
+    ADD      C_SMOOTH_OFF
+@pay:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ENEMIES
+    BEQ      :+
+    JSR      pay16
+:
 .ifdef JAPAN
     LDA      #$01                   ; the wait's own two instructions ($C0E3)
     STA      $00
@@ -969,19 +1920,20 @@ wide_smooth:
     RTS
 
 ; Invincible (the component invincible), an enemy's Defeat or Sacrifice on a party member (bank
-; 4 $AD63, in place of JSR $AF55, the death): as a Defeat the member resists (bank 4 $AD5A).
+; 4 $AD63, in place of JSR $AF55, the death): as a Defeat the member resists (bank 4 $AD5A), its
+; message ($40, "resisted") for a Sacrifice too.
 wide_defeat:
     LDA      #$40
     JMP      DEFEAT_MESSAGE
 
-; Level select (the component level_select): the field loop's A test ($C707, in place of
-; LDA $2F / LSR A; the carry and A as they leave them). Select newly pressed in the field (the
-; buttons of the loop's last look kept; after a gap of 24 frames or more, a menu or a battle in
-; between, Select only as held) takes the party to the next of the game's 7 save points through
-; the game's own Return: its test (bank 6 $BF3A: refused in the dungeons, the towers and some
-; castles), the save point's warp record and the ship moved there, the Return's sound, its warp
-; ($D88F), then the field loop as after the spell's menu ($C712). The game's own save point ($48)
-; is kept.
+; Level select (the component level_select): the field loop's A test (the USA's $C707, the
+; Japanese $C580, in place of LDA $2F / LSR A; the carry and A as they leave them). Select newly
+; pressed in the field (the buttons of the loop's last look kept; after a gap of 24 frames or
+; more, a menu or a battle in between, Select only as held) takes the party to the next of the
+; game's 7 save points through the game's own Return: its test (refused in the dungeons, the
+; towers and some castles), the save point's warp record and the ship moved there, the Return's
+; sound, its warp, then the field loop as after the spell's menu. The game's own save point ($48)
+; is kept. Its cycles counted (paid at the people loop's end).
 wide_level:
     LDA      FRAMES
     SEC
@@ -990,9 +1942,15 @@ wide_level:
     LDA      FRAMES
     STA      WV_SEEN
     LDA      JOYPAD
-    BCC      :+
+    BCC      @kept
     STA      WV_PAD                 ; a gap: Select only as held
-:   LDA      WV_PAD
+    JMP      @seen
+@kept:
+    NOP
+    NOP
+    NOP
+@seen:
+    LDA      WV_PAD
     EOR      #$FF
     AND      JOYPAD
     AND      #IN_SELECT
@@ -1000,9 +1958,12 @@ wide_level:
     LDA      JOYPAD
     STA      WV_PAD
     PLA
-    BEQ      @done
-    LDA      IN_BATTLE
-    BNE      @done
+    BNE      :+
+    JMP      @done
+:   LDA      IN_BATTLE
+    BEQ      :+
+    JMP      @done
+:
     INC      WV_TOWN                ; the next save point
     LDA      WV_TOWN
     CMP      #SAVE_POINTS
@@ -1017,17 +1978,20 @@ wide_level:
     JSR      RETURN_TEST
     LDA      WV_SAVE
     STA      SAVE_POINT
-    BCS      @done                  ; refused here
+    BCC      :+                     ; refused here
+    JMP      @done
+:
     LDA      #SND_RETURN
     JSR      PLAY_SOUND
     LDA      #$00
     JSR      WARP
-    LDA      #$00                   ; as after the command menu ($C712)
+    LDA      #$00                   ; as after the command menu
     STA      MENU_OPEN
     PLA                             ; this JSR's return
     PLA
     JMP      FIELD_LOOP
 @done:
+    ADD      C_LEVEL
     LDA      JOYPAD
     LSR
     RTS
@@ -1092,23 +2056,27 @@ CHECKS = lambda: [
     (fixed(0xC46C), 0x0A), (fixed(0xDB58), 0x39), (fixed(0xDB9E), 0x08), (fixed(0xDDCB), 0x17),
     (fixed(0xDD3F), 0x36), (fixed(0xDD75), 0x4D), (fixed(0xF775), 0x04), (fixed(0xD2E7), 0x0A),
     (fixed(0xD88F), 0x08), (fixed(0xC561), 0x03), (fixed(0xC700), 0x07), (fixed(0xC712), 0x07),
-    (fixed(0xD928), 0x07), (fixed(0xDB29), 0x0C),
+    (fixed(0xD928), 0x07), (fixed(0xDB29), 0x0C), (fixed(0xDBBA), 0x04), (fixed(0xC1E9), 0x05),
     ((4, 0xAD56), 0x0B), ((6, 0xBF3A), 0x25), ((6, 0x8C51), 0x11),
 ]
 # The aids: (component, label, label_fr, hooks).
 AIDS = lambda: [
     # The people in the margins: the NMI's MMC1 refresh (the frame's settings: the margin, the
-    # second page, the lines the drawing takes); the game's sprite page clear (the second page
+    # second page, the NMI's own lines); the game's sprite page clear (the second page
     # with it); the people loop's x test (widened to the margins); its drawing (those past the
     # game's band, and the halves past the screen, on the second page, grey when still); the
-    # people's moves (margin_freeze read there: those past the game's band keep their place).
+    # people's moves (margin_freeze read there: those past the game's band keep their place); the
+    # people loop's end (the loop's cost paid); the wait's loop (no_slowdown off: in the zone, the
+    # lines granted all taken).
     ('margin_enemies', 'People in the margins', 'Habitants dans les marges',
      [(fixed(0xC0C3), '20 0b c6', lambda s: jsr(s['wide_nmi'])),
       (fixed(0xC468), 'a2 00 a9 f0', lambda s: jsr(s['wide_pass'])),
       (fixed(0xDB41), 'a5 0e 18 69 07 85 0e a5 0f 69 00 f0 0a c9 01 d0 4c a5 0e c9 07 b0 46',
        lambda s: jsr(s['wide_band']) + b'\xf0\x12' + jmp(0xDB9E)),
       (fixed(0xDB91), '8a a8 20 cb dd', lambda s: jsr(s['wide_draw'])),
-      (fixed(0xD924), 'a5 03 29 0f', lambda s: jsr(s['wide_still']))]),
+      (fixed(0xD924), 'a5 03 29 0f', lambda s: jsr(s['wide_still'])),
+      (fixed(0xDBB6), '86 3a a5 03', lambda s: jsr(s['wide_paid'])),
+      (fixed(0xC1E5), 'a5 00 d0 fc', lambda s: jmp(s['wide_wait']))]),
     # No slowdown: the NMI's bank switch to the sound ($C0C6): the overclock 255.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements',
      [(fixed(0xC0C6), 'a9 03 20 d8 c3', lambda s: jsr(s['wide_clock']))]),
@@ -1150,20 +2118,22 @@ HOOKS_JP = lambda: [
 ]
 CHECKS_JP = lambda: [
     (fixed(0xC4BC), 0x0B), (fixed(0xC2D5), 0x07), (fixed(0xC376), 0x09), (fixed(0xC08D), 0x09),
-    (fixed(0xC0E7), 0x09), (fixed(0xD96A), 0x36), (fixed(0xD9AD), 0x18), (fixed(0xDB7D), 0x17),
+    (fixed(0xC0EB), 0x05), (fixed(0xD96A), 0x36), (fixed(0xD9AD), 0x18), (fixed(0xDB7D), 0x17),
     (fixed(0xDB45), 0x38), (fixed(0xFE9A), 0x0D), (fixed(0xD0DF), 0x0C), (fixed(0xD68F), 0x08),
     (fixed(0xC46C), 0x06), (fixed(0xC579), 0x07), (fixed(0xC58B), 0x07), (fixed(0xD728), 0x07),
-    (fixed(0xD932), 0x0C),
+    (fixed(0xD932), 0x0C), (fixed(0xD9C9), 0x04), (fixed(0xC09F), 0x03),
     ((4, 0xACFE), 0x0B), ((5, 0xBEDC), 0x25), ((6, 0x9A0C), 0x11),
 ]
 AIDS_JP = lambda: [
     ('margin_enemies', AIDS()[0][1], AIDS()[0][2],
-     [(fixed(0xC096), 'a9 00 85 00', lambda s: jsr(s['wide_nmi'])),
+     [(fixed(0xC09C), '68 aa 68', lambda s: jsr(s['wide_nmi'])),
       (fixed(0xC372), 'a2 00 a9 f0', lambda s: jsr(s['wide_pass'])),
       (fixed(0xD94D), 'a5 0e 18 69 07 85 0e a5 0f 69 00 f0 10 c9 01 f0 03 4c ad d9 a5 0e c9 07 '
        '90 03 4c ad d9', lambda s: jsr(s['wide_band']) + b'\xf0\x18' + jmp(0xD9AD)),
       (fixed(0xD9A0), '8a a8 20 7d db', lambda s: jsr(s['wide_draw'])),
-      (fixed(0xD724), 'a5 03 29 0f', lambda s: jsr(s['wide_still']))]),
+      (fixed(0xD724), 'a5 03 29 0f', lambda s: jsr(s['wide_still'])),
+      (fixed(0xD9C5), '86 3a a5 03', lambda s: jsr(s['wide_paid'])),
+      (fixed(0xC0E7), 'a5 00 d0 fc', lambda s: jmp(s['wide_wait']))]),
     ('no_slowdown', AIDS()[1][1], AIDS()[1][2],
      [(fixed(0xC4A7), 'a9 03 20 d5 c2', lambda s: jsr(s['wide_clock']))]),
     ('smooth_scroll', AIDS()[2][1], AIDS()[2][2],
@@ -1234,7 +2204,7 @@ def assemble(defines=()):
     open(cfg, 'w', newline='\n').write(
         f'MEMORY {{ CODE: start = ${PACK_START:04X}, size = ${PACK_SIZE:04X}, '
         'fill = yes, fillval = $FF, file = %O; }\n'
-        'SEGMENTS { CODE: load = CODE, type = ro; }\n')
+        'SEGMENTS { CODE: load = CODE, type = ro, align = $100; }\n')
     obj = os.path.join(build, 'wide.o')
     binary = os.path.join(build, 'wide.bin')
     labels = os.path.join(build, 'wide.labels')
