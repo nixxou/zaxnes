@@ -19,13 +19,12 @@ HANDOFF and `ram.inc`: across is `$0328`/`$033C` and the camera `$FC`/`$F9`.
 | A5 edge spawns | not here: no generator; every enemy from the spawn lists or from another object at its position (PRG scanned for camera reads) |
 | A6 reserve, slotless | done: two slots kept, waiting entries retried, an asleep enemy evicted for the game's own spawn; slotless pictures drawn in a lent slot |
 | A7 invincible | done: `DEC $38` at bank 12 `$8390` and `$88F5` made `LDA $38`; deadly floors (kind `$F0`) still kill (label says it). Map 4: life 3 kept over 1500 frames, off 3 to 1 and a death |
-| A8 no slowdown | done (`$C0EC`, 255); core lines 1 without the enemies' margin, 96 with it (measured) |
-| A9 smooth scrolling | done (`$E479`): x, y, the playfield's bottom 192 in side maps; 538 moving frames offset 0 (or 256, the ring) |
+| A8 no slowdown | done (`$C0EC`, 255); off: 96 lines after a frame of play with the enemies' margin, 0 otherwise; lag frames equal to the game's on maps 4, 6, 7, 8 (not more, not fewer) |
+| A9 smooth scrolling | done (`$E479`): x, y, the playfield's bottom 192 in side maps; x: 538 moving frames offset 0 (or 256, the ring); y: the next picture's playfield y on all 7 moving frames of a vertical sweep |
 | A10 level select | done: the game's dead debug code `$E49D` reached by Select in play (Left + Select: previous); all 30 maps visited |
-| A11 parity | done with one explained difference: margin 0 options off, 6000 frames (map 9 play, and power-on through the intro to the town), RNG pinned: RAM equal but stack, `$E8`/`$A8` (the interrupted PC and Y) and the sound driver's state; the RNG itself mixes `$E8` (D11), so unpinned it differs with any NMI cycle |
+| A11 parity | done: the core is the reset vector alone (21 cycles, a multiple of the `$2002` wait), every per-frame hook in its option's component; options off, nothing pinned, 6000 frames from power-on (margin 0 and 128) and from a map 9 state: all RAM byte for byte (stack, `$E4`-`$E8`, `$A8` included) and nametables; the same from power-on for Europe and Japan |
 | A12 builds | done: Europe `86C495C6` (same places, PAL pack), Red Arremer II (Japan) `530BCCB4` (own pack, `-D JAPAN`, `JAPAN_PLACES`/`JAPAN_HOOKS`): both run into map 9 at margin 128, every part found, level select into maps 10 and 11 |
 | A13 | disassembly, doc, probes and the accessors patch in `gargoylesquest2wide/` |
 
-Not checked: shots hitting an awake margin enemy, a block broken in play (bits set by hand), the
-vertical smooth report against the picture, the Japanese build past its first maps, the owner's
+Not checked: shots hitting an awake margin enemy (map 4's margin kinds cannot be shot, `$03DC` bit 6 clear), a block broken in play (bits set by hand), the Japanese build past its first maps, the owner's
 movies (none).

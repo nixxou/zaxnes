@@ -77,8 +77,11 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   the map's tiles and colours: all of them (a row of sky), or 12 non-blank ones with 3 misses at
   most (sprites never count; a dialog box, the menus, the title and the status bar differ). The
   margins go up to 248 pixels.
-- **The frame (core)**: the NMI's frame count (`$C0E8`): the margin asked for, the enemies' margin
-  of the frame (0 with `margin_enemies` off), the CPU time, the second sprite page.
+- **The core**: the reset vector only (`wide_boot`): the margin asked once, then the game's reset
+  (`$FDD2`), 21 cycles later, a multiple of its 7-cycle `$2002` wait, so the wait ends on the same
+  cycle. With every option off the hack runs no code at all (no NMI hook, no overclock request).
+- **The frame (in `margin_enemies`)**: the NMI's frame count (`$C0E8`): the margin asked for, the
+  enemies' margin of the frame, the CPU time, the second sprite page.
 - **Enemies in the margins (A2, the component `margin_enemies`)**: its hooks are applied only with
   the option on. The list's view is widened by the margin (`wide_entry`, `$B584`), the sprite
   build's screen and band too (`wide_vis`, `$8062`: on the screen in the wide view, kept unseen 64
@@ -116,9 +119,12 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   pause allows, standing on the grid on a top-down map as the talk allows) runs the game's dead
   debug code `$E49D`: the next map from its start; Left held: the previous one. The story flags are
   not changed (a map reached early is as walked to).
-- **CPU time**: `HACK_LINES_0` 1 line without the enemies' margin (the NMI's 70 cycles paid back),
-  `HACK_LINES` 96 with it (map 4 swept 700 frames: 96 lines gives no lag frame more than the game,
-  48 gave 11); `idle_loop` `$FEA4`-`$FEB9`.
+- **CPU time** (no_slowdown off): `HACK_LINES` 96 with the enemies' margin, asked only after a frame
+  of play (a frame the spawn list ran: a map's loading or a menu keeps the game's own timing), 0
+  without a margin. Measured: maps 4, 6, 7 and 8 swept 700 frames, RNG pinned: the main loop's
+  frame count `$9D` equal to the game's (as many lag frames, not fewer); 64 lines gave 11 more on
+  map 4, and lines asked on every frame gave 3 fewer on map 6 (its room loading sped up).
+  `idle_loop` `$FEA4`-`$FEB9`.
 
 **Not here, for this game.**
 
@@ -172,22 +178,24 @@ The probe (`probes/`, accessors `tools/zaxnes-probe-accessors.patch`), the USA b
 - **Level select**: from map 3, Select 30 times: maps 4 to 29 then 0 (the overworld), each loaded
   and played; Left + Select back one. Ignored while hurt (state 5).
 - **Smooth scrolling**: map 4, 600 frames walking: on the 538 moving frames the camera equals the
-  playfield's scroll (483) or the same modulo 256 (55, the one-nametable ring).
-- **Parity (A11)**: margin 0, every option off, 6000 frames from a state of map 9 (walking, jumps,
-  shots) and 6000 from power-on (title, intro, castle, town): with the random numbers pinned
-  (`$E4`-`$E7`) the RAM is the original's but the stack, the interrupted PC and Y kept by the NMI
-  (`$E8`, `$A8`) and, from power-on, the sound driver's state (it runs where the NMI returns or after
-  an interrupted bank switch); the pictures and nametables equal. Without the pin the random numbers
-  differ, as the game stirs them with `$E8` (D11): any cycle of the NMI moves them.
+  playfield's scroll (483) or the same modulo 256 (55, the one-nametable ring). Down, map 9 swept
+  vertically: the report written in a frame equals the next picture's playfield y (modulo 240) on
+  all 7 moving frames (`probes/smoothy.py`).
+- **Parity (A11)**: every option off, nothing pinned, against `PATCH=0`: 6000 frames from power-on
+  (title, intro, castle, town) at margin 0 and at margin 128, and 6000 from a state of map 9
+  (walking, jumps, shots): all RAM byte for byte, the stack, `$E4`-`$E8` and `$A8` included, and the
+  nametables, at every frame compared. The same from power-on for the European and Japanese builds.
+  (The game stirs its random numbers with the interrupted PC `$E8`: a first core with an NMI hook
+  moved them; the core is now the reset alone.)
 - **States**: states made without the pack load with it (all the runs above); a state made with
   asleep enemies loads without the pack and plays on.
 - **Builds**: Europe and Japan run from power-on into map 9 at margin 128, every part found, the
   level select into maps 10 and 11.
 
-**Not checked**: Firebrand's shots hitting an awake margin enemy (the hit test is the game's 16-bit
-one); a real broken block (its bit was set by hand); the owner's movies (none for the game);
-vertical smooth scrolling against the picture (the probe compares x only); the Japanese build
-beyond its first maps.
+**Not checked**: Firebrand's shots hitting an awake margin enemy (the hit test `$F478` is the game's
+16-bit one; map 4's margin kinds `$20`/`$21` cannot be shot, `$03DC` bit 6 clear, and no clean scene
+with a shootable one was found); a real broken block (its bit was set by hand); the owner's movies
+(none for the game); the Japanese build beyond its first maps.
 
 ### A. `src/wide.s`
 
@@ -232,12 +240,11 @@ MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 OM_MAX          = 248           ; the objects' x are 16-bit, their tests made 16-bit
 .endif
 .ifndef HACK_LINES
-HACK_LINES      = 96            ; with the objects' margin (measured: map 4 swept, 700 frames, no lag frame
-                                ; more than the game's at 96, 11 more at 48)
+HACK_LINES      = 96            ; after a frame of play with the objects' margin (measured: maps 4, 6, 7, 8
+                                ; swept 700 frames: as many lag frames as the game's at 96; 64 gave 11 more)
 .endif
 .ifndef HACK_LINES_0
-HACK_LINES_0    = 1             ; without the objects' margin: the NMI's ~70 cycles paid back (measured:
-                                ; 6000 frames of map 9, RNG pinned, RAM equal but the interrupted PC)
+HACK_LINES_0    = 0             ; with margin_enemies on but no margin (its per-frame code only)
 .endif
 RESERVE_FREE    = 2             ; enemy slots a margin's spawn leaves free for the game's own
 
@@ -264,6 +271,7 @@ WV_NPIC         = EXT + $212    ; the pictures listed this frame
 WV_SAVE         = EXT + $230    ; the lent slot's bytes (13)
 WV_LEND         = EXT + $222    ; the slot lent to the pictures, the picture drawn
 WV_PIDX         = EXT + $223
+WV_PLAYED       = EXT + $224    ; the spawn list ran since the last NMI
 WV_MASK         = EXT + $220    ; scratch: a rank's bit and byte
 WV_BYTE         = EXT + $221
 WV_SLEEP        = EXT + $500    ; per slot: its list rank + 1 while asleep, 0 awake (20)
@@ -280,6 +288,11 @@ PIC_MAX         = 8
 
 ; The game.
 FRAME_COUNT     = $92           ; the NMI's frame counter
+.ifdef JAPAN
+RESET_GO        = $FE02         ; the reset after its SEI and CLD
+.else
+RESET_GO        = $FDD2         ; the reset after its SEI and CLD
+.endif
 MAP             = $40           ; the map (0-2 top-down, 3 and up side views)
 CAM_X           = $FC           ; the camera across: pixels, screens of 256
 CAM_X_PAGE      = $F9
@@ -346,9 +359,29 @@ DYING           = $69
 .org $2000
 
 ; ---------------------------------------------------------------------------------------------
-; The frame's settings (the core): the NMI's frame count ($C0E8, in place of INC $92 / LDX #$FF),
-; reached by both of its paths. The margin asked for, the enemies' margin of the frame, the CPU
-; time, the second sprite page, then the game's two instructions (X = $FF, the LDX's flags).
+; The core: the reset only (the vector at $FFFC points here instead of $FDD0): the game's SEI and
+; CLD, the margin asked for once (the decoder fills any the host offers), then the game's reset.
+; Its waits for the PPU poll $2002 every 7 cycles (LDA 4, BPL 3); this path takes 21 cycles more
+; than the game's SEI and CLD (the LDA/STA 6, six NOP 12, the JMP 3): the wait ends on the same
+; cycle, and the game runs as without the hack from there. Nothing else of the hack runs while
+; every option is off: each per-frame hook is in its option's component.
+wide_boot:
+    SEI
+    CLD
+    LDA      #MAX_MARGIN
+    STA      WIDE_REQ
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    NOP
+    JMP      RESET_GO
+
+; The frame's settings (the component margin_enemies): the NMI's frame count ($C0E8, in place of
+; INC $92 / LDX #$FF), reached by both of its paths. The margin asked for, the enemies' margin of
+; the frame, the CPU time, the second sprite page, then the game's two instructions (X = $FF, the
+; LDX's flags).
 wide_nmi:
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
@@ -379,6 +412,10 @@ wide_nmi:
     LDA      WV_OM
     STA      WV_OMS
 @shots:
+    LDA      WV_PLAYED              ; the lines only after a frame of play (the spawn list ran):
+    BEQ      @lines0                ; a map's loading or a menu keeps the game's own timing
+    LDA      #$00
+    STA      WV_PLAYED
     LDA      #HACK_LINES
     BNE      @clock
 @lines0:
@@ -704,6 +741,8 @@ rank_taken:
 ; the frame listed again; at a room's start (the last camera $FE, $D967) the waiting entries and
 ; the pictures forgotten. Then the game's two instructions and their flags.
 wide_list_start:
+    LDA      #$01
+    STA      WV_PLAYED
     LDA      #$00
     STA      WV_NPIC
     LDA      PREV_X_PAGE
@@ -1466,13 +1505,14 @@ JAPAN_PLACES = {
     (10, 0x8062): (10, 0x805E), (10, 0x822B): (10, 0x8227), (10, 0x807F): (10, 0x807B),
     (10, 0x80AD): (10, 0x80A9), (10, 0x8052): (10, 0x804E),
     0xF117: 0xF529, 0xF318: 0xF72A, 0xF521: 0xF933, 0xF692: 0xFAA4, 0xFF18: 0xFF48,
-    0xE380: 0xE390, 0xE388: 0xE398, 0xE3AE: 0xE3BE, 0xE479: 0xE489, 0xE49D: 0xE4AD,
+    0xFDD0: 0xFE00, 0xE380: 0xE390, 0xE388: 0xE398, 0xE3AE: 0xE3BE, 0xE479: 0xE489, 0xE49D: 0xE4AD,
 }
 # The hooks whose bytes differ in the Japanese build: (USA place) -> (its place, its bytes).
 JAPAN_HOOKS = {
     (10, 0x8000): ((10, 0x8000), 'a9 00 8d 28 01'),     # LDA #$00 / STA $0128
     (10, 0x803F): ((10, 0x803D), 'a5 40 c9 03'),        # LDA $40 / CMP #$03
     0xE479: (0xE489, '20 48 ff'),                       # JSR $FF48, its wait for the frame
+    0xFFFC: (0xFFFC, '00 fe'),                          # the reset vector, $FE00
 }
 # The builds: (name, region, places moved from the USA's, wide.s defines, hooks of other bytes).
 BUILDS = {
@@ -1488,13 +1528,14 @@ FIXED = 0x0F                    # the last 8 KiB bank, at $E000 (the one before 
 
 # The widescreen's patches: (place, the game's bytes, the new bytes).
 HOOKS = [
-    # The frame's settings: the NMI's frame count (INC $92 / LDX #$FF), on both of its paths.
-    (0xC0E8, 'e6 92 a2 ff', lambda s: jsr(s['wide_nmi'])),
+    # The reset vector: the margin asked for once, the reset going on on the game's own cycle.
+    # Nothing else is in the core: with every option off the hack runs no code.
+    (0xFFFC, 'd0 fd', lambda s: bytes([s['wide_boot'] & 0xFF, s['wide_boot'] >> 8])),
 ]
 # The game's code the hack relies on: (place, length): the play loop around the level select's
 # hook and its door path, the dead debug code the level select runs, the list's spawn and its
 # exits, the sprite build's paths the enemies' hooks go on to, the free slot and the removal.
-CHECKS = [(0xE380, 0x08), (0xE3AE, 0x02), (0xE49D, 0x41), (0xFF18, 0x03), ((13, 0xB5D1), 0x06),
+CHECKS = [(0xFDD0, 0x08), (0xE380, 0x08), (0xE3AE, 0x02), (0xE49D, 0x41), (0xFF18, 0x03), ((13, 0xB5D1), 0x06),
           ((13, 0xB5DA), 0x09), ((10, 0x807F), 0x04), ((10, 0x80AD), 0x04), ((10, 0x8052), 0x04),
           (0xF521, 0x10), (0xF692, 0x05)]
 # The components: (component, label, label_fr, hooks). margin_enemies is a widescreen option
@@ -1505,6 +1546,8 @@ AIDS = [
     # Firebrand's two 8-bit distance tests made 16-bit (the fixed bank). The code reads the
     # asleep, grey, attacks, reserve and slotless options' bits.
     ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges', [
+        # The frame's settings: the NMI's frame count (INC $92 / LDX #$FF), on both of its paths.
+        (0xC0E8, 'e6 92 a2 ff', lambda s: jsr(s['wide_nmi'])),
         ((13, 0xB520), 'a6 40 e0 03', lambda s: jsr(s['wide_list_start'])),
         ((13, 0xB584), '38 e5 fc', lambda s: jmp(s['wide_entry'])),
         ((12, 0x87E4), 'bc 00 03', lambda s: jsr(s['wide_loop'])),
