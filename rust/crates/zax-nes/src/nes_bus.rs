@@ -2672,6 +2672,22 @@ impl NesBus {
         self.cpu_read_as::<K>(address)
     }
 
+    /// An NMI's or an IRQ's dummy read of the program counter ([`CpuBus::read_interrupt_dummy`]):
+    /// at a program counter in the execution zone, the zone's code byte, but the entry's seven
+    /// cycles (these two reads, the pushes, the vector) are the game's time, no hold taken and the zone's
+    /// instruction over (`$5007` bit 6: the machine runs, a hold in progress ends and pays what
+    /// it owes). Stateless: whether the entry is the zone's is the address alone.
+    fn cpu_read_interrupt_dummy_as<K: BoardKind>(&mut self, pc: u16) -> u8 {
+        self.zone_instruction = false;
+        if let Some(offset) = self.ppu.wide().zone_offset(pc) {
+            self.zone_read_cycle_as::<K>(pc);
+            let value = self.ppu.wide().code().get(offset).copied().unwrap_or(0xFF);
+            self.data_bus = value;
+            return value;
+        }
+        self.cpu_read_as::<K>(pc)
+    }
+
     fn cpu_write_as<K: BoardKind>(&mut self, address: u16, value: u8) {
         self.tick_as::<K>();
         if (address & 0xE000) == 0x2000 {
@@ -2857,6 +2873,10 @@ impl CpuBus for NesBus {
         self.cpu_read_return_as::<AnyBoard>(address)
     }
 
+    fn read_interrupt_dummy(&mut self, pc: u16) -> u8 {
+        self.cpu_read_interrupt_dummy_as::<AnyBoard>(pc)
+    }
+
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn decode_opcode(&self, opcode: u8) -> u8 {
@@ -2932,6 +2952,10 @@ impl<K: BoardKind> CpuBus for KindBus<'_, K> {
         self.bus.cpu_read_return_as::<K>(address)
     }
 
+    fn read_interrupt_dummy(&mut self, pc: u16) -> u8 {
+        self.bus.cpu_read_interrupt_dummy_as::<K>(pc)
+    }
+
     #[allow(clippy::inline_always)]
     #[inline(always)]
     fn decode_opcode(&self, opcode: u8) -> u8 {
@@ -3000,6 +3024,10 @@ impl<K: BoardKind> CpuBus for FidelityBus<'_, K> {
 
     fn read_return_address(&mut self, address: u16) -> u8 {
         self.bus.cpu_read_return_as::<Fid<K>>(address)
+    }
+
+    fn read_interrupt_dummy(&mut self, pc: u16) -> u8 {
+        self.bus.cpu_read_interrupt_dummy_as::<Fid<K>>(pc)
     }
 
     #[allow(clippy::inline_always)]
@@ -3437,6 +3465,18 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
             return value;
         }
         self.read(address)
+    }
+
+    fn read_interrupt_dummy(&mut self, pc: u16) -> u8 {
+        if (0x2000..0x4000).contains(&pc) {
+            let bus = &mut *self.bus;
+            bus.flush_fast_as::<K>();
+            let value = bus.cpu_read_interrupt_dummy_as::<K>(pc);
+            bus.fast_left = bus.fast_horizon();
+            return value;
+        }
+        self.bus.zone_instruction = false;
+        self.read(pc)
     }
 
     #[allow(clippy::inline_always)]
