@@ -21,11 +21,16 @@
 
 use super::{BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder (the USA build).
-pub struct DoubleDragon;
+/// The decoder: the bank-1 tables of the animated places sit `anim_shift` bytes past the USA's.
+pub struct DoubleDragon {
+    anim_shift: u16,
+}
 
-/// The decoder of Double Dragon (USA).
-pub static DOUBLE_DRAGON: DoubleDragon = DoubleDragon;
+/// The decoder of Double Dragon (USA, Japan, Europe).
+pub static DOUBLE_DRAGON: DoubleDragon = DoubleDragon { anim_shift: 0 };
+/// The decoder of the Japanese prototype (Sou Setsu Ryuu, Beta): the same stage tables at
+/// `$C000`, its animated places' tables `$2B6` further in bank 1 (`$B9BC`, read at `$CECD`).
+pub static DOUBLE_DRAGON_BETA: DoubleDragon = DoubleDragon { anim_shift: 0x02B6 };
 
 /// CRC-32 of the USA build's data (PRG-ROM and CHR-ROM, iNES header excluded).
 pub const SOURCE_CRC: u32 = 0x0F1C_C048;
@@ -36,6 +41,8 @@ pub const SOURCE_CRC_JAPAN: u32 = 0x6DCE_4B23;
 /// screen tables (the code that reads them moved).
 pub const SOURCE_CRC_EUROPE: u32 = 0xA1A0_C13F;
 pub const SOURCE_CRC_EUROPE_VC: u32 = 0x6F76_49BD;
+/// CRC-32 of the Japanese prototype's data (Sou Setsu Ryuu, Beta): an earlier program.
+pub const SOURCE_CRC_BETA: u32 = 0x4146_2D21;
 
 const MISSION: u16 = 0x003D;
 const AREA: u16 = 0x003E;
@@ -84,7 +91,7 @@ impl MarginDecoder for DoubleDragon {
         let matching = (0..32)
             .filter(|&column| {
                 stage
-                    .tile(memory, left + column, tile_row)
+                    .tile(memory, self.anim_shift, left + column, tile_row)
                     .is_some_and(|(tile, _)| (memory.nametable)(nametable_address(*row, column)) == tile)
             })
             .count();
@@ -92,7 +99,7 @@ impl MarginDecoder for DoubleDragon {
             return true;
         }
         for column in columns {
-            if let Some((tile, palette)) = stage.tile(memory, left + column, tile_row) {
+            if let Some((tile, palette)) = stage.tile(memory, self.anim_shift, left + column, tile_row) {
                 out.push(DecodedTile {
                     column,
                     tile,
@@ -165,7 +172,7 @@ impl Stage {
 
     /// The tile and palette at the stage's tile column `x`, row `y` (from the bottom); none past
     /// its screens.
-    fn tile(&self, memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<(u8, u8)> {
+    fn tile(&self, memory: &DecoderMemory<'_>, anim_shift: u16, x: i32, y: i32) -> Option<(u8, u8)> {
         if x < 0 || y < 0 {
             return None;
         }
@@ -187,7 +194,7 @@ impl Stage {
         let attribute = u16::try_from((nametable_row >> 2) * 8 + (column >> 2)).ok()?;
         let value = banked(memory, self.bank, attributes.checked_add(attribute)?)?;
         let shift = ((nametable_row >> 1) & 1) * 4 + ((column >> 1) & 1) * 2;
-        let tile = animated_tile(memory, x, y).unwrap_or(tile);
+        let tile = animated_tile(memory, anim_shift, x, y).unwrap_or(tile);
         Some((tile, (value >> shift) & 3))
     }
 }
@@ -211,10 +218,10 @@ const ANIM_STATES: u16 = 0x0446;
 
 /// The tile an animated place shows at the stage's tile column `x`, row `y` (from the bottom),
 /// its frame as the game last drew it (`$CD29`, bank 1 `$BD81`); none where no place is.
-fn animated_tile(memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<u8> {
-    let stage = u16::from(memory.ram(MISSION)) * 4 + u16::from(memory.ram(AREA));
-    let mut list = u16::from(banked(memory, ANIM_BANK, ANIM_STAGES.checked_add(stage)?)?);
-    if list & 0x80 != 0 {
+fn animated_tile(memory: &DecoderMemory<'_>, shift: u16, x: i32, y: i32) -> Option<u8> {
+    let stage_index = u16::from(memory.ram(MISSION)) * 4 + u16::from(memory.ram(AREA));
+    let first_entry = u16::from(banked(memory, ANIM_BANK, (ANIM_STAGES + shift).checked_add(stage_index)?)?);
+    if first_entry & 0x80 != 0 {
         return None;
     }
     // The nametable address the game writes this tile at (`tbl_C127`, `tbl_C163`).
@@ -224,37 +231,36 @@ fn animated_tile(memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<u8> {
     } else {
         0x2000 + (59 - ring) * 32
     } + (x & 31);
-    for _ in 0..16 {
-        let place = banked(memory, ANIM_BANK, ANIM_LISTS.checked_add(list)?)?;
+    for list in (first_entry..).take(16) {
+        let place = banked(memory, ANIM_BANK, (ANIM_LISTS + shift).checked_add(list)?)?;
         if place & 0x80 != 0 {
             return None;
         }
-        list += 1;
         let entry = u16::from(place) * 4;
-        let width = i32::from(banked(memory, ANIM_BANK, ANIM_SIZES + entry)?);
-        let height = i32::from(banked(memory, ANIM_BANK, ANIM_SIZES + entry + 1)?);
-        let last = banked(memory, ANIM_BANK, ANIM_SIZES + entry + 3)?;
-        let first = i32::from(banked(memory, ANIM_BANK, ANIM_COLUMNS + u16::from(place) * 2)?);
+        let width = i32::from(banked(memory, ANIM_BANK, (ANIM_SIZES + shift) + entry)?);
+        let height = i32::from(banked(memory, ANIM_BANK, (ANIM_SIZES + shift) + entry + 1)?);
+        let last_frame = banked(memory, ANIM_BANK, (ANIM_SIZES + shift) + entry + 3)?;
+        let first = i32::from(banked(memory, ANIM_BANK, (ANIM_COLUMNS + shift) + u16::from(place) * 2)?);
         let column = x - first;
         if !(0..width).contains(&column) {
             continue;
         }
-        let addresses = banked_word(memory, ANIM_BANK, ANIM_ADDRESSES + entry)?;
+        let addresses = banked_word(memory, ANIM_BANK, (ANIM_ADDRESSES + shift) + entry)?;
         let top = i32::from(banked_word(memory, ANIM_BANK, addresses.checked_add(u16::try_from(column * 2).ok()?)?)?);
         let below = address - top;
         if below < 0 || below % 32 != 0 || below / 32 >= height {
             continue;
         }
-        let state = memory.ram(ANIM_STATES + u16::from(place) * 2);
-        let frame = state & 0x0F;
-        let shown = if state & 0x80 == 0 {
+        let record = memory.ram(ANIM_STATES + u16::from(place) * 2);
+        let frame = record & 0x0F;
+        let shown = if record & 0x80 == 0 {
             frame
-        } else if state & 0x40 != 0 {
+        } else if record & 0x40 != 0 {
             frame.saturating_sub(1)
         } else {
-            (frame + 1).min(last)
+            (frame + 1).min(last_frame)
         };
-        let frames = banked_word(memory, ANIM_BANK, ANIM_FRAMES + entry)?;
+        let frames = banked_word(memory, ANIM_BANK, (ANIM_FRAMES + shift) + entry)?;
         let columns = banked_word(memory, ANIM_BANK, frames.checked_add(u16::from(shown) * 2)?)?;
         let tiles = banked_word(memory, ANIM_BANK, columns.checked_add(u16::try_from(column * 2).ok()?)?)?;
         return banked(memory, ANIM_BANK, tiles.checked_add(u16::try_from(below / 32).ok()?)?);
