@@ -5233,7 +5233,7 @@ const RYGAR_USA_OPTIONS: &[HackOption] = &[
     },
     // An object of the area's list made ahead (the columns past the game's, read by task 4's
     // wrapper) waits, its routine not run (bank 5 $AF7A), until it reaches the place the game
-    // makes it at (x below 264, or -8 and up scrolling left).
+    // makes it at (x 256, or 0 scrolling left); drawn with the frame its first run gives.
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
@@ -5246,6 +5246,17 @@ const RYGAR_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
+        default: true,
+    },
+    // An asleep object gives its slots back: a record in hack RAM (its two spawn ids, its place
+    // in the area, its picture) drawn through the game's sprite build in a lent slot (bank 3
+    // $803D), made again by the game's spawn $CD46 where it wakes (the enemies' task's word
+    // $C1BA).
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until the screen's edge)",
+        label_fr: "Ennemis fig\u{e9}s sans case (images jusqu'au bord de l'\u{e9}cran)",
+        bit: 10,
         default: true,
     },
     // The area's timed generator (bank 6 $AB0F) makes its enemy at the wide view's edge (bank 6
