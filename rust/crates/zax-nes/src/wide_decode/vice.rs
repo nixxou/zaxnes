@@ -85,13 +85,29 @@ impl MarginDecoder for Vice {
         };
         let left = resolve_ring(ring_left, ring, camera_x >> 3);
         let half_y = tile_row & 1;
-        let matching = (0..32)
-            .filter(|&column| {
-                map.tile(memory, left + column, metatile_row, half_y)
-                    .is_some_and(|(tile, _)| (memory.nametable)(nametable_address(*row, column)) == tile)
-            })
-            .count();
-        if matching < CENTRE_MATCHES {
+        // The check that the nametable row shows the map: tile and palette equal on 26 of the 32
+        // columns, and the map's tiles other than the row's most common one (the sky, a blank)
+        // matching as well (most of them), so that a row of blanks does not pass for any row.
+        let expected: Vec<Option<(u8, u8)>> =
+            (0..32).map(|column| map.tile(memory, left + column, metatile_row, half_y)).collect();
+        let mut counts = [0u8; 256];
+        for &(tile, _) in expected.iter().flatten() {
+            counts[usize::from(tile)] += 1;
+        }
+        let blank = (0..=255u8).max_by_key(|&tile| counts[usize::from(tile)]).unwrap_or(0);
+        let (mut matching, mut others, mut others_matching) = (0, 0, 0);
+        for (column, wanted) in (0..32).zip(&expected) {
+            let Some((tile, palette)) = *wanted else { continue };
+            let shown = (memory.nametable)(nametable_address(*row, column)) == tile
+                && (memory.nametable)(attribute_address(*row, column)) >> attribute_shift(*row, column) & 3
+                    == palette;
+            matching += usize::from(shown);
+            if tile != blank {
+                others += 1;
+                others_matching += usize::from(shown);
+            }
+        }
+        if matching < CENTRE_MATCHES || others_matching * 4 < others * 3 {
             return climbing;
         }
         for column in columns {
@@ -168,4 +184,16 @@ fn nametable_address(row: BackgroundRow, column: i32) -> u16 {
         | ((plane >> 5) << 10)
         | (u16::from(row.coarse_y()) << 5)
         | (plane & 31)
+}
+
+/// The attribute byte's address of screen column `column` of `row`.
+fn attribute_address(row: BackgroundRow, column: i32) -> u16 {
+    let tile = nametable_address(row, column);
+    (tile & 0x2C00) | 0x03C0 | ((u16::from(row.coarse_y()) >> 2) << 3) | ((tile & 31) >> 2)
+}
+
+/// The shift of that column's sub-palette in its attribute byte.
+fn attribute_shift(row: BackgroundRow, column: i32) -> u16 {
+    let tile = nametable_address(row, column);
+    ((u16::from(row.coarse_y()) & 2) << 1) | (tile & 2)
 }
