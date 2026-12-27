@@ -5313,9 +5313,9 @@ const RYGAR_USA_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
-    // On: Rygar's weapon (slot 1) unseen past the screen's edge and never touching the objects
-    // past the original's band (bank 5 $AD0A). Off: drawn in the margins, it hits the objects of
-    // the margin it reaches.
+    // On: Rygar's weapon (slot 1) drawn back at the screen's edges as by the game (bank 5 $AC6D)
+    // and never touching the objects past the original's band (bank 5 $AD0A). Off: its x on 9
+    // bits, it reaches into the margins (bank 5 $AC6A), drawn there and hitting their objects.
     HackOption {
         key: "rygar_attacks_4_3",
         label: "Attacks limited to 4:3",
