@@ -491,8 +491,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         wizardsandwarriors::SOURCE_CRC
         | wizardsandwarriors::SOURCE_CRC_REV1
         | wizardsandwarriors::SOURCE_CRC_EUROPE => {
-            Some(&wizardsandwarriors::WizardsAndWarriors)
+            Some(&wizardsandwarriors::WIZARDSANDWARRIORS)
         }
+        wizardsandwarriors::SOURCE_CRC_JAPAN => Some(&wizardsandwarriors::ELROND),
         tecmosuperbowl::SOURCE_CRC_BETA => {
             Some(&tecmosuperbowl::BETA)
         }
