@@ -30,6 +30,10 @@ pub const SOURCE_CRC: u32 = 0x6B53_006A;
 /// CRC-32 of the European build's data: the same RAM and tables (its fixed bank moved).
 pub const EUROPE_CRC: u32 = 0xA975_67A4;
 
+/// CRC-32 of the Japanese build's data (Olympus no Tatakai): the room's map, its pointers and
+/// the scroll at the same RAM (its code moved).
+pub const JAPAN_CRC: u32 = 0x03D5_6CF7;
+
 const MAP: u16 = 0x0500;
 const MAP_STRIDE: i32 = 0x30;
 const MAP_ROWS: i32 = 11;

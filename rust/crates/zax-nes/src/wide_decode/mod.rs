@@ -397,6 +397,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         superdodgeball::SOURCE_CRC => Some(&superdodgeball::SuperDodgeBall),
         battleofolympus::SOURCE_CRC => Some(&battleofolympus::BattleOfOlympus),
         battleofolympus::EUROPE_CRC => Some(&battleofolympus::BattleOfOlympus),
+        battleofolympus::JAPAN_CRC => Some(&battleofolympus::BattleOfOlympus),
         bladesofsteel::SOURCE_CRC => Some(&bladesofsteel::BLADES_OF_STEEL),
         crc if bladesofsteel::OTHER_CRCS.contains(&crc) => Some(&bladesofsteel::BLADES_OF_STEEL),
         tmnt3::SOURCE_CRC => Some(&tmnt3::Tmnt3),
