@@ -769,6 +769,14 @@ impl WideExtension {
             if let Some(sprites) = self.scratch.get(page..page + 256) {
                 self.extra_oam.copy_from_slice(sprites);
             }
+            // An entry of four zero bytes is the hack RAM's power-on content, never written:
+            // shown, it would be tile 0 at the 4:3 picture's top-left corner. A pack that turns
+            // the page on before filling all of it would draw 64 such copies there.
+            for entry in self.extra_oam.chunks_exact_mut(4) {
+                if entry == [0, 0, 0, 0] {
+                    entry[0] = 0xFF;
+                }
+            }
             for (n, byte) in self.extra_high.iter_mut().enumerate() {
                 *byte = self.scratch.get(high + (4 * n)).copied().unwrap_or(0);
             }
@@ -862,6 +870,13 @@ impl WideExtension {
     /// Clears the overclock register (`$5006`): no extra CPU time from the next frame on.
     pub fn clear_overclock(&mut self) {
         self.overclock = 0;
+    }
+
+    /// Drops the second sprite page and the per-page sprite high bytes (`$5007` bits 2 and 5):
+    /// the margin objects' code that set them is gone, so nothing would clear them, and the
+    /// last margin sprites would stay on screen. The next OAM DMA latches an empty page.
+    pub fn clear_margin_sprites(&mut self) {
+        self.layout &= !(4 | PAGED_SPRITES);
     }
 
     /// Ends the overclock now: the game is waiting for the next frame (see
