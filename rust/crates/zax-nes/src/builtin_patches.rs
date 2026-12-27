@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 173] = [
+const CATALOGUE: [BuiltinPatch; 174] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4734,9 +4734,9 @@ const CATALOGUE: [BuiltinPatch; 173] = [
         source_crc: 0xBB6D_7949,
         // A hack pack (`tmnt3wide`, `tools/build.py --pack`): the code in the zone fantome, the
         // hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/tmnt3.rs`: the stage's screens from the game's layouts). The main loop
-        // stirs the random number between NMIs: no idle loop, and the widescreen runs code only at
-        // the reset.
+        // (`wide_decode/tmnt3.rs`: the stage's screens from the game's layouts). The game runs in
+        // its NMI; the main loop stirs the random number $43/$44 between NMIs ($F7F1-$F813): the
+        // game's wait, where Zaxnes ends the overclock.
         bps: &[],
         pack_file: "tmnt3-widescreen.zxpk",
         options: TMNT3_USA_OPTIONS,
@@ -4746,7 +4746,27 @@ const CATALOGUE: [BuiltinPatch; 173] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xF7F1, 0xF813)),
+    },
+    BuiltinPatch {
+        name: TMNT3_JAPAN,
+        game: "Teenage Mutant Ninja Turtles III - The Manhattan Project",
+        rom_name: "Teenage Mutant Ninja Turtles 2 - The Manhattan Project (Japan)",
+        source_crc: 0x490E_8A4C,
+        // Its own pack (`tmnt3wide`, `tools/build.py`, its BUILDS): the Japanese build (Konami
+        // VRC4) keeps the USA's banks 0-29 and RAM; its fixed banks are its own (the sprite
+        // build 115 bytes earlier, the NMI's calls at $F92C and $F95D, the reset at $F88B). The
+        // margins are the USA's decoder. The main loop's wait moved with bank 31 ($F8D6-$F8F8).
+        bps: &[],
+        pack_file: "tmnt3-japan-widescreen.zxpk",
+        options: TMNT3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF8D6, 0xF8F8)),
     },
     BuiltinPatch {
         name: BLADESOFSTEEL_USA,
@@ -5644,14 +5664,97 @@ const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
 /// Name of the Teenage Mutant Ninja Turtles III (USA) widescreen patch.
 pub const TMNT3_USA: &str = "Teenage Mutant Ninja Turtles III (USA) widescreen";
 
+/// Name of the Teenage Mutant Ninja Turtles 2 (Japan) widescreen patch.
+pub const TMNT3_JAPAN: &str = "Teenage Mutant Ninja Turtles 2 (Japan) widescreen";
+
 const TMNT3_USA_OPTIONS: &[HackOption] = &[
+    // The enemies off the screen (their 16-bit x relative to the screen) drawn in the margins (up
+    // to 224 pixels): the list of the objects to draw ($973A), their place and sprites on 16 bits
+    // ($9369, $93CF, $96A7, $970B); the stage's objects from kind $C0 kept within the wide view
+    // when the scroll leaves them (bank 11 $CF15). The pack's code reads the bit.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The waves of the stage's scripts make their enemies at x -1 or 257 (bank 1 $DC2E), or on the
+    // page left or right ($DBB9): made at the wide view's edge instead, they walk in through the
+    // margin.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy waves start at the widescreen edge",
+        label_fr: "Vagues d'ennemis au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // The stage's list read ahead (bank 0 $A001, the call $839B): the objects it places past the
+    // right edge shown in the margin while the camera is short of their entry, asleep (their
+    // routine not run, bank 1 $D9B9; out of the collisions); the game makes them at its own camera
+    // (an asleep object's slot taken again at $A0A6). The scan stops at a lock.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (the stage's list read ahead)",
+        label_fr: "Ennemis fig\u{e9}s dans les marges (liste de la sc\u{e8}ne lue en avance)",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies (and their pictures) drawn in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis fig\u{e9}s en gris",
+        bit: 6,
+        default: true,
+    },
+    // Asleep objects (margin_freeze_slotless off) made only with two enemy slots free (an asleep
+    // object always gives its slot back when the game finds none: $A32A, $A0A6, $D35E).
+    HackOption {
+        key: "margin_reserve",
+        label: "The margins' enemies never take the last free slot",
+        label_fr: "Les ennemis des marges ne prennent jamais la derni\u{e8}re case libre",
+        bit: 9,
+        default: true,
+    },
+    // With margin_freeze, the asleep enemies are pictures, not objects: each entry waiting in a
+    // margin is drawn there, still, as the last picture of its kind in this stage; the game makes
+    // it at its own camera, in its own slot.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until their entry)",
+        label_fr: "Ennemis fig\u{e9}s sans case (images jusqu'\u{e0} leur entr\u{e9}e)",
+        bit: 10,
+        default: true,
+    },
+    // On: an enemy a turtle threw stops being a missile as it leaves the screen (bank 1 $DAAD) and
+    // hits only enemies on the screen (bank 14 $A8C7), as the original. Off: it flies on into the
+    // margin and knocks down the enemies there.
+    HackOption {
+        key: "turtle_attacks_4_3",
+        label: "Thrown enemies stop at 4:3",
+        label_fr: "Ennemis lanc\u{e9}s arr\u{ea}t\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
     // The stores of a player's health after a hit ($04F1,X: bank 6 $A449 and $AA44, bank 7 $D214
-    // and $D861) skipped.
+    // and $D861, the game's death test after them reading the kept health) and its drains while
+    // held (bank 6 $AD0C, $B22E) skipped; a fall off the bottom of the playfield (bank 7 $D826)
+    // still kills.
     HackOption {
         key: "invincible",
-        label: "Invincible",
-        label_fr: "Invincible",
+        label: "Invincible (falls still kill)",
+        label_fr: "Invincible (les chutes tuent toujours)",
         bit: 1,
+        default: false,
+    },
+    // Select while paused ($FE22) ends the stage the way a boss's defeat does ($40 = $0F): the
+    // turtle walks off, the stage's clear, the next stage.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next stage)",
+        label_fr: "S\u{e9}lecteur de niveau (pause, puis Select : sc\u{e8}ne suivante)",
+        bit: 4,
         default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
@@ -5662,7 +5765,8 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera ($7B, high byte $FF bit 0) reported at the NMI's last call ($F856), its logic done.
+    // The camera ($7B, high byte $FF bit 0; down $7E x 240 + $7D) reported at the NMI's last call
+    // ($F856), its logic done, in play only.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -8714,6 +8818,7 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         KI_REV1_VC,
         LF_USA,
         TMNT3_USA,
+        TMNT3_JAPAN,
         BLADESOFSTEEL_USA,
         BLADESOFSTEEL_USA_VC,
         BLADESOFSTEEL_EUROPE,
