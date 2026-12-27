@@ -119,7 +119,12 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
   3, 1). The game's own routines the hack calls for the people of the margins (their picture
   `$DD3F` 88 cycles, the bank switch `$FFBB` 47; Japanese `$DB45` 97, `$C2D0` 23) are held by a
   debt of their cycles first. With `no_slowdown` off the NMI asks for no overclock. The game's
-  frames, its lag frames and its RAM are the original's, whatever the people drawn.
+  frames, its lag frames and its RAM are the original's, whatever the people drawn. Each hook
+  also leaves the registers and flags as the instructions it replaces do (the page clear keeps C
+  and V: the far calls of banks 8 and A tail-jump to `$C468` and their stub stores P at `$00D6`;
+  the band test gives back the game's C and V, its A, N and Z only where the game's next
+  instruction loads A first; the NMIs, the drawing, the moves, smooth scrolling and the level
+  select keep every one).
 - **The frame's settings** (component `margin_enemies`, `wide_nmi`, `$C0C3` in place of
   `JSR $C60B`, every NMI): the margin again, the people's margin (below) and their band, the
   second sprite page's mode (`$5007` bit 2, once the page is cleared, with bit 6), the overclock
@@ -209,7 +214,7 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
 | `margin_freeze` | 5 | on | the people past the game's band stand still until they come into it |
 | `margin_freeze_tint` | 6 | on | the still people of the margins drawn grey |
 | `invincible` | 1 | off | no hit points lost: the battles' damage, Defeat, Sacrifice, the poison, the swamps, the floors |
-| `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
+| `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): far fewer lag frames |
 | `smooth_scroll` | 3 | off | the player's pixel less the screen's offset reported at the wait for the NMI, x and y |
 | `level_select` | 4 | off | in the field, Select: the next of the 7 save points, by the game's Return spell |
 
@@ -253,7 +258,13 @@ and PRG-RAM are the original's byte for byte (5, Parity).
   (`probes/par2.ps1`), the crowded room from frame 9279 included (its people loop takes 20000
   cycles of the original's 29780). The Japanese build (`probes/press_jp_par.txt`): the original's
   38 lag frames, the same frames, and RAM and PRG-RAM the same at every 1000th frame to 20000, at
-  the three margins. (A first build of this pack paid the hooks with overclock lines, granted at
+  the three margins; RAM and PRG-RAM hashed at every frame from 1 to 20000 the same too
+  (`probes/parh.ps1`), `$00D6` included. Seen by the judge, with RAM the same: after a state is
+  loaded the wait loop's phase can drift for frames 1 to 27; at margin 248 the Y register at a
+  frame's end inside the people loop differed before the band test kept Y. With `no_slowdown`
+  on, far fewer lag frames, not none (the judge's counts: Tantegel 205 to 31, Cannock 239 to 73,
+  `press_par` 425 to 112 over 20000 frames): what is left is work longer than the 255 lines, or
+  waits on the PPU's own state, which the held PPU does not shorten. (A first build of this pack paid the hooks with overclock lines, granted at
   line 240 only: the crowded room lagged, and the Japanese sound IRQ, let finish in the
   overclock's stall, left one byte of its work different at the NMI.)
   With the core's controller fix the command menu never opens by itself (Tantegel, margin 248,
@@ -529,6 +540,7 @@ WV_MB           = EXT + $23E    ; the multiplier
 WV_NA           = EXT + $243    ; the NMI's own temporaries
 WV_NB           = EXT + $244
 WV_NC           = EXT + $245
+WV_BY0          = EXT + $248    ; the band test's Y, kept
 
 ; The game's code a hook stands in for, in cycles, and the game's routines' own.
 .ifdef JAPAN
@@ -692,7 +704,13 @@ nmi_body:
 ; game's two pulls (X, then its Y into A for the TAY that follows).
 wide_nmi:
     CHARGE   4                      ; PLA / TAX / PLA 10, the site's JSR 6
+    PHP                             ; the flags and Y as the game's (A and X pulled below)
+    TYA
+    PHA
     JSR      nmi_body
+    PLA
+    TAY
+    PLP
     PLA
     STA      WV_NA
     PLA
@@ -709,7 +727,19 @@ wide_nmi:
     RTS
 .else
 wide_nmi:
+    PHP                             ; the registers and flags as the game's JSR leaves them
+    PHA
+    TXA
+    PHA
+    TYA
+    PHA
     JSR      nmi_body
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
+    PLP
     JMP      NMI_PART
 .endif
 
@@ -743,6 +773,7 @@ page2_init:
 ; more than the page holds. X and A as the game's two instructions.
 wide_pass:
     DEBT     4                      ; LDX # / LDA # 4; the site's JSR 6 and its NOP 2
+    PHP                             ; C and V kept (far calls of banks 8 and A store P)
     LDA      WV_INIT
     CMP      #$A5
     BEQ      @inited
@@ -806,6 +837,7 @@ wide_pass:
     LDA      #$00
     STA      WV_N
     STA      WV_R
+    PLP
     LDX      #$00
     LDA      #$F0
     RTS
@@ -817,12 +849,14 @@ wide_pass:
 ; row and roof tests here (margin_person) and is drawn on the second page; Z clear: the loop's
 ; next person, as the game. X and Y kept.
 wide_band:
+    STY      WV_BY0
     LDA      X_REL_LO
     CLC
     ADC      #$07
     STA      X_REL_LO
     LDA      X_REL_HI
     ADC      #$00
+    PHP                             ; the game's flags at its BEQ
     STA      WV_T1
     BEQ      @in0
     CMP      #$01
@@ -837,15 +871,22 @@ wide_band:
     JMP      @past
 @in0:
     CHARGE   O_IN0 - SITE_IN
+    LDY      WV_BY0
+    PLP                             ; A 0, Z, C and V as the game's
     LDA      #$00
     RTS
 @in1:
     CHARGE   O_IN1 - SITE_IN
+    LDY      WV_BY0
+    PLP                             ; C clear and V as the game's after its CMP; A, N and Z
+    CLC                             ; not (the game's $DC65 loads A first)
     LDA      #$00
     RTS
 @past:
     LDA      WV_MO
     BNE      @wide
+    LDY      WV_BY0
+    PLP
     LDA      #$01
     RTS
 @wide:
@@ -867,10 +908,14 @@ wide_band:
     LDA      WV_T2
     SBC      WV_LIMHI
     BCC      @margin
+    LDY      WV_BY0
+    PLP                             ; past the band: the game's next person sets A and every flag
     LDA      #$01
     RTS
 @margin:
     JSR      margin_person
+    LDY      WV_BY0
+    PLP
     LDA      #$01
     RTS
 
@@ -1177,8 +1222,7 @@ map_past:
 ; that its branches stay in one page.
     .align   32
 wide_draw:
-    TXA
-    TAY
+    PHP
     LDA      WV_MO
     BEQ      @game
     LDA      X_REL_HI
@@ -1202,14 +1246,16 @@ wide_draw:
     STA      WV_OUT
     TXA
     PHA
+    TXA
+    TAY
     JSR      people_sprites
     PLA
     TAX
-    TAY
-    JMP      NPC_GROUP
 @inside:
-    JMP      NPC_GROUP
 @game:
+    PLP                             ; as TXA / TAY leave them
+    TXA
+    TAY
     JMP      NPC_GROUP
 
 ; The four sprites of person Y at WV_XL:WV_XH, WV_Y, as the game's $DCDD places them: 8 pixels
@@ -1376,8 +1422,10 @@ sprite:
 ; the prologue's soldier) and a person on a path (motion $20) always move.
 wide_still:
     DEBT     3                      ; LDA zp / AND # 5; the site's JSR 6 and its NOP 2
+    PHP
     LDA      WV_FZ
     BNE      @on
+    PLP
     LDA      FRAMES
     AND      #$0F
     RTS
@@ -1391,6 +1439,7 @@ wide_still:
     JMP      @move
 @scripted:
 @move:
+    PLP
     LDA      FRAMES
     AND      #$0F
     RTS
@@ -1452,6 +1501,7 @@ wide_still:
     BNE      @still
     JMP      @move
 @still:
+    PLP
     PLA                             ; this JSR's return
     PLA
     JMP      NPC_MOVED
@@ -1461,6 +1511,7 @@ wide_still:
 ; camera of the next picture, the player's place less the screen's offset (x 128, y 112), x and y
 ; in pixels. Only in the field (a map, $31 not 0; not the menus' screen; not a battle).
 wide_smooth:
+    PHP
     LDA      MAP_NUMBER
     BEQ      @none
     LDA      MAP_TYPE
@@ -1497,6 +1548,7 @@ wide_smooth:
     LDA      #$00
     STA      REPORT
 @pay:
+    PLP
 .ifdef JAPAN
     DEBT     3                      ; LDA # / STA zp 5; the site's JSR 6 and its NOP 2
     LDA      #$01                   ; the wait's own two instructions ($C0E3)
@@ -1525,6 +1577,7 @@ wide_defeat:
 ; is kept.
 wide_level:
     DEBT     1                      ; the site's JSR 6, LDA zp / LSR A 5
+    PHP
     LDA      FRAMES
     SEC
     SBC      WV_SEEN
@@ -1577,10 +1630,12 @@ wide_level:
     JSR      WARP
     LDA      #$00                   ; as after the command menu
     STA      MENU_OPEN
+    PLP
     PLA                             ; this JSR's return
     PLA
     JMP      FIELD_LOOP
 @done:
+    PLP
     LDA      JOYPAD
     LSR
     RTS
