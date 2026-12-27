@@ -207,7 +207,8 @@ at run time with the probe.
   one of his attacks could reach (Ryu, or a thrown weapon out, within 64 pixels) is made again in a
   slot at its place (`record_slot`, after the records are drawn: `place_enemy` `$E5B3` for its
   entry, bank 2 mapped, the picture dropped by `wide_spawn_x`), its first turn run, then asleep, so
-  that `hit_only` tests the attacks on it and a hit wakes it; an asleep enemy is not made a picture
+  that `hit_only` tests the attacks on it and a hit wakes it (with `margin_reserve`, only while three
+  slots or more are free, as a spawn ahead); an asleep enemy is not made a picture
   while an attack could reach it. (A first build made the pictures before the hits' test: they
   could not be hit.)
 - **The reserve** (`margin_reserve`). A spawn ahead needs three free slots of the eight: the
@@ -215,8 +216,10 @@ at run time with the probe.
   game looks at the entry, made at the latest at its own column, where the game makes it as
   before). Checked with a test build in which every spawn ahead waits (`ALL_WAIT`, section 5).
 - **Ryu's attacks** (`ryu_attacks_4_3`). On: as the original, his thrown weapons are lost at the
-  screen's edge and nothing outside the screen is hit: an enemy's turn outside it skips the
-  sword, the spin and the thrown weapons' tests (`$DDF3`, `$DE02`, `$DE1D`). Off: the thrown
+  screen's edge and nothing outside the screen is hit: an enemy's turn with a 16-bit x outside
+  `[0, 256)` skips the sword, the spin and the thrown weapons' tests (`$DDF3`, `$DE02`,
+  `$DE1D`); one at x 0-7 or 248-255, which can touch Ryu, is hit as on the screen (a first build
+  skipped it too, by the translated turn's flag). Off: the thrown
   weapons fly on in the margins (`$D81F`, the scroll's `$F2A7` and `$F3E0`: a 16-bit x, lost
   outside the band; drawn there, `$D87B`), the sword and the spin hit what is beside Ryu across the
   screen's edge (the translated turn sees their true distance) and the weapons' test sees each
@@ -1308,11 +1311,12 @@ wide_thrown_draw:
     RTS
 
 ; ---------------------------------------------------------------------------------------------
-; The hits of Ryu's attacks on enemy X (enemy_turn): an enemy outside the screen (a translated
-; turn) is hit only when the attacks reach the margins. The sword ($DDF3, in place of JSR
+; The hits of Ryu's attacks on enemy X (enemy_turn): an enemy outside [0, 256) (a high byte) is
+; hit only when the attacks reach the margins; one at x 0-7 or 248-255 (translated, so that the
+; tests do not wrap) is hit as on the screen, as it can touch Ryu. The sword ($DDF3, in place of JSR
 ; sword_hit) and the spinning sword or fire wheel ($DE02, JSR spin_hit) see it translated.
 wide_sword:
-    LDA      WV_OUT
+    LDA      WX_HI,x                ; outside [0, 256): the 4:3 attacks skip it
     BEQ      @hit
     LDA      WV_REACH
     BNE      @hit
@@ -1321,7 +1325,7 @@ wide_sword:
     JMP      SWORD_HIT
 
 wide_spin:
-    LDA      WV_OUT
+    LDA      WX_HI,x                ; outside [0, 256): the 4:3 attacks skip it
     BEQ      @hit
     LDA      WV_REACH
     BNE      @hit
@@ -1332,7 +1336,7 @@ wide_spin:
 ; The thrown weapons ($DE1D, in place of JSR thrown_hit): their x put where the turn sees the
 ; target (16-bit x less the translation's offset), one in another margin put far from it.
 wide_thrown_hit:
-    LDA      WV_OUT
+    LDA      WX_HI,x                ; outside [0, 256): the 4:3 attacks skip it
     BEQ      @test
     LDA      WV_REACH
     BNE      @test
@@ -2115,6 +2119,23 @@ record_slot:
     LDA      ENEMY_BITS
     CMP      #$FF
     BEQ      @rts
+    LDY      WV_RESERVE             ; margin_reserve: three free slots or more, as a spawn ahead
+    BEQ      @free
+    LDY      #$00
+    STY      WV_T0
+    LDY      #$08
+@count:
+    ASL      A
+    BCS      @used
+    INC      WV_T0
+@used:
+    DEY
+    BNE      @count
+    LDA      WV_T0
+    CMP      #$03
+    BCC      @rts
+    LDA      ENEMY_BITS
+@free:
     STA      WV_BITS
     LDA      WV_BL
     STA      WV_XL
