@@ -609,15 +609,15 @@ fn fme7_zone_machine(counter: u16) -> zax_nes::NesBus {
     bus
 }
 
-/// CPU cycles of the game's code until the FME-7 raises its IRQ.
-fn cycles_to_the_irq(bus: &mut zax_nes::NesBus) -> u32 {
-    for cycles in 0..10_000 {
-        if bus.irq_asserted() {
-            return cycles;
+/// CPU cycles of the game's code until the FME-7 raises its IRQ (None: not in 10 000).
+fn cycles_to_the_irq(bus: &mut zax_nes::NesBus) -> Option<u32> {
+    (0..10_000).find(|_| {
+        let asserted = bus.irq_asserted();
+        if !asserted {
+            bus.read(0x0000);
         }
-        bus.read(0x0000);
-    }
-    panic!("no IRQ");
+        asserted
+    })
 }
 
 /// Lot WAG-GREMLINS2 (the Japanese FME-7 build): a zone hold and the debt it leaves are no time
@@ -628,6 +628,7 @@ fn an_fme7_irq_counter_stands_still_through_a_zone_hold_and_its_debt() {
     let mut control = fme7_zone_machine(0x0100);
     control.read_code(0x8000);
     let expected = cycles_to_the_irq(&mut control);
+    assert!(expected.is_some(), "the control's IRQ");
 
     let mut held = fme7_zone_machine(0x0100);
     for _ in 0..100 {
@@ -641,7 +642,7 @@ fn an_fme7_irq_counter_stands_still_through_a_zone_hold_and_its_debt() {
     owed.write(0x5020, 50);
     owed.read_code(0x8000);
     assert_eq!(
-        expected + 50,
+        expected.map(|cycles| cycles + 50),
         cycles_to_the_irq(&mut owed),
         "the debt's 50 cycles"
     );
