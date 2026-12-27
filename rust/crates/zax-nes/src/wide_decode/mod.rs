@@ -469,6 +469,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         }
         tmnt::SOURCE_CRC => Some(&tmnt::USA),
         crc if tmnt::EUROPE_CRCS.contains(&crc) => Some(&tmnt::EUROPE),
+        crc if tmnt::JAPAN_CRCS.contains(&crc) => Some(&tmnt::JAPAN),
         crc if ninjagaiden::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden::NinjaGaiden),
         crc if ninjagaiden2::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden2::NinjaGaiden2),
         batman::SOURCE_CRC | batman::SOURCE_CRC_EUROPE => Some(&batman::USA),
