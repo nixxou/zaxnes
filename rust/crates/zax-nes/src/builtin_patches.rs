@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 135] = [
+const CATALOGUE: [BuiltinPatch; 136] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4268,6 +4268,74 @@ const CATALOGUE: [BuiltinPatch; 135] = [
         zone_data: true,
         // The mission's main loop: the wait for its second NMI ($EDD9-$EDDE).
         idle_loop: Some((0xEDD9, 0xEDDF)),
+    },
+    BuiltinPatch {
+        name: TSB_USA,
+        game: "Tecmo Super Bowl",
+        rom_name: "Tecmo Super Bowl (USA)",
+        source_crc: 0x179A_0D57,
+        // A hack pack (`tecmosuperbowlwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin
+        // decoder's (`wide_decode/tecmosuperbowl.rs`: the field from the game's field tables).
+        bps: &[],
+        pack_file: "tsb-widescreen.zxpk",
+        options: TSB_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // The extension at $3000-$3FFF of the zone fantome.
+        zone_data: true,
+        // No idle loop: the game runs its tasks in the NMI and its lowest task (the sprites'
+        // sorting) never waits.
+        idle_loop: None,
+    },
+];
+
+/// Name of the Tecmo Super Bowl (USA) widescreen patch.
+pub const TSB_USA: &str = "Tecmo Super Bowl (USA) widescreen";
+
+const TSB_USA_OPTIONS: &[HackOption] = &[
+    // The 22 players past the screen (the game keeps them all, it only hides their sprites past
+    // the edge, $DB54) drawn in the margins with 16-bit sprite x, with their jump and dive
+    // sprite ($DBC6); the sprites' sorting task swaps their high bytes along (bank 23 $90AA);
+    // the P1/P2 markers follow their players into the margins, their arrows at the wide edges
+    // ($DC0C-$DC6B). Off: the original screen.
+    HackOption {
+        key: "margin_enemies",
+        label: "Players in the margins",
+        label_fr: "Joueurs dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): the game's tasks finish within the
+    // frame, no slowdown.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($55:$54) reported where the field's scroll for the next picture is set
+    // ($DCE5; after an injury, bank 20 $82FE).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The game's own sprite limiter (bank 23, four loops: a ninth sprite in a band of 16 lines
+    // hidden, the hidden ones cycled) made unreachable: no flicker.
+    HackOption {
+        key: "no_flicker",
+        label: "No flicker (the game hides no sprite past 8 on a line)",
+        label_fr: "Sans clignotement (le jeu ne cache plus de sprite au-del\u{e0} de 8 par ligne)",
+        bit: 11,
+        default: false,
     },
 ];
 
