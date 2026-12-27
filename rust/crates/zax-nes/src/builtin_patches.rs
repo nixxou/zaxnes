@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 153] = [
+const CATALOGUE: [BuiltinPatch; 154] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4622,6 +4622,27 @@ const CATALOGUE: [BuiltinPatch; 153] = [
         zone_data: true,
         idle_loop: Some((0x8050, 0x8059)),
     },
+    BuiltinPatch {
+        name: TMNT3_USA,
+        game: "Teenage Mutant Ninja Turtles III - The Manhattan Project",
+        rom_name: "Teenage Mutant Ninja Turtles III - The Manhattan Project (USA)",
+        source_crc: 0xBB6D_7949,
+        // A hack pack (`tmnt3wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/tmnt3.rs`: the stage's screens from the game's layouts). The main loop
+        // stirs the random number between NMIs: no idle loop, and the widescreen runs code only at
+        // the reset.
+        bps: &[],
+        pack_file: "tmnt3-widescreen.zxpk",
+        options: TMNT3_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4903,6 +4924,28 @@ const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // The rink's scroll ($FD) reported at the NMI's last call ($8108).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+];
+
+/// Name of the Teenage Mutant Ninja Turtles III (USA) widescreen patch.
+pub const TMNT3_USA: &str = "Teenage Mutant Ninja Turtles III (USA) widescreen";
+
+const TMNT3_USA_OPTIONS: &[HackOption] = &[
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($7C:$7B) reported at the NMI's last call ($F856), its logic done.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
