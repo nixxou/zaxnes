@@ -118,17 +118,19 @@ at run time with the probe.
     column;
   - **the turn of an enemy outside the screen** (`$DD54`, `wide_turn`): the game's tests are of
     8-bit x, so for the time of the turn Ryu and the enemy are put on the screen the same
-    distance apart (d = its 16-bit x less Ryu's, at most 240 either way: Ryu at `128 - d / 2`, the
+    distance apart (d = its 16-bit x less Ryu's, at most 120 either way: Ryu at `128 - d / 2`, the
     enemy d further, `translate`); the turn's move is added to its 16-bit x, Ryu put back, and the
     slots the turn took (its shots, which took its x) moved by the same offset (`untranslate`).
     Every 8-bit compare of the turn (facing, chasing, the distance tests, the touch of Ryu, which
-    knocks him the right way) sees what it would see, the bit patterns of the differences being
-    the game's. Enemies on the screen near its edges (x below 32 or from 208) are translated too:
-    the probes of the ground add the enemy's x and its width on 8 bits and would read the other
-    edge of the screen past 255 (the game never keeps an enemy there);
+    knocks him the right way) sees what it would see: the game's differences are signed 8-bit, so
+    farther than 120 is far for all of them (a first build put them up to 240 apart: the
+    weapons' test, `|x - weapon|` on 8 bits, then took a star at x 1 for one at 248 and woke a
+    sleeper; fixed);
   - **the ground under it** (`$E0AF`, `$E0BD`, `$E0D2`, `$E0E0`, the four `JSR tile_at` of
-    `sense_floor`, `wide_tile`): in a translated turn the probe is placed at the enemy's 16-bit x
-    plus its offset from the enemy; on the screen the game's ring, past it the room's layout read
+    `sense_floor`, `wide_tile`): the probe is placed at the enemy's 16-bit x plus its offset from
+    the enemy (the game adds them on 8 bits, and past 255 would read the other edge of the
+    screen: an enemy at 250 now, which the game removes at 248, saw the ground of x 10); on the
+    screen the game's ring, past it the room's layout read
     as `load_ground` copies it: the room's column of 16 pixels (clamped to its first and last),
     the ring's row as `tile_at` finds it (its row 7 the next column's row 1), the block at the
     layout + 6 x its column of 32 pixels + the row, its byte for that half at `($48)` + 2 x the
@@ -199,9 +201,10 @@ at run time with the probe.
   off, 128 with the enemies in the margins, 192 with them awake (`margin_freeze` off), which Zaxnes
   ends at the play loop's wait (`idle_loop` `$F104`-`$F108`). Measured from power-on, 3000 frames
   of stage 1-1 walking right and slashing (a lag frame: the play loop not at its wait when the
-  frame ends): the original none; at margin 0 none, and the RAM the original's at frames 800,
-  1200, 1800 and 2399; at margin 128 and 248 with 32 lines 1 and 353, with 128 none; the enemies
-  awake, 1172 with 32, 23 with 128, none with 192 (at 128 and 248). The cost is the margins'
+  frame ends): the original none; at margin 0 none; at margin 128 and 248 with 32 lines 1 and
+  353, with 128 none; the enemies awake, 1172 with 32, 23 with 128, none with 192 (at 128 and
+  248; measured with a first build that also translated the enemies near the screen's edges;
+  the final one, without, none at 128 and 192). The cost is the margins'
   enemies themselves: up to eight at once instead of three or four, each running the game's turn,
   plus the translation and the layout's probes.
 
@@ -253,11 +256,13 @@ run, section 5).
   until Ryu's path parts (the enemies that live in the left margin come back at him).
 - The translation and the layout (test builds): `FORCE_TRANSLATE,FORCE_LAYOUT` (every turn
   translated, every probe of a translated turn read from the layout), M = 128, the attacks into
-  the margins, 2400 frames: the RAM the normal pack's on every 5th frame up to 2070 but for the
-  probes' scratch bytes `$03`, `$05`, `$07` and the x of freed slots; from 2070 the frames part by
-  timing (the test build's heavier work moves a button's read by a frame). `FORCE_TRANSLATE,
-  LAYOUT_CHECK` (every probe on the screen read both ways): the ring and the layout the same on
-  every probe of 3000 frames.
+  the margins, 2400 frames, every 50th frame: the RAM the normal pack's but for the probes'
+  scratch bytes `$03`, `$05`, `$07`, the x of freed slots and the sprite page's rotation.
+  `FORCE_TRANSLATE,LAYOUT_CHECK` (every probe on the screen read both ways): the ring and the
+  layout the same on every probe of 3000 frames.
+- An asleep enemy hit (M = 128, the attacks into the margins, `margin_freeze_slotless` off): the
+  three sleepers of the room's start in the right margin, Throwing Stars thrown at them fly on
+  into the margin and each one hit wakes and dies there (frames 670, 710, 750).
 - The attacks off (M = 128): a Throwing Star thrown left from x 26 at the room's start flies on
   into the left margin (x -6 to -118, high byte `$FF`) and is lost at -120, the band's edge;
   on, it is lost at 8 as in the game.
@@ -271,15 +276,16 @@ run, section 5).
   frames, the reported camera the PPU's playfield scroll on all of them (offset 0).
 - Parity (margin 0, the options at their defaults but `no_slowdown`, and margin 128 with every
   option off, against the ROM without the pack, 2400 frames from power-on through the title into
-  stage 1-1, walking and slashing): the RAM the same at frames 800, 1800 and 2399; at 1200 (and
-  the frames around it, 1190-1210) only the sprite page and its rotation byte `$3B` differ, half a
-  page apart: the frame's sprite build was still running when the probe looked (the hack's tests
-  add a few cycles a frame), the next frames the same.
-- Not checked in play: the rooms that start at their right end (the window's left-going side, the
-  lanterns' left edge), the bosses' rooms with the margins, the asleep enemies hit with the
-  attacks into the margins, the edge translation's effect on the stone man's marks (an enemy whose
-  behaviour compares its x with fixed screen marks, `$C904`: translated, it compares its
-  translated x).
+  stage 1-1, walking and slashing): the RAM the same at frames 800, 1200, 1800 and 2399 but, on
+  some frames (1190-1210, 2399), the sprite page and its rotation byte `$3B`, half a page apart:
+  the frame's sprite build was still running when the probe looked (the hack's tests add a few
+  cycles a frame); the game's state the same.
+- Not checked in play: the rooms that start at their right end beyond their first entry (stage
+  2-2: one entry made ahead in the left margin, x -49), the lanterns' left edge, the bosses' rooms
+  with the margins, the stone man in a margin (his behaviour compares his x with fixed screen
+  marks, `$C904`: translated, he compares his translated x), and that an enemy farther than 120
+  pixels from Ryu outside the screen sees him 120 away (the game's tests of distance being
+  8-bit, it never saw farther).
 
 ## 6. The other builds
 
@@ -707,25 +713,17 @@ wide_room:
 
 ; ---------------------------------------------------------------------------------------------
 ; One enemy's turn (run_enemies $DD54, in place of JSR enemy_turn). On the screen, the game's
-; turn; near its edges (x below 32 or from 208) translated too, so that the probes of the ground
-; under it, which the game adds on 8 bits, do not wrap to the other edge of the screen (the game
-; removes an enemy at 8 and 248: its probes never reach past there).
+; turn (the probes of the ground under it are made 16-bit by wide_tile).
 wide_turn:
     LDA      WX_HI,x
     BNE      @margin
     STA      SLEEP,x                ; on the screen: awake
     STA      WV_OUT
+.ifdef FORCE_TRANSLATE
     LDA      WV_MOBJ
     BEQ      @game
-.ifndef FORCE_TRANSLATE
-    LDA      ENEMY_X,x
-    CMP      #$20
-    BCC      @edge
-    CMP      #$D0
-    BCC      @game
-.endif
-@edge:
     JMP      translated_turn
+.endif
 @game:
     LDA      #$00
     STA      WV_TR
@@ -766,7 +764,8 @@ translated_turn:
     STA      WV_TR
     JMP      untranslate
 
-; Ryu at 128 - d / 2 and enemy X d further (d its 16-bit x less Ryu's, at most 240 either way);
+; Ryu at 128 - d / 2 and enemy X d further (d its 16-bit x less Ryu's, at most 120 either way:
+; the game's 8-bit differences are signed, farther is far for all of them);
 ; WV_OF = its 16-bit x less the x it is put at.
 translate:
     LDA      RYU_X
@@ -783,10 +782,10 @@ translate:
     BMI      @left
     BNE      @right_far
     LDA      WV_DL
-    CMP      #241
+    CMP      #121
     BCC      @placed
 @right_far:
-    LDA      #240
+    LDA      #120
     STA      WV_DL
     LDA      #$00
     STA      WV_DH
@@ -795,10 +794,10 @@ translate:
     CMP      #$FF
     BNE      @left_far
     LDA      WV_DL
-    CMP      #$10
+    CMP      #$88
     BCS      @placed
 @left_far:
-    LDA      #$10
+    LDA      #$88
     STA      WV_DL
     LDA      #$FF
     STA      WV_DH
@@ -1215,7 +1214,26 @@ wide_thrown_hit:
     STA      WV_T0
     LDA      TH_HI,y
 @have:
-    BEQ      @seen
+    STA      WV_T1
+    SEC                             ; within 128 pixels of the target (as the turn sees it)
+    LDA      WV_T0
+    SBC      ENEMY_X,x
+    LDA      WV_T1
+    SBC      #$00
+    BEQ      @right
+    CMP      #$FF
+    BNE      @far
+    LDA      WV_T0
+    SEC
+    SBC      ENEMY_X,x
+    BMI      @seen
+    BPL      @far
+@right:
+    LDA      WV_T0
+    SEC
+    SBC      ENEMY_X,x
+    BPL      @seen
+@far:
     LDA      ENEMY_X,x              ; elsewhere: far from the target
     EOR      #$80
     STA      WV_T0
@@ -1246,11 +1264,10 @@ wide_thrown_hit:
 ; copies it into the ring (bank 0: the room's columns of 32 pixels, 6 blocks each, a block's
 ; two bytes for its left and right 16 pixels, a nibble each 16 pixels down).
 wide_tile:
-    LDY      WV_TR
-    BNE      @translated
+    LDY      WV_MOBJ
+    BNE      @wide
     JMP      TILE_AT
-@translated:
-    STA      WV_T0
+@wide:
     SEC
     SBC      ENEMY_X,x
     STA      WV_T0                  ; the probe's offset from the enemy (signed)
@@ -1260,6 +1277,12 @@ wide_tile:
     DEY
 @positive:
     STY      WV_T1
+    LDA      ENEMY_X,x              ; the enemy's 16-bit x (translated: plus the offset)
+    STA      WV_BL
+    LDA      #$00
+    STA      WV_BH
+    LDY      WV_TR
+    BEQ      @offset
     CLC
     LDA      ENEMY_X,x
     ADC      WV_OFL
@@ -1267,6 +1290,7 @@ wide_tile:
     LDA      #$00
     ADC      WV_OFH
     STA      WV_BH
+@offset:
     CLC
     LDA      WV_BL
     ADC      WV_T0
