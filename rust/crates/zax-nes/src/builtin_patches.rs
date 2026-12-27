@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 137] = [
+const CATALOGUE: [BuiltinPatch; 138] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4313,6 +4313,28 @@ const CATALOGUE: [BuiltinPatch; 137] = [
         // No idle loop (the USA's).
         idle_loop: None,
     },
+    BuiltinPatch {
+        name: NG_USA,
+        game: "Ninja Gaiden",
+        rom_name: "Ninja Gaiden (USA)",
+        source_crc: 0x7C4A_72D8,
+        // A hack pack (`ninjagaidenwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin
+        // decoder's (`wide_decode/ninjagaiden.rs`: every room from the game's layouts).
+        bps: &[],
+        pack_file: "ng-widescreen.zxpk",
+        options: NG_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        // The pack's code runs in the execution zone, open from power-on.
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // The extension at $3000-$3FFF of the zone fantome.
+        zone_data: true,
+        // wait_nmi: BIT $1F / BPL ($F104-$F107).
+        idle_loop: Some((0xF104, 0xF108)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -4359,6 +4381,45 @@ const TSB_USA_OPTIONS: &[HackOption] = &[
         label: "No flicker (the game hides no sprite past 8 on a line)",
         label_fr: "Sans clignotement (le jeu ne cache plus de sprite au-del\u{e0} de 8 par ligne)",
         bit: 11,
+        default: false,
+    },
+];
+
+/// Name of the Ninja Gaiden (USA) widescreen patch.
+pub const NG_USA: &str = "Ninja Gaiden (USA) widescreen";
+
+const NG_USA_OPTIONS: &[HackOption] = &[
+    // An enemy's or a shot's touch takes no health (hurt_ryu $E1AC); the knockback, the pits and
+    // the timer stay.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no health lost; pits and the timer still kill)",
+        label_fr: "Invincible (aucune perte de vie ; les trous et le chrono tuent encore)",
+        bit: 1,
+        default: false,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera (stage_x $52:$51, fraction $50) reported at the play loop's wait ($C085).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // Paused, Select ends the area the game's own way (finish_area's flag, $C091).
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next area)",
+        label_fr: "S\u{e9}lecteur de niveau (pause, puis Select : zone suivante)",
+        bit: 4,
         default: false,
     },
 ];
