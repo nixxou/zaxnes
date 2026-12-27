@@ -157,6 +157,7 @@ until then.
 | `$500A` | R | the options of the ROM's built-in patch the player turned on, one bit each (see 7) |
 | `$501D` | R | the same options' bits 8-15 (a patch with more than eight options; power-on: as the host set them) |
 | `$501E` | W | with `$5007` bit 6, from the zone: the machine runs that many CPU cycles now, the time of the game's code a hook stands in for (below) |
+| `$5023` | W | with `$5007` bit 6, from the zone: as `$501E`, but write cycles of the game's code (a store's last cycle, a push): no DMA unit starts on them, one that wants the bus waits for the next read (lot WAG-POWERBLADE) |
 | `$501F` | W | with `$5007` bit 6, from the zone: bit 0, the hold kept through the game's code until cleared (the game's routines a hack runs for things the original game does not have) |
 | `$5020` | W | with `$5007` bit 6, from the zone: CPU cycles the machine stays held once the zone is left (a hook's own cycles over the code it stands in for) |
 | `$5021`-`$5022` | R | the machine's CPU cycle count, the held cycles not counted: low byte at `$5021`, whose read latches the high byte for `$5022` (from the zone at `$3021`-`$3022` with `$500B` bit 6, at `$5021`-`$5022` without); a pack measures the game code it runs for objects the original does not have and owes that time back with `$5020` (Power Blade, lot WAG-POWERBLADE). The latch rides in a state's hold block when it is not 0 |
