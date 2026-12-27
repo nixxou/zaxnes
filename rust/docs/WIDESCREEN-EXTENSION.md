@@ -228,7 +228,10 @@ Details:
   once the zone is left (a JSR of 6 cycles in place of a `CMP abs` of 4), and `$501F` bit 0 keeps
   the hold through the game's routines the hack runs for objects of its own (the original game
   never runs them). A DMA unit's stolen cycles always run the machine (`dma_steal`), and one that
-  wants the bus during a `$501E` charge takes it there. Not saved in states (a state is made
+  wants the bus during a `$501E` charge takes it there. The board's own clocks stand still too
+  through a hold and its debt (`Cartridge::step_held_cpu_cycle`: an FME-7's IRQ counter of CPU
+  cycles, expansion audio), the cycle still counted for a board that tells writes apart by it
+  (MMC1); the overclock's cycles at line 240 stay the board's time. Not saved in states (a state is made
   between frames, never in a hold); a state with the stall at `HOLD` loads with no stall. Cost:
   the hold is the stall's own test, made on the overclock's cold branch; the `RTS` read is the
   fetch it was.
