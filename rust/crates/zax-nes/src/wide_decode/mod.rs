@@ -406,6 +406,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         kidicarus::SOURCE_CRC => Some(&kidicarus::KidIcarus),
         tmnt2::SOURCE_CRC => Some(&tmnt2::Tmnt2),
         crc if ninjagaiden::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden::NinjaGaiden),
+        crc if ninjagaiden2::OTHER_CRCS.contains(&crc) => Some(&ninjagaiden2::NinjaGaiden2),
         batman::SOURCE_CRC | batman::SOURCE_CRC_EUROPE => Some(&batman::USA),
         batman::SOURCE_CRC_JAPAN => Some(&batman::JAPAN),
         shatterhand::SOURCE_CRC => Some(&shatterhand::USA),
@@ -524,6 +525,11 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
         }
         crate::builtin_patches::NG3_USA | crate::builtin_patches::NG3_JAPAN => {
             Some(&ng3::NinjaGaiden3)
+        }
+        crate::builtin_patches::NINJAGAIDEN2_USA
+        | crate::builtin_patches::NINJAGAIDEN2_VC
+        | crate::builtin_patches::NINJAGAIDEN2_SAMPLE => {
+            Some(&ninjagaiden2::NinjaGaiden2)
         }
         crate::builtin_patches::BATMAN_USA | crate::builtin_patches::BATMAN_EUROPE => {
             Some(&batman::USA)
