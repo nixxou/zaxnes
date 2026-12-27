@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 158] = [
+const CATALOGUE: [BuiltinPatch; 160] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -4727,6 +4727,42 @@ const CATALOGUE: [BuiltinPatch; 158] = [
         zone_data: true,
         idle_loop: Some((0xFF77, 0xFF7F)),
     },
+    BuiltinPatch {
+        name: DRAGONQUEST4_JAPAN,
+        game: "Dragon Warrior IV",
+        rom_name: "Dragon Quest IV - Michibikareshi Monotachi (Japan)",
+        source_crc: 0x2DD7_1ACB,
+        // The Japanese build's own pack (`dragonwarrior4wide`, `tools/build.py`, `JAPAN_PLACES` and
+        // `-D JAPAN`: the object pass and the people's drawing $1D bytes on, the town's exit $0D
+        // back), the same options; its Rev 1 takes the same pack. The decoder's map code $0D back.
+        bps: &[],
+        pack_file: "dragonquest4-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR4_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF77, 0xFF7F)),
+    },
+    BuiltinPatch {
+        name: DRAGONQUEST4_JAPAN_REV1,
+        game: "Dragon Warrior IV",
+        rom_name: "Dragon Quest IV - Michibikareshi Monotachi (Japan) (Rev 1)",
+        source_crc: 0x0794_F2A5,
+        // Rev 1: every place of the Japanese pack the same.
+        bps: &[],
+        pack_file: "dragonquest4-japan-widescreen.zxpk",
+        options: DRAGONWARRIOR4_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFF77, 0xFF7F)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -5094,6 +5130,10 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Dragon Warrior IV (USA) widescreen patch.
 pub const DRAGONWARRIOR4_USA: &str = "Dragon Warrior IV (USA) widescreen";
+/// Name of the Dragon Quest IV (Japan) widescreen patch.
+pub const DRAGONQUEST4_JAPAN: &str = "Dragon Quest IV (Japan) widescreen";
+/// Name of the Dragon Quest IV (Japan) (Rev 1) widescreen patch.
+pub const DRAGONQUEST4_JAPAN_REV1: &str = "Dragon Quest IV (Japan) (Rev 1) widescreen";
 
 const DRAGONWARRIOR4_USA_OPTIONS: &[HackOption] = &[
     // The people of the towns, castles and caves (the maps' only moving things: the fights are
