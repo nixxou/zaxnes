@@ -5000,6 +5000,14 @@ const ICEHOCKEY_USA_OPTIONS: &[HackOption] = &[
 pub const TMNT3_USA: &str = "Teenage Mutant Ninja Turtles III (USA) widescreen";
 
 const TMNT3_USA_OPTIONS: &[HackOption] = &[
+    // The stores of a player's health after a hit ($04F1,X: bank 6 $A449, bank 7 $D214) skipped.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
         key: "no_slowdown",
