@@ -60,6 +60,12 @@ impl TileBuffer {
         &self.records
     }
 
+    /// Records in capture order, to rewrite in place (lot WAG-CORECHR: the patterns of the
+    /// second page's own-bank sprites, `Ppu2C02::apply_own_banks`).
+    pub(crate) fn records_mut(&mut self) -> &mut [TileRecord] {
+        &mut self.records
+    }
+
     /// Number of background records dropped by the capacity limit, for the tests.
     #[must_use]
     pub const fn dropped_background(&self) -> usize {
