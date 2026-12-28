@@ -106,7 +106,8 @@ frame's NMI and every return to the idle loop come on the original's very dot (s
   before the read's charge). An interrupt is taken only at the end of a game instruction, as in the
   original.
 - **The holds.** `HOLD_ON` / `HOLD_OFF` count their depth (`$5525`); the outermost one saves and
-  restores the RNG (`$E4`-`$E7`) and the game's scratch bytes (`$00`-`$13`, `$40`), so the game
+  restores the RNG (`$E4`-`$E7`) and the game's scratch bytes (`$00`-`$13`, `$40`-`$44`, `$4A`:
+  the collision test `$EB52`'s), so the game
   code the hack runs held (a spawn in a margin, a hidden object's turn, a picture's draw) never
   moves the game's random numbers, and the game's code after the hold reads what it wrote before
   it; the outermost `HOLD_OFF` hides the objects made in a margin meanwhile.
@@ -316,18 +317,23 @@ the margin asked, so its margins and second-page sprites show (below).
   busy frames one for one over 3000 frames (`HOLD_IN` sets the timeless bit at the first hook);
   at margin 128 the margins and their sprites show (`ASKED_AT_RESET`). A state made with the pack
   loaded with `PATCH=0` plays on.
-- **CPU time, margins** (128): from power-on, 6000 frames, the defaults: the busy frames are the
-  original's 6, one for one, and every frame's NMI and idle on the original's dot up to frame 3890.
-  From the stages' start (3000 frames): the bridge (freeze off, `0C1`) to frame 334 and the sewers
-  (the defaults `6E1`, freeze off `0C1`, slotless off `2E1`) to frame 292, every frame on the
-  original's dot; the bridge's busy frames 0 as the original's over the 3000. There the runs part: an enemy the original removed
-  (hidden since) walks back onto the camera's screen and is the game's again, an enemy the
-  original's run does not have; and the original makes that entry again later when its place
-  comes on the screen, which the pack's run then does not need. From there the two games differ:
-  in the sewers the original's busy frames are 8, the pack's 3 (defaults), 1 (freeze off), 3
-  (slotless off). This is the game's work on different objects, not the hack's time: before the
-  runs part, every hook and every hidden slot gives the original's cycles to the dot.
-- **Invincible**: the bridge, 1500 frames walking into enemies: no heart lost; without it Darkwing
+- **CPU time, margins** (128): from power-on, 6000 frames, the defaults `6E1`: every frame's NMI
+  and idle on the original's dot in all four builds (Europe included, through frame 3859 where the
+  place test's per-instruction charge matters), the busy frames one for one. From the stages'
+  states (3000 frames each), the game's RAM outside the hidden slots stays the original's up to a
+  real change of the game's state, and the cycles with it:
+  - st0, frame 1051: Darkwing's gas hits a hidden enemy back on the 4:3 screen (its sound `$1D`
+    queued, the gas ended): the game plays on differently;
+  - st1, frame 2945: the original makes entry 1 again at x 68, while that entry's enemy, which the
+    original removed at 2943 after it walked to x 344, is the pack's still: it is handed over where
+    it stands (item 33), and the game makes no second one;
+  - st2, frame 330: an awake copy handed over at its own place.
+  With freeze off (`6C1`, `2C1`) the same kind of hand-over comes earlier (st0 687, st1 1061, USA
+  power-on 3116). With the gas reaching the margins (`darkwing_attacks_4_3` off, `661`) the gas
+  lives past the place where the original removes it (st2 frame 57: one more turn at x 257, its
+  collision writing `$4A`): the option changes the game by design, as an attack into a margin.
+  Children and shots the game makes ($FA4C) and the list spawn take the original's slots: a hidden
+  object there moves out and the slot gets back what the original left in it.- **Invincible**: the bridge, 1500 frames walking into enemies: no heart lost; without it Darkwing
   died at about 1200.
 - **Level select**: pause then Select on the bridge: the capture scene, `$38` 0 to 1, the map with
   the bridge marked "OK!".
@@ -1870,33 +1876,8 @@ wide_slot:
     CMP     WV_OX
     BNE     @taken
     CHARGE  3                           ; BPL taken
-    LDX     WV_OX                       ; the original's slot, always: a hidden object there moves
-    LDA     WV_HID,x                    ; to the hack's free slot (none: it is dropped), so that
-    BEQ     @take                       ; every later slot of the game's is the original's; the
-    STY     WV_E                        ; slot it goes to: free, not a hand-over's copy's, and one
-    LDY     #$0F                        ; the game's gas loop skips while empty ($0570 bit 6 clear:
-@mv:                                    ; it reads that byte of an empty slot)
-    LDA     OBJ_ACTIVE,y
-    BMI     @mvn
-    LDA     WV_HID,y
-    BNE     @mvn
-    CPY     WV_HOV
-    BEQ     @mvn
-    LDA     OBJ_HITBOX,y
-    AND     #$40
-    BNE     @mvn
-    JSR     wide_move_hidden
-    JMP     @moved
-@mvn:
-    DEY
-    CPY     #FIRST_ENEMY
-    BCS     @mv
-    LDA     #$00                        ; none: dropped, its slot as the original left it
-    STA     WV_HID,x
-    JSR     stale_load
-@moved:
-    LDY     WV_E
-    LDX     WV_OX
+    LDX     WV_OX                       ; the original's slot, always (a hidden object there moves
+    JSR     take_slot                   ; out, the slot as the original left it)
 @take:
     LDA     WV_HOV                      ; a hand-over: the game's spawn in the original's slot; the
     BMI     :+                          ; copy in that slot itself (its bytes kept by hand_save):
@@ -2680,6 +2661,70 @@ wide_columns:
     STA     $0E
     RTS
 
+; The game takes slot X (its own search found it free): a hidden object there moves to a free
+; slot, not a hand-over's copy's, and one the game's gas loop skips while empty ($0570 bit 6
+; clear: it reads that byte of an empty slot); none: it is dropped; the slot gets back what the
+; original left there. X, Y kept.
+take_slot:
+    LDA     WV_HID,x
+    BEQ     @rts
+    TYA
+    PHA
+    LDY     #$0F
+@mv:
+    LDA     OBJ_ACTIVE,y
+    BMI     @mvn
+    LDA     WV_HID,y
+    BNE     @mvn
+    CPY     WV_HOV
+    BEQ     @mvn
+    LDA     OBJ_HITBOX,y
+    AND     #$40
+    BNE     @mvn
+    JSR     wide_move_hidden
+    JMP     @done
+@mvn:
+    DEY
+    CPY     #FIRST_ENEMY
+    BCS     @mv
+    LDA     #$00
+    STA     WV_HID,x
+    JSR     stale_load
+@done:
+    PLA
+    TAY
+@rts:
+    RTS
+
+; The game's other free-slot search ($FA4C, slots 15 to 5, for children and shots; $FA4E, in
+; place of LDA $04D0,Y, then on to its BPL; the site's JMP the LDA's first 3 cycles). The slot it
+; finds free: in the game's time, a hidden object there leaves it (take_slot); in a held turn (a
+; hidden object's, a margin spawn's), the slot as the original has it is kept first, so that the
+; object made there gives the original's leftovers back when it ends. A, the flags as the LDA's.
+wide_free:
+    HOLD_IN
+    CHARGE  1
+    LDA     OBJ_ACTIVE,y
+    BMI     @busy
+    TXA
+    PHA
+    TYA
+    TAX
+    LDA     WV_HDEP
+    BEQ     @game
+    LDA     WV_HID,x
+    BNE     :+
+    JSR     stale_save
+    JMP     :+
+@game:
+    JSR     take_slot
+    LDA     #$00                        ; the game's own object in it: no leftovers kept
+    STA     WV_SVAL,x
+:   PLA
+    TAX
+    LDA     OBJ_ACTIVE,y
+@busy:
+    JMP     $FA51
 ; Hidden object X to the free slot Y (wide_slot, the original's spawn taking X's slot): its 32
 ; columns and its records; slot X left with no hack state for the game's object it gets. Slot Y
 ; keeps the four bytes the game reads of an empty slot ($04C0, $04D0, $0570, $0590: a hidden
@@ -3470,6 +3515,10 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     ((1, 0x8808), 'bd d0 04', lambda s: jmp(s['wide_think1'])),
     ((6, 0x8027), 'e6 4d a6 4d', lambda s: jmp(s['wide_ai6']) + bytes([NOP])),
     ((1, 0x8827), 'e6 4d a6 4d', lambda s: jmp(s['wide_ai1']) + bytes([NOP])),
+    # The game's other free-slot search ($FA4C, slots 15 to 5: children, shots), its LDA $04D0,Y
+    # (the loop's branch target, the hook's first byte): a hidden object in the slot it takes moves
+    # out and the slot gets the original's leftovers back; a held turn's spawn keeps them first.
+    (0xFA4E, 'b9 d0 04', lambda s: jmp(s['wide_free'])),
     # Darkwing's gas against an enemy ($FAAE: both shown; $FB0F: their distance across), for the
     # attacks that reach the margins.
     (0xFAB9, 'b9 00 04', lambda s: jmp(s['wide_shot_shown'])),
