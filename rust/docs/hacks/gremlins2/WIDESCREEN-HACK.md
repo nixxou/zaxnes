@@ -194,7 +194,16 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   spawn 3, the turn of an enemy made ahead (held to the loop's next slot) a charge of 2 (the
   original's free slot: `BNE` 2, `BEQ` 3, `BIT`/`BPL` 6 or 5, for the `BNE` taken 3 and the site's
   `JSR` 6). Every hook starts with `hold_in`: a state made without the pack leaves `$5007` bit 6
-  off; the first hook sets it and owes back the 26 cycles that ran before (brief item 26).
+  off; the first hook sets it, and the 26 cycles that ran before are owed back at the next sprite
+  build's start or wait (`owe_pay`: the NMI's hook has only 14 game cycles before its OAM DMA,
+  which a debt does not run through; brief item 26). A held handler of an enemy made ahead keeps
+  the game's random number (`$9E`/`$9F`, stirred by `$C1C7`): put back at its end.
+- **The game's other loops over the slots** (brief item 27). The children's free slot (`$DEF7`,
+  from bank 12 `$89FD`, an enemy of class 0 split in two): the original sees the enemies made
+  ahead as free, so when the first slot it would take holds one, that enemy is dropped (the
+  margins' scan makes it again) and the game's search, in game time, takes the original's slot
+  (`wide_freeid`). The flash item's damage to every enemy (`$C98B`-`$C9C1`, item 3): an enemy
+  made ahead is a free slot there, no damage, the original's cycles (`wide_flash`).
   The game's routines the hack calls for objects the original does not have run held through
   `$501F` (an asleep enemy's `$DC21`, the margins' `$9AA7` and `$9AC8`, a record's `$DED0`), as do
   the handlers of enemies made ahead (wide_ai, ended at the loop's next slot `$E0D9`) until the
@@ -337,6 +346,14 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   arenas are `$F2` `$08`, `$10` and `$16`; in the one reached at frame 11000 the boss (slot 0, class `$20`) and its children (slots 10-15, `$FE`,
   some in the margins), list slots 1-9 free: nothing made by the hack there (D33). Records
   dropped at each stage change.
+- **The judge's cases** (its scenes, DMC off): the children's split (`pkH4s`/`pkO4s`, pokes at
+  3010, margin 128): 0 cycles of difference on every frame 3001-3200 with `6C1` and `2E1` (was
+  about -1750 a frame, no child made); the flash item (`3010:00CD:81`, `6C1`): 0 on every frame
+  3001-3080 (was +10 at 3044); stage 2's start (`st2new.st`, `6E1`, inputs up, down, left, right,
+  nothing pinned): cycles, lag and `$9E`/`$9F` equal over 1200 frames (the held handler stirred the
+  random number twice more at 1060); a state made without the pack at frame 2999 (`s0_2999.st`),
+  margin 0, options `6E1` and `1`: cycles, lag and `$9E`/`$9F` equal over 600 frames, RAM equal but
+  for the stack's free bytes below its pointer.
 - **Gizmo's shots in the margins** (the scene's stage 1, poked: weapon 0, a shot at screen x 253
   going right, a bat put at 262): attacks off, the game's shot removed at 256 as in the original,
   its ghost kept at 257, hitting the wall there (its explosion) and the bat (its `$0360` 0 to `$FF`,
@@ -353,8 +370,8 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   shots live a few frames near him and he stays in the screen's middle.
 - A slotless record made again by the game's spawn when the camera reaches it: not reached in
   play (stage 2's camera stops before the band).
-- The code coverage was compared in the stage-1 scene only (no child spawn there): a loop over
-  the slots that runs elsewhere (a boss's children) is not covered by it.
+- Children made by an enemy made ahead whose held handler splits it (the original has no parent
+  there) are made by the game's own search, not hidden from it.
 
 ## Appendices
 
@@ -589,7 +606,9 @@ p1_hits:
 
 ; A hook's entry: the zone made timeless when it is not yet (a state made without the pack, whose
 ; $5007 is still the original's): the cycles run before that store (the JSR 6, PHP 3, PHA 3,
-; LDA abs 4, AND # 2, BNE 2, LDA # 2, STA abs 4) owed back. A and the flags kept.
+; LDA abs 4, AND # 2, BNE 2, LDA # 2, STA abs 4) owed back, not at once (the NMI's hook has
+; 14 game cycles before its OAM DMA, which a debt does not run through) but at the next
+; sprite build's start or wait (owe_pay). A and the flags kept.
 hold_in:
     PHP
     PHA
@@ -599,9 +618,29 @@ hold_in:
     LDA      #TIMELESS | $20
     STA      WIDE_LAYOUT
     LDA      #26
-    STA      WIDE_DEBT
+    CLC
+    ADC      WV_OWE
+    STA      WV_OWE
 :   PLA
     PLP
+    RTS
+; The cycles hold_in owes, as a debt (A used).
+owe_pay:
+    LDA      WV_OWE
+    BEQ      :+
+    STA      WIDE_DEBT
+    LDA      #$00
+    STA      WV_OWE
+:   RTS
+; Z set when slot X holds an enemy made ahead, which the original has not made (A used).
+ahead_x:
+    LDA      WV_MSP,X
+    BEQ      :+
+    SEC
+    SBC      #$01
+    CMP      OBJ_ID,X
+    RTS
+:   LDA      #$01
     RTS
 debt4:
     PHP
@@ -779,6 +818,60 @@ slot_clear:
     STA      WV_SLEEP,X
     STA      WV_CAPT,X
     RTS
+
+; The children's free slot (fixed $DEF7, in place of LDY #$09 / LDA #$FF: the search of a free
+; list entry from 9 down, bank 12 $89FD, a dying enemy split in two). The original sees the
+; enemies made ahead as free: when the first slot it would take holds one, that enemy is dropped
+; (the margins' scan makes it again) and the game's search, in game time, finds that slot as the
+; original does. In a held span (a handler run ahead, a margin draw, the ghosts) the game's own.
+wide_freeid:
+    JSR      hold_in
+    LDA      WV_HELD
+    ORA      WV_MJ
+    ORA      WV_GRUN
+    BNE      @game
+    TXA
+    PHA
+    LDX      #$09
+@find:
+    LDA      OBJ_ID,X
+    CMP      #$FF
+    BEQ      @back                  ; free: the game finds it, as the original
+    JSR      ahead_x
+    BEQ      @drop
+    DEX
+    BPL      @find
+    BMI      @back
+@drop:
+    LDA      #$FF
+    STA      OBJ_ID,X
+    JSR      slot_live
+    EOR      #$FF
+    AND      ALIVE_LO,Y
+    STA      ALIVE_LO,Y
+    JSR      slot_clear
+    LDA      #$01
+    STA      WV_PEND
+@back:
+    PLA
+    TAX
+@game:
+    LDY      #$09
+    LDA      #$FF
+    JMP      debt4                  ; LDY # / LDA # 4; the site's JSR 6 and its NOP 2
+
+; The flash item's damage to every enemy (fixed $C98D, in place of LDA $0370,X / CMP #$FF): an
+; enemy made ahead, which the original has not made, is a free slot there (no damage).
+wide_flash:
+    JSR      hold_in
+    JSR      ahead_x
+    BEQ      :+
+    LDA      OBJ_ID,X
+    CMP      #$FF
+    JMP      debt4                  ; LDA abs,X / CMP # 6; the site's JSR 6 and its NOPs 4
+:   LDA      #$FF
+    CMP      #$FF
+    JMP      debt4
 
 ; Slot X's live bit in A, Y its byte (0: $0589, 1: $058A).
 slot_live:
@@ -1382,6 +1475,7 @@ wide_nmi:
 ; the page's cleared, no margin sprite yet, then the game's call.
 wide_spr_start:
     JSR      hold_in                ; (a state made without the pack)
+    JSR      owe_pay
     LDA      #TIMELESS | $20
     STA      WIDE_LAYOUT
     LDA      #>OAM
@@ -1483,6 +1577,7 @@ wide_spr_end:
 ; scene, a stage's start), their high bytes are cleared, as the screen's would show them.
 wide_wait:
     JSR      hold_in                ; (a state made without the pack)
+    JSR      owe_pay
     LDA      #$00
     STA      WV_ANCH
     LDA      WV_PB                  ; a play build since the last wait (an NMI may have come
@@ -1491,6 +1586,8 @@ wide_wait:
     BEQ      @game
     LDA      WV_DIRTY
     BEQ      @game
+    TXA                             ; (X kept)
+    PHA
     LDX      WV_APP0
     LDA      OAM,X
     CMP      WV_APPY
@@ -1500,12 +1597,15 @@ wide_wait:
     BNE      @clear
     LDA      OAM + 3,X
     CMP      WV_APPX
-    BEQ      @game
+    BEQ      @same
 @clear:
     LDA      #>OAM
     STA      WIDE_PAGE
     LDA      #$00
     STA      WV_DIRTY
+@same:
+    PLA
+    TAX
 @game:
     LDA      #$00
     STA      WV_PB
@@ -1525,6 +1625,7 @@ wide_vis:
     CPX      SLOT
     BEQ      :+
 @fast:
+    LDY      $14                    ; Y as $DC21 leaves it
     LDA      $20
     RTS
 :
@@ -1544,7 +1645,7 @@ wide_vis:
     LDA      OBJ_XHI,X
     SBC      WV_HI
     STA      WV_XHI
-    STA      WV_EHI,X               ; kept for the shots' hit test (wide_hitx)
+    STA      WV_EHI,X               ; kept for the zone's pairs (pair_hit)
     LDY      #$00
     LDA      $14
     BNE      :+
@@ -1562,6 +1663,7 @@ wide_vis:
     STX      WV_DCSLOT
     LDA      #$01
     STA      WV_ANCH
+    LDY      $14                    ; Y as $DC21 leaves it
     LDA      $20
     RTS
 @off:
@@ -1597,11 +1699,14 @@ wide_vis:
     LDA      WV_HELD                ; a handler run held already (made ahead, or a margin
     ORA      WV_MJ                  ; draw's span): drawn
     BNE      @zero
+    LDY      $14
     JMP      margin_draw
 @zero:
+    LDY      $14
     LDA      #$00
     RTS
 @game:
+    LDY      $14                    ; Y as $DC21 leaves it
     LDA      $20
     RTS
 
@@ -1715,6 +1820,10 @@ wide_ai:
     JMP      debt4                  ; LDY abs,X / LDA abs,Y 8; the site's JSR 6 and its NOPs 6
 :   LDA      #$02                   ; made ahead: its whole handler run held until the loop's next
     STA      WIDE_CHARGE            ; slot (to its JSR there, wide_next); the original's free
+    LDA      $9E                    ; (the game's random number, which the handler may stir with
+    STA      WV_R9E                 ; $C1C7, put back at its end)
+    LDA      $9F
+    STA      WV_R9F
     LDA      #$01                   ; slot's turn there (BNE 2 / BEQ 3, BIT / BPL 6 or 5) for the
     STA      WIDE_HOLD              ; BNE taken 3 and the site's JSR 6 (and, backwards, the NOP 2
     STA      WV_HELD                ; less wide_next's debt of 3): 2 more
@@ -2135,6 +2244,10 @@ wide_next:
     JMP      margin_join
 :   LDA      WV_HELD
     BEQ      :+
+    LDA      WV_R9E
+    STA      $9E
+    LDA      WV_R9F
+    STA      $9F
     LDA      #$00
     STA      WIDE_HOLD
     STA      WV_HELD
@@ -2292,6 +2405,9 @@ WV_LF           = EXT + $25B    ; the slot the game made it in ($FF: not made)
 WV_LRL          = EXT + $25C    ; the spawn's return, + 1
 WV_LRH          = EXT + $25D
 WV_HSP          = EXT + $25E    ; 1: the hack's own spawns (margin_scan)
+WV_OWE          = EXT + $25F    ; cycles hold_in owes
+WV_R9E          = EXT + $260    ; the game's random number through a held handler
+WV_R9F          = EXT + $261
 WV_HID          = EXT + $370    ; per slot: 1 hidden from the game's spawn
 
 
@@ -3106,7 +3222,7 @@ SOURCE_CRC = 0x0ED96F42         # Gremlins 2: The New Batch (USA), data without 
 EUROPE_PLACES = {
     0xE2E4: 0xE2D8, 0xDCA8: 0xDC9C, 0xDCFB: 0xDCEF, 0xE2DE: 0xE2D2, 0xC924: 0xC918,
     0xE3C6: 0xE3C9, 0xE33D: 0xE331, 0xC920: 0xC914, 0xE0D9: 0xE0CD, 0xE163: 0xE157, 0xDED0: 0xDEC4,
-    0xE0E3: 0xE0D7, 0xE0F0: 0xE0E4,
+    0xE0E3: 0xE0D7, 0xE0F0: 0xE0E4, 0xDEF7: 0xDEEB, 0xC98D: 0xC981,
 }
 # The hooks whose bytes differ in the Europe build: (USA place) -> (its place, its bytes).
 EUROPE_HOOKS = {
@@ -3123,8 +3239,8 @@ EUROPE_HOOKS = {
 JAPAN_PLACES = {
     0xDCA8: 0xDCEB, 0xDCFB: 0xDD3E, 0xE2DE: 0xE319, 0xC924: 0xC945, 0xC829: 0xC84A, 0xC83C: 0xC85D,
     0xE3C6: 0xE42A, 0xC920: 0xC941, 0xE0D9: 0xE114, 0xE163: 0xE19E, 0xDED0: 0xDF0B, 0xE0E3: 0xE11E,
-    0xE0F0: 0xE12B,
-    (10, 0x9CA5): (10, 0x9CAF), (10, 0x9D77): (10, 0x9D81), (10, 0x9DC4): (10, 0x9DCE),
+    0xE0F0: 0xE12B, 0xDEF7: 0xDF32, 0xC98D: 0xC9AE,
+    (10, 0x9CA5): (10, 0x9CAF), (10, 0x9D77): (10, 0x9D81),
     (10, 0x963A): (10, 0x9644), (10, 0x9DA7): (10, 0x9DB1), (10, 0x9DD0): (10, 0x9DDA),
     (10, 0x89E1): (10, 0x89EB), (10, 0x9C5B): (10, 0x9C65),
 }
@@ -3149,12 +3265,12 @@ JAPAN_HOOKS = {
 BETA_PLACES = {
     0xE2E4: 0xE253, (0, 0x9953): (0, 0x995A), 0xE0D9: 0xE048, 0xDCFB: 0xDC8B,
     0xDCA8: 0xDC38, 0xC829: 0xC832, 0xC2FB: 0xC2DD, (10, 0x9CA5): (10, 0x9C76),
-    (10, 0x9D77): (10, 0x9D48), (10, 0x9DC4): (10, 0x9D95), 0xE2DE: 0xE24D,
+    (10, 0x9D77): (10, 0x9D48), 0xE2DE: 0xE24D,
     (10, 0x81CA): (10, 0x81CD), (10, 0x89E1): (10, 0x89E6), 0xC924: 0xC8D9,
     0xE3C6: 0xE335, 0xE33D: 0xE2AC, 0xC920: 0xC8D5, 0xE163: 0xE0D2, 0xDED0: 0xDE3F,
     (0, 0x9AA7): (0, 0x9AAE), (0, 0x9AC8): (0, 0x9ACF), (0, 0x9AED): (0, 0x9AF4),
     (0, 0x9B04): (0, 0x9B0B), (10, 0x9DA7): (10, 0x9D78), (10, 0x9DD0): (10, 0x9DA1),
-    (10, 0x9C5B): (10, 0x9C2C),
+    (10, 0x9C5B): (10, 0x9C2C), 0xDEF7: 0xDE66, 0xC98D: 0xC942,
 }
 BETA_HOOKS = {
     0xFFFC: (0xFFFC, '35 e3'),                          # the reset vector, $E335
@@ -3237,6 +3353,10 @@ AIDS = [
         # The shots' turn and the hit test (the fixed bank's calls of bank 10): the ghosts' run
         # and the pairs the original does not have, after the game's.
         (0xC674, '20 73 95', lambda s: jsr(s['wide_shots'])),
+        # The game's other loops over the slots: the children's free slot and the flash item's
+        # damage to every enemy (an enemy made ahead is a free slot there, as in the original).
+        (0xDEF7, 'a0 09 a9 ff', lambda s: jsr(s['wide_freeid'])),
+        (0xC98D, 'bd 70 03 c9 ff', lambda s: jsr(s['wide_flash'])),
         (0xC687, '20 6c 9d', lambda s: jsr(s['wide_hits'])),
     ]),
     # No slowdown: the NMI's STA $9B / STX $9C, before the frame's settings: the overclock 255.
