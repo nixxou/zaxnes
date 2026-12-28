@@ -47,6 +47,7 @@ mod cityconnection;
 mod contra;
 mod crystalis;
 mod dd2;
+mod destinyemperor;
 mod doubledragon;
 mod excitebike;
 mod faxanadu;
@@ -86,6 +87,7 @@ mod smb2;
 mod smb3;
 mod superc;
 mod tecmosuperbowl;
+mod vice;
 mod willow;
 mod zelda1;
 mod zelda2;
@@ -441,6 +443,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&littlenemo::EUROPE_JAPAN)
         }
         crc if bladesofsteel::OTHER_CRCS.contains(&crc) => Some(&bladesofsteel::BLADES_OF_STEEL),
+        vice::SOURCE_CRC | vice::SOURCE_CRC_JAPAN => Some(&vice::Vice),
         metalgear::SOURCE_CRC | metalgear::SOURCE_CRC_EUROPE => Some(&metalgear::METALGEAR),
         metalgear::SOURCE_CRC_JAPAN => Some(&metalgear::METALGEAR_JAPAN),
         tmnt3::SOURCE_CRC | tmnt3::SOURCE_CRC_JAPAN => Some(&tmnt3::Tmnt3),
@@ -507,6 +510,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         dragonwarrior2::SOURCE_CRC => Some(&dragonwarrior2::DRAGON_WARRIOR_2),
         dragonwarrior2::SOURCE_CRC_JAPAN => Some(&dragonwarrior2::DRAGON_QUEST_2_JAPAN),
         dragonwarrior4::SOURCE_CRC => Some(&dragonwarrior4::DRAGON_WARRIOR_4),
+        destinyemperor::SOURCE_CRC => Some(&destinyemperor::USA),
+        destinyemperor::SOURCE_CRC_JAPAN | destinyemperor::SOURCE_CRC_JAPAN_REV1 => {
+            Some(&destinyemperor::JAPAN)
+        }
         dragonwarrior4::SOURCE_CRC_JAPAN | dragonwarrior4::SOURCE_CRC_JAPAN_REV1 => {
             Some(&dragonwarrior4::DRAGON_QUEST_4_JAPAN)
         }
