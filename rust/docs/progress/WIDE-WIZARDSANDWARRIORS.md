@@ -47,3 +47,33 @@ nested holds counted; branches across pages charged per build; CFCF's band widen
 edge spawns; margin passes make no entry past the wide view; the pause clears the whole page;
 hold_in at every hook (states made without the pack); the NMI stub removed (the core counts the
 entry). Merged feat/wide-new (TMNT, DW2, core lot).
+
+Takeover round (2026-12-28, second agent), in progress:
+
+- f744 cause found and fixed: the margins' objects drawn held in the timed sprite build took the
+  page's places before the screen's objects ($68 further on: the later objects' ($64),Y reads
+  crossed pages differently, the hide loop at $CED4 ran 10 sprites fewer). The sprite build's
+  state reads ($F9D3, $F9E9, $F9F7, $FA0D) now read an object the original does not have as its
+  empty slot and defer it to the late pass (WV_DEFER bit 7, drawn whole by $FA56).
+- The other slot loops hooked (they read the original's empty slot): $8D07, $CD21, $E05C (state),
+  $B7E3, $BB72 (entry compare), $EB3E (entry, made flags' clear), with the original's empty
+  slot's entry kept per slot (WV_OENT, $3700); the low slots' free searches ($8CB0, $8CBC,
+  $8E38, $8EAC, $A9D7, $E135: a held handler's shot goes when the game takes its slot, first
+  cause of USA f3681) and scans ($8DD6, $AAF0, $CC5D, $E145). Not loops: bank 0 $BD7B (a text
+  index for $D014), bank 3 $B27D/$B3B3 (data). $E5C3/$E5D5 test slots 2 and 1 (Kuros' items):
+  slot 1 past the edge is the option attacks 4:3 off's design.
+- Core lot 2: page 1 ($500B = $C1, p1_* stubs, pure helpers and the records there); every hook
+  charges instruction by instruction (CR/CP/CW/CST helpers, $501E/$5024/$5023); the hooks
+  re-cut for the first-instruction rule ($FA83, $FB61, $FB7D, $FC6E, $B219, $CFF8, $D7FE,
+  $D801, the sprite build's reads); JSR hooks on a 3- or 4-cycle first instruction made JMPs with
+  their return per build (S_/T_ defines from build.py, branch costs TK_ computed per build).
+  WIDE_AUDIT: no first-instruction failure in the five builds; the branch-target lines left are
+  operand bytes or data (checked by hand) and the FB23/FC0F JMP pairs (each JMP replaced whole).
+- The game's random numbers ($04-$06, $CEE4) kept through every hold (hold_on/hold_off).
+- wide_area read a table from the zone (PPU registers): now immediates (level_area).
+- USA 001 margin 128 before the low-slot hooks: 3092 matched frames exact, 2 at -1, 3 bad: 747
+  and 795 the handover (an awake margin's object moved into the slot the game makes its entry
+  in: its own fields, design), 3681 the low-slot search (fixed since). 000 margin 0: RAM and
+  split equal every frame over 6000.
+- Harness: G:/3DSen/tmp-ag-wizardsandwarriors/j3/jb3.ps1 (-Dir sp3), strict2.py, align.py;
+  TRACEX=1 adds the registers to TRACEF's trace (zz_judge.rs, uncommitted).
