@@ -1359,6 +1359,17 @@ impl WideExtension {
         Ok(())
     }
 
+    /// Bytes of the block [`Self::save_state`] writes, the same for every extension: an engine
+    /// whose state frames the block with its length (NesHawk's) tells a block of this build from
+    /// one written before the second page was saved by it (shorter by
+    /// [`EXTRA_PAGE_STATE_SIZE`]).
+    #[must_use]
+    pub fn state_size() -> usize {
+        let mut writer = StateWriter::with_capacity(0);
+        Self::new().save_state(&mut writer);
+        writer.into_vec().len()
+    }
+
     /// Appends the register state (the host margin excluded) to `writer`.
     pub fn save_state(&self, writer: &mut StateWriter) {
         writer.write_u8(self.unlock_progress);
