@@ -2014,6 +2014,39 @@ impl Cartridge {
         self.memory.chr_ram()
     }
 
+    /// The two planes of pattern `tile` (0..64, bits 6-7 ignored) of 1 KiB bank `bank` of the
+    /// cartridge's CHR, read straight from its memory (lot WAG-CORECHR): the widescreen
+    /// extension's second-page sprites with their own bank. The CHR-ROM, or the CHR-RAM on a
+    /// board without ROM; a bank past the end wraps (modulo the number of whole 1 KiB banks).
+    ///
+    /// Never through the board: no bank register is read or changed, no latch moves and no
+    /// address reaches its PPU bus watch (MMC3's A12 counter, the MMC5's frame detection), so
+    /// the read is free of side effects on every board. A board whose pattern fetches read
+    /// another source (the VT chips' CHR in PRG-ROM, the UM6578's) sees its cartridge CHR here
+    /// all the same. No CHR at all reads as zeros.
+    #[must_use]
+    pub fn chr_bank_tile_planes(&self, bank: u16, tile: u8) -> (u64, u64) {
+        let rom = self.memory.rom().chr_rom();
+        let chr = if rom.is_empty() {
+            self.memory.chr_ram()
+        } else {
+            rom
+        };
+        let banks = chr.len() / 0x400;
+        if banks == 0 {
+            return (0, 0);
+        }
+        let offset = ((usize::from(bank) % banks) * 0x400) + (usize::from(tile & 0x3F) * 16);
+        let Some(bytes) = chr.get(offset..offset + 16) else {
+            return (0, 0);
+        };
+        let mut low = [0u8; 8];
+        let mut high = [0u8; 8];
+        low.copy_from_slice(&bytes[..8]);
+        high.copy_from_slice(&bytes[8..]);
+        (u64::from_le_bytes(low), u64::from_le_bytes(high))
+    }
+
     /// The CHR-RAM, for UMC's UM6578 PPU (lot UM6578), which writes the cartridge's 32 KiB at its
     /// own `$8000-$FFFF` without going through the board.
     pub(crate) fn chr_ram_mut(&mut self) -> &mut [u8] {
