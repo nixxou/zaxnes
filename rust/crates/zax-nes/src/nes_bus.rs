@@ -2759,8 +2759,9 @@ impl NesBus {
     #[inline(always)]
     fn cpu_read_return_as<K: BoardKind>(&mut self, address: u16) -> u8 {
         if let Some(offset) = self.ppu.wide().zone_offset(address) {
-            if !self.zone_instruction {
-                // The game's `RTS` back into the zone: the boundary after it is the game's.
+            if !self.zone_instruction && self.ppu.wide().gates_interrupts() {
+                // The game's `RTS` back into the zone: the boundary after it is the game's
+                // (only while the extension gates interrupts, as for `RTI`).
                 self.ppu.wide_mut().note_return_into_zone();
             }
             self.zone_read_cycle_as::<K>(address);
