@@ -119,9 +119,9 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
     would else run in the game's time): `$5007` read and, without bit 6, written, the 20 cycles
     run before the hold given back with the hook's own debt; held, all of it is free.
   - An interrupt: what makes the entry of an interrupt the game's time is the core's fix: the 7
-    cycles of the entry of an NMI or IRQ taken while the CPU is in the zone run held, and the
-    handler, from its first instruction, runs in the game's time (as in the original, where the
-    game's code would have been running). That rule holds whether or not one is taken; in this
+    cycles of the entry of an NMI or IRQ taken while the CPU is in the zone run in the game's time
+    (the entry ends any hold), and so does the handler from its first instruction (as in the
+    original, where the game's code would have been running). That rule holds whether or not one is taken; in this
     pack the hooks ask for no charge, so the machine does not run while the CPU is in the zone, and
     the game takes no IRQ (MMC1 has none, the APU's frame IRQ is off from the reset, `$4017` `$40`
     at `$EFF2`, and the code has no `CLI`).
