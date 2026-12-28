@@ -801,19 +801,52 @@ impl NesBus {
     /// machine runs `cycles` CPU cycles' worth now, the time of the game's code a hook stands
     /// in for, so that the game keeps its own frame timing (lot WIDE-AG, TMNT). Nothing during an
     /// overclock, whose cycles the machine does not see either.
+    ///
+    /// The charge ends the game's instruction it stands for (or the run of them a hook charges in
+    /// one go): the zone may take an interrupt after it, polled at its second-to-last cycle as
+    /// the 6502 polls (`WideExtension::allows_interrupt`, lot WAG-CORE2).
     #[inline(never)]
     fn charge_zone_cycles_as<K: BoardKind>(&mut self, cycles: u8) {
+        self.charge_zone_as::<K>(cycles, false, true);
+    }
+
+    /// `$5023` written from the execution zone while its code runs held: as a `$501E` charge,
+    /// but write cycles of the game's code (a store's last cycle, a push), on which no DMA unit
+    /// can halt the CPU: one that wants the bus waits for the next read (lot WAG-POWERBLADE).
+    #[inline(never)]
+    fn charge_zone_write_cycles_as<K: BoardKind>(&mut self, cycles: u8) {
+        self.charge_zone_as::<K>(cycles, true, true);
+    }
+
+    /// `$5024` written from the execution zone while its code runs held: bits 0-6 cycles of the
+    /// game's instruction a hook stands in for, read cycles (as `$501E`), or write cycles with
+    /// bit 7 (as `$5023`), and the instruction goes on after them: no interrupt is polled at
+    /// their end. A hook that charges instruction by instruction so gives each its pattern of
+    /// reads and writes (a store: `$5024` 3, `$5023` 1) and its interrupt poll (lot WAG-CORE2).
+    #[inline(never)]
+    fn charge_zone_partial_as<K: BoardKind>(&mut self, value: u8) {
+        self.charge_zone_as::<K>(value & 0x7F, value & 0x80 != 0, false);
+    }
+
+    /// The charges' common body: `cycles` cycles of the game's time with the hold suspended,
+    /// `writes` for write cycles (no DMA unit halts them), /IRQ sampled after each for the zone's
+    /// interrupt poll, the instruction over with `ends_instruction`.
+    fn charge_zone_as<K: BoardKind>(&mut self, cycles: u8, writes: bool, ends_instruction: bool) {
         if !self.ppu.wide_mut().suspend_hold(cycles) {
+            let irq = self.cpu_irq_asserted_as::<K>();
+            self.ppu
+                .wide_mut()
+                .charge_during_overclock(cycles, irq, ends_instruction);
             return;
         }
         let mut left = cycles;
         while left > 0 {
             self.tick_as::<K>();
             left -= 1;
-            // A DMA unit that wants the bus now would have halted the game's code on this
-            // cycle: its cycles are stolen here, the next charged one being the CPU's read
-            // after it (as in `halted_zone_read_cycle`).
-            if self.dma != 0 && left > 0 {
+            // A DMA unit that wants the bus now would have halted the game's code on this read
+            // cycle, the last one included: its cycles are stolen here, the next charged one
+            // being the CPU's read after it (as in `halted_zone_read_cycle`).
+            if self.dma != 0 && !writes {
                 self.dma &= !DMA_DMC_GHOST;
                 self.promote_dmc_wait(self.cycles);
                 if (self.dma & (DMA_DMC | DMA_OAM)) != 0 {
@@ -822,26 +855,55 @@ impl NesBus {
                     } else {
                         self.run_dma_as::<K, true>(ZONE_CHARGE_ADDRESS);
                     }
-                    // The cycle just run was the halt, stolen too: the read it halted is still owed.
+                    // The cycle just run was the halt, stolen too: the read it halted is still
+                    // owed, and the 6502 samples /IRQ once that read is over.
                     left += 1;
+                    continue;
                 }
             }
+            let irq = self.cpu_irq_asserted_as::<K>();
+            self.ppu.wide_mut().note_charged_cycle(irq);
         }
-        self.ppu.wide_mut().hold_for_zone();
+        let wide = self.ppu.wide_mut();
+        wide.end_charge(ends_instruction);
+        wide.hold_for_zone();
     }
 
-    /// `$5023` written from the execution zone while its code runs held: as a `$501E` charge,
-    /// but write cycles of the game's code (a store's last cycle, a push), on which no DMA unit
-    /// can halt the CPU: one that wants the bus waits for the next read (lot WAG-POWERBLADE).
+    /// The hold began with an instruction fetch from the zone ([`WideExtension::hold_for_zone`]):
+    /// the zone's interrupt poll starts from /IRQ as the game's code left it.
+    #[cold]
     #[inline(never)]
-    fn charge_zone_write_cycles_as<K: BoardKind>(&mut self, cycles: u8) {
-        if !self.ppu.wide_mut().suspend_hold(cycles) {
-            return;
+    fn zone_hold_began_as<K: BoardKind>(&mut self) {
+        let irq = self.cpu_irq_asserted_as::<K>();
+        self.ppu.wide_mut().begin_zone_poll(irq);
+    }
+
+    /// [`CpuBus::allows_interrupt`]: the widescreen extension's timeless zone decides (its
+    /// charges are the game's instructions), everywhere else the CPU's poll stands. Its test
+    /// alone on the path of the cycles an interrupt is polled on.
+    #[inline]
+    fn zone_allows_interrupt(&mut self, pc: u16, irq: bool, enabled: bool) -> bool {
+        if !self.ppu.wide().gates_interrupts() {
+            return true;
         }
-        for _ in 0..cycles {
-            self.tick_as::<K>();
+        self.zone_allows_interrupt_cold(pc, irq, enabled)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn zone_allows_interrupt_cold(&mut self, pc: u16, irq: bool, enabled: bool) -> bool {
+        let in_zone = self.ppu.wide().zone_offset(pc).is_some();
+        self.ppu
+            .wide_mut()
+            .allows_interrupt(in_zone, irq, enabled)
+    }
+
+    /// [`CpuBus::returned_from_interrupt`]: an `RTI` back into the zone.
+    #[inline]
+    fn zone_interrupt_return(&mut self, pc: u16) {
+        if self.ppu.wide().gates_interrupts() && self.ppu.wide().zone_offset(pc).is_some() {
+            self.ppu.wide_mut().note_return_into_zone();
         }
-        self.ppu.wide_mut().hold_for_zone();
     }
 
     /// A cycle of [`Self::tick_as`] while the widescreen extension owes stall cycles: true when the
@@ -2088,6 +2150,8 @@ impl NesBus {
                     self.charge_zone_cycles_as::<K>(value);
                 } else if register == 0x5023 {
                     self.charge_zone_write_cycles_as::<K>(value);
+                } else if register == 0x5024 {
+                    self.charge_zone_partial_as::<K>(value);
                 }
                 return;
             }
@@ -2269,6 +2333,9 @@ impl NesBus {
             } else if address == 0x5023 {
                 // Likewise a charge of write cycles.
                 self.charge_zone_write_cycles_as::<K>(value);
+            } else if address == 0x5024 {
+                // And of an instruction's cycles with more to come.
+                self.charge_zone_partial_as::<K>(value);
             }
         }
 
@@ -2608,6 +2675,15 @@ impl NesBus {
         if (self.dma & (DMA_DMC | DMA_OAM)) == 0 {
             return;
         }
+        if self.ppu.wide().holding() {
+            // The fetch is the zone's, held: the cycle that just ran took none of the game's
+            // time. The halt it stands for is the game's read the zone's code replaced (a request
+            // left by a charge's write cycles, or by the zone's own `$4014` store), and that halt
+            // takes a cycle of the game's time: it runs now, the machine going (lot WAG-CORE2,
+            // Power Blade), before the transfer's own cycles.
+            self.dma_steal = true;
+            self.tick_as::<K>();
+        }
         if self.dma == (DMA_DMC | DMA_DUMMY | DMA_HALT) {
             self.dma_steal = true;
             self.dmc_only_dma_as::<K, true>(address);
@@ -2665,7 +2741,9 @@ impl NesBus {
         self.zone_instruction = zone.is_some();
         if let Some(offset) = zone {
             // `$5007` bit 6: the hack's code takes none of the game's time.
-            self.ppu.wide_mut().hold_for_zone();
+            if self.ppu.wide_mut().hold_for_zone() {
+                self.zone_hold_began_as::<K>();
+            }
             self.zone_read_cycle_as::<K>(address);
             let value = self.ppu.wide().code().get(offset).copied().unwrap_or(0xFF);
             self.data_bus = value;
@@ -2681,6 +2759,11 @@ impl NesBus {
     #[inline(always)]
     fn cpu_read_return_as<K: BoardKind>(&mut self, address: u16) -> u8 {
         if let Some(offset) = self.ppu.wide().zone_offset(address) {
+            if !self.zone_instruction && self.ppu.wide().gates_interrupts() {
+                // The game's `RTS` back into the zone: the boundary after it is the game's
+                // (only while the extension gates interrupts, as for `RTI`).
+                self.ppu.wide_mut().note_return_into_zone();
+            }
             self.zone_read_cycle_as::<K>(address);
             let value = self.ppu.wide().code().get(offset).copied().unwrap_or(0xFF);
             self.data_bus = value;
@@ -2929,6 +3012,14 @@ impl CpuBus for NesBus {
     fn dma_gave_back_at(&self) -> i64 {
         self.dma_gave_back
     }
+
+    fn allows_interrupt(&mut self, pc: u16, irq: bool, enabled: bool) -> bool {
+        self.zone_allows_interrupt(pc, irq, enabled)
+    }
+
+    fn returned_from_interrupt(&mut self, pc: u16) {
+        self.zone_interrupt_return(pc);
+    }
 }
 
 /// The bus as the CPU steps it for one board kind (lot CORE-2, `docs/design/CORE-TIERS.md`): the
@@ -3006,6 +3097,14 @@ impl<K: BoardKind> CpuBus for KindBus<'_, K> {
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
     }
+
+    fn allows_interrupt(&mut self, pc: u16, irq: bool, enabled: bool) -> bool {
+        self.bus.zone_allows_interrupt(pc, irq, enabled)
+    }
+
+    fn returned_from_interrupt(&mut self, pc: u16) {
+        self.bus.zone_interrupt_return(pc);
+    }
 }
 
 /// The bus as the Fidélité+ frame loop steps it (`docs/design/HALF-CYCLE.md`, part A): the board
@@ -3075,6 +3174,14 @@ impl<K: BoardKind> CpuBus for FidelityBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
+    }
+
+    fn allows_interrupt(&mut self, pc: u16, irq: bool, enabled: bool) -> bool {
+        self.bus.zone_allows_interrupt(pc, irq, enabled)
+    }
+
+    fn returned_from_interrupt(&mut self, pc: u16) {
+        self.bus.zone_interrupt_return(pc);
     }
 }
 
@@ -3539,6 +3646,14 @@ impl<K: BoardKind> CpuBus for FastBus<'_, K> {
 
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back
+    }
+
+    fn allows_interrupt(&mut self, pc: u16, irq: bool, enabled: bool) -> bool {
+        self.bus.zone_allows_interrupt(pc, irq, enabled)
+    }
+
+    fn returned_from_interrupt(&mut self, pc: u16) {
+        self.bus.zone_interrupt_return(pc);
     }
 }
 
