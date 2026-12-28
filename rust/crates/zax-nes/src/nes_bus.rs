@@ -1725,6 +1725,11 @@ impl NesBus {
 
     /// The controller ports' clock: the bus cycle plus the overclock's cycles, counted in pairs so
     /// that a put cycle stays an odd one (see `InputPorts::write`).
+    /// PROBE ONLY, never commit.
+    pub fn zz_stall_cycles(&self) -> i64 {
+        self.stall_cycles
+    }
+
     fn input_clock(&self) -> i64 {
         self.cycles + (self.stall_cycles & !1)
     }
