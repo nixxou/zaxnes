@@ -925,16 +925,23 @@ impl WideExtension {
     /// cartridge's CHR (`EXTRA_HIGH + 4n + 2`, `+ 3`), when its flags asked for one
     /// ([`EXTRA_OWN_BANK`]) at the last OAM DMA; `None` otherwise: the game's banks then.
     #[must_use]
+    #[inline]
     pub fn extra_sprite_bank(&self, sprite: usize) -> Option<u16> {
         if (self.extra_own >> (sprite & 63)) & 1 == 0 || sprite >= 64 {
             return None;
         }
-        Some(
-            self.extra_banks
-                .as_deref()
-                .and_then(|banks| banks.get(sprite).copied())
-                .unwrap_or(0),
-        )
+        Some(self.extra_bank_of(sprite))
+    }
+
+    /// The latched own bank of second-page sprite `sprite` (0 when none was latched): the table
+    /// read, out of line, past [`Self::extra_sprite_bank`]'s bit test.
+    #[cold]
+    #[inline(never)]
+    fn extra_bank_of(&self, sprite: usize) -> u16 {
+        self.extra_banks
+            .as_deref()
+            .and_then(|banks| banks.get(sprite).copied())
+            .unwrap_or(0)
     }
 
     /// Empties the latched second page: what a power-on or a state without its block leaves.
