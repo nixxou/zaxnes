@@ -205,3 +205,16 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
   flash, lag 40/40, st2new 6E1, s0_2999, parity 0/128: equal.
 - no_slowdown (6E5): +-1 a frame from frame 6, DMC on or off: the overclock's own timing change.
 
+## Eleventh pass (2026-12-28, no jump at the hand-over)
+
+- margin_freeze on: an enemy made ahead no longer wakes at the band [-32, 288); it sleeps until the
+  game's own spawn of its entry (spawn_end keeps the game's fresh object), and wakes only on the
+  4:3 screen without one. Its state as the game's spawn made it (32 columns, $015A) is kept at its
+  making (sp_save, EXT+$E80-$FC9) and put back when its first-frame run ends (sp_load): the still
+  copy stands where the original's spawn makes the object (slotless records too).
+- Hand-over frame by frame (2E1, power-on): copy in slot 4 at x $05A0 still to 3837; at 3838 the
+  game makes entry $12 in slot 2 at $05A0, the copy gone; $05A1, $05A2 ... as the original's.
+- 2E1, 21, 6E1 DMC off: cycles 0 on 1-6000, RAM equal at 3838, 4500, 6000; DMC on: USA 6E1 1-4000,
+  2E1 1-6000, Japan/beta/Europe 6E1 1-3000 all 0. pkH4 0 on 3001-3400, judge's scene, split, flash,
+  st2new 6E1, s0_2999, lag 40/40 (6C1, 6E1, 2E1), parity 0/128: equal.
+
