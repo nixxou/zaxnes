@@ -6563,8 +6563,9 @@ const MIGHTYFINALFIGHT_USA_OPTIONS: &[HackOption] = &[
     // The enemies and objects drawn and alive in the margins (up to 128 pixels): DrawObject's band
     // past the screen widened by the margin ($EA24), their sprites in the margins ($EB6C), the
     // AI's distance to the player kept true past 255 pixels ($F374, $F3A0); the stage's list read
-    // ahead by the margin (the pictures or the enemies made ahead, never counted as the game's
-    // foes, $96C9 / $9702), their bit read by the pack's code.
+    // ahead by the margin (the pictures or the enemies made ahead, kept in the pack's RAM, never
+    // in the game's slots), their sprites on the second sprite page; their bit read by the pack's
+    // code.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
