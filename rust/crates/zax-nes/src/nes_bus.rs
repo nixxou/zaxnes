@@ -256,6 +256,12 @@ pub struct NesBus {
 }
 
 impl NesBus {
+    /// LOCAL PROBE ONLY (never commit).
+    #[doc(hidden)]
+    pub const fn zz_stall(&self) -> i64 {
+        self.stall_cycles
+    }
+
     /// Size of CPU work RAM.
     pub const RAM_SIZE: usize = RAM_SIZE;
 

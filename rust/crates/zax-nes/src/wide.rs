@@ -353,6 +353,10 @@ impl Default for WideExtension {
 }
 
 impl WideExtension {
+    pub const fn zz_explicit_hold(&self) -> bool {
+        self.explicit_hold
+    }
+
     /// The extension of a core with widescreen off.
     #[must_use]
     pub fn new() -> Self {
