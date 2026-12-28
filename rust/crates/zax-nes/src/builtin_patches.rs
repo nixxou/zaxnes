@@ -1141,9 +1141,108 @@ pub const DD2_JAPAN: &str = "Sou Setsu Ryuu II: The Revenge (Japan) widescreen";
 /// Name of the Crystalis (USA, Europe) (SNK 40th Anniversary Collection) widescreen patch.
 pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Anniversary Collection) widescreen";
 
+/// Name of the Power Blade (USA) widescreen patch.
+pub const POWERBLADE_USA: &str = "Power Blade (USA) widescreen";
+/// Name of the Power Blade (Europe) widescreen patch.
+pub const POWERBLADE_EUROPE: &str = "Power Blade (Europe) widescreen";
+
+const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
+    // The sector's list makes its enemies at the wide view's edges and they live, move and are
+    // drawn in the whole margin (their page kept by the pack, -2 to 2; past the game's collision
+    // map the sector's terrain from ROM through the decoder's terrain port), their distances to
+    // Nova on 16 bits, their shots and children on their own page with
+    // margin_freeze off; the game code run for them owed back to the game's time (no lag of their
+    // own): the pack's `margin_enemies` component.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An entry the margins make ahead runs its first step (its picture), then waits until it is on
+    // the screen's page, where the game makes it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (made ahead, woken at the screen's edge)",
+        label_fr: "Ennemis endormis dans les marges (faits en avance, r\u{e9}veill\u{e9}s au bord de l'\u{e9}cran)",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies (and their pictures) drawn in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Nova's blades removed at the screen's edge, as the original. Off: they fly into the
+    // margins (to 64 pixels past the objects' margin), find the walls and hit the enemies there.
+    HackOption {
+        key: "nova_attacks_4_3",
+        label: "Nova's blades limited to 4:3",
+        label_fr: "Lames de Nova limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // A margin's spawn leaves two of the list's six slots free and waits when it cannot; when the
+    // game's own edge finds them full, it takes back a slot the margins hold.
+    HackOption {
+        key: "margin_reserve",
+        label: "Room kept for the screen's enemies (the margins leave two slots free)",
+        label_fr: "Place gard\u{e9}e pour les ennemis de l'\u{e9}cran (les marges laissent deux emplacements libres)",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn by the game's metasprites until the
+    // game's own edge makes it.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until the screen's edge)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au bord de l'\u{e9}cran)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($69:$6A) reported at the NMI's last call, in play.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy's touch or shot costs no life, the time's end no longer kills and the power suit is
+    // not worn down; the pits and the deadly tiles still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no time out; pits and spikes still kill)",
+        label_fr: "Invincible (pas de fin du temps ; les trous et les pics tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select on the sector map moves the cursor to the next of the seven places, the gate too;
+    // Start begins that sector the game's way.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select on the sector map: next sector, the gate too)",
+        label_fr: "Choix du niveau (Select sur la carte des secteurs : secteur suivant, la porte aussi)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 249] = [
+const CATALOGUE: [BuiltinPatch; 252] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6341,6 +6440,64 @@ const CATALOGUE: [BuiltinPatch; 249] = [
         idle_loop: Some((0xC395, 0xC3A2)),
     },
     BuiltinPatch {
+        name: GARGOYLESQUEST2_USA,
+        game: "Gargoyle's Quest II",
+        rom_name: "Gargoyle's Quest II (USA)",
+        source_crc: 0xF0E9_971B,
+        // A hack pack (`gargoylesquest2wide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/gargoylesquest2.rs`: the map's screens from the game's layouts). The game
+        // runs tasks; its scheduler waits for one to be ready at $FEA4-$FEB7 (the NMI readies the
+        // one waiting for the frame): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "gargoylesquest2-widescreen.zxpk",
+        options: GARGOYLESQUEST2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFEA4, 0xFEB9)),
+    },
+    BuiltinPatch {
+        name: GARGOYLESQUEST2_EUROPE,
+        game: "Gargoyle's Quest II",
+        rom_name: "Gargoyle's Quest II (Europe)",
+        source_crc: 0x86C4_95C6,
+        // The USA build's pack in PAL (`BUILDS` of `gargoylesquest2wide/tools/build.py`): the same
+        // code and tables at every place the hack uses (its sounds, speeds and text differ).
+        bps: &[],
+        pack_file: "gargoylesquest2-europe-widescreen.zxpk",
+        options: GARGOYLESQUEST2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFEA4, 0xFEB9)),
+    },
+    BuiltinPatch {
+        name: REDARREMER2_JAPAN,
+        game: "Gargoyle's Quest II",
+        rom_name: "Red Arremer II (Japan)",
+        source_crc: 0x530B_CCB4,
+        // The Japanese original's own pack (`-D JAPAN`, `JAPAN_PLACES`): bank 10 four bytes
+        // earlier, the play loop 16 later, the fixed bank's last routines 1042 later; the
+        // scheduler's wait at $FED4-$FEE7.
+        bps: &[],
+        pack_file: "redarremer2-japan-widescreen.zxpk",
+        options: GARGOYLESQUEST2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFED4, 0xFEE9)),
+    },
+    BuiltinPatch {
         name: POWERBLADE_USA,
         game: "Power Blade",
         rom_name: "Power Blade (USA)",
@@ -7597,6 +7754,107 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Gargoyle's Quest II (USA) widescreen patch.
+pub const GARGOYLESQUEST2_USA: &str = "Gargoyle's Quest II (USA) widescreen";
+
+/// Name of the Gargoyle's Quest II (Europe) widescreen patch.
+pub const GARGOYLESQUEST2_EUROPE: &str = "Gargoyle's Quest II (Europe) widescreen";
+
+/// Name of the Red Arremer II (Japan) widescreen patch.
+pub const REDARREMER2_JAPAN: &str = "Red Arremer II (Japan) widescreen";
+
+const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[
+    // The map's enemies (and the people of the towns) made, moving and drawn in the margins: the
+    // pack's component margin_enemies (the spawn list's view, the sprite build's screen and band
+    // widened, three x tests made 16-bit); off, its hooks are not applied. Its code runs in the
+    // zone's hold, each hook giving back the game's cycles it replaces, so the game lags as without it.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy made in a margin waits, its handler not run and out of the collisions, until it
+    // comes into the 4:3 view, where the game makes its enemies.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Firebrand's shots (slots 1-3) removed as they leave the 4:3 screen, as the game's, and an
+    // enemy off that screen not hit. Off: they fly on in the margins and hit the enemies there.
+    HackOption {
+        key: "firebrand_attacks_4_3",
+        label: "Firebrand's shots limited to 4:3",
+        label_fr: "Tirs de Firebrand limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // A margin's spawn leaves two enemy slots free for the game's own and waits when it cannot;
+    // the game's own spawn takes an asleep enemy's slot when none is free.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy takes no slot: a picture drawn by the game's own draw in a slot lent for
+    // the draw alone, made by the game's spawn when it comes into the 4:3 view.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($F9:$FC across, $FB x 240 + $FA down) reported at the play loop's wait for
+    // the frame ($E479), its camera final; the playfield's bottom (192) in the side views.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The touch of enemies and their shots and the hurting floors knock Firebrand back without
+    // costing life; the floors of instant death too (made hurting ones, $E408).
+    HackOption {
+        key: "invincible",
+        label: "Invincible (hits and deadly floors only knock back)",
+        label_fr: "Invincible (coups et sols mortels : recul seulement)",
+        bit: 1,
+        default: false,
+    },
+    // Select in play runs the game's own dead debug code ($E49D): the next map from its start
+    // (Left held: the previous one).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in play: next map, Left + Select: previous)",
+        label_fr: "Choix du niveau (Select en jeu : carte suivante, Gauche + Select : pr\u{e9}c\u{e9}dente)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// Name of the Adventure Island II (USA) widescreen patch.
 pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";
 
@@ -8147,104 +8405,6 @@ const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
-/// Name of the Power Blade (USA) widescreen patch.
-pub const POWERBLADE_USA: &str = "Power Blade (USA) widescreen";
-/// Name of the Power Blade (Europe) widescreen patch.
-pub const POWERBLADE_EUROPE: &str = "Power Blade (Europe) widescreen";
-
-const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
-    // The sector's list makes its enemies at the wide view's edges and they live, move and are
-    // drawn in the whole margin (their page kept by the pack, -2 to 2; past the game's collision
-    // map the sector's terrain from ROM through the decoder's terrain port), their distances to
-    // Nova on 16 bits, their shots and children on their own page with
-    // margin_freeze off; the game code run for them owed back to the game's time (no lag of their
-    // own): the pack's `margin_enemies` component.
-    HackOption {
-        key: "margin_enemies",
-        label: "Enemies in the margins",
-        label_fr: "Ennemis dans les marges",
-        bit: 0,
-        default: true,
-    },
-    // An entry the margins make ahead runs its first step (its picture), then waits until it is on
-    // the screen's page, where the game makes it.
-    HackOption {
-        key: "margin_freeze",
-        label: "Enemies asleep in the margins (made ahead, woken at the screen's edge)",
-        label_fr: "Ennemis endormis dans les marges (faits en avance, r\u{e9}veill\u{e9}s au bord de l'\u{e9}cran)",
-        bit: 5,
-        default: true,
-    },
-    // The asleep enemies (and their pictures) drawn in grey.
-    HackOption {
-        key: "margin_freeze_tint",
-        label: "Asleep enemies in grey",
-        label_fr: "Ennemis endormis en gris",
-        bit: 6,
-        default: true,
-    },
-    // On: Nova's blades removed at the screen's edge, as the original. Off: they fly into the
-    // margins (to 64 pixels past the objects' margin), find the walls and hit the enemies there.
-    HackOption {
-        key: "nova_attacks_4_3",
-        label: "Nova's blades limited to 4:3",
-        label_fr: "Lames de Nova limit\u{e9}es au 4:3",
-        bit: 7,
-        default: true,
-    },
-    // A margin's spawn leaves two of the list's six slots free and waits when it cannot; when the
-    // game's own edge finds them full, it takes back a slot the margins hold.
-    HackOption {
-        key: "margin_reserve",
-        label: "Room kept for the screen's enemies (the margins leave two slots free)",
-        label_fr: "Place gard\u{e9}e pour les ennemis de l'\u{e9}cran (les marges laissent deux emplacements libres)",
-        bit: 9,
-        default: true,
-    },
-    // An asleep enemy gives its slot back: a picture drawn by the game's metasprites until the
-    // game's own edge makes it.
-    HackOption {
-        key: "margin_freeze_slotless",
-        label: "Asleep enemies take no slot (pictures until the screen's edge)",
-        label_fr: "Ennemis endormis sans case (images jusqu'au bord de l'\u{e9}cran)",
-        bit: 10,
-        default: true,
-    },
-    // Nearly a frame more of CPU time (overclock 255): no lag frames.
-    HackOption {
-        key: "no_slowdown",
-        label: "No slowdown",
-        label_fr: "Sans ralentissements",
-        bit: 2,
-        default: true,
-    },
-    // The camera ($69:$6A) reported at the NMI's last call, in play.
-    HackOption {
-        key: "smooth_scroll",
-        label: "Smooth scrolling (from game RAM)",
-        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
-        bit: 3,
-        default: false,
-    },
-    // An enemy's touch or shot costs no life, the time's end no longer kills and the power suit is
-    // not worn down; the pits and the deadly tiles still kill.
-    HackOption {
-        key: "invincible",
-        label: "Invincible (no time out; pits and spikes still kill)",
-        label_fr: "Invincible (pas de fin du temps ; les trous et les pics tuent toujours)",
-        bit: 1,
-        default: false,
-    },
-    // Select on the sector map moves the cursor to the next of the seven places, the gate too;
-    // Start begins that sector the game's way.
-    HackOption {
-        key: "level_select",
-        label: "Level select (Select on the sector map: next sector, the gate too)",
-        label_fr: "Choix du niveau (Select sur la carte des secteurs : secteur suivant, la porte aussi)",
-        bit: 4,
-        default: false,
-    },
-];
 /// Name of the Double Dragon (USA) widescreen patch.
 pub const DOUBLEDRAGON_USA: &str = "Double Dragon (USA) widescreen";
 
@@ -12042,6 +12202,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         TMNT_ITALY,
         TMNT_JAPAN,
         TMNT_JAPAN_VC,
+        GARGOYLESQUEST2_USA,
+        GARGOYLESQUEST2_EUROPE,
+        REDARREMER2_JAPAN,
     ];
     if ASKED_88_AT_RESET.contains(&name) {
         return Some(88);

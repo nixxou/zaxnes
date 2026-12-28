@@ -54,6 +54,7 @@ mod felix;
 mod ff1;
 mod journeytosilius;
 mod former_dawn;
+mod gargoylesquest2;
 mod ghostsngoblins;
 mod gradius;
 pub mod guest;
@@ -425,6 +426,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         dragonwarrior3::SOURCE_CRC => Some(&dragonwarrior3::DRAGON_WARRIOR_3),
         dragonwarrior3::JAPAN_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN),
         dragonwarrior3::JAPAN_REV1_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN_REV1),
+        gargoylesquest2::SOURCE_CRC
+        | gargoylesquest2::SOURCE_CRC_EUROPE
+        | gargoylesquest2::SOURCE_CRC_JAPAN => Some(&gargoylesquest2::GargoylesQuest2),
         superdodgeball::SOURCE_CRC
         | superdodgeball::SOURCE_CRC_VC
         | superdodgeball::SOURCE_CRC_JAPAN
