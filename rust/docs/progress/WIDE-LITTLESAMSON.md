@@ -28,9 +28,13 @@ The hack doc: `rust/docs/hacks/littlesamson/WIDESCREEN-HACK.md` (from `tools/doc
   spawns stop (D33).
 - Level select through the death-restart path (`$E1D2`), the progress `$A2` from the continue's
   table `$E541`, prologues with their hero, the party set after them.
-- The hack's time: the timeless zone (AGENT-BRIEF item 23), no overclock without no_slowdown. Not
-  given back: the game's own scans of the slots meeting a slot a margin object holds (a few cycles
-  each).
+- The hack's time: the timeless zone (AGENT-BRIEF item 23), no overclock without no_slowdown. The
+  spawn's two searches and the generators' counts read a held slot as the original's free one (its
+  object moved to another free slot, or given up); a script's own search of the slots does not.
+- Judge 3 item 4: an object back on the screen from a margin, which the original removed, keeps
+  its work under the hold (`WV_GONE` kept). A sound asked for by held work is dropped.
+- Judge 3 item 5: edge spawns change the run (stage 4 on `ls_slow16`); written in the doc's limits,
+  not fixed (margin_edge_spawns off keeps the original's run).
 
 ## Faults found and fixed late
 
@@ -61,6 +65,16 @@ The hack doc: `rust/docs/hacks/littlesamson/WIDESCREEN-HACK.md` (from `tools/doc
   and the edge spawns never worked; a generator's count saw a flier kept in a margin and sent its
   next ones late; a margin object woke and ran a frame before the original made it (now the
   game's own column makes the entry in its place).
+
+- Judge 3 (CHANGES, the review's `gd` counter): the crossing frames ran the rest of the object's
+  turn in game time (now held, the original's `$8018` skip given back); a margin attack's test ran
+  in game time (`wide_atk`, `$83FB`); the free-slot searches paid for held slots and put new
+  objects elsewhere (`wide_srch_lo` `$9112`, `wide_srch_hi` `$8923`, the generators' flags hide);
+  objects back from a margin ran in game time (held). Found on the way: a sound started by held
+  work ran the sound driver in game time (`wide_snd`, `$E7BD`); `chg_c34` cleared the carry its
+  callers branch on (no object made from frame 1513); a free slot kept the gone mark of its last
+  attack (a new attack ran held: `sweep` clears a free slot's page and mark). Result: margin 128,
+  `7E1`/`21`/`221`, every frame within one cycle of the original's but one (2), the NMI's latency.
 
 ## Notes
 
