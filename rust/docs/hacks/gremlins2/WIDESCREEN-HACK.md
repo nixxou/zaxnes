@@ -182,22 +182,34 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   when one leaves the screen) keeps no ghost. Note: a shot
   lives about 28 frames and Gizmo is mostly in the screen's middle, so in play a shot reaches the
   edge only where the camera stops (a stage's side).
-- **CPU time** (brief item 23). The zone is timeless: the machine (the PPU, the APU and, in
-  Zaxnes, the board's clocks such as the FME-7's IRQ counter) stands still while its code runs.
-  Each hook site's own `JSR` and NOPs run in the game's time; each path gives back the cycles of
-  the game's code it stands in for, less those, by a charge (`$501E`) or a debt (`$5020`): the
-  NMI's test 3 (frame finished) or 0, the spawn hook 2, the handler's call 4, `$DC21`'s end 6, a
-  sprite's x 10 (left out) or 4 (put), a frame not finished 1 (USA and Europe: the NMI's `BPL`
-  to `$E33D` crosses a page, 7 cycles), the build's start and end 0 (a margin sprite put: the
-  fill's 16, a full page 5), the wait 3, the shots' tests 7 / 0 / 4 and 2, 12 or 9, the loop's
-  ends 3 and 6, its next slot 3 or 0, the touch test 2, level select 3, no_slowdown 2, the list's
-  spawn 3, the turn of an enemy made ahead (held to the loop's next slot) a charge of 2 (the
-  original's free slot: `BNE` 2, `BEQ` 3, `BIT`/`BPL` 6 or 5, for the `BNE` taken 3 and the site's
-  `JSR` 6). Every hook starts with `hold_in`: a state made without the pack leaves `$5007` bit 6
+- **CPU time** (brief items 23 and 25). The zone is timeless: the machine (the PPU, the APU and,
+  in Zaxnes, the board's clocks such as the FME-7's IRQ counter) stands still while its code runs.
+  Since the ninth pass every hook site is a `JMP` (3) into the zone where the game's first
+  instruction there takes at least 3 cycles (`LDA zp`, `BIT zp`, `SBC zp`, `ADC zp`, `STA zp`, an
+  absolute load), or a `JSR` in place of the game's own `JSR` ($C81A, $C829, $C674, $C687, $C83C);
+  the zone then charges the rest of the game's instructions **one by one**, with their read and
+  write cycles (`$501E` reads, `$5024`/`$5023` for stores: `STA abs,X` 4 reads and a write,
+  `STX zp` 2 and 1, the `JSR` of the loop's forward end 3 reads by the `JMP`, `$5024 $82` and 1),
+  and jumps back to the game's next instruction, its branch then taken by the game. An interrupt
+  or a DMC fetch then lands on the original's instruction and cycle (`exec_zone_tests.rs`, core
+  lot 2). The sprite fill's start is charged before the margin sprites' places (`BIT`, `BPL`,
+  `LDX`, `BEQ`, `LDA #`, then per place `STA abs,X`, four `INX` and the `BNE`), and the game's fill
+  goes on from the next place (or its `RTS` on a full page). Three sites start with an instruction
+  of 2 cycles (`LDA #`/`LDY #`/`LDX #`: the list's spawn `$9AC8`, the children's free slot `$DEF7`,
+  the Japanese NMI's tail `$E3BF`): the `JMP` stands for it and the next instruction's first
+  cycle, so the boundary between the two is not kept (an interrupt there waits one instruction).
+  What the hack's slots add to the game's own code is given back by a debt (`$5020`): an enemy made
+  ahead met by the object loop (its `BNE` taken 3 for the original's `BNE` 2 and `BEQ` 3: 1), by
+  the hit list (5). The turn of an enemy made ahead (its handler held to the loop's next slot) is
+  charged 2 (the original's free slot: `BNE` 2, `BEQ` 3, `BIT`/`BPL` 6 or 5, for the `BNE` taken 3,
+  the site's `JMP` 3 and the next slot's `BPL`). Every hook starts with `hold_in`: a state made without the pack leaves `$5007` bit 6
   off; the first hook sets it, and the 26 cycles that ran before are owed back at the next sprite
   build's start or wait (`owe_pay`: the NMI's hook has only 14 game cycles before its OAM DMA,
-  which a debt does not run through; brief item 26). A held handler of an enemy made ahead keeps
-  the game's random number (`$9E`/`$9F`, stirred by `$C1C7`): put back at its end.
+  which a debt does not run through; brief item 26). Every held call into the game's code (a handler of an enemy made
+  ahead, the margins' scan with `LIST_TABLES` and `LIST_SPAWN`, the place `$DC21` of an asleep
+  enemy) runs between `zp_save` and `zp_load`: the zero page the game's routines use as scratch
+  (`$00`/`$01`, `$17`, `$19`, `$20`-`$2B`, `$2E`/`$2F`) and the random number (`$9E`/`$9F`,
+  stirred by `$C1C7`) are put back as the original has them (ninth pass).
 - **The game's other loops over the slots** (brief item 27). The children's free slot (`$DEF7`,
   from bank 12 `$89FD`, an enemy of class 0 split in two): the original sees the enemies made
   ahead as free, so when the first slot it would take holds one, that enemy is dropped (the
@@ -362,6 +374,21 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   random number twice more at 1060); a state made without the pack at frame 2999 (`s0_2999.st`),
   margin 0, options `6E1` and `1`: cycles, lag and `$9E`/`$9F` equal over 600 frames, RAM equal but
   for the stack's free bytes below its pointer.
+- **DMC on** (the ninth pass, after core lot 2): from power-on with the probe's inputs, margin 128,
+  options `6E1`, the main loop's top pinned: the game's cycles out of its waits equal to the
+  original's on every frame 1-4000. Before the per-instruction charges they drifted by a cycle from
+  frame 502 (the sprite x test's lump of 10 and the `JSR` in place of `ADC zp`: a DMC fetch halted
+  the game a cycle earlier), then 975 (the loop's next slot), 1074 (the loop's forward end), 1552
+  (the shots' test), 1606 (the NMI's test), 1652 (the spawn window), 1677 (the handler's call),
+  2424 (the wait), 2542 (the hit list), 2646 (the touch test) and 2971 (the sprite fill's start
+  charged after the margin sprites instead of before): each found as the first instruction where
+  the PPU position drifts, each fixed by its hook's conversion.
+- **The held calls' scratch** (the ninth pass): the judge's split (`pkH4s`/`pkO4s`, `6C1`, `2E1`,
+  `01`, `21`) RAM equal outside the stack at 3010, 3030 and 3100 but for slot 4 (the hack's enemy
+  made ahead, its columns, entry and live bit, as designed); power-on, margin 128, `6C1` and `6E1`:
+  RAM equal at 1000, 2000, 2540, 2550, 2560, the sprite page aside at 3000 (the margins' sprites
+  in the places the fill hides); stage 2's start (`st2new.st`, `6C1`): RAM equal but the sprite
+  page at 300, 600, 1000 and 1100.
 - **Gizmo's shots in the margins** (the scene's stage 1, poked: weapon 0, a shot at screen x 253
   going right, a bat put at 262): attacks off, the game's shot removed at 256 as in the original,
   its ghost kept at 257, hitting the wall there (its explosion) and the bat (its `$0360` 0 to `$FF`,
@@ -373,6 +400,15 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   without it; level select: `$F2` `$00`, `$02`, `$04` ... `$16`.
 
 ## 6. Open
+
+- With margin_freeze off, or slotless off (`6C1`, `01`, `2E1`, `21`), from power-on with the
+  probe's inputs, the game's cycles part from the original's at frame 3845-3850 (16 a frame, then
+  157), DMC on or off, already so in the eighth pass's pack: a slot loop the hack's slots still
+  reach there (brief item 27), not found yet. With `6E1` the frames are equal to 4000.
+- `st2new.st` with margin_freeze off (`6C1`): the game's spawn at 1150 hands over an enemy made
+  ahead that has moved in the margin (its animation `$0393` `$18` for the fresh one's `$10`): the
+  enemy's own state is the hack's from then on (by design), the random number and the cycles part
+  at 1151. With the freeze on (`6E1`) the 1200 frames are equal.
 
 - A shot of Gizmo's hitting an enemy in a margin was checked with a poked shot only: in play his
   shots live a few frames near him and he stays in the screen's middle.
@@ -409,6 +445,8 @@ WIDE_ZONE       = EXT + $00B    ; the execution zone: bit 7 on, bit 6 its data a
 ZONE_PAGE1      = $C1           ; of the code shown at $2800-$2FFF
 WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
 WIDE_CHARGE     = EXT + $01E    ; W: in the hold, the machine runs that many CPU cycles now
+WIDE_CHARGEW    = EXT + $023    ; W: as $501E, write cycles (a store's last), a game instruction's end
+WIDE_CHARGEI    = EXT + $024    ; W: cycles of a game instruction that goes on (bit 7: writes)
 WIDE_HOLD       = EXT + $01F    ; W: bit 0, the hold kept through the game's code
 WIDE_DEBT       = EXT + $020    ; W: in the hold, cycles the machine stays held once out
 WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n, its flags at +4n+1
@@ -465,7 +503,9 @@ RESET_GO        = $E3CB         ; the reset after its SEI and CLD
 OBJ_POS         = $DC15         ; an object's place on the screen, A = 0: drawn
 OBJ_NEXT        = $E0CD         ; the object loop's next slot
 OBJ_HANDLER     = $E157         ; the bank of each handler class
-NMI_SKIP        = $E331         ; the NMI's way on, the frame not finished
+AI_CALL         = $E0F0         ; the object loop's JSR of the handler's bank (wide_ai's site + 6)
+NMI_SKIP        = $E331
+NMI_ON          = $E2DC         ; the NMI's way on, the frame finished (the hook's site + 4)         ; the NMI's way on, the frame not finished
 FREE_SLOT       = $DEC4         ; the game's freeing of slot X
 LOOP_FWD_STEP   = $E0DC         ; the object loop's step forwards (its BPL's target)
 .elseif .defined(BETA)
@@ -475,7 +515,9 @@ RESET_GO        = $E337
 OBJ_POS         = $DBB1
 OBJ_NEXT        = $E048
 OBJ_HANDLER     = $E0D2
+AI_CALL         = $E06B
 NMI_SKIP        = $E2AC
+NMI_ON          = $E257
 FREE_SLOT       = $DE3F
 LOOP_FWD_STEP   = $E057
 .elseif .defined(JAPAN)
@@ -486,7 +528,9 @@ RESET_GO        = $E42C
 OBJ_POS         = $DC64
 OBJ_NEXT        = $E114
 OBJ_HANDLER     = $E19E
+AI_CALL         = $E137
 NMI_SKIP        = $E3BF
+NMI_ON          = $E34D
 FREE_SLOT       = $DF0B
 LOOP_FWD_STEP   = $E123
 .else
@@ -495,7 +539,9 @@ RESET_GO        = $E3C8
 OBJ_POS         = $DC21
 OBJ_NEXT        = $E0D9
 OBJ_HANDLER     = $E163
+AI_CALL         = $E0FC
 NMI_SKIP        = $E33D
+NMI_ON          = $E2E8
 FREE_SLOT       = $DED0
 LOOP_FWD_STEP   = $E0E8
 .endif
@@ -654,6 +700,12 @@ debt4:
     PHP
     PHA
     LDA      #$04
+    BNE      debt_put
+
+debt1:
+    PHP
+    PHA
+    LDA      #$01
     BNE      debt_put
 
 debt3:
@@ -865,22 +917,46 @@ wide_freeid:
     PLA
     TAX
 @game:
+    LDA      #1                     ; the site's JMP 3 the game's LDY # 2 and the LDA #'s first
+    STA      WIDE_CHARGE            ; read: its second
     LDY      #$09
     LDA      #$FF
-    JMP      debt4                  ; LDY # / LDA # 4; the site's JSR 6 and its NOP 2
+    JMP      FREEID_ON
+.ifdef EUROPE
+FREEID_ON       = $DEEF         ; the search's next (the hook's site + 4)
+.elseif .defined(BETA)
+FREEID_ON       = $DE6A
+.elseif .defined(JAPAN)
+FREEID_ON       = $DF36
+.else
+FREEID_ON       = $DEFB
+.endif
 
 ; The flash item's damage to every enemy (fixed $C98D, in place of LDA $0370,X / CMP #$FF): an
 ; enemy made ahead, which the original has not made, is a free slot there (no damage).
 wide_flash:
     JSR      hold_in
+    LDA      #1                     ; the site's JMP 3 the LDA abs,X's first 3: its last read,
+    STA      WIDE_CHARGE            ; then the CMP # 2
+    LDA      #2
+    STA      WIDE_CHARGE
     JSR      ahead_x
     BEQ      :+
     LDA      OBJ_ID,X
     CMP      #$FF
-    JMP      debt4                  ; LDA abs,X / CMP # 6; the site's JSR 6 and its NOPs 4
+    JMP      FLASH_ON
 :   LDA      #$FF
     CMP      #$FF
-    JMP      debt4
+    JMP      FLASH_ON
+.ifdef EUROPE
+FLASH_ON        = $C986         ; the flash loop's branch (the hook's site + 5)
+.elseif .defined(BETA)
+FLASH_ON        = $C947
+.elseif .defined(JAPAN)
+FLASH_ON        = $C9B3
+.else
+FLASH_ON        = $C992
+.endif
 
 ; Slot X's live bit in A, Y its byte (0: $0589, 1: $058A).
 slot_live:
@@ -926,8 +1002,11 @@ wide_shot:
     STA      WV_SHOTHI,X
     LDA      WV_GRUN
     BNE      :+
-    DEBT     7                      ; SBC zp / BCC / AND # / BNE 9; the site's JSR 6, its NOPs 10
-:   RTS
+    LDA      #2                     ; the site's JMP 3 the game's SBC zp 3; BCC 2, AND # 2, BNE 2
+    STA      WIDE_CHARGE
+    STA      WIDE_CHARGE
+    STA      WIDE_CHARGE
+:   JMP      SHOT_ON
 @off:
     JSR      att_wide
     BEQ      @kill
@@ -954,14 +1033,19 @@ wide_shot:
 @kill:
     LDA      WV_GRUN                ; (a ghost past the margins: removed, held)
     BNE      @out
-    LDA      WV_SC                  ; the game's 6 (BCC taken) or 10 (BNE taken); the site's
-    LSR      A                      ; JSR 6
-    BCC      @out
-    CHARGE   4
+    LDA      WV_SC                  ; the game's BCC taken 3, or BCC 2, AND # 2 and BNE taken 3
+    LSR      A                      ; (both on the same page); the site's JMP 3 its SBC zp
+    BCS      :+
+    LDA      #3
+    STA      WIDE_CHARGE
+    BNE      @out
+:   LDA      #2
+    STA      WIDE_CHARGE
+    STA      WIDE_CHARGE
+    LDA      #3
+    STA      WIDE_CHARGE
 @out:
-    PLA                             ; the game's way out: the shot removed
-    PLA
-    JMP      SHOT_KILL
+    JMP      SHOT_KILL              ; the game's way out: the shot removed
 @anchor:
     STA      WV_ANCH                ; a ghost in a margin: its draw follows, an anchor
     LDA      WV_K
@@ -970,7 +1054,7 @@ wide_shot:
     STA      WV_X12
     LDA      SLOT
     STA      WV_DCSLOT
-    RTS
+    JMP      SHOT_ON
 
 ; A sprite's x (the metasprite draw $C24F, in place of ADC $12 / STA $0203,X / ROR / EOR $15 /
 ; EOR $20; its BMI to the next sprite kept): A the sprite's offset ($20), the carry clear, X its
@@ -996,10 +1080,9 @@ wide_sx:
     EOR      $20
     BPL      @put
 @out:
-    CHARGE   10                     ; ADC zp / STA abs,X / ROR / EOR zp / EOR zp 16; the site's
-    RTS                             ; JSR 6 (its BMI the game's, taken)
+    JMP      sx_out
 @put:
-    JMP      debt4                      ; the site's JSR 6 and its seven NOPs 14
+    JMP      sx_put
 @wide:
     STA      WV_OFF
     LDA      #$00                   ; the anchor: $DC21's x moved by the handler's change of $12
@@ -1038,8 +1121,7 @@ wide_sx:
     BNE      @margin
     LDA      WV_SLO                 ; on the screen
     STA      OAM + 3,X
-    LDA      #$00                   ; N clear: put
-    BEQ      @put
+    JMP      sx_put                 ; N clear: put
 @margin:
     LDA      #$00
     STA      WV_FLAG
@@ -1058,8 +1140,35 @@ wide_sx:
     PLA
     TAY
     LDX      WV_OX
-    LDA      #$FF                   ; N set: not put in the page
-    JMP      @out
+    JMP      sx_out                 ; N set: not put in the page
+
+; wide_sx's end, the original's instructions charged one by one (the site's JMP 3 the ADC zp's
+; 3): STA abs,X 4 reads and a write, ROR 2, EOR zp 3, EOR zp 3; then the game's own BMI, N clear
+; (put) or set (not put), X the sprite's place, the carry as the game's ROR left it.
+.ifdef BETA
+SX_BMI          = $C23F
+.else
+SX_BMI          = $C259
+.endif
+sx_put:
+    JSR      sx_time
+    LDA      #$00
+    JMP      SX_BMI
+sx_out:
+    JSR      sx_time
+    LDA      #$FF
+    JMP      SX_BMI
+sx_time:
+    LDA      #4
+    STA      WIDE_CHARGEI
+    LDA      #1
+    STA      WIDE_CHARGEW
+    LDA      #2
+    STA      WIDE_CHARGE
+    LDA      #3
+    STA      WIDE_CHARGE
+    STA      WIDE_CHARGE
+    RTS
 
 ; Keeps a margin sprite: x WV_SHI:WV_LO, y WV_K, tile Y, attributes WV_N, flags WV_FLAG; past
 ; the margins (or the buffer full) left out.
@@ -1201,25 +1310,34 @@ wide_lspawn:
     JSR      left_load
 @nows:
     TSX                             ; the spawn's return (its caller's): through spawn_end
-    LDA      $0103,X
+    LDA      $0101,X
     CLC
     ADC      #$01
     STA      WV_LRL
-    LDA      $0104,X
+    LDA      $0102,X
     ADC      #$00
     STA      WV_LRH
     LDA      #<(spawn_end - 1)
-    STA      $0103,X
+    STA      $0101,X
     LDA      #>(spawn_end - 1)
-    STA      $0104,X
+    STA      $0102,X
 @gy:
     LDA      WV_LE
     ASL      A
     TAY
 @game:
+    LDA      #$00                   ; the site's JMP 3 the game's LDA # 2 and the STA zp's first
+    STA      $1C                    ; read: its second read and its write charged
+    LDA      #1
+    STA      WIDE_CHARGEI
+    STA      WIDE_CHARGEW
     LDA      #$00
-    STA      $1C
-    JMP      debt3                      ; LDA # / STA zp 5; the site's JSR 6 and its NOP 2
+    JMP      LSPAWN_ON
+.ifdef BETA
+LSPAWN_ON       = $9AD3         ; bank 0: the spawn's next (the hook's site + 4)
+.else
+LSPAWN_ON       = $9ACC
+.endif
 
 spawn_end:                          ; (the callers' JMP next: no register kept)
     LDY      #$FF
@@ -1419,9 +1537,23 @@ wide_clock:
     STX      WIDE_OVERCLOCK
     LDX      #MAX_MARGIN
     STX      WIDE_REQ
-    DEBT     2                      ; LDX # / JSR 8; the site's JSR 6 and its NOPs 4
+    PHA                             ; the site's JMP 3 the game's LDX # 2 and the JSR's first
+    LDA      #2                     ; read: its two reads, its two writes, its last read
+    STA      WIDE_CHARGEI
+    LDA      #$82
+    STA      WIDE_CHARGEI
+    LDA      #1
+    STA      WIDE_CHARGE
+    PLA
+    TAX
+    LDA      #>(NMI_RET - 1)        ; the JSR's return, as the game's
+    PHA
+    LDA      #<(NMI_RET - 1)
+    PHA
+    TXA
     LDX      #$18
     JMP      NMI_TAIL
+NMI_RET         = $E3C4         ; after the game's JSR $E40A
 NMI_TAIL        = $E40A         ; the NMI's bank set for the sound
 .else
 wide_clock:
@@ -1432,7 +1564,19 @@ wide_clock:
     STA      WIDE_OVERCLOCK
     LDA      #MAX_MARGIN
     STA      WIDE_REQ
-    JMP      debt2                      ; STA zp / STX zp 6; the site's JSR 6 and its NOP 2
+    LDA      #2                     ; the site's JMP 3 the game's STA zp 3; its STX zp's two reads
+    STA      WIDE_CHARGEI           ; and its write
+    LDA      #1
+    STA      WIDE_CHARGEW
+    LDA      $9B
+    JMP      CLOCK_ON
+.ifdef EUROPE
+CLOCK_ON        = $E2D6         ; the NMI's next (the hook's site + 4)
+.elseif .defined(BETA)
+CLOCK_ON        = $E251
+.else
+CLOCK_ON        = $E2E2
+.endif
 .endif
 
 ; Smooth scrolling (the component smooth_scroll): the main loop's wait for the frame ($C83C, in
@@ -1515,12 +1659,23 @@ wide_level:
     LDA      #STAGE_CLEARED
     STA      GAME_STATE
 @held:
+    LDA      #2                     ; the site's JMP 3 the game's LDA zp 3; its AND # 2
+    STA      WIDE_CHARGE
     LDA      PAD_HELD
     AND      #PAD_SELECT
-    JMP      debt3                      ; LDA zp / AND # 5; the site's JSR 6 and its NOP 2
+    JMP      LEVEL_ON
 @up:
     STA      WV_SEL
-    JMP      debt3
+    BEQ      @held
+.ifdef EUROPE
+LEVEL_ON        = $C91C         ; the main loop's next (the hook's site + 4)
+.elseif .defined(BETA)
+LEVEL_ON        = $C8DD
+.elseif .defined(JAPAN)
+LEVEL_ON        = $C949
+.else
+LEVEL_ON        = $C928
+.endif
 
 ; ---------------------------------------------------------------------------------------------
 ; Enemies in the margins (the component margin_enemies: none of this is there with the option
@@ -1630,18 +1785,18 @@ wide_nmi:
     LDA      WV_BUILT
     BMI      :+
     INC      WV_BUILT
-:   LDA      $F0
+:   LDA      $F0                    ; the site's JMP 3 the game's LDA zp 3; its BPL charged
     BMI      :+
 .if .defined(JAPAN) .or .defined(BETA)
-    PLA                             ; LDA zp / BPL taken 6: the site's JSR 6
+    LDA      #3                     ; BPL taken 3
 .else
-    CHARGE   1                      ; LDA zp / BPL taken 7 (to another page, $E33D): the site's
-    PLA                             ; JSR 6
+    LDA      #4                     ; BPL taken 4 (to another page, $E33D)
 .endif
-    PLA
+    STA      WIDE_CHARGE
     JMP      NMI_SKIP
-:   DEBT     3                      ; LDA zp / BPL 5; the site's JSR 6 and its NOP 2
-    RTS
+:   LDA      #2                     ; BPL 2
+    STA      WIDE_CHARGE
+    JMP      NMI_ON
 
 ; The sprite build's start (the main loop's JSR $C920 at $C81A): the high bytes kept per page,
 ; the page's cleared, no margin sprite yet, then the game's call.
@@ -1670,33 +1825,58 @@ wide_spr_end:
     LDX      OAM_NEXT
     STX      WV_APP0
     LDA      WV_NBUF
-    BEQ      :+
-.ifdef BETA
-    CPX      #$00                   ; (the beta's page has no full flag: 0, full or empty)
-    BNE      :++
-.else
-    BIT      OAM_ROOM
-    BMI      :++                    ; room left in the page
+    BEQ      @none0
+.ifndef BETA
+    BIT      OAM_ROOM               ; no room left: the game's BPL out
+    BPL      @none0
 .endif
-:   JMP      @done
-:   INC      WV_ROT
+.ifndef JAPAN
+    CPX      #$00                   ; the game's BEQ out (the Japanese build's BEQ goes on: it
+    BNE      @some                  ; fills the whole page)
+@none0:
+    JMP      @none
+.else
+    JMP      @some
+@none0:
+    JMP      @none
+.endif
+@some:
+    INC      WV_ROT
     LDA      WV_ROT
     CMP      WV_NBUF
     BCC      :+
     LDA      #$00
     STA      WV_ROT
-:   TAY
+:   PHA
+.ifndef BETA
+    LDA      #3                     ; the fill's start, its instructions charged one by one: BIT zp
+    STA      WIDE_CHARGE            ; 3, BPL 2 (not the beta's)
+    LDA      #2
+    STA      WIDE_CHARGE
+.endif
+    LDA      #3                     ; LDX zp 3, BEQ 2 (the Japanese build's taken on X = 0: 3),
+    STA      WIDE_CHARGE            ; LDA # 2
+.ifdef JAPAN
+    CPX      #$00
+    BEQ      :+
+.endif
+    LDA      #2
+:   STA      WIDE_CHARGE
+    LDA      #2
+    STA      WIDE_CHARGE
+    PLA
+    TAY
     LDA      WV_NBUF
     STA      WV_N
 @put:
-    LDA      #5                     ; the fill's turn this place no longer takes ($C112-$C119),
-    STA      WIDE_CHARGE            ; charged by its instructions (STA abs,X 5, INX 2 x 4, BNE 3),
-    LDA      #2                     ; an interrupt then taken where the original takes it
+    LDA      #4                     ; the fill's turn this place no longer takes ($C112-$C119),
+    STA      WIDE_CHARGEI           ; charged by its instructions (STA abs,X 4 reads and a write,
+    LDA      #1                     ; INX 2 x 4), an interrupt then taken where the original
+    STA      WIDE_CHARGEW           ; takes it
+    LDA      #2
     STA      WIDE_CHARGE
     STA      WIDE_CHARGE
     STA      WIDE_CHARGE
-    STA      WIDE_CHARGE
-    LDA      #3
     STA      WIDE_CHARGE
     LDA      BUF_Y,Y
     STA      OAM,X
@@ -1720,20 +1900,33 @@ wide_spr_end:
     INX
     INX
     BEQ      @full                  ; the page's last place taken
+    LDA      #3                     ; BNE taken 3
+    STA      WIDE_CHARGE
     DEC      WV_N
     BNE      @put
-    BEQ      @end
+    JSR      @marks
+    LDY      WV_SPY
+    LDA      #$F4                   ; the game's fill goes on from the next place
+    JMP      FILL_LOOP
 @full:
-.ifdef BETA
-    CHARGE   1                      ; the beta's fill on a full page: 13 cycles, 12 now
-.else
-    CHARGE   5                      ; the fill's start on a full page: 17 cycles, 12 now
-    DEC      OAM_ROOM               ; as the game marks a full page
-.endif
-@end:
-    STX      OAM_NEXT
+    LDA      #2                     ; BNE 2: the game's RTS
+    STA      WIDE_CHARGE
+    JSR      @marks
+    LDX      #$00
+    LDY      WV_SPY
+    LDA      #$F4
+    JMP      FILL_END
+@none:
+    LDA      #$01                   ; a play build counted: the wait counts no other loop's frame
+    STA      WV_PB
+    LDX      WV_SPX
+    LDY      WV_SPY
+    JMP      SPR_FILL
+@marks:
+    STX      WV_SPX
     LDA      #$01
     STA      WV_DIRTY
+    STA      WV_PB
     LDX      WV_APP0                ; the first put, to see the page built again
     LDA      OAM,X
     STA      WV_APPY
@@ -1741,12 +1934,15 @@ wide_spr_end:
     STA      WV_APPT
     LDA      OAM + 3,X
     STA      WV_APPX
-@done:
-    LDA      #$01                   ; a play build counted: the wait counts no other loop's frame
-    STA      WV_PB
     LDX      WV_SPX
-    LDY      WV_SPY
-    JMP      SPR_FILL
+    RTS
+.ifdef BETA
+FILL_LOOP       = $C10E         ; the fill's STA $0200,X and its RTS
+FILL_END        = $C115
+.else
+FILL_LOOP       = $C112
+FILL_END        = $C11B
+.endif
 
 ; The frame's wait (the game's LDA $F0 / ORA #$80 at $C2FB, every loop's): when no play frame
 ; built the page since the last wait and another loop rewrote the margins' sprites (a menu, a cut
@@ -1785,9 +1981,15 @@ wide_wait:
 @game:
     LDA      #$00
     STA      WV_PB
-    LDA      $F0
+    LDA      $F0                    ; the site's JMP 3 the game's LDA zp 3; its ORA # 2 charged
     ORA      #$80
-    JMP      debt3                      ; LDA zp / ORA # 5; the site's JSR 6 and its NOP 2
+    PHP
+    PHA
+    LDA      #2
+    STA      WIDE_CHARGE
+    PLA
+    PLP
+    JMP      GAME_WAIT + 4
 
 ; An object's place on the screen ($DC21's end, in place of LDA $20 / RTS): with an objects'
 ; margin, the object of the loop's slot is drawn (A = 0) when its x on 16 bits is within the
@@ -1934,10 +2136,13 @@ wide_ai:
     STA      WV_CAPT,X
 :   LDA      WV_OM
     BEQ      @awake
+    JSR      zp_save                ; (its scratch put back after)
+    LDX      SLOT
     HOLD_ON                         ; the game's place of an enemy it does not have
     JSR      OBJ_POS                ; its place; removed past the screen's side ($DED0)
     HOLD_OFF
     STA      WV_K
+    JSR      zp_load
     LDX      SLOT
     LDA      OBJ_ID,X
     CMP      #$FF
@@ -1970,11 +2175,8 @@ wide_ai:
     JSR      p1_reckeep
 @slept:                             ; an enemy made ahead, which the original does not have:
 @skip:                              ; a free slot's turn (BNE 2 / BEQ 3; BNE taken 3 and the
-    DEBT     4                      ; site's JSR 6)
-@out:
-    PLA                             ; the handler not run: on to the next slot
-    PLA
-    JMP      OBJ_NEXT
+    JSR      debt1                  ; site's JMP 3)
+    JMP      OBJ_NEXT               ; the handler not run: on to the next slot
 @awake:
     LDA      #$00
     STA      WV_SLEEP,X
@@ -1996,18 +2198,29 @@ wide_ai:
     STA      BANK_8000
     BIT      WV_AHEAD
     BMI      :+
-    JMP      debt4                  ; LDY abs,X / LDA abs,Y 8; the site's JSR 6 and its NOPs 6
+    LDA      #1                     ; the site's JMP 3 the LDY abs,X's first 3: its last read,
+    STA      WIDE_CHARGE            ; then the LDA abs,Y's 4 (5 across a page)
+    TYA
+    CLC
+    ADC      #<OBJ_HANDLER
+    LDA      #4
+    ADC      #0
+    STA      WIDE_CHARGE
+    LDY      $0380,X
+    LDA      OBJ_HANDLER,Y
+    JMP      AI_CALL
 :   LDA      #$02                   ; made ahead: its whole handler run held until the loop's next
     STA      WIDE_CHARGE            ; slot (to its JSR there, wide_next); the original's free
-    LDA      $9E                    ; (the game's random number, which the handler may stir with
-    STA      WV_R9E                 ; $C1C7, put back at its end)
-    LDA      $9F
-    STA      WV_R9F
+    TXA                             ; (the game's zero page, the random number with it, put back
+    PHA                             ; at its end: the handler's scratch is not the original's)
+    JSR      zp_save
+    PLA
+    TAX
     LDA      #$01                   ; slot's turn there (BNE 2 / BEQ 3, BIT / BPL 6 or 5) for the
     STA      WIDE_HOLD              ; BNE taken 3 and the site's JSR 6 (and, backwards, the NOP 2
-    STA      WV_HELD                ; less wide_next's debt of 3): 2 more
+    STA      WV_HELD                ; less wide_next's BPL): 2 more
     LDA      WV_K
-    RTS
+    JMP      AI_CALL
 
 ; The game's object loop switches each handler's bank in ($C726) but leaves $E6, the bank the
 ; NMI puts back at $8000 after its sound ($E3B2), at the loop's own: an NMI landing in a handler
@@ -2034,9 +2247,14 @@ wide_loop_back:
     JMP      BANK_SET
 wide_loop_fwd:
     JSR      hold_in                ; (a state made without the pack)
-    CHARGE   6                      ; JSR / JMP 9 (the shots' bank call run as before); JMP 3
     JSR      e6_back
+    LDA      #$82                   ; the site's JMP 3 the JSR's three reads; its two writes and
+    STA      WIDE_CHARGEI           ; its last read, then the shots' bank call in game time
+    LDA      #1
+    STA      WIDE_CHARGE
     JSR      LOOP_BANKS
+    LDA      #3                     ; the game's JMP 3
+    STA      WIDE_CHARGE
     JMP      LOOP_HEARTS
 ; A game-made object drawn only for the margins (wide_vis: the original finds it off the screen
 ; and its handler takes the branch after JSR $DC21 that skips the drawing). The handler's
@@ -2405,14 +2623,27 @@ wide_touch:
     PHA
     LDA      WV_MJ
     BEQ      :+
-    PLA
     PLA                             ; back to $DCFB's caller
-    PLA
     RTS
 :   PLA
-    LDA      $14
+    LDA      $14                    ; the site's JMP 3 the game's LDA zp 3; its ORA zp 3 charged
     ORA      $15
-    JMP      debt2                      ; LDA zp / ORA zp 6; the site's JSR 6 and its NOP 2
+    PHP
+    PHA
+    LDA      #3
+    STA      WIDE_CHARGE
+    PLA
+    PLP
+    JMP      TOUCH_ON
+.ifdef EUROPE
+TOUCH_ON        = $DCF3         ; the touch test's branch (the hook's site + 4)
+.elseif .defined(BETA)
+TOUCH_ON        = $DC8F
+.elseif .defined(JAPAN)
+TOUCH_ON        = $DD42
+.else
+TOUCH_ON        = $DCFF
+.endif
 
 ; The loop's next slot ($E0D9, in place of BIT $CF / BPL, every slot's turn's end): the hold of
 ; a handler run ahead dropped, then the game's direction test.
@@ -2429,19 +2660,18 @@ wide_next:
     BNE      @kept
     JSR      left_load
 @kept:
-    LDA      WV_R9E
-    STA      $9E
-    LDA      WV_R9F
-    STA      $9F
+    JSR      zp_load
     LDA      #$00
     STA      WIDE_HOLD
     STA      WV_HELD
-:   BIT      LOOP_DIR
+:   BIT      LOOP_DIR              ; the site's JMP 3 the game's BIT zp 3; its BPL charged
     BPL      @fwd
-    JMP      debt3                      ; BIT zp / BPL 5; the site's JSR 6 and its NOP 2
+    LDA      #2                     ; BPL 2, on to the slot's turn
+    STA      WIDE_CHARGE
+    JMP      OBJ_NEXT + 4
 @fwd:
-    PLA                             ; BIT zp / BPL taken 6: the site's JSR 6
-    PLA
+    LDA      #3                     ; BPL taken 3 (its target on the same page)
+    STA      WIDE_CHARGE
     JMP      LOOP_FWD_STEP
 e6_back:
     LDA      WV_INH
@@ -2567,10 +2797,20 @@ wide_spawn:
     STA      WV_PEND
     JSR      p1_scan
 @game:
-    DEBT     2                      ; LDA zp / BIT zp 6; the site's JSR 6 and its NOP 2
-    LDA      $D2
-    BIT      $D4
-    RTS
+    LDA      $D2                    ; the game's two instructions, read first; the site's JMP 3
+    BIT      $D4                    ; its LDA zp 3, the BIT zp 3 charged
+    PHP
+    PHA
+    LDA      #3
+    STA      WIDE_CHARGE
+    PLA
+    PLP
+    JMP      SPAWN_ON
+.ifdef BETA
+SPAWN_ON        = $995E         ; bank 0: the window's test (the hook's site + 4)
+.else
+SPAWN_ON        = $9957
+.endif
 
 
 
@@ -2667,6 +2907,7 @@ WEAPON          = $0579
 WEAPON_BITS     = $057A         ; bits 0-1: shots of each parity alive
 FIRE            = $057D         ; bit 7: a shot fired this frame
 .ifdef BETA
+SHOT_ON         = $9C7E         ; bank 10: the shot on the screen (the hook's site + 8)
 SHOT_KILL       = $9CAD         ; bank 10: the shot removed (its routine's way out)
 SHOTS_RUN       = $955A         ; bank 10: the shots' turn ($C688)
 HITS_RUN        = $9D3D         ; bank 10: the hit test ($C69B)
@@ -2675,6 +2916,7 @@ SHOT_TF         = $9659
 HIT_BX          = $C7A1         ; the enemies' boxes: across, below
 HIT_BY          = $C7B9
 .elseif .defined(JAPAN)
+SHOT_ON         = $9CB7
 SHOT_KILL       = $9CE6
 SHOTS_RUN       = $957D
 HITS_RUN        = $9D76
@@ -2683,6 +2925,7 @@ SHOT_TF         = $967C
 HIT_BX          = $C78D
 HIT_BY          = $C7A5
 .else
+SHOT_ON         = $9CAD
 SHOT_KILL       = $9CDC
 SHOTS_RUN       = $9573
 HITS_RUN        = $9D6C
@@ -2737,7 +2980,7 @@ wide_hits:
 
 ; The hit test's list of the enemies (bank 10 $9D77, in place of LDA $015A,Y, its BMI kept): N
 ; clear to take slot Y. The game's, but an enemy made ahead, which the original has not made:
-; not listed (its BEQ taken there, 3, for the BEQ 2, the site's JSR 6 and the BMI taken 3).
+; not listed (its BEQ taken there, 3, for the BEQ 2, the site's JMP 3 and the BMI taken 3).
 wide_hitlist:
     JSR      hold_in                ; (a state made without the pack)
     LDA      WV_MSP,Y
@@ -2746,12 +2989,22 @@ wide_hitlist:
     SBC      #$01
     CMP      OBJ_ID,Y
     BNE      @orig
+    LDA      #5                     ; (the BEQ 2, the site's JMP 3 and the BMI taken 3)
+    STA      WIDE_DEBT
     LDA      #$FF
-    DEBT     8
-    RTS
+    JMP      HITLIST_ON
 @orig:
+    LDA      #1                     ; the site's JMP 3 the LDA abs,Y's first 3: its last read
+    STA      WIDE_CHARGE
     LDA      OBJ_FLAGS,Y
-    JMP      debt2                      ; LDA abs,Y 4; the site's JSR 6
+    JMP      HITLIST_ON
+.ifdef BETA
+HITLIST_ON      = $9D4B         ; bank 10: the hit list's BMI (the hook's site + 3)
+.elseif .defined(JAPAN)
+HITLIST_ON      = $9D84
+.else
+HITLIST_ON      = $9D7A
+.endif
 
 
 
@@ -2762,6 +3015,7 @@ wide_end:
 
 margin_scan:
     INC      WV_HSP
+    JSR      zp_save                ; the game's zero page, which the held calls use as scratch
     HOLD_ON
     JSR      LIST_TABLES
     HOLD_OFF
@@ -2805,6 +3059,7 @@ margin_scan:
 :   JSR      margin_entry
     JMP      @right
 @done:
+    JSR      zp_load
     DEC      WV_HSP
     RTS
 
@@ -3487,9 +3742,9 @@ BETA_HOOKS = {
     0xE0F6: (0xE065, 'bc 80 03 b9 d2 e0'),              # LDY $0380,X / LDA $E0D2,Y
     0xE0E3: (0xE052, 'a5 e6 4c 3a c7'),                 # LDA $E6 / JMP $C73A
     0xE0F0: (0xE05F, '20 7e c6 4c 82 c2'),              # JSR $C67E / JMP $C282
-    # The sprite's x test, its BMI to the next sprite 4 bytes shorter: JSR, BMI $C24C.
+    # The sprite's x test: JMP in place of ADC $12, back to its BMI at $C23F.
     0xC24F: (0xC235, '65 12 9d 03 02 6a 45 15 45 20 30 0b',
-             lambda s: jsr(s['wide_sx']) + bytes.fromhex('30 12')),
+             lambda s: jmp(s['wide_sx']) + bytes.fromhex('03 02 6a 45 15 45 20 30 0b')),
     0xC81A: (0xC823, '20 d5 c8'),                       # JSR $C8D5
     0xC83C: (0xC835, '20 dd c2'),                       # JSR $C2DD
     0xC108: (0xC108, 'a6 ef f0'),                       # checked: the fill without $51
@@ -3536,42 +3791,42 @@ AIDS = [
     # sprite build's start and end, the frame's wait. The code reads the asleep, grey, attacks,
     # reserve and slotless options' bits.
     ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges', [
-        (0xE2E4, 'a5 f0 10 55', lambda s: jsr(s['wide_nmi'])),
-        ((0, 0x9953), 'a5 d2 24 d4', lambda s: jsr(s['wide_spawn'])),
+        (0xE2E4, 'a5 f0 10 55', lambda s: jmp(s['wide_nmi'])),
+        ((0, 0x9953), 'a5 d2 24 d4', lambda s: jmp(s['wide_spawn'])),
         # The list's spawn (its start): an entry made ahead is made by the game there, as the
         # original makes it.
-        ((0, 0x9AC8), 'a9 00 85 1c', lambda s: jsr(s['wide_lspawn'])),
-        (0xE0F6, 'bc 80 03 b9 63 e1', lambda s: jsr(s['wide_ai'])),
+        ((0, 0x9AC8), 'a9 00 85 1c', lambda s: jmp(s['wide_lspawn'])),
+        (0xE0F6, 'bc 80 03 b9 63 e1', lambda s: jmp(s['wide_ai'])),
         # The object loop's two ends (backwards, forwards): $E6 put back to the loop's bank, which
         # wide_ai sets to each handler's for an NMI landing in it.
         (0xE0E3, 'a5 e6 4c 26 c7', lambda s: jmp(s['wide_loop_back'])),
         (0xE0F0, '20 6a c6 4c a0 c2', lambda s: jmp(s['wide_loop_fwd'])),
         # The loop's next slot (BIT $CF / BPL): the hold of a handler run ahead dropped.
-        (0xE0D9, '24 cf 10 0b', lambda s: jsr(s['wide_next'])),
+        (0xE0D9, '24 cf 10 0b', lambda s: jmp(s['wide_next']) + bytes.fromhex('0b')),
         # The touch test with Gizmo (LDA $14 / ORA $15): left out in a margin draw's held span.
-        (0xDCFB, 'a5 14 05 15', lambda s: jsr(s['wide_touch'])),
+        (0xDCFB, 'a5 14 05 15', lambda s: jmp(s['wide_touch'])),
         (0xDCA8, 'a5 20 60', lambda s: jmp(s['wide_vis'])),
         (0xC24F, '65 12 9d 03 02 6a 45 15 45 20 30 0f',
-         lambda s: jsr(s['wide_sx']) + bytes.fromhex('30 16')),
+         lambda s: jmp(s['wide_sx']) + bytes.fromhex('03 02 6a 45 15 45 20 30 0f')),
         (0xC81A, '20 20 c9', lambda s: jsr(s['wide_spr_start'])),
         (0xC829, '20 08 c1', lambda s: jsr(s['wide_spr_end'])),
-        (0xC2FB, 'a5 f0 09 80', lambda s: jsr(s['wide_wait'])),
+        (0xC2FB, 'a5 f0 09 80', lambda s: jmp(s['wide_wait'])),
         # Gizmo's shots (bank 10): their test of the screen and the hit test's list of enemies
         # (the gizmo_attacks_4_3 bit read by the code).
-        ((10, 0x9CA5), 'e5 c6 90 33 29 ff d0 2f', lambda s: jsr(s['wide_shot'])),
-        ((10, 0x9D77), 'b9 5a 01', lambda s: jsr(s['wide_hitlist'])),
+        ((10, 0x9CA5), 'e5 c6 90 33 29 ff d0 2f', lambda s: jmp(s['wide_shot']) + bytes.fromhex('33 29 ff d0 2f')),
+        ((10, 0x9D77), 'b9 5a 01', lambda s: jmp(s['wide_hitlist'])),
         # The shots' turn and the hit test (the fixed bank's calls of bank 10): the ghosts' run
         # and the pairs the original does not have, after the game's.
         (0xC674, '20 73 95', lambda s: jsr(s['wide_shots'])),
         # The game's other loops over the slots: the children's free slot and the flash item's
         # damage to every enemy (an enemy made ahead is a free slot there, as in the original).
-        (0xDEF7, 'a0 09 a9 ff', lambda s: jsr(s['wide_freeid'])),
-        (0xC98D, 'bd 70 03 c9 ff', lambda s: jsr(s['wide_flash'])),
+        (0xDEF7, 'a0 09 a9 ff', lambda s: jmp(s['wide_freeid'])),
+        (0xC98D, 'bd 70 03 c9 ff', lambda s: jmp(s['wide_flash'])),
         (0xC687, '20 6c 9d', lambda s: jsr(s['wide_hits'])),
     ]),
     # No slowdown: the NMI's STA $9B / STX $9C, before the frame's settings: the overclock 255.
     ('no_slowdown', 'No slowdown', 'Sans ralentissements', [
-        (0xE2DE, '85 9b 86 9c', lambda s: jsr(s['wide_clock'])),
+        (0xE2DE, '85 9b 86 9c', lambda s: jmp(s['wide_clock'])),
     ]),
     # Smooth scrolling: the main loop's wait for the frame (JSR $C2FB), its scroll final.
     ('smooth_scroll', 'Smooth scrolling (from game RAM)', 'Défilement lissé (RAM du jeu)', [
@@ -3589,7 +3844,7 @@ AIDS = [
     # Level select: Select in play ends the stage the game's way (src/wide.s wide_level).
     ('level_select', 'Level select (Select in play: next stage)',
      'Choix du niveau (Select en jeu : stage suivant)', [
-        (0xC924, 'a5 f7 29 20', lambda s: jsr(s['wide_level'])),
+        (0xC924, 'a5 f7 29 20', lambda s: jmp(s['wide_level'])),
     ]),
 ]
 
