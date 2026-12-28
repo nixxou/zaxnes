@@ -220,8 +220,21 @@ fan translations and trainers get the same pack (section 5).
   - With `margin_freeze` off, an object the original has, in a margin, runs where the original's
     sleeps (`$E7BE`): the original's sleep after the test is charged by its caller (`$E7FB`: 16
     cycles; bank `$08` `$B101` and `$AFB6`: 8; bank `$07` `$A4BC`: its off-screen path, 46) and
-    the rest of the turn held. The object then moves in the margin while the original's stays
-    still, so the two worlds differ from there by design (the option's purpose).
+    the rest of the turn held (its handler, move and draw take no game time). Bank `$07`'s path
+    also writes slot 0's bytes (`INC $0420`, `$04F0` from `$DC`, `$0500` = `$80`): those are made
+    as the original's; its writes to the object itself (`$0420,X`, and its y `$0460,X` = `$80`,
+    `$0480,X` = 0) are not, the object acting in the margin instead.
+  - What that leaves different, by design (`margin_freeze` off is the option of objects acting in
+    the margins): the original's object stays where it went to sleep, the pack's moves (walks,
+    turns, fires as its handler does). From the first such object that then reaches the 4:3
+    screen at another frame or place than the original's, the game's own work on the screen
+    differs (another object to run, collide and draw), so its lag frames do as well; until then
+    the frames are the original's (sync places equal frame for frame). From a state made without
+    the pack at stage 1-1, frame 4400, the first difference is at frame 12: the object of slot 15,
+    made at x 280 in the right margin, has walked onto the screen while the original's still
+    sleeps at x 280. In the
+    stages 1-3, 1-5 and 2-1 states, 300 frames stay equal. With `margin_freeze` on (21, 761, 7E1)
+    the margin objects sleep as the original's and nothing of this applies.
   - Also held: an asleep margin object's turn, an object run where the original's sleeps, a
     player's shot in a margin (the original's loop only skips its free slot, 9 cycles, kept real),
     the read-ahead's strip in a margin and the margins' pieces of its spans (the game's own strip
@@ -343,6 +356,27 @@ pack may lose sync after many busy frames.
   USA's code and maps: every part of the pack is found in each, the decoder takes their CRCs and
   stage 1-1's margins are the USA's (French, Indonesian and `t3` looked at). The mapper 238 pirate
   (`contra_fighter_unl`) is refused.
+- Open points:
+  - Held objects drawn without their graphics: an object the original does not have changes no
+    graphics slot (above), so its turn draws only when its set is already in one of the game's
+    slots. Over the six scripts at margin 128 (7E1, play frames 4200-6600), a held object was not
+    drawn on 16 to 23% of the frames (393 to 544 frames of 2401, 1.0 to 1.5 objects per such
+    frame, runs up to 210 frames): a margin enemy missing for seconds, not a flicker. The cure is
+    a core feature: a CHR bank per sprite of the second page. Proposed: a flag in the sprite's
+    flags byte (`$5401 + 4n`, bit 1: own bank) and a table of one 1 KiB CHR bank number per
+    second-page sprite (for example `$5500 + n`); the core fetches that sprite's pattern bytes
+    from that bank (an 8x16 sprite's two tiles from the same aligned 1 KiB, as on the console's
+    banks), whatever the game's banks are. The pack then writes the bank its set maps to (the
+    game's own map, `MAP_BANK`) and leaves the game's slots alone. Pack-side, nothing exact fits:
+    drawing with the last set loaded for the kind shows wrong tiles when another kind took the
+    slot; taking a slot the original leaves unused this frame changes the game's slot state
+    (its next request then takes another path, the leak this hold closed); the mapper (MMC3, CHR
+    ROM) has no spare bank to copy a kind's tiles into.
+  - A player's shot the scroll correction (`$B475`) takes past the 4:3 edge with attacks out of
+    4:3 is kept in the margin; the original wraps its low byte, and removes it at its next edge
+    test when that byte is below 8 (marked then, as the others). When the wrapped byte is 8 or
+    more the original keeps a shot on the far side of the screen that the pack does not have
+    (the camera must move 9 pixels or more in a frame).
 - Not checked in play: every stage past mission 2's first (the probe's path stops there), the
   kind `$39` fliers made by the game itself (only by RAM), a shot hitting an enemy in the left
   margin (the probe's runs face right; the code is the right's, signed), the crush in an
@@ -492,6 +526,8 @@ WV_PZ           = EXT + $9B1    ; the game's $00/$01 kept (2 bytes)
 WV_PY           = EXT + $9B3    ; pshot_kept: Y kept
 WV_PEDGE        = EXT + $9B4    ; the edge test's site: 0 $B48C, 1 $B27C
 WV_PX           = EXT + $9B5    ; the shot's X through the stack's read
+WV_NDASK        = EXT + $9B8    ; NDCOUNT builds: the held turns' graphics requests (16 bits)
+WV_NDCNT        = EXT + $9BA    ; and those not drawn, the set not loaded (16 bits)
 WV_ZP           = EXT + $A00    ; the game's scratch kept through a hold ($10-$3F, $F0-$F8, $74)
 WV_SHELD        = EXT + $72A    ; the shot loop's entry is held
 MARK_AHEAD      = 1             ; a list's entry made before the game's read-ahead reached it
@@ -1110,11 +1146,9 @@ wide_shot_edge:                     ; $B48C (LDA, STA, PLA, PLA, RTS)
     BCC      @rts                   ; removed, as the original (or kept by both)
     LDA      WV_PMARK,X
     BNE      @set
-    LDA      $21
-    BNE      @set
-    LDA      $20
-    CMP      #$08
-    BCS      @set
+    LDA      $20                    ; the original's test, on the low byte alone (a shot the
+    CMP      #$08                   ; scroll correction $B475 took past the edge has its high
+    BCS      @set                   ; byte set, the original's wrapped there)
     STX      WV_PX
     TSX                             ; the original removes it ($B49C or $B28F): kept, the rest
     LDA      #3                     ; of its turn held
@@ -2820,6 +2854,12 @@ wide_graphics_x:
     LDA      WV_THELD               ; a held turn (an object the original does not have): the game's
     BEQ      @screen                ; slots untouched (the hold's end puts them back), so only a set
     LDA      WV_T                   ; already loaded; another is not drawn (WV_NODRAW)
+.ifdef NDCOUNT
+    INC      WV_NDASK
+    BNE      :+
+    INC      WV_NDASK + 1
+:
+.endif
     LDY      #$05
 :   CMP      GRAPHICS,Y
     BEQ      :+
@@ -2827,6 +2867,12 @@ wide_graphics_x:
     BPL      :-
     LDA      #$01
     STA      WV_NODRAW
+.ifdef NDCOUNT
+    INC      WV_NDCNT
+    BNE      @nd
+    INC      WV_NDCNT + 1
+@nd:
+.endif
     RTS
 :   JMP      gc_gfx_ask
 @screen:
@@ -3687,6 +3733,13 @@ sleep_cost_x:
     CPX      #<($A4BF - 1)
     BNE      :+
     CYC      2, 7, 6, 3, 4, 2, 4, 5, 2, 5, 6
+    LDA      WV_HLV                 ; an object the original has (not held work): the path's
+    BNE      :+                     ; writes to slot 0's bytes made as the original's ($0420,
+    INC      $0420                  ; $04F0, $0500); its own ($0420,X, $0460,X, $0480,X: back
+    LDA      $DC                    ; on its place) left out, the object acting in the margin
+    STA      $04F0
+    LDA      #$80
+    STA      $0500
 :   RTS
 
 ; The player's shot X kept in a margin where the original removes it (attacks out of 4:3): its
