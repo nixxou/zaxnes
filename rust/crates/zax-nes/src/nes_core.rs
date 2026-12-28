@@ -650,6 +650,8 @@ impl NesCore {
             Self::WIDE_STATE_VERSION
             | Self::FIDPLUS_WIDE_STATE_VERSION
             | Self::EXTENDED_WIDE_STATE_VERSION
+            | Self::WIDE_STATE_VERSION_11
+            | Self::EXTENDED_WIDE_STATE_VERSION_15
             | Self::WIDE_STATE_VERSION_9
             | Self::WIDE_STATE_VERSION_6
             | Self::WIDE_STATE_VERSION_5 => Some(true),
@@ -711,7 +713,13 @@ impl NesCore {
 
     /// Version of a block that also carries the widescreen extension registers: written only
     /// once a ROM unlocked the extension, so every other block keeps [`Self::STATE_VERSION`].
-    pub const WIDE_STATE_VERSION: i32 = 11;
+    /// Since lot WAG-CORECHR its block ends with the second sprite page as the last OAM DMA
+    /// latched it, the sprites' own CHR banks included.
+    pub const WIDE_STATE_VERSION: i32 = 16;
+
+    /// The earlier widescreen block, without the second sprite page; still read (the page
+    /// latched empty until the next OAM DMA).
+    pub const WIDE_STATE_VERSION_11: i32 = 11;
 
     /// The earlier widescreen block, without the flash chip's changed sectors; still read.
     pub const WIDE_STATE_VERSION_9: i32 = 9;
@@ -729,7 +737,10 @@ impl NesCore {
 
     /// [`Self::WIDE_STATE_VERSION`] followed by the flags and blocks of
     /// [`Self::EXTENDED_STATE_VERSION`].
-    pub const EXTENDED_WIDE_STATE_VERSION: i32 = 15;
+    pub const EXTENDED_WIDE_STATE_VERSION: i32 = 17;
+
+    /// [`Self::WIDE_STATE_VERSION_11`] followed by the same flags and blocks; still read.
+    pub const EXTENDED_WIDE_STATE_VERSION_15: i32 = 15;
 
     /// [`Self::WIDE_STATE_VERSION`] followed by the PPU's pending Fidélité+ edges.
     pub const FIDPLUS_WIDE_STATE_VERSION: i32 = 13;
@@ -746,7 +757,8 @@ impl NesCore {
     /// Bytes the widescreen extension's own block occupies at most, which the in-memory state
     /// of REQ-CORE-121 always carries: its two 64-byte tables, its 3 584-byte RAM, their length
     /// prefixes and its dozen registers.
-    const MAX_WIDE_STATE_SIZE: usize = 64 + 64 + crate::wide::RAM_SIZE + 64;
+    const MAX_WIDE_STATE_SIZE: usize =
+        64 + 64 + crate::wide::RAM_SIZE + 64 + crate::wide::EXTRA_PAGE_STATE_SIZE;
 
     /// Whether `version` is one of a block with the widescreen extension's registers.
     const fn is_wide_state_version(version: i32) -> bool {
@@ -755,6 +767,8 @@ impl NesCore {
             Self::WIDE_STATE_VERSION
                 | Self::FIDPLUS_WIDE_STATE_VERSION
                 | Self::EXTENDED_WIDE_STATE_VERSION
+                | Self::WIDE_STATE_VERSION_11
+                | Self::EXTENDED_WIDE_STATE_VERSION_15
                 | Self::WIDE_STATE_VERSION_9
                 | Self::WIDE_STATE_VERSION_7
                 | Self::WIDE_STATE_VERSION_6
@@ -1985,6 +1999,9 @@ impl NesCore {
         } else if !(self.fast_core && self.run_fast_frame(idle_loop)) {
             self.run_standard_frame(idle_loop);
         }
+        if self.bus.ppu().wide().has_own_banks() {
+            self.apply_own_banks();
+        }
         if let Some(decoder) = decoder {
             self.decode_margins(decoder);
         }
@@ -2095,6 +2112,9 @@ impl NesCore {
             return None;
         }
         self.slice = None;
+        if self.bus.ppu().wide().has_own_banks() {
+            self.apply_own_banks();
+        }
         if let Some(decoder) = frame.decoder {
             self.decode_margins(decoder);
         }
@@ -3294,6 +3314,16 @@ impl NesCore {
         ppu.find_playfield_end(decoder, &memory, Some(cartridge));
     }
 
+    /// Lot WAG-CORECHR: the frame is over; its second-page sprites with their own CHR bank get
+    /// that bank's patterns (`Ppu2C02::apply_own_banks`), before a margin decoder reads the
+    /// records.
+    #[cold]
+    #[inline(never)]
+    fn apply_own_banks(&mut self) {
+        let (_, ppu, cartridge) = self.bus.decoder_parts();
+        ppu.apply_own_banks(cartridge);
+    }
+
     #[inline(never)]
     fn decode_margins(&mut self, decoder: &dyn crate::wide_decode::MarginDecoder) {
         let (ram, ppu, cartridge) = self.bus.decoder_parts();
@@ -4130,7 +4160,7 @@ impl NesCore {
         self.bus
             .ppu_mut()
             .wide_mut()
-            .load_state(&mut reader, true, true)?;
+            .load_state(&mut reader, true, true, true)?;
         self.bus.ppu_mut().load_edge_state(&mut reader)?;
         let flags = reader.read_u8()?;
         if flags & 1 != 0 {
@@ -4206,6 +4236,7 @@ impl NesCore {
                 reader,
                 version != Self::WIDE_STATE_VERSION_5,
                 version >= Self::WIDE_STATE_VERSION_7,
+                version == Self::WIDE_STATE_VERSION || version == Self::EXTENDED_WIDE_STATE_VERSION,
             )?;
         } else {
             wide.reset();
@@ -4216,7 +4247,9 @@ impl NesCore {
             self.bus.ppu_mut().load_edge_state(reader)?;
         }
         if version == Self::EXTENDED_STATE_VERSION
-            || (version == Self::EXTENDED_WIDE_STATE_VERSION && wide_read)
+            || ((version == Self::EXTENDED_WIDE_STATE_VERSION
+                || version == Self::EXTENDED_WIDE_STATE_VERSION_15)
+                && wide_read)
         {
             let flags = reader.read_u8()?;
             if flags & 1 != 0 {

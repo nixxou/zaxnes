@@ -184,8 +184,18 @@ const NAMETABLE_MARGIN: i32 = 128;
 
 /// The second sprite page in the extension's RAM (`$5007` bit 2), and the high bytes of its
 /// sprites' x (sprite n at `EXTRA_HIGH + 4n`; its flags at `EXTRA_HIGH + 4n + 1`, bit 0 the "asleep"
-/// tint, as `$5101 + 4n` for the console's page).
+/// tint, as `$5101 + 4n` for the console's page, bit 1 its own CHR bank; that bank, a number of
+/// 1 KiB of the cartridge's CHR, at `EXTRA_HIGH + 4n + 2` (low) and `+ 3` (high)).
 const EXTRA_OAM: u16 = 0x5300;
+
+/// Bit 1 of a second-page sprite's flags: its patterns come from its own 1 KiB CHR bank
+/// (`EXTRA_HIGH + 4n + 2`, `+ 3`), read straight from the cartridge's CHR-ROM (its CHR-RAM on a
+/// board without ROM), whatever banks the game's mapper shows (lot WAG-CORECHR).
+const EXTRA_OWN_BANK: u8 = 0x02;
+
+/// Bytes of the second page's block in a state ([`WideExtension::save_state`]): the 64 sprites,
+/// their high bytes, their flags and their own banks (two bytes each).
+pub(crate) const EXTRA_PAGE_STATE_SIZE: usize = 256 + 64 + 64 + 128;
 
 /// The camera report of a hack's smooth scrolling, in the window's RAM: a status byte the code
 /// writes last, then the camera across, down and the playfield's bottom ([`CameraReport`]).
@@ -281,6 +291,14 @@ pub struct WideExtension {
     extra_oam: [u8; 256],
     extra_high: [u8; 64],
     extra_flags: [u8; 64],
+    /// The second page's sprites whose flags had [`EXTRA_OWN_BANK`] at the last OAM DMA, one bit
+    /// each (bit n sprite n): 0 for every pack that does not ask, and the capture's only test.
+    extra_own: u64,
+    /// Their 1 KiB CHR banks, latched with them (0 for the other sprites), and how far the
+    /// PPU's pass has given them their patterns. **Behind a `Box`, and allocated only once a pack
+    /// asks for an own bank**: `WideExtension` lives inside the PPU, as `paged` says. `None`
+    /// reads as all zeros.
+    extra_banks: Option<Box<OwnBanks>>,
     /// RAM at `$5200`-`$5FFF`.
     scratch: Vec<u8>,
     /// Overclock register: extra scanlines of CPU time per frame.
@@ -320,6 +338,25 @@ pub struct WideExtension {
     /// stand for the game's instructions, so an NMI or an IRQ is polled where those would poll
     /// it. Saved with the hold's block when not 0.
     zone_poll: u8,
+}
+
+/// The second page's own CHR banks (lot WAG-CORECHR), see [`WideExtension::extra_sprite_bank`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct OwnBanks {
+    /// Each sprite's bank, 0 for a sprite without its own.
+    banks: [u16; 64],
+    /// The PPU's frame (its `vram_clock`) and the number of its records the own-bank pass has
+    /// done (`Ppu2C02::apply_own_banks`). Not saved: a state is made between frames.
+    done: (u32, usize),
+}
+
+impl OwnBanks {
+    const fn new() -> Self {
+        Self {
+            banks: [0; 64],
+            done: (0, 0),
+        }
+    }
 }
 
 /// Bits of [`WideExtension::zone_poll`].
@@ -375,6 +412,8 @@ impl WideExtension {
             extra_oam: [0xFF; 256],
             extra_high: [0; 64],
             extra_flags: [0; 64],
+            extra_own: 0,
+            extra_banks: None,
             scratch: vec![0; RAM_SIZE],
             overclock: 0,
             layout: 0,
@@ -867,13 +906,140 @@ impl WideExtension {
             for (n, byte) in self.extra_high.iter_mut().enumerate() {
                 *byte = self.scratch.get(high + (4 * n)).copied().unwrap_or(0);
             }
+            let mut own = 0u64;
             for (n, byte) in self.extra_flags.iter_mut().enumerate() {
                 *byte = self.scratch.get(high + (4 * n) + 1).copied().unwrap_or(0);
+                if *byte & EXTRA_OWN_BANK != 0 {
+                    own |= 1 << n;
+                }
+            }
+            self.extra_own = own;
+            if own != 0 {
+                let scratch = &self.scratch;
+                let own_banks = self
+                    .extra_banks
+                    .get_or_insert_with(|| Box::new(OwnBanks::new()));
+                for (n, bank) in own_banks.banks.iter_mut().enumerate() {
+                    let at = high + (4 * n) + 2;
+                    *bank = if own & (1 << n) == 0 {
+                        0
+                    } else {
+                        u16::from_le_bytes([
+                            scratch.get(at).copied().unwrap_or(0),
+                            scratch.get(at + 1).copied().unwrap_or(0),
+                        ])
+                    };
+                }
+            } else if let Some(own_banks) = self.extra_banks.as_deref_mut() {
+                own_banks.banks = [0; 64];
             }
         } else {
             self.extra_oam = [0xFF; 256];
             self.extra_flags = [0; 64];
+            self.extra_own = 0;
+            if let Some(own_banks) = self.extra_banks.as_deref_mut() {
+                own_banks.banks = [0; 64];
+            }
         }
+    }
+
+    /// The first record of frame `frame` the PPU's own-bank pass has not done, and from now on
+    /// `records` (lot WAG-CORECHR, `Ppu2C02::apply_own_banks`): 0 in a new frame. Without an own
+    /// bank latched, nothing is kept (there is nothing to do).
+    pub(crate) fn take_own_bank_cursor(&mut self, frame: u32, records: usize) -> usize {
+        let Some(own_banks) = self.extra_banks.as_deref_mut() else {
+            return records;
+        };
+        let (done_frame, done) = own_banks.done;
+        own_banks.done = (frame, records);
+        if done_frame == frame {
+            done.min(records)
+        } else {
+            0
+        }
+    }
+
+    /// Whether any sprite of the second page asked for its own CHR bank at the last OAM DMA.
+    #[must_use]
+    #[inline]
+    pub const fn has_own_banks(&self) -> bool {
+        self.extra_own != 0
+    }
+
+    /// The own CHR bank of sprite `sprite` (0..64) of the second page, a number of 1 KiB of the
+    /// cartridge's CHR (`EXTRA_HIGH + 4n + 2`, `+ 3`), when its flags asked for one
+    /// ([`EXTRA_OWN_BANK`]) at the last OAM DMA; `None` otherwise: the game's banks then.
+    #[must_use]
+    #[inline]
+    pub fn extra_sprite_bank(&self, sprite: usize) -> Option<u16> {
+        if (self.extra_own >> (sprite & 63)) & 1 == 0 || sprite >= 64 {
+            return None;
+        }
+        Some(self.extra_bank_of(sprite))
+    }
+
+    /// The latched own bank of second-page sprite `sprite` (0 when none was latched): the table
+    /// read, out of line, past [`Self::extra_sprite_bank`]'s bit test.
+    #[cold]
+    #[inline(never)]
+    fn extra_bank_of(&self, sprite: usize) -> u16 {
+        self.extra_banks
+            .as_deref()
+            .and_then(|own_banks| own_banks.banks.get(sprite).copied())
+            .unwrap_or(0)
+    }
+
+    /// Empties the latched second page: what a power-on or a state without its block leaves.
+    fn clear_extra_page(&mut self) {
+        self.extra_oam = [0xFF; 256];
+        self.extra_high = [0; 64];
+        self.extra_flags = [0; 64];
+        self.extra_own = 0;
+        self.extra_banks = None;
+    }
+
+    /// Appends the second page as the last OAM DMA latched it ([`EXTRA_PAGE_STATE_SIZE`] bytes):
+    /// its sprites, high bytes, flags and own banks (lot WAG-CORECHR).
+    fn save_extra_page(&self, writer: &mut StateWriter) {
+        writer.write_raw(&self.extra_oam);
+        writer.write_raw(&self.extra_high);
+        writer.write_raw(&self.extra_flags);
+        let banks = self
+            .extra_banks
+            .as_deref()
+            .map_or([0; 64], |own_banks| own_banks.banks);
+        for bank in banks {
+            writer.write_raw(&bank.to_le_bytes());
+        }
+    }
+
+    /// Restores the block [`Self::save_extra_page`] wrote; the own-bank sprites follow from the
+    /// flags, as at a DMA.
+    fn load_extra_page(&mut self, reader: &mut StateReader) -> Result<(), InvalidState> {
+        reader.read_into(&mut self.extra_oam)?;
+        reader.read_into(&mut self.extra_high)?;
+        reader.read_into(&mut self.extra_flags)?;
+        let mut banks = [0u16; 64];
+        for bank in &mut banks {
+            let mut bytes = [0u8; 2];
+            reader.read_into(&mut bytes)?;
+            *bank = u16::from_le_bytes(bytes);
+        }
+        let mut own = 0u64;
+        for (n, flags) in self.extra_flags.iter().enumerate() {
+            if flags & EXTRA_OWN_BANK != 0 {
+                own |= 1 << n;
+            } else {
+                banks[n] = 0;
+            }
+        }
+        self.extra_own = own;
+        self.extra_banks = (own != 0).then(|| {
+            let mut own_banks = Box::new(OwnBanks::new());
+            own_banks.banks = banks;
+            own_banks
+        });
+        Ok(())
     }
 
     /// The second sprite page latched at the last OAM DMA (`$5007` bit 2), in OAM format.
@@ -1252,6 +1418,17 @@ impl WideExtension {
         Ok(())
     }
 
+    /// Bytes of the block [`Self::save_state`] writes, the same for every extension: an engine
+    /// whose state frames the block with its length (NesHawk's) tells a block of this build from
+    /// one written before the second page was saved by it (shorter by
+    /// [`EXTRA_PAGE_STATE_SIZE`]).
+    #[must_use]
+    pub fn state_size() -> usize {
+        let mut writer = StateWriter::with_capacity(0);
+        Self::new().save_state(&mut writer);
+        writer.into_vec().len()
+    }
+
     /// Appends the register state (the host margin excluded) to `writer`.
     pub fn save_state(&self, writer: &mut StateWriter) {
         writer.write_u8(self.unlock_progress);
@@ -1268,11 +1445,14 @@ impl WideExtension {
         writer.write_u8(self.window_page);
         writer.write_u32(self.stall);
         writer.write_u8(self.zone);
+        self.save_extra_page(writer);
     }
 
     /// Restores the register state written by [`WideExtension::save_state`]; `with_window`
     /// false reads the earlier block, without the PRG window registers (the window stays off),
-    /// `with_zone` false the one before the execution zone (the zone stays off).
+    /// `with_zone` false the one before the execution zone (the zone stays off), `with_page`
+    /// false the one before the second page's block (the page latched empty: the next OAM DMA
+    /// latches it again, as it always did after such a state).
     ///
     /// # Errors
     /// [`InvalidState`] when the block is truncated.
@@ -1281,6 +1461,7 @@ impl WideExtension {
         reader: &mut StateReader,
         with_window: bool,
         with_zone: bool,
+        with_page: bool,
     ) -> Result<(), InvalidState> {
         self.unlock_progress = reader.read_u8()?.min(3);
         self.unlocked = reader.read_bool()?;
@@ -1312,6 +1493,11 @@ impl WideExtension {
         self.debt_run = 0;
         self.zone_poll = 0;
         self.zone = if with_zone { reader.read_u8()? } else { 0 };
+        if with_page {
+            self.load_extra_page(reader)?;
+        } else {
+            self.clear_extra_page();
+        }
         Ok(())
     }
 }
@@ -1376,16 +1562,18 @@ mod tests {
 
         let mut restored = WideExtension::new();
         restored
-            .load_state(&mut StateReader::new(&block, 0).unwrap(), true, true)
+            .load_state(&mut StateReader::new(&block, 0).unwrap(), true, true, true)
             .unwrap();
         assert_eq!(restored.read(0x500B), Some(0x83));
 
-        // The block before the zone: the same bytes without its last one.
+        // The block before the zone: the same bytes without its last one (nor the page's).
         let mut earlier = WideExtension::new();
         earlier
             .load_state(
-                &mut StateReader::new(&block[..block.len() - 1], 0).unwrap(),
+                &mut StateReader::new(&block[..block.len() - 1 - EXTRA_PAGE_STATE_SIZE], 0)
+                    .unwrap(),
                 true,
+                false,
                 false,
             )
             .unwrap();
@@ -1455,6 +1643,80 @@ mod tests {
         wide.write(EXTRA_HIGH + 4 * 3 + 1, 0);
         wide.latch_sprites(2);
         assert!(!wide.extra_sprite_tinted(3));
+    }
+
+    #[test]
+    fn second_page_own_banks_are_latched_at_the_dma_and_only_with_bit_1() {
+        let mut wide = unlocked(88);
+        wide.write(0x5003, 88);
+        wide.write(0x5007, 0x04);
+        // Sprite 3: its own bank $0123; sprite 4: a bank written, bit 1 clear.
+        wide.write(EXTRA_HIGH + 4 * 3 + 1, EXTRA_OWN_BANK | 1);
+        wide.write(EXTRA_HIGH + 4 * 3 + 2, 0x23);
+        wide.write(EXTRA_HIGH + 4 * 3 + 3, 0x01);
+        wide.write(EXTRA_HIGH + 4 * 4 + 2, 0x45);
+        assert_eq!(wide.extra_sprite_bank(3), None, "before the DMA");
+        wide.latch_sprites(2);
+        assert_eq!(wide.extra_sprite_bank(3), Some(0x0123));
+        assert!(wide.extra_sprite_tinted(3), "the tint is still bit 0");
+        assert_eq!(
+            wide.extra_sprite_bank(4),
+            None,
+            "bit 1 clear: the game's banks"
+        );
+        assert_eq!(wide.extra_sprite_bank(64), None);
+        // The bank changes at the next DMA only.
+        wide.write(EXTRA_HIGH + 4 * 3 + 2, 0x07);
+        assert_eq!(wide.extra_sprite_bank(3), Some(0x0123));
+        wide.latch_sprites(2);
+        assert_eq!(wide.extra_sprite_bank(3), Some(0x0107));
+        // The page off: no own banks.
+        wide.write(0x5007, 0x00);
+        wide.latch_sprites(2);
+        assert_eq!(wide.extra_sprite_bank(3), None);
+    }
+
+    #[test]
+    fn the_second_page_and_its_own_banks_are_saved_and_an_earlier_block_clears_it() {
+        let mut wide = unlocked(88);
+        wide.write(0x5003, 88);
+        wide.write(0x5007, 0x04);
+        wide.write(EXTRA_OAM + 4 * 5, 0x40);
+        wide.write(EXTRA_OAM + 4 * 5 + 1, 0x13);
+        wide.write(EXTRA_HIGH + 4 * 5, 0x01);
+        wide.write(EXTRA_HIGH + 4 * 5 + 1, EXTRA_OWN_BANK);
+        wide.write(EXTRA_HIGH + 4 * 5 + 2, 0x2A);
+        wide.latch_sprites(2);
+        let mut writer = StateWriter::with_capacity(0);
+        wide.save_state(&mut writer);
+        let block = writer.into_vec();
+
+        let mut restored = WideExtension::new();
+        restored
+            .load_state(&mut StateReader::new(&block, 0).unwrap(), true, true, true)
+            .unwrap();
+        assert_eq!(restored.extra_sprite_bank(5), Some(0x2A));
+        assert_eq!(restored.extra_oam()[4 * 5 + 1], 0x13);
+        assert_eq!(restored.extra_sprite_x(5, 0x10), 0x110);
+
+        // The block of an earlier build: no page; it loads, the page latched empty.
+        let mut earlier = unlocked(88);
+        earlier.write(0x5007, 0x04);
+        earlier.write(EXTRA_HIGH + 4 * 5 + 1, EXTRA_OWN_BANK);
+        earlier.latch_sprites(2);
+        earlier
+            .load_state(
+                &mut StateReader::new(&block[..block.len() - EXTRA_PAGE_STATE_SIZE], 0).unwrap(),
+                true,
+                true,
+                false,
+            )
+            .unwrap();
+        assert_eq!(earlier.extra_sprite_bank(5), None);
+        assert_eq!(earlier.extra_oam(), &[0xFF; 256]);
+        // Its RAM (the table included) came back: the next DMA latches the bank again.
+        earlier.latch_sprites(2);
+        assert_eq!(earlier.extra_sprite_bank(5), Some(0x2A));
     }
 
     #[test]
@@ -1565,7 +1827,7 @@ mod tests {
         let block = writer.into_vec();
         let mut other = unlocked(0);
         let mut reader = StateReader::new(&block, 0).unwrap();
-        other.load_state(&mut reader, true, true).unwrap();
+        other.load_state(&mut reader, true, true, true).unwrap();
         other.load_hold_state(&mut reader).unwrap();
         for wide in [&mut wide, &mut other] {
             assert_eq!(
