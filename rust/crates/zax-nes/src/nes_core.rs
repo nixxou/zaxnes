@@ -1559,6 +1559,13 @@ impl NesCore {
         // the mapper are put back first, so that the CPU's own seven reset cycles — real bus
         // accesses — already run against the after-reset machine.
         self.bus.ppu_mut().soft_reset();
+        // The widescreen extension is no hardware a reset could miss: it goes back to its
+        // power-on registers (`$5007`'s timeless zone off, the overclock, the zone's hold and the
+        // scratch RAM), then is booted again as at power-on for a built-in patch that asks, so
+        // that a pack's reset path runs as it does after power-on (lot WAG-CORE2).
+        self.bus.ppu_mut().wide_mut().reset();
+        self.boot_patch_window(self.builtin_patch);
+        self.boot_pack_zone();
         self.bus.apu_mut().soft_reset();
         self.um6578_frame_irq_off();
 
@@ -4325,6 +4332,14 @@ impl NesCore {
                     )
                 })?
         };
+        // A state without the image restores onto the ROM loaded: when no built-in patch runs
+        // on it but one is made for it, the state may be one of the hack's, whose extension
+        // (unlocked, an overclock asked for, the zone's hold) the original game must not keep.
+        // Its blocks are still read past (the edges and pending DMA after them are the game's);
+        // the extension goes back to power-on once they are (lot WAG-CORE2, Little Samson).
+        let unpatched_rom = !has_rom_image
+            && patch.1.is_none()
+            && crate::builtin_patches::patch_for(rom.raw()).is_some();
 
         let mut cartridge = Cartridge::create(rom)
             .map_err(|error| InvalidState::corrupt(format!("Corrupt savestate: {error}")))?;
@@ -4345,6 +4360,9 @@ impl NesCore {
         let unpatched_hack = patch.1.is_none() && patchable;
         if let Some(word) = self.restore_wide_and_edges(&mut reader, version, unpatched_hack)? {
             cartridge.memory_mut().set_switches(Some(word));
+        }
+        if unpatched_rom {
+            self.bus.ppu_mut().wide_mut().reset();
         }
 
         // A state made the other way (the patch ran and does not now, or the reverse).

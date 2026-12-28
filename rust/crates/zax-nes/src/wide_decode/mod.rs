@@ -46,6 +46,7 @@ mod cityconnection;
 mod contra;
 mod crystalis;
 mod dd2;
+mod destinyemperor;
 mod doubledragon;
 mod excitebike;
 mod faxanadu;
@@ -53,6 +54,7 @@ mod felix;
 mod ff1;
 mod journeytosilius;
 mod former_dawn;
+mod gargoylesquest2;
 mod ghostsngoblins;
 mod gradius;
 pub mod guest;
@@ -84,6 +86,7 @@ mod smb2;
 mod smb3;
 mod superc;
 mod tecmosuperbowl;
+mod vice;
 mod willow;
 mod zelda1;
 mod zelda2;
@@ -424,6 +427,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         dragonwarrior3::SOURCE_CRC => Some(&dragonwarrior3::DRAGON_WARRIOR_3),
         dragonwarrior3::JAPAN_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN),
         dragonwarrior3::JAPAN_REV1_CRC => Some(&dragonwarrior3::DRAGON_QUEST_3_JAPAN_REV1),
+        gargoylesquest2::SOURCE_CRC
+        | gargoylesquest2::SOURCE_CRC_EUROPE
+        | gargoylesquest2::SOURCE_CRC_JAPAN => Some(&gargoylesquest2::GargoylesQuest2),
         superdodgeball::SOURCE_CRC
         | superdodgeball::SOURCE_CRC_VC
         | superdodgeball::SOURCE_CRC_JAPAN
@@ -436,6 +442,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&littlenemo::EUROPE_JAPAN)
         }
         crc if bladesofsteel::OTHER_CRCS.contains(&crc) => Some(&bladesofsteel::BLADES_OF_STEEL),
+        vice::SOURCE_CRC | vice::SOURCE_CRC_JAPAN => Some(&vice::Vice),
         metalgear::SOURCE_CRC | metalgear::SOURCE_CRC_EUROPE => Some(&metalgear::METALGEAR),
         metalgear::SOURCE_CRC_JAPAN => Some(&metalgear::METALGEAR_JAPAN),
         tmnt3::SOURCE_CRC | tmnt3::SOURCE_CRC_JAPAN => Some(&tmnt3::Tmnt3),
@@ -502,6 +509,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         dragonwarrior2::SOURCE_CRC => Some(&dragonwarrior2::DRAGON_WARRIOR_2),
         dragonwarrior2::SOURCE_CRC_JAPAN => Some(&dragonwarrior2::DRAGON_QUEST_2_JAPAN),
         dragonwarrior4::SOURCE_CRC => Some(&dragonwarrior4::DRAGON_WARRIOR_4),
+        destinyemperor::SOURCE_CRC => Some(&destinyemperor::USA),
+        destinyemperor::SOURCE_CRC_JAPAN | destinyemperor::SOURCE_CRC_JAPAN_REV1 => {
+            Some(&destinyemperor::JAPAN)
+        }
         dragonwarrior4::SOURCE_CRC_JAPAN | dragonwarrior4::SOURCE_CRC_JAPAN_REV1 => {
             Some(&dragonwarrior4::DRAGON_QUEST_4_JAPAN)
         }

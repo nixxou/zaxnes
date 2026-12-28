@@ -316,6 +316,34 @@ pub struct WideExtension {
     /// The debt's cycles still to run, the first ones of the stall after the hold: zone time, no
     /// time for the board's clocks either ([`StallCycle::Timeless`]). Saved with the hold's block.
     debt_run: u32,
+    /// Where the timeless zone lets the CPU take an interrupt ([`ZonePoll`] bits): the charges
+    /// stand for the game's instructions, so an NMI or an IRQ is polled where those would poll
+    /// it. Saved with the hold's block when not 0.
+    zone_poll: u8,
+}
+
+/// Bits of [`WideExtension::zone_poll`].
+struct ZonePoll;
+
+impl ZonePoll {
+    /// A charge that ends a game instruction (`$501E`, `$5023`) ran since the hold began, and no
+    /// charge of an instruction with more to come (`$5024`) since: the CPU is at that
+    /// instruction's end, an interrupt may be taken.
+    const BOUNDARY: u8 = 0x01;
+    /// With [`Self::BOUNDARY`]: /IRQ was asserted at that instruction's second-to-last cycle,
+    /// the cycle the 6502 polls on.
+    const IRQ: u8 = 0x02;
+    /// /IRQ asserted after the game cycle before the last one the zone has seen (charged, or the
+    /// last of the game's code before the hold), and after the last one.
+    const PREVIOUS: u8 = 0x04;
+    const CURRENT: u8 = 0x08;
+    /// The game's instruction that entered the zone (the patch's `JMP`/`JSR`) had its IRQ poll
+    /// set at its end: kept, deferred, for a charge of 0 cycles (an instruction that ended with
+    /// the entry's own cycles).
+    const ENTRY_IRQ: u8 = 0x10;
+    /// The game's code came back into the zone by an `RTS` or an `RTI`: that boundary is the
+    /// original game's, its poll stands.
+    const RETURN: u8 = 0x20;
 }
 
 impl Default for WideExtension {
@@ -361,6 +389,7 @@ impl WideExtension {
             clock_high: 0,
             debt: 0,
             debt_run: 0,
+            zone_poll: 0,
         }
     }
 
@@ -932,6 +961,18 @@ impl WideExtension {
         self.stall > 0
     }
 
+    /// The overclock register (`$5006`), locked or not.
+    #[must_use]
+    pub const fn overclock(&self) -> u8 {
+        self.overclock
+    }
+
+    /// The layout register (`$5007`), locked or not.
+    #[must_use]
+    pub const fn layout(&self) -> u8 {
+        self.layout
+    }
+
     /// Clears the overclock register (`$5006`): no extra CPU time from the next frame on.
     pub fn clear_overclock(&mut self) {
         self.overclock = 0;
@@ -952,6 +993,7 @@ impl WideExtension {
         self.debt = 0;
         self.debt_run = 0;
         self.explicit_hold = false;
+        self.zone_poll = 0;
     }
 
     /// Whether overclock cycles are owed (lot FAST-1: the fast bus then ticks every cycle).
@@ -991,6 +1033,8 @@ impl WideExtension {
             self.debt_run = self.debt_run.saturating_add(self.debt);
             self.held_stall = 0;
             self.debt = 0;
+            // The game's code runs: it polls the interrupts itself again.
+            self.zone_poll = 0;
             if self.stall == 0 {
                 return StallCycle::Run;
             }
@@ -1006,12 +1050,88 @@ impl WideExtension {
 
     /// An instruction fetch in the execution zone: with `$5007` bit 6, the machine is held
     /// (the PPU and the APU still) until the CPU fetches an instruction outside the zone again.
+    /// True when the hold begins with this fetch (it was not on).
     #[inline]
-    pub fn hold_for_zone(&mut self) {
+    pub fn hold_for_zone(&mut self) -> bool {
         if self.layout & ZONE_TIMELESS != 0 && self.stall != HOLD {
             self.held_stall = self.stall;
             self.stall = HOLD;
+            return true;
         }
+        false
+    }
+
+    /// The hold began with an instruction fetch from the zone, the game's code having run up to
+    /// it; `irq` is /IRQ as the game's last cycle left it. The zone polls the interrupts from
+    /// here on as the game's instructions its charges stand for would: no boundary yet, the IRQ
+    /// level before that last cycle the one the entry's own poll saw.
+    #[cold]
+    pub fn begin_zone_poll(&mut self, irq: bool) {
+        let previous = self.zone_poll & ZonePoll::ENTRY_IRQ != 0;
+        self.zone_poll = if previous { ZonePoll::PREVIOUS } else { 0 }
+            | if irq { ZonePoll::CURRENT } else { 0 };
+    }
+
+    /// Whether the zone decides where interrupts are taken: unlocked, the timeless zone on
+    /// (`$5007` bit 6). Off, the CPU polls them as everywhere else.
+    #[must_use]
+    #[inline]
+    pub const fn gates_interrupts(&self) -> bool {
+        self.unlocked && self.layout & ZONE_TIMELESS != 0
+    }
+
+    /// One game cycle of a charge has run, /IRQ `irq` after it (the 6502 samples the line on
+    /// every cycle; it polls the sample of an instruction's second-to-last one).
+    #[inline]
+    pub fn note_charged_cycle(&mut self, irq: bool) {
+        let current = self.zone_poll & ZonePoll::CURRENT != 0;
+        self.zone_poll = (self.zone_poll & !(ZonePoll::PREVIOUS | ZonePoll::CURRENT))
+            | if current { ZonePoll::PREVIOUS } else { 0 }
+            | if irq { ZonePoll::CURRENT } else { 0 };
+    }
+
+    /// A charge is over: with `ends_instruction` (`$501E`, `$5023`) the game's instruction it
+    /// stands for ends here, and an interrupt may be taken, an IRQ when /IRQ was asserted at its
+    /// second-to-last cycle; without (`$5024`), the instruction goes on and none may.
+    pub fn end_charge(&mut self, ends_instruction: bool) {
+        let irq = self.zone_poll & ZonePoll::PREVIOUS != 0;
+        self.zone_poll &= !(ZonePoll::BOUNDARY | ZonePoll::IRQ);
+        if ends_instruction {
+            self.zone_poll |= ZonePoll::BOUNDARY | if irq { ZonePoll::IRQ } else { 0 };
+        }
+    }
+
+    /// The game's `RTS` or `RTI` came back to `pc` in the zone: the boundary after it is the
+    /// original game's own.
+    pub fn note_return_into_zone(&mut self) {
+        self.zone_poll |= ZonePoll::RETURN;
+    }
+
+    /// Whether the CPU may take the interrupt its poll set at an instruction boundary, with the
+    /// program counter `pc_in_zone` or not; `irq` for an IRQ (then with its decision `enabled`,
+    /// the `I` flag clear), an NMI otherwise. Only asked with [`Self::gates_interrupts`].
+    ///
+    /// * Held (the zone's code ran, or a `$501F` hold): only at a charge's instruction end, with
+    ///   the IRQ that instruction's poll saw, never through a `$501F` hold (time the original
+    ///   does not spend).
+    /// * The game's code just entered the zone: by an `RTS` or an `RTI`, the original's own
+    ///   boundary, the CPU's poll stands; by the patch's `JMP`/`JSR`, which stands for part of
+    ///   the code it replaced, the poll waits for the charges, an IRQ kept for a charge of 0.
+    /// * Elsewhere, the CPU's poll stands.
+    pub fn allows_interrupt(&mut self, pc_in_zone: bool, irq: bool, enabled: bool) -> bool {
+        if self.stall == HOLD {
+            if self.explicit_hold || self.zone_poll & ZonePoll::BOUNDARY == 0 {
+                return false;
+            }
+            return !irq || (enabled && self.zone_poll & ZonePoll::IRQ != 0);
+        }
+        if !pc_in_zone {
+            return true;
+        }
+        if irq {
+            self.zone_poll |= ZonePoll::ENTRY_IRQ;
+        }
+        self.zone_poll & ZonePoll::RETURN != 0
     }
 
     /// `$5021` read with the machine's cycle count `cycles`: its low byte, the high one latched
@@ -1047,6 +1167,18 @@ impl WideExtension {
         true
     }
 
+    /// A charge [`Self::suspend_hold`] took off the overclock instead (the machine still, /IRQ
+    /// `irq` throughout): still the end of an instruction or not, as [`Self::end_charge`].
+    pub fn charge_during_overclock(&mut self, cycles: u8, irq: bool, ends_instruction: bool) {
+        if self.stall != HOLD || self.explicit_hold {
+            return;
+        }
+        for _ in 0..cycles.min(2) {
+            self.note_charged_cycle(irq);
+        }
+        self.end_charge(ends_instruction);
+    }
+
     /// Ends a `$501F` hold left on (the frame's end, the game's wait loop): the game's own code
     /// must never wait on the PPU with the machine held.
     pub fn drop_explicit_hold(&mut self) {
@@ -1063,17 +1195,23 @@ impl WideExtension {
             || self.held_stall != 0
             || self.clock_high != 0
             || self.debt_run != 0
+            || self.zone_poll != 0
     }
 
     /// Appends the hold in progress ([`WideExtension::has_hold_state`]): a frame may end inside
     /// a `$501E` charge or a DMA stolen in a hold. The first byte is a set of flags: bit 0 the
     /// hold (the only one an earlier block has, as a `bool`), bit 1 the `$5022` latch after the
-    /// four fields, bit 2 the debt's cycles still to run after it.
+    /// four fields, bit 2 the debt's cycles still to run after it, bit 3 the zone's interrupt
+    /// poll (one byte, [`ZonePoll`]) after those.
     pub fn save_hold_state(&self, writer: &mut StateWriter) {
         let clock = self.clock_high != 0;
         let debt_run = self.debt_run != 0;
+        let poll = self.zone_poll != 0;
         writer.write_u8(
-            u8::from(self.stall == HOLD) | (u8::from(clock) << 1) | (u8::from(debt_run) << 2),
+            u8::from(self.stall == HOLD)
+                | (u8::from(clock) << 1)
+                | (u8::from(debt_run) << 2)
+                | (u8::from(poll) << 3),
         );
         writer.write_u32(self.held_stall);
         writer.write_u32(self.debt);
@@ -1083,6 +1221,9 @@ impl WideExtension {
         }
         if debt_run {
             writer.write_u32(self.debt_run);
+        }
+        if poll {
+            writer.write_u8(self.zone_poll);
         }
     }
 
@@ -1101,6 +1242,9 @@ impl WideExtension {
         }
         if flags & 4 != 0 {
             self.debt_run = reader.read_u32()?;
+        }
+        if flags & 8 != 0 {
+            self.zone_poll = reader.read_u8()?;
         }
         if flags & 1 != 0 {
             self.stall = HOLD;
@@ -1166,6 +1310,7 @@ impl WideExtension {
         // The hold's block, when the state has one, sets it again.
         self.clock_high = 0;
         self.debt_run = 0;
+        self.zone_poll = 0;
         self.zone = if with_zone { reader.read_u8()? } else { 0 };
         Ok(())
     }
