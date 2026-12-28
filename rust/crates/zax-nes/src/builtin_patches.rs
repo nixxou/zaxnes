@@ -5863,7 +5863,7 @@ const CATALOGUE: [BuiltinPatch; 251] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        zone_data: true,
+        zone_data: false,
         idle_loop: Some((0xFE92, 0xFEA7)),
     },
     BuiltinPatch {
@@ -5882,7 +5882,7 @@ const CATALOGUE: [BuiltinPatch; 251] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        zone_data: true,
+        zone_data: false,
         idle_loop: Some((0xFE92, 0xFEA7)),
     },
     BuiltinPatch {
@@ -5900,7 +5900,7 @@ const CATALOGUE: [BuiltinPatch; 251] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        zone_data: true,
+        zone_data: false,
         idle_loop: Some((0xFE92, 0xFEA7)),
     },
     BuiltinPatch {
@@ -5918,7 +5918,7 @@ const CATALOGUE: [BuiltinPatch; 251] = [
         boot_window: None,
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
-        zone_data: true,
+        zone_data: false,
         idle_loop: Some((0xFE92, 0xFEA7)),
     },
     BuiltinPatch {
