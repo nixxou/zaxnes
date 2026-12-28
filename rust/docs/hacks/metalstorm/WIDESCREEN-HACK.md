@@ -130,7 +130,7 @@ disassembler, at the addresses this document gives.
   `making.inc`). The hooks that may run first (the NMI's `wide_nmi`, `wide_clock` and `wide_smooth`,
   the level select's `wide_level`: a state made without the pack, or `margin_enemies` off) make
   the zone timeless when it is not yet and give back the 24 cycles that ran before as a debt
-  (`HOLD_IN`). An NMI taken inside the zone counts as game time in the core.
+  (`HOLD_IN`); that first entry also starts the hack's RAM again (`session_fresh`: the slots' marks, the holds, the records, the sweep's columns, the smooth y), as it may be another session's. An NMI taken inside the zone counts as game time in the core.
   The game's other loops over the slots see the original's empty slot for a slot the original
   does not have: the player's solid objects (bank 0 `$8BDF`), the removal of undrawn objects
   (bank 0 `$9F69`), the kind `$5D`'s count (bank 1 `$A8A5`) and pair 2's stage loop of kind
@@ -189,7 +189,7 @@ flips and a few turns back, Start again after each game over: the game played, f
 started again) are the original's, the RAM byte for byte at margin 0 and at margin 128 (the picture too at margin 0). With every option on but `no_slowdown`
 (`0x7E1`) at margin 0, the same 6000 frames: the RAM byte for byte but the stack page's bytes
 below the stack (the hooks' return addresses), the picture too. From states made without the
-pack (stage 1), each frame's logic ends on the original's line over 2000 frames at margin 0 for
+pack (stage 1), each frame's logic ends on the original's cycle (`0x7E1`, `0x008`, `0x3E1`, `0x7C1`; at margin 128 with `0x7E1` every frame up to 110, before the scene changes) and on the original's line over 2000 frames at margin 0 for
 the options `0x7E1`, `0x7E9`, `0x008`, `0x001`, `0x7C1`, `0x3E1`, `0x2C1`, `0x019`. The
 Japanese build: every option off, RAM byte for byte from power-on at margins 0 and 128; with
 `0x7E1` the original's missed frames one for one at margin 0 (stage 1: 11, stage 3: 22).
@@ -205,6 +205,11 @@ waits for no slowdown the original had), and the totals are 5 / 11 (stage 1), 10
 
 ## 5. Checks
 
+- The hooks: no branch, jump or call of the game lands inside the bytes a hook replaces (all
+  hooks scanned, `probes/hookscan.py`). Held code writes only the game's scratch bytes (zero
+  page `$24`-`$7F`, the far call's `$0704`, the collisions' `$0738`-`$0749`); the game has no
+  random number generator to keep. The largest debt (24) is smaller than the NMI's cycles
+  before its OAM DMA (`$FCD7`).
 - The margins at margin 128: the stage's walls and floors in both margins, joined to the centre.
 - The enemies: the list entries made at margin 0 are a subset of those made at margin 128 (stage
   1, stages 3, 6, `$0D`, `$10` and `$13`): none lost.
@@ -404,7 +409,8 @@ WV_L4HOLD       = EXT + $2E2    ; the stage loop's (bank 4) hold of a margins' e
 ; A hook that may be the first of the zone's code to run (a state made without the pack, or no
 ; margin_enemies to set it at the NMI): the zone made timeless if it is not yet, and the 24
 ; cycles this ran before it (PHP 3, PHA 3, LDA 4, AND 2, BNE 2, LDA 4, ORA 2, STA 4) given back
-; as a debt; once timeless it costs nothing.
+; as a debt; the hack's RAM, which may be another session's, started again (session_fresh);
+; once timeless it costs nothing.
 .macro HOLD_IN
     .local held
     PHP
@@ -417,6 +423,7 @@ WV_L4HOLD       = EXT + $2E2    ; the stage loop's (bank 4) hold of a margins' e
     STA      WIDE_LAYOUT
     LDA      #24
     STA      WIDE_DEBT
+    JSR      session_fresh
 held:
     PLA
     PLP
@@ -560,6 +567,38 @@ wide_nmi:
 
 ; The hold kept through the game's code (nested: the first takes it, the last drops it). Keep A,
 ; X, Y and the flags.
+; A new session (the zone just made timeless: a state made without the pack, or another
+; session's hack RAM): the slots' marks, the holds, the records, the sweep's columns (a new
+; start) and the smooth scrolling's last y made again from the game's RAM. Keeps X and Y.
+session_fresh:
+    TXA
+    PHA
+    TYA
+    PHA
+    LDX      #$17
+    LDA      #$00
+:   STA      WV_SLEEP,X
+    STA      WV_GHOST,X
+    STA      WV_INB,X
+    STA      WV_EARLY,X
+    DEX
+    BPL      :-
+    STA      WV_HOLDN
+    STA      WV_LHOLD
+    STA      WV_DHOLD
+    STA      WV_L4HOLD
+    STA      WIDE_HOLD
+    LDA      #$FF
+    STA      WV_STAGE
+    JSR      records_clear
+    LDA      $0713
+    STA      WV_YPREV
+    PLA
+    TAY
+    PLA
+    TAX
+    RTS
+
 hold_on:
     PHP
     PHA
