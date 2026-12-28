@@ -116,3 +116,58 @@ Left (not exact yet):
 Probe accessors (local, never commit): tools/zaxnes-probe-accessors.patch plus
 nes_bus.rs zz_stall_cycles; scratch scripts in G:/3DSen/tmp-ag-gijoe (reapply.py re-inserts them).
 
+
+## Round 6 (2026-12-28)
+
+Done (pack wag-gijoe 79ad9476..ae0e057d, probes 715acab8, bded588f):
+- Graphics slots: $07C4-$07CF kept through every hold and put back at its end; a held turn draws
+  only with a set already loaded (WV_NODRAW aborts its picture); the game's request at C143 takes
+  the original's path. Margin CHR of their own would need core support: a CHR bank per sprite of
+  the second page (for example a 1 KiB bank in the flags byte $5401 + 4n, fetched for that sprite
+  alone); the second page is drawn with the game's banks of the moment, 8x8 only.
+- Freeze off: the original's sleep after E7BE is charged by its caller (E7FB 16, bank 08 B101 and
+  AFB6 8, bank 07 A4BC's off-screen path 46), the rest of the turn held (sleep_cost_x, page 2).
+- Enemy shots ($0520): made by held work marked (WV_SMARK, DD72); the search DD14 is the
+  original's (a marked shot in its entry moved or dropped); the loop B5CD/B61E holds a marked
+  shot's turn as the original's free entry.
+- Player's shots, attacks out of 4:3: a shot the original removes at B524/B48C/B27C and the hack
+  keeps is marked (WV_PMARK); the removal and its RTS chain back to AFFB charged, the rest held;
+  its later turns held; the allocator DD04 takes its entry where the original does; the entry gets
+  the original's bytes back (WV_PSHADOW) when the shot is gone.
+- Free slots: a slot an object the original does not have takes keeps the original's 18 arrays
+  (WV_SHADOW, EXT+$800) and gets them back when it leaves (move, drop, gone in its turn: settled
+  after each turn and before each search).
+- Held work's scratch: $10-$3F, $F0-$F8, $74 kept through a hold (the interrupts write none).
+  Held work's sprites go to the second page (the game's OAM index untouched).
+- CDL tool: the probe (GPR=1) counts each game instruction's own cycles, a held one's real ones
+  (none), and credits the stall a debt makes game instructions pay to the hook last entered
+  (w gdebt); cdldiff.py prints it. trcmp2.py aligns traces by PC sequence (difflib), dropping
+  zero-time (held) instructions. cdl.ps1 takes -Margin and any options list.
+- Code moved for room: wide_step, the shot helpers, sleep_cost to page 2; the player's shot hooks
+  to the resident part; the CYC/ADJ macros before the resident code.
+
+Results:
+- From PATCH=0 states replayed with the pack (st_o4400 120 frames; st3, st4, m21 300 frames):
+  every sync place equal frame for frame with 7E1, 761 and 21, and with 01 in st3/st4/m21, but
+  the first NMI's entry (HOLD_IN debt). 01 from st_o4400 differs at frame 12: the object that
+  acts in the margin where the original's sleeps reaches the screen sooner (freeze off's design).
+- Margin 128 tables (m128suite, matched.py, objcmp.py, slotcmp.py; 6 scripts, frames 4200-6600):
+  7E1 total lag 88 135 58 158 59 117 = 615 (orig 87 80 51 200 95 117 = 630); same camera
+  38/38 24/25 10/10 17/17 12/12 71/71; camera-paired orig 360 pack 372; objects per same-camera
+  frame 1.83/1.83 1.93/1.98 1.99/2.02 2.05/2.02 2.09/2.14 2.09/2.10.
+  761 total 113 148 48 134 48 73 = 564; same camera 3/3 3/3 5/5 12/13 3/1 0/0; camera-paired
+  orig 220 pack 153. The 761 first sync difference (t40, frame 4312) is an NMI taken one cycle
+  late inside wide_next's charges (the core lot 2 item).
+- Options off: RAM equal every 100th frame to 6600 (t40 m128, j33f4 m0). A pack state played on
+  without the pack: 300 frames, frame counter and camera moving.
+- Tests: lib 260 passed, portable_state 5 passed.
+
+Left:
+- Margin 0 tables wait for core lot 2 (interrupt on an instruction's last cycle).
+- Freeze off (01): objects the original has act in the margins where its
+  own sleep; the worlds differ from the first one that walks in (by design); exactness there
+  would need a shadow of the original's sleeping copy.
+- Bank 07 A4BC's off-screen path writes ($0420,X, $0420, $04F0, $0500, y) are not made when the
+  object acts in the margin.
+- A player's shot moved off-screen by the scroll correction (hi set without the removal test) is
+  not marked.
