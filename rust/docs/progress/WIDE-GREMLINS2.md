@@ -130,3 +130,18 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
 - CDL-style diff (per-PC game cycles, 3001-3100, 6C1/6E1/2E1/01/21): only hooked places and the
   instructions their debts hold differ.
 - Not done: a slotless record woken by the camera in play.
+
+## Seventh pass (2026-12-28, the judge's CHANGES)
+
+- Item 27: the children's free slot $DEF7 (bank 12 $89FD) hooked, wide_freeid: the first slot the
+  original would take, when it holds an enemy made ahead, is freed first (the enemy dropped, the
+  scan remakes it); the flash item's loop $C98D hooked, wide_flash: an enemy made ahead is a free
+  slot there. Judge's repros: children 6C1/2E1 0 a frame 3001-3200; flash 0 a frame 3001-3080.
+- RNG: $9E/$9F kept through an enemy made ahead's held handler. st2new.st 6E1, unpinned, 1200
+  frames: cycles, lag, $9E/$9F equal.
+- Item 26 at margin 0: hold_in's 26 cycles owed (WV_OWE) and paid at the next sprite build's
+  start or wait. s0_2999.st, margin 0, 6E1 and 1: cycles, lag, RNG equal 600 frames; RAM equal but
+  the stack's free bytes.
+- Minor: wide_vis returns Y = $14 as $DC21 does; wide_wait keeps X; the attacks comments fixed.
+- pkH4 lag 40 for 40 with 6C1, 6E1, 2E1; judge's scene 0 a frame; pkH4 0 a frame 3001-3400;
+  parity off at margins 0 and 128 over 6000 frames.
