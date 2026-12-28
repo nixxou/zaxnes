@@ -273,13 +273,15 @@ impl Cpu6502 {
 
         if self.jammed {
             self.read_code(bus, self.pc);
-        } else if self.poll_nmi {
+        } else if self.poll_nmi && bus.allows_interrupt(self.pc, false, true) {
             // Cleared before the sequence runs, so that an edge arriving during the seven
             // cycles of the handler entry is still latched for the next boundary.
             self.nmi_pending = false;
             self.poll_nmi = false;
             self.service_interrupt(bus, Self::NMI_VECTOR, false);
-        } else if self.poll_irq {
+        } else if self.poll_irq
+            && bus.allows_interrupt(self.pc, true, (self.p & Self::FLAG_I) == 0)
+        {
             self.service_interrupt(bus, Self::IRQ_VECTOR, false);
         } else {
             let opcode = self.read_pc(bus);
@@ -648,6 +650,7 @@ impl Cpu6502 {
                 let lo = self.pull(bus);
                 let hi = self.pull(bus);
                 self.pc = word(lo, hi);
+                bus.returned_from_interrupt(self.pc);
                 return;
             }
 
