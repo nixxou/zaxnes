@@ -1360,6 +1360,12 @@ impl Ppu2C02 {
     /// vertical flip as the console does. No CHR latch moves (MMC2, MMC4): these are not the
     /// game's patterns. The PPU's own fetches never see the second page at all, so nothing here
     /// can reach a board's PPU bus watch.
+    ///
+    /// Out of line and cold: only a pack that asks for own banks comes here, and the capture code
+    /// inlined into the PPU's dot loop stays what it was (an inlined body here cost every game
+    /// about 4 instructions a dot in register pressure, callgrind +1.8 % on SMB1).
+    #[cold]
+    #[inline(never)]
     fn emit_own_bank_sprite(
         &mut self,
         index: i32,
