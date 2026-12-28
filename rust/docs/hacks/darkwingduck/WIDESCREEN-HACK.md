@@ -138,9 +138,11 @@ frame's NMI and every return to the idle loop come on the original's very dot (s
   taken in the zone's code counts as game time in the core (its entry is not given back here).
 - **The objects the original has removed** (`wide_hide`). The original removes an enemy 16 pixels
   past the screen across (Darkwing's gas at once in some states), at its draw; the hack keeps it
-  in the margins. From that draw on its slot is hidden: the four bytes the game's removal writes
-  (`$04D0` 0, `$04C0` 0, `$0570` 0, `$0590` `$FF`) stand in place of its own, kept in the hack's
-  RAM, so every loop of the game over the slots (the objects' turns, the draw, the touches, the
+  in the margins. From that draw on its slot is hidden: the four bytes the game reads of an empty
+  slot stand in place of its own, kept in the hack's RAM: `$04D0` 0, `$04C0` 0, `$0590` `$FF`, and
+  `$0570` as the original has it (0 after the draw's removal, the object's own after the walkers'
+  edge removal `$FA9A`, which leaves it; for an object the original never made, what the slot held
+  before its spawn: `WV_V70`), so every loop of the game over the slots (the objects' turns, the draw, the touches, the
   gas, the slot search, a child's spawn) sees the original's empty slot and takes the original's
   time, whatever the options (with `margin_freeze` or `margin_freeze_slotless` off the margins'
   objects take slots). An entry made in a margin is hidden as soon as its spawn ends. Its turn is
@@ -167,7 +169,10 @@ frame's NMI and every return to the idle loop come on the original's very dot (s
   that slot's four bytes the game reads ($04C0, $04D0, $0570, $0590); with no such slot it is
   dropped. Either way the slot it leaves gets back the 32 bytes the original left there when it
   removed the object (`stale_save` / `stale_load`): the game's spawn sets some of them only, and
-  the others are the original's leftovers. The hack's slot search (`wide_slot`) gives back the
+  the others are the original's leftovers. A slot the game takes by itself (Darkwing's gas, made in
+  its own slots 2-4) drops the hidden object and its kept leftovers. The game's clear of the
+  object table (`$C235`, at its scenes' starts; `wide_clear` at its six callers) drops every hidden
+  object first, each slot back as the original left it, then clears. The hack's slot search (`wide_slot`) gives back the
   original search's time on the original's slots, and its spawn always takes the original's slot.
 - **Darkwing's gas against a hidden enemy** (`wide_hidden_hit`). The game's own gas test of its
   objects' loop (bank 6 `$8032`-`$8138`) skips a hidden slot (the removal's hitbox 0), so the hack
@@ -213,10 +218,17 @@ MA the gas' (MO, or 0 with `darkwing_attacks_4_3`).
   off the screen; on the screen, hit, or its slot taken by another entry, it wakes.
 - `wide_shot_shown` / `wide_target_shown` / `wide_hit_dx` (`$FAB9`, `$FADF`, `$FB0F`): with MA, the gas
   and an enemy in the wide view count as shown, their distance across in 16 bits (`$FF` past 255).
+  Where only the wide view makes one of them shown, the original takes its `BPL` to the next gas
+  (`$FAFE`): the rest of the test runs held (`gas_test_held`), the `BPL` charged; only a hit (or
+  the enemy's early end, its `$0400` bit 2) leaves the original's way, at the game's `$FB07`.
 - `wide_dx` (`$F928`, `$F95C`): the distance across from Darkwing and the aim's side in 16 bits,
   saturated at `$FF` past 255 pixels (the game's own 8-bit result with no margin).
 - `wide_edge_*` (bank 6 `$832D`, `$8352`, `$8486`, `$84AB`): a walker's edge is the wide view's,
-  on the 16-bit screen x (the gas' edge MA's, Darkwing's and the gauges' the game's).
+  on the 16-bit screen x (the gas' edge MA's, Darkwing's and the gauges' the game's). Where the
+  object walks on but the original removes it there (`$FA9A`; on the left edges only with
+  Darkwing's x past its test, `$835C`/`$84B5`), `wide_edge_gone` charges the original's branch,
+  test and removal, hides the slot as the removal leaves it and holds the rest of the turn
+  (`wide_ai_done` then gives back only the loop's `INC`/`LDX`).
 
 ### Asleep, tint, reserve, slotless
 
@@ -317,11 +329,15 @@ the margin asked, so its margins and second-page sprites show (below).
   busy frames one for one over 3000 frames (`HOLD_IN` sets the timeless bit at the first hook);
   at margin 128 the margins and their sprites show (`ASKED_AT_RESET`). A state made with the pack
   loaded with `PATCH=0` plays on.
-- **CPU time, margins** (128): from power-on, 6000 frames, the defaults `6E1`: every frame's NMI
+- **CPU time, margins** (128): from power-on, 6000 frames, `6E1` and `661`: every frame's NMI
   and idle on the original's dot in all four builds (Europe included, through frame 3859 where the
-  place test's per-instruction charge matters), the busy frames one for one. From the stages'
-  states (3000 frames each), the game's RAM outside the hidden slots stays the original's up to a
-  real change of the game's state, and the cycles with it:
+  place test's per-instruction charge matters), the busy frames one for one, and the RAM (with
+  the hidden slots' four bytes) the original's at every frame's end but a lone sprite-page byte
+  being written in the few frames whose end comes mid-work (USA 3240, Europe 3254, 3830, 3850,
+  the same as at margin 0). From the stages' states (3000 frames each; `6E1`, `2E1`, `4E1`, `6C1`,
+  `2C1`, `661`), the game's RAM outside the hidden slots, and the hidden slots' four bytes, stays
+  the original's up to a real change of the game's state, and on every frame before it the NMI
+  and idle are on the original's dot:
   - st0, frame 1051: Darkwing's gas hits a hidden enemy back on the 4:3 screen (its sound `$1D`
     queued, the gas ended): the game plays on differently;
   - st1, frame 2945: the original makes entry 1 again at x 68, while that entry's enemy, which the
@@ -330,10 +346,18 @@ the margin asked, so its margins and second-page sprites show (below).
   - st2, frame 330: an awake copy handed over at its own place.
   With freeze off (`6C1`, `2C1`) the same kind of hand-over comes earlier (st0 687, st1 1061, USA
   power-on 3116). With the gas reaching the margins (`darkwing_attacks_4_3` off, `661`) the gas
-  lives past the place where the original removes it (st2 frame 57: one more turn at x 257, its
-  collision writing `$4A`): the option changes the game by design, as an attack into a margin.
+  lives past the edge where the original removes it (bank 6 `$8335`, st2 frame 57 at x 257): the
+  original's branch and removal (`$FA9A`) are charged there, the slot becomes the original's empty
+  one (hidden, its leftovers kept) and the rest of the gas' turn is held up to the loop's next
+  slot (`wide_edge_gone`, `wide_ai_done`); its test against an enemy only the wide view shows is
+  held (`gas_test_held`). The game's RAM and cycles stay the original's (st0 to 1051, st2 to 330,
+  as with `6E1`) until the gas hits an enemy in a margin (the option's purpose), with one
+  exception: when Darkwing fires again into a slot whose gas the hack still keeps (st1 frame 505),
+  the game's new gas finds the hack's gas' sub-pixel bytes (`$0460`/`$0470`) where the original
+  left its own: the game writes the slot itself, without a search the hack sees.
   Children and shots the game makes ($FA4C) and the list spawn take the original's slots: a hidden
-  object there moves out and the slot gets back what the original left in it.- **Invincible**: the bridge, 1500 frames walking into enemies: no heart lost; without it Darkwing
+  object there moves out and the slot gets back what the original left in it.
+- **Invincible**: the bridge, 1500 frames walking into enemies: no heart lost; without it Darkwing
   died at about 1200.
 - **Level select**: pause then Select on the bridge: the capture scene, `$38` 0 to 1, the map with
   the bridge marked "OK!".
@@ -469,7 +493,7 @@ WV_I70          = EXT + $2F6    ; the hack's wide window indices into the list (
 WV_I71          = EXT + $2F7
 WV_WIDE         = EXT + $2F8    ; 1: the hack's scan through the wide window (wide_scan)
 WV_SHOWN        = EXT + $2F9    ; 1: the hidden objects shown (wide_show_all)
-WV_HBUF         = EXT + $500    ; a hand-over's object: its 32 columns (32)
+WV_HBUF         = EXT + $500    ; a hand-over's object: its 27 columns $0400-$05A0 (27)
 WV_RNG          = EXT + $520    ; the game's RNG kept over the held code (4)
 WV_STAMP        = EXT + $524    ; the frame of the last settings (FRAMES)
 WV_HDEP         = EXT + $525    ; the holds open (HOLD_ON / HOLD_OFF)
@@ -480,15 +504,21 @@ WV_E            = EXT + $529
 WV_IX           = EXT + $52A
 WV_RTH          = EXT + $52B    ; wide_think's way back (2)
 WV_RAI          = EXT + $52D    ; wide_ai_done's (2)
-WV_RED          = EXT + $52F    ; the edges' (2)
+WV_RED          = EXT + $550    ; the edges' (2)
 WV_KEEP         = EXT + $545    ; an object the original keeps off the screen: its bytes (5)
 WV_KEEPON       = EXT + $54A    ; 0: kept over the margin's draw
 WV_HSCR         = EXT + $54B    ; 0: the hidden enemy at hand on the camera's screen
+WV_EK           = EXT + $54C    ; the edges' k (the game's compare)
+WV_EF           = EXT + $54D    ; wide_edge_gone: the object's own $0400
+WV_EE           = EXT + $54E    ; and $04E0
+WV_EDW          = EXT + $54F    ; the left edges' test of Darkwing's x (CMP #n), 0 the right's
 WV_STALE        = EXT + $560    ; + $0400-$05FF offset: an emptied slot's columns as the original
                                 ; leaves them (stale_save, 512)
 WV_SVAL         = EXT + $760    ; + slot: 1 while WV_STALE holds that slot's (16)
 WV_ZP           = EXT + $530    ; the game's scratch $00-$13, kept over the outermost hold (20)
 WV_ZP2          = EXT + $770    ; and $40-$44, $4A (6)
+WV_PRE          = EXT + $776    ; an object's $0400, $0410, $0430, $0440 before the margin's draw (4)
+WV_V70          = EXT + $780    ; + slot: a hidden slot's $0570 as the original has it (16)
 WV_PRE0         = EXT + $2FA    ; the slots in use before a held turn (7-0, 15-8)
 WV_PRE1         = EXT + $2FB
 WV_T8           = EXT + $2FC
@@ -532,6 +562,7 @@ OBJ_SX          = $0450
 OBJ_SUBX        = $0470
 OBJ_FLASH       = $04C0         ; set when hit
 OBJ_ACTIVE      = $04D0
+OBJ_CLASS       = $04E0         ; its routine (the objects' loops' index)
 OBJ_XLO         = $04F0
 OBJ_XHI         = $0500
 OBJ_YLO         = $0510
@@ -855,6 +886,14 @@ wide_place_off:
     JMP     @original
 :   STA     WV_MS
     JSR     wide_place_cost             ; the game's own path from here, charged
+    LDA     OBJ_FLAGS,x                 ; its bytes before the margin's draw (the original's removal
+    STA     WV_PRE+0                    ; at $807A draws nothing: what it leaves, stale_save)
+    LDA     OBJ_FRAME,x
+    STA     WV_PRE+1
+    LDA     OBJ_TIMER,x
+    STA     WV_PRE+2
+    LDA     OBJ_SY,x
+    STA     WV_PRE+3
     LDA     OBJ_SX,x                    ; the game's low byte of the screen x
     STA     WV_SL
     LDA     WV_MS                       ; within the band, 16 past the margin?
@@ -967,8 +1006,18 @@ wide_place_off:
 @orem:
     LDA     WV_PASS
     BNE     :+
+    LDA     #$00                        ; the draw's removal zeroes its $0570
+    STA     WV_V70,x
     JSR     wide_hide
-    JSR     stale_save                  ; the slot as the original leaves it, empty
+    JSR     stale_save                  ; the slot as the original leaves it, empty: its bytes as
+    LDA     WV_PRE+0                    ; before the margin's draw
+    STA     WV_STALE,x
+    LDA     WV_PRE+1
+    STA     WV_STALE + $10,x
+    LDA     WV_PRE+2
+    STA     WV_STALE + $30,x
+    LDA     WV_PRE+3
+    STA     WV_STALE + $40,x
 :   RTS                                 ; out of the game's object draw ($802F / $982F)
 @original:
     LDA     WV_T1
@@ -1408,8 +1457,9 @@ wide_pictures:
     BEQ     @hnext
     LDA     OBJ_ACTIVE,x
     BEQ     :+
-    LDA     #$00                        ; taken by the game meanwhile
+    LDA     #$00                        ; taken by the game meanwhile (its leftovers kept no more)
     STA     WV_HID,x
+    STA     WV_SVAL,x
     BEQ     @hnext
 :   STX     WV_HX2
     JSR     wide_unhide
@@ -2143,6 +2193,7 @@ wide_think:
     BEQ     :+
     LDA     #$00                        ; the game made another object there since: it is lost
     STA     WV_HID,x
+    STA     WV_SVAL,x
     BEQ     @seen
 :   JSR     wide_show_all               ; its turn, held, with the hidden objects shown
     LDA     WV_RTH+1                    ; bank 6's loop: Darkwing's gas against it first, as the
@@ -2377,6 +2428,7 @@ wide_ai_done:
     PHA
     LDA     #$01
     STA     WV_HID,x
+    JSR     wide_v70_new
     PLA
 @nomark:
     DEX
@@ -2389,6 +2441,7 @@ wide_ai_done:
     PHA
     LDA     #$01
     STA     WV_HID,x
+    JSR     wide_v70_new
     PLA
 @nomark0:
     DEX
@@ -2396,12 +2449,17 @@ wide_ai_done:
     BNE     @mark0
     LDX     WV_HX2
     JSR     wide_hide_all
+    LDA     WV_AIH
+    PHA
     LDA     #$00
     STA     WV_AIH
     HOLD_OFF
+    PLA
+    CMP     #$02
+    BEQ     :+                          ; removed at an edge (wide_edge_gone): its turn's end alone
     CHARGE  1                           ; the original's empty slot: the LDA abs,X's last cycle,
     CHARGE  3                           ; BPL taken,
-    STORE   3, 2                        ; INC zp,
+:   STORE   3, 2                        ; INC zp,
     CHARGE  3                           ; LDX zp
 @next:
     INC     $4D
@@ -2428,11 +2486,20 @@ wide_hide:                              ; X: hide it
     LDA     #$00
     STA     OBJ_ACTIVE,x
     STA     OBJ_FLASH,x
-    STA     OBJ_HITBOX,x
+    LDA     WV_V70,x                    ; $0570: the original's (0 by its draw's removal, the
+    STA     OBJ_HITBOX,x                ; object's own by $FA9A's)
     LDA     #$FF
     STA     OBJ_ENTRY,x
     LDA     #$01
     STA     WV_HID,x
+    RTS
+; A new object of the hack's in slot X (the original's slot empty): the $0570 the original left
+; there, kept by stale_save before the spawn, else 0.
+wide_v70_new:
+    LDA     WV_SVAL,x
+    BEQ     :+
+    LDA     WV_STALE + $170,x
+:   STA     WV_V70,x
     RTS
 ; Slot X's 32 columns ($0400-$05F0) as the original has them while empty: kept when the original
 ; removes the object (stale_save), put back when the game takes the slot again and the hidden
@@ -2445,8 +2512,11 @@ stale_save:
     PHA
 :   LDA     $0400,x
     STA     WV_STALE,x
+    CPX     #$B0                        ; $0500-$05A0 only ($05B0 on: the HUD list, the score)
+    BCS     @s2
     LDA     $0500,x
     STA     WV_STALE + $100,x
+@s2:
     TXA
     CLC
     ADC     #$10
@@ -2464,8 +2534,11 @@ stale_load:
     PHA
 :   LDA     WV_STALE,x
     STA     $0400,x
+    CPX     #$B0
+    BCS     @l2
     LDA     WV_STALE + $100,x
     STA     $0500,x
+@l2:
     TXA
     CLC
     ADC     #$10
@@ -2498,6 +2571,7 @@ wide_show_all:                          ; every hidden object shown (X, Y and th
     BEQ     :+
     LDA     #$00
     STA     WV_HID,x
+    STA     WV_SVAL,x
     BEQ     @skip
 :   JSR     wide_unhide
 @skip:
@@ -2653,7 +2727,7 @@ wide_columns:
     INC     $0F
 :   INC     WV_T9
     LDA     WV_T9
-    CMP     #$20
+    CMP     #$1B                        ; 27 columns, $0400-$05A0: $05B0-$05F0 are the game's globals
     BNE     @col
     PLA
     STA     $0F
@@ -2754,6 +2828,7 @@ wide_move_hidden:
     STA     OBJ_ENTRY,x
     PLA
     STA     OBJ_HITBOX,x
+    STA     WV_V70,x
     PLA
     STA     OBJ_ACTIVE,x
     PLA
@@ -2783,12 +2858,25 @@ wide_move_hidden:
     STA     WV_NEWM,x
     RTS
 
-wide_drop_hidden:                       ; every record dropped (the slots stay as they are)
-    LDA     #$00
-    LDX     #$0F
-:   STA     WV_HID,x
+; The object table's clear (JSR $C235, its callers): the hidden objects dropped (each slot as the
+; original left it), the clear's own writes then the original's. The JSR as the site's.
+wide_clear:
+    HOLD_IN
+    JSR     wide_drop_hidden
+    JMP     $C235
+
+wide_drop_hidden:                       ; every record dropped, each slot a hidden object had (or
+    LDX     #$0F                        ; one the hack kept a copy of) as the original left it
+@drop:
+    LDA     WV_HID,x
+    ORA     WV_SVAL,x
+    BEQ     :+
+    JSR     stale_load
+:   LDA     #$00
+    STA     WV_HID,x
+    STA     WV_SVAL,x
     DEX
-    BPL     :-
+    BPL     @drop
     RTS
 
 ; ---------------------------------------------------------------------------- ;
@@ -2809,9 +2897,8 @@ wide_shot_shown:
     LDA     WV_M
     JSR     wide_within
     BCS     @off
-    LDA     OBJ_FLAGS,y
-    ORA     #$80
-    JMP     $FABC
+    LDA     #$00                        ; shown by the wide view alone: the rest of the test the
+    JMP     gas_test_held               ; hack's, held (the original's BPL taken)
 @off:
     LDA     OBJ_FLAGS,y
 @rts:
@@ -2829,13 +2916,78 @@ wide_target_shown:
     LDA     WV_M
     JSR     wide_within
     BCS     @off
-    LDA     OBJ_FLAGS,x
-    ORA     #$80
-    JMP     $FAE2
+    LDA     #$01                        ; shown by the wide view alone: the rest held
+    JMP     gas_test_held
 @off:
     LDA     OBJ_FLAGS,x
 @rts:
     JMP     $FAE2
+
+; The rest of the gas test ($FABE-$FAFC) for gas Y against enemy X, where only the wide view makes
+; one of them shown (A: 0 from the gas' test $FAB9, 1 from the enemy's $FADF): the original's BPL
+; is taken there ($FAFE, the next gas); the hack's test runs held, and only a hit (or the enemy's
+; early end, its $0400 bit 2) leaves the original's way: the game's own return $FB07.
+gas_test_held:
+    STA     WV_T1
+    HOLD_ON
+    LDA     WV_T1
+    BNE     @target
+    LDA     $04E0,y                     ; $FABE-$FADD: the gas' class, the enemy's slot and class
+    CMP     #$1F
+    BEQ     @skip
+    LDA     OBJ_ACTIVE,x
+    BEQ     @skip
+    LDA     OBJ_CLASS,x
+    CMP     #$05
+    BCC     @skip
+    LDA     OBJ_FLAGS,x                 ; $FADF: the enemy shown, or in the wide view
+    BMI     @target
+    STY     WV_Y
+    STX     WV_X
+    JSR     wide_screen_x
+    LDA     WV_M
+    JSR     wide_within
+    LDX     WV_X
+    LDY     WV_Y
+    BCS     @skip
+@target:
+    LDA     OBJ_FLAGS,x                 ; $FAE4: its bit 2, the test's early end
+    AND     #$04
+    BNE     @early
+    LDA     OBJ_XLO,y
+    STA     $00
+    LDA     OBJ_XHI,y
+    STA     $01
+    LDA     OBJ_YLO,y
+    STA     $02
+    STY     $0F
+    JSR     $FB08
+    BCC     @hit
+@skip:
+    HOLD_OFF
+    CHARGE  3                           ; the original's BPL taken
+    JMP     $FAFE
+@early:
+    HOLD_OFF
+    CHARGE  3
+    SEC                                 ; (the carry of the test's CMP #$04 before it)
+    JMP     $FB07
+@hit:
+    HOLD_OFF                            ; the game's scratch put back by the hold: the hit's again
+    CHARGE  3
+    LDY     $10
+    LDA     OBJ_XLO,y
+    STA     $00
+    LDA     OBJ_XHI,y
+    STA     $01
+    LDA     OBJ_YLO,y
+    STA     $02
+    STY     $0F
+    LDA     OBJ_HITBOX,x
+    AND     #$1F
+    TAY
+    CLC
+    JMP     $FB07
 
 ; Their distance across ($FB0F, in place of the game's 8-bit |$01:$00 - x|; then on to its compare
 ; $FB22): with his gas reaching the margins, $FF past 255 pixels.
@@ -3000,6 +3152,8 @@ wide_edge_r4:
     STA     WV_RED
     LDA     #>$8335
     STA     WV_RED+1
+    LDA     #$00
+    STA     WV_EDW
     LDA     #$04
     BNE     wide_edge_right
 wide_edge_r12:
@@ -3009,9 +3163,12 @@ wide_edge_r12:
     STA     WV_RED
     LDA     #>$848E
     STA     WV_RED+1
+    LDA     #$00
+    STA     WV_EDW
     LDA     #$0C
 wide_edge_right:
     STA     WV_T1
+    STA     WV_EK
     JSR     wide_edge_margin
     BNE     :+
     LDA     #$00                        ; the game's compare: CMP #256 - k
@@ -3042,7 +3199,17 @@ wide_edge_right:
     SEC
     JMP     (WV_RED)
 @walk:
-    CLC
+    LDA     #$00                        ; the original's compare (CMP #256 - k): removed there?
+    SEC
+    SBC     WV_EK
+    STA     WV_T1
+    LDA     OBJ_XLO,x
+    SEC
+    SBC     CAM_LO
+    CMP     WV_T1
+    BCC     :+
+    JSR     wide_edge_gone              ; the original's BCC not taken, its removal $FA9A
+:   CLC
     JMP     (WV_RED)
 
 wide_edge_l8:
@@ -3052,6 +3219,8 @@ wide_edge_l8:
     STA     WV_RED
     LDA     #>$835A
     STA     WV_RED+1
+    LDA     #$04                        ; $835C: LDA $04F0 / CMP #$04 / BCC: walks on
+    STA     WV_EDW
     LDA     #$08
     BNE     wide_edge_left
 wide_edge_l16:
@@ -3061,9 +3230,12 @@ wide_edge_l16:
     STA     WV_RED
     LDA     #>$84B3
     STA     WV_RED+1
+    LDA     #$2A                        ; $84B5: LDA $04F0 / CMP #$2A / BCC: walks on
+    STA     WV_EDW
     LDA     #$10
 wide_edge_left:
     STA     WV_T1
+    STA     WV_EK
     JSR     wide_edge_margin
     BNE     :+
     LDA     OBJ_XLO,x                   ; the game's compare: CMP #k
@@ -3087,11 +3259,68 @@ wide_edge_left:
     BVC     :+
     EOR     #$80
 :   BMI     @removed
+    LDA     OBJ_XLO,x                   ; walks on: the original's compare (CMP #k): removed there?
     SEC
+    SBC     CAM_LO
+    CMP     WV_EK
+    BCS     :+
+    LDA     OBJ_XLO                     ; and Darkwing's x past its test: the original's removal
+    CMP     WV_EDW
+    BCC     :+
+    JSR     wide_edge_gone              ; the original's BCS not taken, its removal $FA9A
+:   SEC
     JMP     (WV_RED)
 @removed:
     CLC
     JMP     (WV_RED)
+
+; Object X walks on into the margin where the original removes it at this edge: the original's
+; branch not taken (2), JMP $FA9A (3) and its removal ($04D0, $0400, $04C0, $04E0 0, $0590 $FF;
+; RTS back to the loop) are charged here; the slot is then the original's empty one (hidden, its
+; leftovers kept) and the rest of the turn is the hack's, held up to the loop's next slot
+; (wide_ai_done, AIH 2: the loop's INC/LDX alone). Within a held turn already, nothing.
+wide_edge_gone:
+    LDA     WV_AIH
+    BEQ     :+
+    RTS
+:   CHARGE  2                           ; BCC/BCS not taken
+    LDA     WV_EDW
+    BEQ     :+
+    CHARGE  4                           ; the left edges: LDA $04F0, CMP #, BCC not taken
+    CHARGE  2
+    CHARGE  2
+:   CHARGE  3                           ; JMP $FA9A
+    CHARGE  2                           ; LDA #$00
+    STORE   4, 1                        ; STA $04D0,X
+    STORE   4, 1                        ; STA $0400,X
+    STORE   4, 1                        ; STA $04C0,X
+    STORE   4, 1                        ; STA $04E0,X
+    CHARGE  2                           ; LDA #$FF
+    STORE   4, 1                        ; STA $0590,X
+    CHARGE  6                           ; RTS
+    HOLD_ON
+    LDA     #$02
+    STA     WV_AIH
+    LDA     OBJ_FLAGS,x                 ; its own $0400 and $04E0
+    STA     WV_EF
+    LDA     OBJ_CLASS,x
+    STA     WV_EE
+    LDA     OBJ_HITBOX,x                ; $FA9A leaves $0570 as it is
+    STA     WV_V70,x
+    JSR     wide_hide                   ; the hidden slot's four bytes
+    LDA     #$00                        ; and $FA9A's $0400 and $04E0, for what it leaves
+    STA     OBJ_FLAGS,x
+    STA     OBJ_CLASS,x
+    JSR     stale_save
+    LDA     WV_EF                       ; its own $0400 and $04E0 back
+    STA     OBJ_FLAGS,x
+    LDA     WV_EE
+    STA     OBJ_CLASS,x
+    JSR     wide_show_all               ; the held rest: the hidden objects shown, X's own bytes
+    JSR     wide_slots_mask             ; the slots in use before the held rest, the hidden ones
+    STA     WV_PRE1                     ; shown (X's own among them: it is the hack's already)
+    STY     WV_PRE0
+    RTS
 
 ; The margin object X's edges take (into WV_MS, Z set for none): Darkwing and the gauges none,
 ; his gas the attacks' margin (0 when kept to 4:3), the enemies the enemies' margin.
@@ -3291,6 +3520,7 @@ wide_hide_new:
     STA     WV_NEWM,x
     LDA     OBJ_ACTIVE,x
     BPL     @skip
+    JSR     wide_v70_new
     LDA     WV_SHOWN                    ; the hidden objects shown: marked, hidden with them
     BEQ     :+
     LDA     #$01
@@ -3469,7 +3699,8 @@ BUILDS = {
     # hack's other places are the USA's.
     0x443FC6CD: ('Darkwing Duck (Germany) widescreen', 'pal',
                  {0xCA59: (0xCA65, '20 7c da'), 0xCA6B: 0xCA77, 0xCAB8: 0xCAC4, 0xCACE: 0xCADA, 0xCAD8: 0xCAE4,
-                  0xCADB: 0xCAE7, 0xDE9E: 0xDEAA, 0xDEA1: 0xDEAD}, ('GERMANY',)),
+                  0xCADB: 0xCAE7, 0xDE9E: 0xDEAA, 0xDEA1: 0xDEAD,
+                  0xC95C: 0xC968, 0xD42A: 0xD436, 0xD4E9: 0xD4F5, 0xD986: 0xD992, 0xDE27: 0xDE33}, ('GERMANY',)),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (1,)
@@ -3507,6 +3738,14 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     ((4, 0x8128), 'bd d0 04 10 06 ca e0 04 d0 f6', lambda s: jmp(s['wide_slot']) + bytes([NOP] * 7)),
     ((4, 0x818E), '9d d0 04', lambda s: jmp(s['wide_spawned'])),
     (0xCA6B, '20 90 80', lambda s: jsr(s['wide_scan'])),
+    # The object table's clear ($C235: every slot's $0400, $04D0 0, $0590 $FF), its six callers:
+    # the hidden objects dropped first, each slot back as the original left it, then the clear.
+    (0xC24B, '20 35 c2', lambda s: jsr(s['wide_clear'])),
+    (0xC95C, '20 35 c2', lambda s: jsr(s['wide_clear'])),
+    (0xD42A, '20 35 c2', lambda s: jsr(s['wide_clear'])),
+    (0xD4E9, '20 35 c2', lambda s: jsr(s['wide_clear'])),
+    (0xD986, '20 35 c2', lambda s: jsr(s['wide_clear'])),
+    (0xDE27, '20 35 c2', lambda s: jsr(s['wide_clear'])),
     (0xDE9E, '20 40 80', lambda s: jsr(s['wide_scan_start'])),
     (0xDEA1, '20 90 80', lambda s: jsr(s['wide_scan'])),
     # The objects' loops (bank 6, bank 1): an asleep enemy's routine skipped (LDA $04D0,X; its
