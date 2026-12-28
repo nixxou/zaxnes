@@ -36,4 +36,21 @@ Power Blade widescreen pack, branch feat/wag-powerblade (packs: wag-powerblade, 
   `defers_interrupt` two cycles after the console's boundary (D, rejected by the core judge).
   Left: the plain core's trace, per-instruction charges for window, spawned, aim, dtarget, dvel,
   bmove and bstep, lag on slowed ROM copies, the unchecked items.
+- Round 3 (agent 3, 2026-12-28), on the merged core lot:
+  - The PLAIN build, its IVEC +7 vectors and the plain packs removed (the core counts an
+    interrupt's entry in the zone).
+  - Found by `pctrace.ps1`/`pcdiff3.py`: an IRQ taken between the read and write parts of one
+    game instruction's charge (`wide_bmove`, frame 1809); `wide_aim` charging the game's own STA
+    `$05` at `$8026` (+3 cycles per aim); `wide_fail` not charging the game's LDX at `$E993`
+    (-3); `DTARGET_DONE` at `$BA1E` (an operand byte, `$12`: a JAM) instead of `$BA1F`.
+  - Every hook charges one game instruction at a time after its work (`g_rN`, `g_sN`, `g_jsr`;
+    the GAME macro gone). A DMC fetch asked for on a charge's last cycle halts the zone's next
+    fetch with the halt held (one cycle lost): so the charges are queued and run at the hook's
+    exit (`GO`/`g_flush`) unless an IRQ or NMI may come in their time, foreseen from the entries'
+    clock (new margin_enemies vectors `wide_nmiv`/`wide_irqv`, the frame's cycles learned).
+  - `hold_in` at every hook's entry (brief item 26): from a PATCH=0 state, `OPTS` 0 and 8 equal
+    frame for frame (1200 frames), 6E1 equal but the first NMI's entry (the 32 cycles run before
+    the bit, owed in that frame) and from frame 226 an IRQ asserted on a charge's last cycle.
+  - Drawing code moved to the zone's page 1 (`call_margins`) for room.
+  - Results: see the doc's section 5 and the agent's report.
 - Doc: docs/hacks/powerblade/WIDESCREEN-HACK.md.
