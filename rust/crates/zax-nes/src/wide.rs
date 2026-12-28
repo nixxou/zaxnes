@@ -294,10 +294,11 @@ pub struct WideExtension {
     /// The second page's sprites whose flags had [`EXTRA_OWN_BANK`] at the last OAM DMA, one bit
     /// each (bit n sprite n): 0 for every pack that does not ask, and the capture's only test.
     extra_own: u64,
-    /// Their 1 KiB CHR banks, latched with them (0 for the other sprites). **Behind a `Box`, and
-    /// allocated only once a pack asks for an own bank**: `WideExtension` lives inside the PPU,
-    /// as `paged` says. `None` reads as all zeros.
-    extra_banks: Option<Box<[u16; 64]>>,
+    /// Their 1 KiB CHR banks, latched with them (0 for the other sprites), and how far the
+    /// PPU's pass has given them their patterns. **Behind a `Box`, and allocated only once a pack
+    /// asks for an own bank**: `WideExtension` lives inside the PPU, as `paged` says. `None`
+    /// reads as all zeros.
+    extra_banks: Option<Box<OwnBanks>>,
     /// RAM at `$5200`-`$5FFF`.
     scratch: Vec<u8>,
     /// Overclock register: extra scanlines of CPU time per frame.
@@ -337,6 +338,25 @@ pub struct WideExtension {
     /// stand for the game's instructions, so an NMI or an IRQ is polled where those would poll
     /// it. Saved with the hold's block when not 0.
     zone_poll: u8,
+}
+
+/// The second page's own CHR banks (lot WAG-CORECHR), see [`WideExtension::extra_sprite_bank`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct OwnBanks {
+    /// Each sprite's bank, 0 for a sprite without its own.
+    banks: [u16; 64],
+    /// The PPU's frame (its `vram_clock`) and the number of its records the own-bank pass has
+    /// done (`Ppu2C02::apply_own_banks`). Not saved: a state is made between frames.
+    done: (u32, usize),
+}
+
+impl OwnBanks {
+    const fn new() -> Self {
+        Self {
+            banks: [0; 64],
+            done: (0, 0),
+        }
+    }
 }
 
 /// Bits of [`WideExtension::zone_poll`].
@@ -896,8 +916,10 @@ impl WideExtension {
             self.extra_own = own;
             if own != 0 {
                 let scratch = &self.scratch;
-                let banks = self.extra_banks.get_or_insert_with(|| Box::new([0; 64]));
-                for (n, bank) in banks.iter_mut().enumerate() {
+                let own_banks = self
+                    .extra_banks
+                    .get_or_insert_with(|| Box::new(OwnBanks::new()));
+                for (n, bank) in own_banks.banks.iter_mut().enumerate() {
                     let at = high + (4 * n) + 2;
                     *bank = if own & (1 << n) == 0 {
                         0
@@ -908,17 +930,40 @@ impl WideExtension {
                         ])
                     };
                 }
-            } else if let Some(banks) = self.extra_banks.as_deref_mut() {
-                *banks = [0; 64];
+            } else if let Some(own_banks) = self.extra_banks.as_deref_mut() {
+                own_banks.banks = [0; 64];
             }
         } else {
             self.extra_oam = [0xFF; 256];
             self.extra_flags = [0; 64];
             self.extra_own = 0;
-            if let Some(banks) = self.extra_banks.as_deref_mut() {
-                *banks = [0; 64];
+            if let Some(own_banks) = self.extra_banks.as_deref_mut() {
+                own_banks.banks = [0; 64];
             }
         }
+    }
+
+    /// The first record of frame `frame` the PPU's own-bank pass has not done, and from now on
+    /// `records` (lot WAG-CORECHR, `Ppu2C02::apply_own_banks`): 0 in a new frame. Without an own
+    /// bank latched, nothing is kept (there is nothing to do).
+    pub(crate) fn take_own_bank_cursor(&mut self, frame: u32, records: usize) -> usize {
+        let Some(own_banks) = self.extra_banks.as_deref_mut() else {
+            return records;
+        };
+        let (done_frame, done) = own_banks.done;
+        own_banks.done = (frame, records);
+        if done_frame == frame {
+            done.min(records)
+        } else {
+            0
+        }
+    }
+
+    /// Whether any sprite of the second page asked for its own CHR bank at the last OAM DMA.
+    #[must_use]
+    #[inline]
+    pub const fn has_own_banks(&self) -> bool {
+        self.extra_own != 0
     }
 
     /// The own CHR bank of sprite `sprite` (0..64) of the second page, a number of 1 KiB of the
@@ -940,7 +985,7 @@ impl WideExtension {
     fn extra_bank_of(&self, sprite: usize) -> u16 {
         self.extra_banks
             .as_deref()
-            .and_then(|banks| banks.get(sprite).copied())
+            .and_then(|own_banks| own_banks.banks.get(sprite).copied())
             .unwrap_or(0)
     }
 
@@ -959,7 +1004,10 @@ impl WideExtension {
         writer.write_raw(&self.extra_oam);
         writer.write_raw(&self.extra_high);
         writer.write_raw(&self.extra_flags);
-        let banks = self.extra_banks.as_deref().copied().unwrap_or([0; 64]);
+        let banks = self
+            .extra_banks
+            .as_deref()
+            .map_or([0; 64], |own_banks| own_banks.banks);
         for bank in banks {
             writer.write_raw(&bank.to_le_bytes());
         }
@@ -986,7 +1034,11 @@ impl WideExtension {
             }
         }
         self.extra_own = own;
-        self.extra_banks = (own != 0).then(|| Box::new(banks));
+        self.extra_banks = (own != 0).then(|| {
+            let mut own_banks = Box::new(OwnBanks::new());
+            own_banks.banks = banks;
+            own_banks
+        });
         Ok(())
     }
 
