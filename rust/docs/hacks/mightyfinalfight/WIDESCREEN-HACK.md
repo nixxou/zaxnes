@@ -22,7 +22,7 @@ limits that stay). Sections 2 to 5 give the USA build's addresses; section 6 the
 | Source data (iNES header excluded) | CRC-32 `3F78037C` (file `15EB0BEE`) |
 | Pack | `mff-widescreen.zxpk` (format 2, NTSC, mapper 4) |
 | Other builds | *(Europe)* `7653103A` (PAL), *(Japan)* `2B160BF0` (NTSC): section 6 |
-| Changes | new code in the zone fantome (`$2000`, 2 KiB; the extension's registers and RAM at `$3000`-`$3FFF`), in the core only the reset vector and the byte checks; every per-frame hook is its option's component (`margin_enemies`: thirteen hooks, the aids' own); nothing in the game's free space |
+| Changes | new code in the zone fantome (`$2000`-`$2FFF`, 4 KiB; the extension's registers and RAM at `$3000`-`$3FFF`), in the core only the reset vector and the byte checks; every per-frame hook is its option's component (`margin_enemies`: thirteen hooks, the aids' own); nothing in the game's free space |
 
 ## 2. The game
 
@@ -307,8 +307,9 @@ play, through every stage to the ending).
     1500 frames of `6E1`, `001`, `621`, `7E1`): the enemies made ahead, drawn only on the second
     page, leave no trace in it. With freeze off the play first differs when an awake enemy made
     ahead walks onto the screen and meets the player (USA `6C1` and `001` frame 1860). With
-    `cody_attacks_4_3` off (`621`, `021`) it first differs when Cody hits an enemy in a margin (USA
-    frame 3437, Europe 3333, Japan 3652): the RAM first, the marks equal at that frame; on every
+    `cody_attacks_4_3` off (`621`, `021`) it first differs when an awake enemy is in a margin: its `$0560` bit 7
+    (on the screen, hittable) is kept where the original clears it at `$EA4D` (USA frame 3437,
+    Europe 3333, Japan 3652), the timing two frames later; on every
     frame that starts as the original's (RAM and marks equal at the previous frame's end) and ends
     with the same RAM, the marks are equal.
 - Lag (frames in play where the NMI ran and the play loop did not), 12000 frames of
