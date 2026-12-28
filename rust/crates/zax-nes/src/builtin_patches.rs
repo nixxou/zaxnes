@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 263] = [
+const CATALOGUE: [BuiltinPatch; 266] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6652,6 +6652,177 @@ const CATALOGUE: [BuiltinPatch; 263] = [
         // Widescreen fantome: more than 4 KiB of code shown, the extension at $5000-$5FFF.
         zone_data: false,
         idle_loop: Some((0xFF28, 0xFF2B)),
+    },
+    BuiltinPatch {
+        name: MIGHTYFINALFIGHT_USA,
+        game: "Mighty Final Fight",
+        rom_name: "Mighty Final Fight (USA)",
+        source_crc: 0x3F78_037C,
+        // A hack pack (`mightyfinalfightwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/mightyfinalfight.rs`: the section's screens from the stage's map). The
+        // game runs its frames in the tasks of a scheduler; its scan finding no task ready jumps
+        // back at $FED0: the overclock ends there.
+        bps: &[],
+        pack_file: "mff-widescreen.zxpk",
+        options: MIGHTYFINALFIGHT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFED0, 0xFED2)),
+    },
+    BuiltinPatch {
+        name: MIGHTYFINALFIGHT_EUROPE,
+        game: "Mighty Final Fight",
+        rom_name: "Mighty Final Fight (Europe)",
+        source_crc: 0x7653_103A,
+        // The USA hack built for the European build (`mightyfinalfightwide`, PAL): the same code,
+        // tables and maps at the same places, the overclock counted in PAL lines.
+        bps: &[],
+        pack_file: "mff-europe-widescreen.zxpk",
+        options: MIGHTYFINALFIGHT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFED0, 0xFED2)),
+    },
+    BuiltinPatch {
+        name: MIGHTYFINALFIGHT_JAPAN,
+        game: "Mighty Final Fight",
+        rom_name: "Mighty Final Fight (Japan)",
+        source_crc: 0x2B16_0BF0,
+        // The USA hack built for the Japanese code (`mightyfinalfightwide`, -D JAPAN: the same
+        // code and RAM, the play loop and the object drawer 29 bytes lower).
+        bps: &[],
+        pack_file: "mff-japan-widescreen.zxpk",
+        options: MIGHTYFINALFIGHT_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFED0, 0xFED2)),
+    },
+];
+
+/// Name of the Mighty Final Fight (USA) widescreen patch.
+pub const MIGHTYFINALFIGHT_USA: &str = "Mighty Final Fight (USA) widescreen";
+/// Name of the Mighty Final Fight (Europe) widescreen patch.
+pub const MIGHTYFINALFIGHT_EUROPE: &str = "Mighty Final Fight (Europe) widescreen";
+/// Name of the Mighty Final Fight (Japan) widescreen patch.
+pub const MIGHTYFINALFIGHT_JAPAN: &str = "Mighty Final Fight (Japan) widescreen";
+
+const MIGHTYFINALFIGHT_USA_OPTIONS: &[HackOption] = &[
+    // The enemies and objects drawn and alive in the margins (up to 128 pixels): DrawObject's band
+    // past the screen widened by the margin ($EA24), their sprites in the margins ($EB6C), the
+    // AI's distance to the player kept true past 255 pixels ($F374, $F3A0); the stage's list read
+    // ahead by the margin (the pictures or the enemies made ahead, kept in the pack's RAM, never
+    // in the game's slots), their sprites on the second sprite page; their bit read by the pack's
+    // code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy of the stage's list made ahead in the right margin does nothing until the game's
+    // own list reaches it (UpdateEnemies' slot test $800B), then wakes facing the player.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // The generator that sends the gangs in 16 pixels past an edge of the screen while the camera
+    // is held ($90C4) sends them 16 pixels past the margin's edge.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generator at the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateur d'ennemis au bord de l'\u{e9}cran large",
+        bit: 8,
+        default: true,
+    },
+    // On: an enemy off the 4:3 screen keeps the game's off-screen flag ($0560 bit 7, $EA4D):
+    // punches, kicks, throws and the special move miss it, and it hits nothing. Off: an awake enemy
+    // drawn in a margin within 256 pixels of the player is hit and hits as on the screen.
+    HackOption {
+        key: "cody_attacks_4_3",
+        label: "Attacks limited to 4:3 (punches, throws, special move)",
+        label_fr: "Attaques limit\u{e9}es au 4:3 (coups, projections, attaque sp\u{e9}ciale)",
+        bit: 7,
+        default: true,
+    },
+    // An enemy made ahead leaves two enemy slots to the game's own (made only with more free), and
+    // an asleep one gives its slot back (a picture again) when fewer are free.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy takes no slot: a picture drawn by the game's own DrawObject in a slot lent
+    // for the draw alone; the game makes it at its own column as without the hack.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255), written at the NMI's copy of the scroll
+    // ($C029): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($F9:$FC) reported by the play loop after its scroll ($C94E), the picture it
+    // makes; a lag frame of the NMI ($C09D) reports no motion.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A hit takes no health and the special move costs none: every
+    // health loss of the game ($F925, bank 0 $8776 and $8852 subtract 0); the player is still
+    // knocked about.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no health lost)",
+        label_fr: "Invincible (aucun point de vie perdu)",
+        bit: 1,
+        default: false,
+    },
+    // Select in play ends the section the game's own way (its exits' action $0E, asked at $C93B
+    // and run when the player is free): the next section, after a stage's last the next stage,
+    // after the last stage the ending.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in play: next section)",
+        label_fr: "Choix du niveau (Select en jeu : section suivante)",
+        bit: 4,
+        default: false,
     },
 ];
 
