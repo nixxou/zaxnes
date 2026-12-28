@@ -86,6 +86,7 @@ mod smb2;
 mod smb3;
 mod superc;
 mod tecmosuperbowl;
+mod vice;
 mod willow;
 mod wizardsandwarriors;
 mod zelda1;
@@ -441,6 +442,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&littlenemo::EUROPE_JAPAN)
         }
         crc if bladesofsteel::OTHER_CRCS.contains(&crc) => Some(&bladesofsteel::BLADES_OF_STEEL),
+        vice::SOURCE_CRC | vice::SOURCE_CRC_JAPAN => Some(&vice::Vice),
         metalgear::SOURCE_CRC | metalgear::SOURCE_CRC_EUROPE => Some(&metalgear::METALGEAR),
         metalgear::SOURCE_CRC_JAPAN => Some(&metalgear::METALGEAR_JAPAN),
         tmnt3::SOURCE_CRC | tmnt3::SOURCE_CRC_JAPAN => Some(&tmnt3::Tmnt3),
