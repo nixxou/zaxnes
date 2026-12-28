@@ -156,8 +156,9 @@ until then.
 | `$5009` | R/W | PRG window: first 256-byte page of that bank it shows |
 | `$500A` | R | the options of the ROM's built-in patch the player turned on, one bit each (see 7) |
 | `$501D` | R | the same options' bits 8-15 (a patch with more than eight options; power-on: as the host set them) |
-| `$501E` | W | with `$5007` bit 6, from the zone: the machine runs that many CPU cycles now, the time of the game's code a hook stands in for (below) |
-| `$5023` | W | with `$5007` bit 6, from the zone: as `$501E`, but write cycles of the game's code (a store's last cycle, a push): no DMA unit starts on them, one that wants the bus waits for the next read (lot WAG-POWERBLADE) |
+| `$501E` | W | with `$5007` bit 6, from the zone: the machine runs that many CPU cycles now, the time of the game's code a hook stands in for (below); read cycles (a DMA unit may halt any of them, the last included), and the end of a game instruction: the zone may take an interrupt after it (lot WAG-CORE2) |
+| `$5023` | W | with `$5007` bit 6, from the zone: as `$501E`, but write cycles of the game's code (a store's last cycle, a push): no DMA unit starts on them, one that wants the bus waits for the next read (lot WAG-POWERBLADE); the end of a game instruction too |
+| `$5024` | W | with `$5007` bit 6, from the zone: bits 0-6 cycles of a game instruction that goes on after them, read cycles as `$501E`, or write cycles as `$5023` with bit 7; no interrupt is taken at their end (a store: `$5024` 3, then `$5023` 1) (lot WAG-CORE2) |
 | `$501F` | W | with `$5007` bit 6, from the zone: bit 0, the hold kept through the game's code until cleared (the game's routines a hack runs for things the original game does not have) |
 | `$5020` | W | with `$5007` bit 6, from the zone: CPU cycles the machine stays held once the zone is left (a hook's own cycles over the code it stands in for) |
 | `$5021`-`$5022` | R | the machine's CPU cycle count, the held cycles not counted: low byte at `$5021`, whose read latches the high byte for `$5022` (from the zone at `$3021`-`$3022` with `$500B` bit 6, at `$5021`-`$5022` without); a pack measures the game code it runs for objects the original does not have and owes that time back with `$5020` (Power Blade, lot WAG-POWERBLADE). The latch rides in a state's hold block when it is not 0 |
@@ -248,6 +249,72 @@ Details:
   between frames, never in a hold); a state with the stall at `HOLD` loads with no stall. Cost:
   the hold is the stall's own test, made on the overclock's cold branch; the `RTS` read is the
   fetch it was.
+* **Interrupts and DMA in the timeless zone** (lot WAG-CORE2). The zone's own instruction
+  boundaries are no time of the game's, so the CPU may not take an NMI or an IRQ on them as it
+  would on the game's: it asks the bus first (`CpuBus::allows_interrupt`, asked only when its
+  poll set one, so a boundary with nothing pending costs nothing), and with `$5007` bit 6 the
+  extension answers (`WideExtension::allows_interrupt`):
+  * the patch's `JMP`/`JSR` into the zone (a game instruction whose next PC is in the zone) does
+    not take the interrupt its poll set: those cycles stand for part of the code it replaced.
+    Its IRQ decision is kept for a charge of 0 (below);
+  * the game's `RTS` back into the zone (from a game routine the hook called) and an `RTI`
+    back into it (`CpuBus::returned_from_interrupt`) are the original's own boundaries: their
+    poll stands;
+  * held (the zone's code, its `RTS`/`JMP` back included): an interrupt is taken only once a
+    charge that **ends a game instruction** (`$501E`, `$5023`) has run, and no `$5024` charge
+    since. The NMI then goes as the CPU latched it (an edge seen through the charge's last
+    cycle, as on any instruction); the IRQ only if /IRQ was asserted at the **second-to-last
+    game cycle** (`WideExtension::note_charged_cycle` samples it after every charged cycle;
+    the hold's start takes the level the game's last cycle left and the entry's own poll), the
+    cycle the 6502 polls on, with `I` clear. One raised on the charge's last cycle so waits for
+    the next instruction's poll, as on the console. Never through a `$501F` hold (time the
+    original does not spend);
+  * with the timeless bit off, or the zone off, nothing changes: the CPU polls as everywhere.
+  A DMA unit that wants the bus during a `$501E` charge halts any of its cycles, the last one
+  included (the read it halted is still owed and charged after the transfer); `$5023` cycles
+  and `$5024` cycles with bit 7 are writes it never halts, and a request left over by them (or
+  by the zone's own `$4014` store) halts the zone's next fetch, whose halt cycle is then the
+  game's time (`halted_zone_read_cycle`: the console halts the game's next read, a cycle). The
+  zone's poll state rides in the hold block of a state (bit 3 of its flags, one byte).
+
+  **What a pack can rely on, and how to charge per instruction.** A hook that charges the
+  game's instructions it replaced **one by one, with their read/write pattern**, gets an
+  interrupt taken at the same game instruction boundary and on the same game cycle as the
+  original, and a DMC fetch on the same game cycle, whatever cycle /IRQ, /NMI or the fetch
+  falls on (`exec_zone_tests.rs`, lot WAG-CORE2: an FME-7 IRQ on every cycle of a sequence, the
+  NMI from every phase of a loop, the DMC from every phase). The rules:
+  * the patch's `JMP` (3 cycles) or `JSR` (6) stands for the first cycles of the first
+    instruction it replaced: charge that instruction's rest, `$501E 0` if it ended there (a
+    `JSR` standing for the game's `JSR`);
+  * an instruction whose cycles are all reads (loads, compares, branches, `RTS`, `PLA`):
+    `$501E n`;
+  * one that ends in writes: its reads with `$5024 n`, then its writes with `$5023 n` (`STA abs`
+    `$5024 3` / `$5023 1`; `INC abs` `$5024 4` / `$5023 2`; `PHA` `$5024 2` / `$5023 1`);
+  * one with writes before its last read (`JSR`: 3 reads, 2 writes, 1 read): `$5024 3`,
+    `$5024 $82`, `$501E 1`;
+  * the hook's own instructions between charges take no game time and no interrupt;
+  * a game routine the hook calls with `JSR` runs in the game's time and polls as the game.
+  A hook that charges a run of instructions in one write (a lump) is one instruction to the
+  zone: its interrupt waits for the lump's end, polled at the lump's second-to-last cycle, and a
+  DMA may halt any of its cycles (a console halt waits for a read): close, not exact. Nor can a
+  boundary of the game's that falls **inside** the patch's own `JMP`/`JSR` be kept (a `JSR` of 6
+  in place of `LDA zp` 3 then more): an interrupt the original takes there waits for the first
+  charge's end. Put a hook where the first instruction replaced is at least as long as the
+  patch's own, or the interrupt there is late (Gargoyle's Quest II's sprite-x site `$822B`, whose
+  `JSR` covers `LDA $13` and `CLC`: its split IRQ there is 7 cycles late, 3 before the lot). Not
+  covered: an instruction the hook replaces that changes `I` (`CLI`, `SEI`, `PLP`, `RTI`; the
+  `I` flag at the boundary is the one used), an /IRQ that drops again inside a charge after its
+  second-to-last cycle (the CPU never sees it pending), a branch's own early poll.
+* **Reset.** A console reset (`NesCore::soft_reset`) puts the extension back to its power-on
+  registers (locked, `$5007` 0 so the zone timeless off, no overclock, no hold, the RAM at 0)
+  and boots it again as at power-on for a patch that asks (`boot_window`, `boot_zone`): a pack's
+  reset path then runs as after power-on, in real time, and unlocks it itself (lot WAG-CORE2).
+  It kept `$5007` bit 6 before, and the pack's boot ran held (Destiny: the game's wait 11 cycles
+  early).
+* **A state of the hack without it.** A state made with a pack and loaded with the patches off
+  runs the original game: the extension is reset (locked, no overclock), whether the state
+  carries the ROM's image (`unpatched_hack`) or restores onto the ROM loaded (`unpatched_rom`,
+  lot WAG-CORE2: that case kept the hack's extension and its `$5006` overclock, Little Samson).
 * **Four nametables.** `$5007` bit 0 lays the console's 2 KiB of VRAM plus 2 KiB more out as
   2 x 2 nametables whatever mirroring the cartridge selects (`Ppu2C02::layout_of(cart)`, used by
   the renderer, the capture and the nametable accesses). The plane is then 512 x 480: a game that

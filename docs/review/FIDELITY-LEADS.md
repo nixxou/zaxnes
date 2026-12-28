@@ -2936,3 +2936,26 @@ frame through run-ahead, an in-memory state or a savestate.
 
 
 - **Widescreen zone hold: DMC steal inside a `` charge (2026-12-27, TMNT).** A charge runs its cycles with no bus pattern, and `charge_zone_cycles_as` lets a DMC halt land on any charged cycle. On the console the halt lands only on a read cycle (it waits through a `JSR`'s pushes, the last cycle of a `STA`, a read-modify-write's writes), so inside a charge the steal starts 1-2 cycles early and its 3-or-4-cycle alignment can shift. Effect: TMNT at margin 0 with the enemies in the margins on drifts from the original (RNG `` at frames 1154 and 1604); with them off margin 0 is exact. Exact fix: a charge format carrying each replaced instruction sequence's read/write pattern on every path, with the hook's own `JSR`/`RTS` on the original's cycles. Not done. Reference: `rust/docs/hacks/tmnt/WIDESCREEN-HACK.md`, checks section.
+  Update (2026-12-28, lot WAG-CORE2, feat/wag-corezone2): the charge format now carries the
+  pattern. `$501E` are read cycles (a halt may land on any of them, the last included, and the
+  halted read is owed after the transfer), `$5023` write cycles and the new `$5024` an
+  instruction's cycles with more to come (bit 7: writes): a hook that charges instruction by
+  instruction with them gets the console's halt cycle (`exec_zone_tests.rs`,
+  `a_dmc_fetch_halts_the_charges_on_their_read_cycles_alone_and_costs_the_games_cycles`, every
+  phase of a DMC at rate 15). A halt left over by write cycles lands on the zone's next fetch and
+  is now the game's cycle (`halted_zone_read_cycle`; it was held: Power Blade lost a cycle). Still
+  open: the TMNT pack charges its hooks in lumps (one `$501E` per path), so its drift stays
+  (RNG `$45` from frame 1604 with the night's inputs, the same before and after the lot) until the
+  pack is rewritten per instruction; the hook's own `JSR`/`RTS` stay the game's 6 + held.
+- **Widescreen zone: interrupt poll in the timeless zone (2026-12-28, lot WAG-CORE2).** Before,
+  the patch's `JMP` into the zone polled on its own second-to-last cycle and every held zone
+  instruction polled the frozen lines, so an IRQ or NMI raised in the entry's last cycles, or in a
+  charge's last cycle, was taken 1-6 game cycles early (Vice 7-1: 16 cases in 22, plus 6 at a
+  charge's end). Now the CPU asks the bus before taking an interrupt (`CpuBus::allows_interrupt`,
+  only when its poll set one) and the zone takes one only after a charge that ends a game
+  instruction, the IRQ as sampled at the instruction's second-to-last game cycle. Exact for a
+  hook that charges per instruction (tests above, every cycle of an FME-7 IRQ and every phase of
+  the NMI). Approximations left: a lump charge is one instruction; the `I` flag used is the one
+  at the boundary (a replaced `CLI`/`SEI`/`PLP` is not modelled); an /IRQ that drops inside a
+  charge after its second-to-last cycle is not taken (the CPU sees no poll); a taken branch's
+  early poll is not modelled inside a charge.

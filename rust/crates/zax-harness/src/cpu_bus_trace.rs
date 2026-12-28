@@ -200,6 +200,14 @@ impl<B: CpuBus> CpuBus for Recorder<'_, B> {
     fn dma_gave_back_at(&self) -> i64 {
         self.bus.dma_gave_back_at()
     }
+
+    fn allows_interrupt(&mut self, pc: u16, irq: bool, enabled: bool) -> bool {
+        self.bus.allows_interrupt(pc, irq, enabled)
+    }
+
+    fn returned_from_interrupt(&mut self, pc: u16) {
+        self.bus.returned_from_interrupt(pc);
+    }
 }
 
 /// The command.
