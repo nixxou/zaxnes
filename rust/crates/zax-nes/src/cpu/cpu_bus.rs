@@ -67,4 +67,22 @@ pub trait CpuBus {
     fn dma_gave_back_at(&self) -> i64 {
         i64::MIN
     }
+
+    /// Asked at an instruction boundary whose poll set an interrupt, before the CPU takes it, the
+    /// program counter at `pc`: an IRQ with `irq` (its decision then also needing `enabled`, the
+    /// `I` flag clear), an NMI otherwise. True: take it (the 6502's own rule). The widescreen
+    /// extension's timeless zone may say no, or say for an IRQ what the poll of the game's
+    /// instruction its charges stand for would have seen: the hack's code holds the machine, so
+    /// its own boundaries are no time of the game's (lot WAG-CORE2). Never asked on a boundary
+    /// whose poll set nothing: the cost is on the interrupts alone.
+    fn allows_interrupt(&mut self, pc: u16, irq: bool, enabled: bool) -> bool {
+        let _ = (pc, irq, enabled);
+        true
+    }
+
+    /// An `RTI` returned to `pc` (the widescreen extension's zone: the boundary after it is the
+    /// game's own, see [`CpuBus::allows_interrupt`]).
+    fn returned_from_interrupt(&mut self, pc: u16) {
+        let _ = pc;
+    }
 }
