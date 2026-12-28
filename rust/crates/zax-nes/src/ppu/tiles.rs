@@ -1416,6 +1416,13 @@ impl Ppu2C02 {
             self.apply_own_banks(cartridge);
         }
         self.wide.latch_sprites(page);
+        // The records captured so far came from the page just replaced: when it had no own bank
+        // the pass above did not run, so the cursor moves past them here, or the frame-end pass
+        // would give them the new page's banks.
+        if self.wide.has_own_banks() {
+            let records = self.tiles.records().len();
+            let _ = self.wide.take_own_bank_cursor(self.vram_clock, records);
+        }
     }
 
     /// The second page's sprite number of a sprite record (index 128 and up), `None` for any
