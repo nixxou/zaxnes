@@ -92,8 +92,10 @@ frame's NMI and every return to the idle loop come on the original's very dot (s
 - **The sites.** Every hook's site is a `JMP` (3 cycles) or a `JSR` (6) that takes the place of a
   game instruction at least as long: a `JSR` site replaces a `JSR` (the play loop's calls at
   `$CA59`, `$CA6B`, `$CAB8`, `$CACE`, `$CAD8`, `$DE9E`, `$DEA1`), every other site is a `JMP`
-  over an instruction of 3 bytes or more, whose first cycles it stands for (so `wide_spawn_x` sits
-  at `$80DC`, `wide_slot` at `$8128`, `wide_spawned` at `$818E`, on a 3-byte instruction). A `JMP`
+  over an instruction of 3 cycles or more, whose first cycles it stands for (`wide_slot` at
+  `$8128` and `wide_spawned` at `$818E` replace 3-byte instructions; `$C21E`, `$80DC`,
+  `$81AB`/`$999C` and `$8FC4` replace 2-byte, 3-cycle ones, the JMP's third byte over the next
+  instruction's first, never a branch target). A `JMP`
   hook ends with a `JMP` back to the game's next instruction, so no hook pushes a return address
   the original does not.
 - **Per instruction.** The hook gives back the rest of each instruction in turn: the first
@@ -152,8 +154,13 @@ frame's NMI and every return to the idle loop come on the original's very dot (s
   the game's spawn runs in real time in the slot the original's search takes (the first free one,
   hidden slots counted free), then, held, the object's 32 bytes of slot RAM replace the fresh
   spawn's, so the enemy goes on where it was, now the game's, in the original's slot. An asleep
-  copy has not moved since its spawn: the game's fresh spawn is the original's and stays as it is
-  (the copy's held draws wrote its shown flag and counters). When the game's spawn of another
+  copy has not moved since its spawn, nor has one woken at the spawn's own place (woken that
+  frame on reaching the screen, or one that does not walk): the game's fresh spawn is the
+  original's and stays as it is (the copy's held draws wrote its shown flag and counters). An
+  awake copy elsewhere is the game's from then on where it stood, so the game no longer makes a
+  second one at the entry's place: from that frame the game's state differs from the original's
+  (st1 at frame 2945: an enemy the original removed at 2943, 344 pixels on, given back while the
+  original makes the entry again at 68). When the game's spawn of another
   entry takes the slot of a hidden object, the hidden object moves to a free slot the game's gas
   loop skips while empty (`$0570` bit 6 clear: the game reads that byte of an empty slot), keeping
   that slot's four bytes the game reads ($04C0, $04D0, $0570, $0590); with no such slot it is
@@ -266,8 +273,8 @@ reads the metatiles from PRG, so the German bank 4 and its CHR need nothing more
 | Enemies asleep in the margins | `margin_freeze` | 5 | on |
 | Asleep enemies in grey | `margin_freeze_tint` | 6 | on |
 | Darkwing's gas limited to 4:3 | `darkwing_attacks_4_3` | 7 | on |
-| Free slots kept for the screen's spawns | `margin_reserve` | 9 | on |
-| Asleep enemies without a slot | `margin_freeze_slotless` | 10 | on |
+| Extra room for the margins' enemies | `margin_reserve` | 9 | on |
+| Asleep enemies take no slot (pictures until they wake) | `margin_freeze_slotless` | 10 | on |
 | No slowdown | `no_slowdown` | 2 | on |
 | Smooth scrolling (from game RAM) | `smooth_scroll` | 3 | off |
 | Invincible (pits still kill) | `invincible` | 1 | off |
@@ -473,7 +480,9 @@ WV_KEEPON       = EXT + $54A    ; 0: kept over the margin's draw
 WV_HSCR         = EXT + $54B    ; 0: the hidden enemy at hand on the camera's screen
 WV_STALE        = EXT + $560    ; + $0400-$05FF offset: an emptied slot's columns as the original
                                 ; leaves them (stale_save, 512)
-WV_ZP           = EXT + $530    ; the game's scratch $00-$13 and $40, kept over the outermost hold (21)
+WV_SVAL         = EXT + $760    ; + slot: 1 while WV_STALE holds that slot's (16)
+WV_ZP           = EXT + $530    ; the game's scratch $00-$13, kept over the outermost hold (20)
+WV_ZP2          = EXT + $770    ; and $40-$44, $4A (6)
 WV_PRE0         = EXT + $2FA    ; the slots in use before a held turn (7-0, 15-8)
 WV_PRE1         = EXT + $2FB
 WV_T8           = EXT + $2FC
@@ -839,8 +848,7 @@ wide_place_off:
     BNE     :+
     JMP     @original
 :   STA     WV_MS
-    JSR     wide_place_cost             ; the game's own path from here, in cycles
-    STA     WIDE_CHARGE
+    JSR     wide_place_cost             ; the game's own path from here, charged
     LDA     OBJ_SX,x                    ; the game's low byte of the screen x
     STA     WV_SL
     LDA     WV_MS                       ; within the band, 16 past the margin?
@@ -982,75 +990,91 @@ wide_place_off:
     STA     OBJ_ENTRY,x
     RTS
 
-; The game's own cycles from the place test on, for an object off the screen (WV_SH the high
-; byte of its screen x, $0450 the low one), less the site's JSR 6: in A. Its path: LDA / SBC 7,
-; BNE 3, LDA $0450,X 4, the side (BCS taken 3, or EOR / ADC 6), CMP #$10 2; 16 pixels or more
-; past the edge, BCS 3 and the removal $807A 30; less, BCS 2, LDA $0420,X 4 and the states'
-; tests (CMP / BEQ 4 each, 5 for the one taken, then the removal), or the end $80BE 17.
+; The game's own path from the place test on, for an object off the screen (WV_SH the high byte
+; of its screen x, $0450 the low one), charged instruction by instruction as it takes them (the
+; site's JMP the LDA abs,X's first 3): LDA's last cycle, SBC zp, BNE taken, LDA $0450,X, the side
+; (BCS taken, or BCS, EOR #, ADC #), CMP #$10; 16 pixels or more past the edge, BCS taken and the
+; removal $807A (LDA #, STA abs,X x3, LDA #, STA abs,X, RTS); less, BCS, LDA $0420,X and the
+; states' tests (CMP #, BEQ each; one taken: the removal), or the end $80BE (LDA abs,X, AND #,
+; STA abs,X, RTS). WV_OREM: 1 when the original removes it. X, Y kept.
 wide_place_cost:
-    LDA     #$01                        ; (WV_OREM: the original removes it, but at the end)
+    TYA
+    PHA
+    LDA     #$01
     STA     WV_OREM
+    CHARGE  1                           ; LDA abs,X ended
+    CHARGE  3                           ; SBC zp
+    CHARGE  3                           ; BNE taken
+    CHARGE  4                           ; LDA abs,X
     LDA     WV_SH
     BMI     @left
-    LDA     #14 + 3 + 2 - 3
-    STA     WV_PC
+    CHARGE  3                           ; BCS taken
     LDA     OBJ_SX,x
     JMP     @side
 @left:
-    LDA     #14 + 6 + 2 - 3
-    STA     WV_PC
+    CHARGE  2                           ; BCS, EOR #, ADC #
+    CHARGE  2
+    CHARGE  2
     LDA     OBJ_SX,x
     EOR     #$FF
     CLC
     ADC     #$01
 @side:
+    CHARGE  2                           ; CMP #
     CMP     #$10
     BCC     @band
-    LDA     WV_PC
-    CLC
-    ADC     #3 + 30
-    RTS
+    CHARGE  3                           ; BCS taken
+    JMP     @removal
 @band:
-    LDA     WV_PC
-    CLC
-    ADC     #2 + 4 + 5 + 30             ; BCS 2, LDA 4; a test taken 5 and the removal, the first
-    STA     WV_PC
+    CHARGE  2                           ; BCS
+    CHARGE  4                           ; LDA abs,X
     LDA     OBJ_ANIM,x
+    CHARGE  2                           ; CMP #$13
     CMP     #$13
     BEQ     @hit
-    INC     WV_PC                       ; each test before not taken: 4
-    JSR     @more
+    CHARGE  2                           ; BEQ
+    CHARGE  2                           ; CMP #$14
     CMP     #$14
     BEQ     @hit
-    JSR     @more4
+    CHARGE  2                           ; BEQ
+    CHARGE  2                           ; CMP #$17
     CMP     #$17
     BEQ     @hit
-    JSR     @more4
+    CHARGE  2                           ; BEQ
+    CHARGE  2                           ; CMP #$18
     CMP     #$18
     BEQ     @hit
-    JSR     @more4
+    CHARGE  2                           ; BEQ
+    CHARGE  2                           ; CMP #$19
     CMP     #$19
     BEQ     @hit
-    JSR     @more4
+    CHARGE  2                           ; BEQ
+    CHARGE  2                           ; CMP #$29
     CMP     #$29
     BEQ     @hit
-    LDA     #$00
-    STA     WV_OREM
-    LDA     WV_PC                       ; none: the 6 tests 24 and the end 17, in place of the
-    SEC                                 ; 5 tests counted and the taken one with the removal
-    SBC     #5 * 4 + 5 + 30 - 24 - 17
-    RTS
-@hit:
-    LDA     WV_PC
-    RTS
-@more4:
-    INC     WV_PC
-@more:
-    INC     WV_PC
-    INC     WV_PC
-    INC     WV_PC
-    RTS
+    CHARGE  2                           ; BEQ
 
+    LDA     #$00                        ; none: the end $80BE
+    STA     WV_OREM
+    CHARGE  4                           ; LDA abs,X, AND #, STA abs,X, RTS
+    CHARGE  2
+    STORE   4, 1
+    CHARGE  6
+    JMP     @done
+@hit:
+    CHARGE  3                           ; BEQ taken
+@removal:
+    CHARGE  2                           ; LDA #, STA abs,X x3, LDA #, STA abs,X, RTS
+    STORE   4, 1
+    STORE   4, 1
+    STORE   4, 1
+    CHARGE  2
+    STORE   4, 1
+    CHARGE  6
+@done:
+    PLA
+    TAY
+    RTS
 ; ---------------------------------------------------------------------------- ;
 ; The sprite loop of one object (bank 5 $81AB, bank 4 $999C, in place of LDX $97 / BEQ: the page
 ; full). Y the index in the tile list ($02) and the offsets ($05), $04 the sprites less one, $12
@@ -1412,9 +1436,10 @@ wide_pictures:
     LDX     WV_HX2
     LDA     OBJ_ACTIVE,x
     BMI     :+
-    LDA     #$00                        ; removed by the draw (past the wide view's band)
-    STA     WV_HID,x
-    BEQ     @hnext
+    LDA     #$00                        ; removed by the draw (past the wide view's band): its slot
+    STA     WV_HID,x                    ; as the original has it
+    JSR     stale_load
+    JMP     @hnext
 :   JSR     wide_hide
 @hnext:
     DEX
@@ -1827,6 +1852,7 @@ wide_slot:
     BMI     @wait
     JSR     wide_unrecord
     LDX     WV_X
+    JSR     stale_save                  ; the slot as the original has it, before the held spawn
     JMP     SPAWN_SLOT
 @wait:
     LDA     #$01
@@ -1844,23 +1870,18 @@ wide_slot:
     CMP     WV_OX
     BNE     @taken
     CHARGE  3                           ; BPL taken
-    LDA     WV_HOV                      ; a hand-over: in the original's slot (a hidden object there
-    BMI     :+                          ; dropped)
-    LDX     WV_OX
-    STX     WV_HOX
-    LDA     #$00
-    STA     WV_HID,x
-    JMP     SPAWN_SLOT
-:   LDX     WV_OX                       ; the original's slot, always: a hidden object there moves
+    LDX     WV_OX                       ; the original's slot, always: a hidden object there moves
     LDA     WV_HID,x                    ; to the hack's free slot (none: it is dropped), so that
-    BEQ     :+                          ; every later slot of the game's is the original's; the
-    STY     WV_E                        ; slot it goes to: free, and one the game's gas loop skips
-    LDY     #$0F                        ; while empty ($0570 bit 6 clear: it reads that byte of
-@mv:                                    ; an empty slot)
+    BEQ     @take                       ; every later slot of the game's is the original's; the
+    STY     WV_E                        ; slot it goes to: free, not a hand-over's copy's, and one
+    LDY     #$0F                        ; the game's gas loop skips while empty ($0570 bit 6 clear:
+@mv:                                    ; it reads that byte of an empty slot)
     LDA     OBJ_ACTIVE,y
     BMI     @mvn
     LDA     WV_HID,y
     BNE     @mvn
+    CPY     WV_HOV
+    BEQ     @mvn
     LDA     OBJ_HITBOX,y
     AND     #$40
     BNE     @mvn
@@ -1876,7 +1897,16 @@ wide_slot:
 @moved:
     LDY     WV_E
     LDX     WV_OX
-:   JMP     SPAWN_SLOT
+@take:
+    LDA     WV_HOV                      ; a hand-over: the game's spawn in the original's slot; the
+    BMI     :+                          ; copy in that slot itself (its bytes kept by hand_save):
+    STX     WV_HOX                      ; the slot as the original left it, the spawn's own bytes
+    CPX     WV_HOV                      ; on the original's leftovers
+    BNE     :+
+    JSR     stale_load
+:   LDA     #$00                        ; the game's own object in it from now: no leftovers kept
+    STA     WV_SVAL,x
+    JMP     SPAWN_SLOT
 @taken:
     CHARGE  2                           ; BPL, DEX, CPX #
     CHARGE  2
@@ -2428,6 +2458,8 @@ wide_hide:                              ; X: hide it
 ; object leaves it (stale_load): the game's spawn sets some columns only, the rest are the
 ; original's leftovers. X, Y kept.
 stale_save:
+    LDA     #$01
+    STA     WV_SVAL,x
     TXA
     PHA
 :   LDA     $0400,x
@@ -2443,6 +2475,10 @@ stale_save:
     TAX
     RTS
 stale_load:
+    LDA     WV_SVAL,x                   ; none kept (the game has used the slot since): as it is
+    BEQ     @rts
+    LDA     #$00
+    STA     WV_SVAL,x
     TXA
     PHA
 :   LDA     WV_STALE,x
@@ -2456,6 +2492,7 @@ stale_load:
     BCC     :-
     PLA
     TAX
+@rts:
     RTS
 
 wide_unhide:                            ; X: its own bytes back (still marked)
@@ -2498,9 +2535,10 @@ wide_hide_all:                          ; every marked object hidden again (gone
     BEQ     @skip
     LDA     OBJ_ACTIVE,x
     BMI     :+
-    LDA     #$00                        ; removed or ended in its turn
-    STA     WV_HID,x
-    BEQ     @skip
+    LDA     #$00                        ; removed or ended in its turn: its slot as the original has
+    STA     WV_HID,x                    ; it
+    JSR     stale_load
+    JMP     @skip
 :   JSR     wide_hide
 @skip:
     DEX
@@ -2543,12 +2581,28 @@ wide_hand_save:
     RTS
 wide_hand_over:
     LDA     WV_HOV
-    BMI     @rts
+    BPL     :+
+    RTS
+:
     LDX     WV_HOX
-    BMI     @none                       ; no spawn made after all: the object lost
-    LDY     WV_HOV                      ; an asleep copy has not moved since its spawn: the game's
+    BPL     :+
+    JMP     @none                       ; no spawn made after all: the object lost
+:   LDY     WV_HOV                      ; an asleep copy has not moved since its spawn: the game's
     LDA     WV_SLEEP,y                  ; fresh spawn is the original's, kept as it is (the copy's
     BNE     @left                       ; held draws and turns wrote its shown flag and counters)
+    LDA     WV_HBUF + 15                ; nor one woken at the same place as the spawn (woken this
+    CMP     OBJ_XLO,x                   ; frame on reaching the screen, or one that does not walk):
+    BNE     :+                          ; its x and y (columns $04F0-$0520) the fresh spawn's
+    LDA     WV_HBUF + 16
+    CMP     OBJ_XHI,x
+    BNE     :+
+    LDA     WV_HBUF + 17
+    CMP     OBJ_YLO,x
+    BNE     :+
+    LDA     WV_HBUF + 18
+    CMP     OBJ_YHI,x
+    BEQ     @left
+:
     HOLD_ON
     LDY     #$01
     JSR     wide_columns
@@ -3126,8 +3180,14 @@ wide_hold_on:
     STA     WV_ZP,x
     DEX
     BPL     @zp
-    LDA     $40
-    STA     WV_ZP+$14
+    LDX     #$04                        ; and $40-$44, $4A (the collision test $EB52's)
+@zp2:
+    LDA     $40,x
+    STA     WV_ZP2,x
+    DEX
+    BPL     @zp2
+    LDA     $4A
+    STA     WV_ZP2+5
     PLA
     TAX
 :   INC     WV_HDEP
@@ -3158,8 +3218,14 @@ wide_hold_off:
     STA     $00,x
     DEX
     BPL     @zp
-    LDA     WV_ZP+$14
-    STA     $40
+    LDX     #$04
+@zp2:
+    LDA     WV_ZP2,x
+    STA     $40,x
+    DEX
+    BPL     @zp2
+    LDA     WV_ZP2+5
+    STA     $4A
     PLA
     TAX
 @release:
