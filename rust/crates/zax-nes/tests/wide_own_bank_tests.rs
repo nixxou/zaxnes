@@ -41,6 +41,10 @@ struct Config {
     /// A second own-bank sprite at the top (y 8, bank `bank`), and an OAM DMA during the
     /// picture, from the frame's first IRQ, after its bank was changed to `bank + 1`.
     mid_dma: bool,
+    nmi_flags1: Option<u8>,
+    irq_flags1: Option<u8>,
+    nmi_flags0: Option<u8>,
+    irq_flags0: Option<u8>,
 }
 
 impl Config {
@@ -54,6 +58,10 @@ impl Config {
             attribute: 0,
             chr_ram: false,
             mid_dma: false,
+            nmi_flags1: None,
+            irq_flags1: None,
+            nmi_flags0: None,
+            irq_flags0: None,
         }
     }
 }
@@ -177,6 +185,10 @@ fn image(config: Config) -> Vec<u8> {
     p.store(0x0012, 0); // the frame's first IRQ is still to come
     p.lda(CFG + BANK_LOW as u16);
     p.sta(0x5406); // sprite 1's bank back for this DMA
+    p.lda(CFG + 8);
+    p.sta(0x5405);
+    p.lda(CFG + 10);
+    p.sta(0x5401);
     p.sta(0xC001); // the scanline counter restarts with the frame: its IRQs at fixed lines
     p.store(0x2003, 0);
     p.store(0x4014, 2);
@@ -205,6 +217,10 @@ fn image(config: Config) -> Vec<u8> {
     p.lda(CFG + MID_DMA as u16);
     let no_dma = p.branch(0xF0); // BEQ
     p.abs(0xEE, 0x5406);
+    p.lda(CFG + 9);
+    p.sta(0x5405);
+    p.lda(CFG + 11);
+    p.sta(0x5401);
     p.store(0x2003, 0);
     p.store(0x4014, 2);
     p.land(no_dma);
@@ -230,6 +246,11 @@ fn image(config: Config) -> Vec<u8> {
     image[cfg + LAYOUT] = config.layout;
     image[cfg + ATTRIBUTE] = config.attribute;
     image[cfg + MID_DMA] = u8::from(config.mid_dma);
+    let dflt = if config.mid_dma { config.flags } else { 0 };
+    image[cfg + 8] = config.nmi_flags1.unwrap_or(dflt);
+    image[cfg + 9] = config.irq_flags1.unwrap_or(dflt);
+    image[cfg + 10] = config.nmi_flags0.unwrap_or(config.flags);
+    image[cfg + 11] = config.irq_flags0.unwrap_or(config.flags);
     let vectors = 16 + prg - 6;
     for (i, vector) in [nmi, 0xE000, irq].into_iter().enumerate() {
         image[vectors + 2 * i] = vector as u8;
@@ -535,4 +556,91 @@ fn a_state_keeps_the_own_banks_and_an_earlier_block_still_loads() {
     earlier.run_frame(0);
     assert_eq!(second_page(&earlier), expected);
     assert_eq!(timing(&earlier), timing(&core));
+}
+
+#[test]
+fn judge_mid_dma_none_then_own() {
+    // Sprite 1 has no own bank on the page latched at the NMI; the mid-picture DMA latches a page
+    // where it has one (bank 41). Its record, captured before that DMA, must keep the game's
+    // pattern (bank 9 window, pattern 7).
+    let core = machine(Config {
+        flags: OWN,
+        bank: 40,
+        mid_dma: true,
+        nmi_flags1: Some(0),
+        irq_flags1: Some(OWN),
+        nmi_flags0: Some(0),
+        irq_flags0: Some(OWN),
+        ..Config::new()
+    });
+    let mut records = second_page(&core);
+    records.sort_by_key(|r| r.y);
+    assert_eq!(core.bus().ppu().wide().extra_sprite_bank(1), Some(41));
+    assert_eq!(
+        sources(&records),
+        vec![(rep(9), rep(7), 0x09), (rep(40), rep(7), 0x41)]
+    );
+}
+
+#[test]
+fn judge_mid_dma_own_then_none() {
+    let core = machine(Config {
+        flags: OWN,
+        bank: 40,
+        mid_dma: true,
+        nmi_flags1: Some(OWN),
+        irq_flags1: Some(0),
+        ..Config::new()
+    });
+    let mut records = second_page(&core);
+    records.sort_by_key(|r| r.y);
+    assert_eq!(
+        sources(&records),
+        vec![(rep(40), rep(7), 0x09), (rep(40), rep(7), 0x41)]
+    );
+}
+fn machine_mode(config: Config, mode: u8) -> NesCore {
+    let mut core = NesCore::new();
+    core.set_power_on_top(false);
+    core.set_ppu_reset_line(false);
+    core.set_widescreen_margin(64);
+    let load = core.load_rom(&image(config), "OwnBank.nes");
+    assert!(load.success, "{:?}", load.error);
+    core.set_widescreen_margin(64);
+    match mode {
+        1 => core.set_fast_core(true),
+        2 => core.set_fidelity_plus(true),
+        _ => {}
+    }
+    for _ in 0..8 {
+        if mode == 3 {
+            let mut until = core.cycle_count();
+            loop {
+                until += 777;
+                if core.run_frame_slice(0, until).is_some() {
+                    break;
+                }
+            }
+        } else {
+            core.run_frame(0);
+        }
+    }
+    core
+}
+
+#[test]
+fn judge_own_banks_in_every_frame_path() {
+    for config in [
+        Config { flags: OWN, bank: 40, ..Config::new() },
+        Config { flags: OWN, bank: 40, mid_dma: true, ..Config::new() },
+        Config { flags: OWN, bank: 40, control: CTRL_8X16, tile: 0x46, ..Config::new() },
+    ] {
+        let mut reference = second_page(&machine(config));
+        reference.sort_by_key(|r| (r.y, r.index));
+        for mode in 1..=3u8 {
+            let mut got = second_page(&machine_mode(config, mode));
+            got.sort_by_key(|r| (r.y, r.index));
+            assert_eq!(sources(&got), sources(&reference), "mode {mode}");
+        }
+    }
 }
