@@ -6346,9 +6346,10 @@ const CATALOGUE: [BuiltinPatch; 250] = [
         rom_name: "Little Samson (USA)",
         source_crc: 0xB5E3_92E2,
         // A hack pack (`littlesamsonwide`, `tools/build.py --pack`): the code in the zone fantome
-        // (timeless: each hook gives back the cycles of the game's code it replaces), the reset, NMI
-        // and IRQ vectors in the core, every option's code a component. The margins are the margin
-        // decoder's (`wide_decode/littlesamson.rs`: the stage's screens from the game's world map).
+        // (timeless: each hook gives back the cycles of the game's code it replaces), the reset
+        // and NMI vectors in the core (the game has no IRQ), every option's code a component. The
+        // margins are the margin decoder's (`wide_decode/littlesamson.rs`: the stage's screens from
+        // the game's world map).
         // The game's logic runs in its main loop, which waits for the NMI at $E701 (LDA $12 / BNE).
         bps: &[],
         pack_file: "littlesamson-widescreen.zxpk",
