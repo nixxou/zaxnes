@@ -141,11 +141,13 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   (the original makes it later at the screen's edge, or never when its row comes in off the
   screen) runs its handler until it has drawn itself once, its picture kept (`pic_keep`: its
   sprites' places from its own, tiles, attributes), then sleeps (`wide_ai`, the object loop's
-  call `$E0F6`): its handler is not run, it does not move, its picture is drawn (greyed with the
-  tint, `$5101 + 4n` bit 0), and `$DC21` still removes it past a screen off the side. It wakes when
-  it reaches the game's band of spawns, the 32 pixels past the screen's edges (`[-32, 288)`), its
-  handler then run held, and it becomes the original's where the original makes it: at the game's
-  own spawn of its entry (`wide_lspawn`, below). Only the list's entries the hack made sleep; the game's own spawns and
+  call `$E0F6`), put back first at the state the game's spawn made it in (its 32 columns and
+  `$015A`, kept at its making: `sp_save`, `sp_load`): its handler is not run, it does not move, its
+  picture is drawn (greyed with the tint, `$5101 + 4n` bit 0) where the original's spawn will
+  make it, and `$DC21` still removes it past a screen off the side. It sleeps until the game's own
+  spawn of its entry (`wide_lspawn`, below), where the game's fresh object takes its place,
+  starting where the still copy stood: nothing jumps. (Only on the screen, an entry the game did
+  not make in the band, does it wake, its handler then run held.) Only the list's entries the hack made sleep; the game's own spawns and
   the children never do. The game's own sleep off the screen: none (D27) — every handler runs
   wherever its object is, and its draw is the only part `$DC21`'s result skips.
 - **Slotless sleepers** (`margin_freeze_slotless`). An asleep enemy gives its slot back: its entry,
@@ -390,9 +392,12 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   2424 (the wait), 2542 (the hit list), 2646 (the touch test) and 2971 (the sprite fill's start
   charged after the margin sprites instead of before): each found as the first instruction where
   the PPU position drifts, each fixed by its hook's conversion.
-- **Freeze on, slots taken** (the tenth pass): options `2E1` and `21` from power-on, DMC off, and
-  `2E1` DMC on: the game's cycles equal on every frame 1-6000, RAM equal at 3844 and 6000 (the
-  handover keeps the game's fresh object). Japan, the beta and Europe, `6E1`, DMC on, nothing
+- **Freeze on, slots taken** (the tenth and eleventh passes): options `2E1` and `21` from
+  power-on, DMC off, and `2E1` DMC on: the game's cycles equal on every frame 1-6000, RAM equal at
+  3838, 4500 and 6000. The hand-over of entry `$12` frame by frame: the still copy in slot 4 at
+  x `$05A0` from its sleep to 3837; at 3838 the game's spawn makes it in slot 2 at `$05A0`, the
+  copy gone; then `$05A1`, `$05A2` ... as the original's slot 2, frame for frame (before, the copy
+  woke at the band and was 4 pixels on when the game made it). Japan, the beta and Europe, `6E1`, DMC on, nothing
   pinned: 0 on 1-3000. With no_slowdown (`6E5`) the frames differ by a cycle, DMC on or off: the
   overclock's own time.
 - **The held calls' scratch** (the ninth pass): the judge's split (`pkH4s`/`pkO4s`, `6C1`, `2E1`,
@@ -837,6 +842,57 @@ col_load:
     INY
     CPY      #$10
     BNE      :-
+    PLA
+    TAX
+    RTS
+
+; Slot X's 32 columns and $015A as the game's spawn made it, to SP_* and back (X kept): stored
+; column by column, 10 slots a column.
+SP_LO           = EXT + $E80    ; columns $0300-$03F0: column c of slot X at c * 10 + X
+SP_HI           = EXT + $F20    ; columns $0400-$04F0
+SP_FL           = EXT + $FC0    ; $015A
+sp_save:
+    TXA
+    PHA
+    TAY
+    LDA      OBJ_FLAGS,X
+    STA      SP_FL,X
+:   LDA      $0300,X
+    STA      SP_LO,Y
+    LDA      $0400,X
+    STA      SP_HI,Y
+    TYA
+    CLC
+    ADC      #10
+    TAY
+    TXA
+    CLC
+    ADC      #$10
+    TAX
+    BCC      :-
+    PLA
+    TAX
+    RTS
+
+sp_load:
+    TXA
+    PHA
+    TAY
+    LDA      SP_FL,X
+    STA      OBJ_FLAGS,X
+:   LDA      SP_LO,Y
+    STA      $0300,X
+    LDA      SP_HI,Y
+    STA      $0400,X
+    TYA
+    CLC
+    ADC      #10
+    TAY
+    TXA
+    CLC
+    ADC      #$10
+    TAX
+    BCC      :-
     PLA
     TAX
     RTS
@@ -2149,8 +2205,9 @@ wide_ai:
     BNE      :+
     LDA      WV_CN,X                ; run until it has drawn itself once
     BEQ      @run
-    LDA      #$03                   ; asleep from now on
-    STA      WV_CAPT,X
+    LDA      #$03                   ; asleep from now on, back at the state the game's spawn made
+    STA      WV_CAPT,X              ; (its picture kept): still where the original's spawn will
+    JSR      sp_load                ; make it, nothing to jump at the hand-over
 :   LDA      WV_OM
     BEQ      @awake
     JSR      zp_save                ; (its scratch put back after)
@@ -2172,19 +2229,10 @@ wide_ai:
     LDA      WV_K                   ; no anchor: in the screen's middle (awake), or above or
     BEQ      @awake                 ; below it (asleep, not drawn)
     BNE      @slept
-:   LDA      WV_XHI                 ; the game's band: [-32, 288)
-    BEQ      @awake
-    CMP      #$01
-    BEQ      @right
-    LDA      WV_X12
-    CMP      #$E0
-    BCS      @awake
-    BCC      @asleep
-@right:
-    LDA      WV_X12
-    CMP      #$20
-    BCC      @awake
-@asleep:
+:   LDA      WV_XHI                 ; asleep until the game's own spawn of its entry hands it
+    BNE      @asleep                ; over (spawn_end: the game's fresh object, where it stands);
+    JMP      @awake                 ; on the screen without one (an entry the game did not make
+@asleep:                            ; in the band): awake
     JSR      pic_draw
     LDA      WIDE_OPTIONS_HI        ; slotless: kept as a record, its slot given back
     AND      #OPT_SLOTLESS
@@ -3136,6 +3184,7 @@ margin_entry:
     STA      WV_SLEEP,X
     LDA      #$01
     STA      WV_CAPT,X
+    JSR      sp_save                ; its state as the game's spawn makes it
 @done:
     RTS
 @wait:
