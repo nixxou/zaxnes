@@ -187,7 +187,8 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   Each hook site's own `JSR` and NOPs run in the game's time; each path gives back the cycles of
   the game's code it stands in for, less those, by a charge (`$501E`) or a debt (`$5020`): the
   NMI's test 3 (frame finished) or 0, the spawn hook 2, the handler's call 4, `$DC21`'s end 6, a
-  sprite's x 10 (left out) or 4 (put), the build's start and end 0 (a margin sprite put: the
+  sprite's x 10 (left out) or 4 (put), a frame not finished 1 (USA and Europe: the NMI's `BPL`
+  to `$E33D` crosses a page, 7 cycles), the build's start and end 0 (a margin sprite put: the
   fill's 16, a full page 5), the wait 3, the shots' tests 7 / 0 / 4 and 2, 12 or 9, the loop's
   ends 3 and 6, its next slot 3 or 0, the touch test 2, level select 3, no_slowdown 2, the list's
   spawn 3, the turn of an enemy made ahead (held to the loop's next slot) a charge of 2 (the
@@ -298,17 +299,22 @@ Sunsoft FME-7) and the USA beta are done (section 4).
     With the margin draws held to their join: freeze off 62 lag frames for 62 to frame 3400
     (3098 for 3099), freeze on 63 for 62. The earlier copy over slot 4 had taken entry `$14` from
     the hack's scene (39 lag frames for 57).
-  - the game's cycles out of its waits, DMC fetches off (the probe's `ZZ_NODMC`), the judge's
-    scene (`pkHR`/`pkOR`, margin 128, options `6C1`): 0 on every frame 3001-3300 (was +5.8 a
-    frame in the third pass, -60 at 3088 in the fourth). The scene `pkH4`/`pkO4` (an enemy made
-    ahead in slot 4, awake): 0 on frames 3001-3089, then pairs of +n/-n on the two frames around
-    each lag frame (n up to 34: where the NMI lands in the frame's last instructions), their sum
-    0 within 1-2 cycles (the core's interrupt at a hook's entry). Before, -6 a frame: the turn of
-    an enemy made ahead (the original's free slot costs 6 more), which the margin draws' join
-    hid in the judge's scene (its page test charged 4 for every `BNE` taken, its flags lost).
-  - lag frames, same scene to 3400: options `6C1` (freeze off) 40 for 40, the same set; `2E1`
-    (freeze on, slotless off) the same cycles as the original but the pairs; `6E1` (slotless on)
-    39 for 40: from frame 3005 the frames around each lag frame shift by about 20 cycles (open).
+  - the game's cycles out of its waits, DMC fetches off (the probe's `ZZ_NODMC`), margin 128:
+    the judge's scene (`pkHR`/`pkOR`, options `6C1`) 0 on every frame 3001-3300 (was +5.8 a
+    frame in the third pass, -60 at 3088 in the fourth); the scene `pkH4`/`pkO4` (an enemy made
+    ahead in slot 4) 0 on every frame 3001-3400. The main loop's start (`$C811`), placed in the
+    picture by the PPU's position, is the original's on every frame 3000-3400 (options `6C1` and
+    `6E1`): the hack's frames take the original's time where the original takes it. Before, the
+    NMI's way on an unfinished frame was 1 cycle short (its `BPL` crosses a page), the frames drifted
+    a cycle per lag frame and the frames around each lag frame showed +n/-n pairs.
+  - lag frames, `pkH4` to 3400: `6C1`, `6E1`, `2E1` 40 for 40, the same set (and `6E1` with the
+    original's pokes for the hack too). The earlier 39 for 40 with `6E1` was that drift.
+  - the code coverage, original against the pack (the cycles each game instruction takes, frames
+    3001-3100, options `6C1`, `6E1`, `2E1`, `01`, `21`, slot 4 made ahead): the only differences are
+    at the hooked places and the instructions their debts cover (the object loop's free slot
+    `$E0CD`-`$E0DD`, the hit list `$9D75`-`$9D81`, the spawn `$9ACC`, the NMI `$E2E8`, the wait
+    `$C2FF`): no other game loop over the slots (the free-slot search `$DEF7`, the children's
+    spawn) runs differently in those scenes.
 - **Status split**: the IRQ (cut scenes, the stage's intros) at the same scanline as the
   original's on all 740 frames with an IRQ (USA, 6000 frames, two stage changes), its dot within
   one instruction but on 1; Japan (the FME-7's counter of CPU cycles): the same scanline on 271 of
@@ -345,14 +351,10 @@ Sunsoft FME-7) and the USA beta are done (section 4).
 
 - A shot of Gizmo's hitting an enemy in a margin was checked with a poked shot only: in play his
   shots live a few frames near him and he stays in the screen's middle.
-- With slotless on, from frame 3005 of the `pkH4` scene, the frames around each lag frame shift by
-  about 20 cycles against the original and one lag frame moves (3364): the records' path, not
-  traced to its instruction yet.
 - A slotless record made again by the game's spawn when the camera reaches it: not reached in
   play (stage 2's camera stops before the band).
-- Brief item 27 (a CDL diff of every game loop over the slot tables, every option combination):
-  the object loop, the hit list and the spawn are covered; the other loops over the slots were not
-  diffed.
+- The code coverage was compared in the stage-1 scene only (no child spawn there): a loop over
+  the slots that runs elsewhere (a boss's children) is not covered by it.
 
 ## Appendices
 
@@ -1365,7 +1367,12 @@ wide_nmi:
     INC      WV_BUILT
 :   LDA      $F0
     BMI      :+
+.if .defined(JAPAN) .or .defined(BETA)
     PLA                             ; LDA zp / BPL taken 6: the site's JSR 6
+.else
+    CHARGE   1                      ; LDA zp / BPL taken 7 (to another page, $E33D): the site's
+    PLA                             ; JSR 6
+.endif
     PLA
     JMP      NMI_SKIP
 :   DEBT     3                      ; LDA zp / BPL 5; the site's JSR 6 and its NOP 2
