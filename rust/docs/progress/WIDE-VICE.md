@@ -61,6 +61,13 @@ Branch `feat/wag-vice`, packs from `vicewide` (branch `wag-vice` of the packs' s
   ring (`c - 14` to `c + 22`). Gallery end at margin 128 now 2869 (the original 2566): the game's
   `$9C4A`, refused by the original for its slot, is made in the right margin and the end waits for
   it.
+- Round 7: the children's free slot search (bank 12 $8A99, $8AA9, $8AB2) gives back a margin
+  object's slot (reserve or removal) and takes the original's way; an object just past the band
+  stays the original's until its band test (script, removal, moves on status 0 in the game's
+  time); wide_nmi sets the hack RAM as at power-on for a state without the hold. EXTRACHK over
+  30 runs (stages 1-9, 14, 15; $001, $021, $6E5): no unheld read of a hack-marked object but the
+  loop's own slot test $F1F4. Judge's shn.st: lag 12/12, RAM 100/100. Gallery end at 128 back to
+  2567 (the original's). m0suite unchanged (16/16 lag, 1596/1600 RAM).
 
 ## Not checked
 
