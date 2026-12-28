@@ -186,3 +186,22 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
   DMC on or off): a slot loop still to find. st2new 6C1 parts at 1151: the game's spawn hands over
   an enemy made ahead that moved (by design).
 
+## Tenth pass (2026-12-28, the coordinator's three items)
+
+- f3845 (6C1, 01, 2E1, 21 from power-on): the first instruction that differs is the collision
+  lookup $C031 for slot 2's x ($DF32 -> $C000): the game's spawn of entry $12 (slot 2, f3844)
+  handed over the enemy made ahead, which had moved (x $AF for $A6, $04E2/$04F2). Not a slot loop.
+  With margin_freeze on (2E1, 21) the handover now keeps the game's fresh object (spawn_end): 2E1
+  and 21 exact to 6000 (cycles and RAM; 2E1 DMC on too). With the freeze off (6C1, 01) the moving
+  enemy carried on is the design: cycles part at 3845, RAM at 6000 differs in slot 2 and $9B only.
+- Hooks on a 3-cycle-or-longer instruction: the spawn on $9ACC (LDA $0589, after $9AC8's LDA # /
+  STA $1C), the children's search on $DEFB (CMP $0370,Y, each loop turn; the loop's first byte is
+  the BPL target, allowed as the hook's first byte), Japan's NMI tail on $E3C1 (JSR $E40A; $E3BF is
+  a branch target).
+- wide_vis reads $14/$20 before charging the RTS. The NMI's paths ($C05F, $C186, the sound engine
+  in 8 KiB bank 8) write neither; 400 frames of play watched: no interrupt writes them.
+- DMC on, 6E1: USA 0 cycles 1-4000; Japan, beta, Europe 0 on 1-3000 (unpinned); USA 2E1 0 on
+  1-6000. DMC off: pkH4 0 on 3001-3400; judge's scene, split (RAM outside the stack but slot 4),
+  flash, lag 40/40, st2new 6E1, s0_2999, parity 0/128: equal.
+- no_slowdown (6E5): +-1 a frame from frame 6, DMC on or off: the overclock's own timing change.
+
