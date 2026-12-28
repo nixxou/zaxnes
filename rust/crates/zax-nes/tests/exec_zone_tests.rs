@@ -647,3 +647,372 @@ fn an_fme7_irq_counter_stands_still_through_a_zone_hold_and_its_debt() {
         "the debt's 50 cycles"
     );
 }
+
+// ---------------------------------------------------------------------------------------------
+// Lot WAG-CORE2: the timeless zone polls interrupts where the game's instructions its charges
+// stand for would, and a DMA halts only its read cycles. Each test runs a game's code twice on
+// the same machine, once as the game has it and once with a patch's `JMP`/`JSR` into the zone,
+// whose code charges the replaced instructions one by one ($501E reads, $5023 writes, $5024 the
+// cycles of an instruction with more to come), and wants the same game cycles from both.
+// ---------------------------------------------------------------------------------------------
+
+/// A 32 KiB-PRG image of `mapper` (0 or 69, the FME-7) with `game` at $E000 (the fixed bank of
+/// both), `handler` at $E100: the reset vector at $E000, the NMI's and the IRQ's at $E100.
+fn timed_image(mapper: u8, game: &[u8], handler: &[u8]) -> Vec<u8> {
+    let mut image = minimal_rom(0x00, None, None);
+    image[6] = (mapper & 0x0F) << 4;
+    image[7] = mapper & 0xF0;
+    let base = 16 + 0x6000;
+    image[base..base + game.len()].copy_from_slice(game);
+    image[base + 0x100..base + 0x100 + handler.len()].copy_from_slice(handler);
+    let vectors = 16 + 0x8000 - 6;
+    image[vectors..vectors + 6].copy_from_slice(&[0x00, 0xE1, 0x00, 0xE0, 0x00, 0xE1]);
+    image
+}
+
+/// The machine of [`timed_image`], reset, the APU's frame IRQ off, the extension unlocked with
+/// `zone` as the pack's code and the timeless zone on (both runs alike: the game's own code never
+/// reaches the zone).
+fn timed_machine(image: &[u8], zone: &[u8]) -> (zax_nes::cpu::Cpu6502, zax_nes::NesBus) {
+    let mut bus = bus_with(image, "timed.nes");
+    let mut cpu = zax_nes::cpu::Cpu6502::new();
+    cpu.reset(&mut bus);
+    bus.write(0x4017, 0x40);
+    for byte in *b"WIDE" {
+        bus.write(0x5000, byte);
+    }
+    bus.ppu_mut().wide_mut().set_code(zone);
+    bus.write(0x500B, 0x80);
+    bus.write(0x5007, 0x40);
+    (cpu, bus)
+}
+
+/// Steps until `count` interrupt entries into the handler at $E100 (or `limit` steps): for each,
+/// the game cycle the entry began on and the return address it pushed.
+fn interrupt_entries(
+    cpu: &mut zax_nes::cpu::Cpu6502,
+    bus: &mut zax_nes::NesBus,
+    count: usize,
+    limit: usize,
+) -> Vec<(i64, u16)> {
+    let mut entries = Vec::new();
+    for _ in 0..limit {
+        let before = bus.cycle_count();
+        let pc = cpu.pc;
+        cpu.step(bus);
+        if cpu.pc == 0xE100 && pc != 0xE100 {
+            let s = u16::from(cpu.s);
+            let low = bus.peek(0x0100 + ((s + 2) & 0xFF));
+            let high = bus.peek(0x0100 + ((s + 3) & 0xFF));
+            entries.push((before, u16::from_le_bytes([low, high])));
+            if entries.len() == count {
+                break;
+            }
+        }
+    }
+    entries
+}
+
+/// The game instruction boundary a pushed return address stands for, from `(first, last,
+/// boundary)` address ranges of one run; `None` for an address that is no boundary of the
+/// game's. In the zone a boundary lasts from the end of a charge to the next charge (the hook's
+/// own instructions in between take no game time).
+fn boundary_of(ranges: &[(u16, u16, u8)], address: u16) -> Option<u8> {
+    ranges
+        .iter()
+        .find(|range| (range.0..=range.1).contains(&address))
+        .map(|range| range.2)
+}
+
+/// The FME-7 game: CLI / LDA $0300 / LDA $0300 / STA $0300 / INC $0300 / NOP / JSR $E020
+/// (LDA $0300 / RTS) / JMP $E011.
+const IRQ_GAME: [u8; 0x24] = [
+    0x58, 0xAD, 0x00, 0x03, 0xAD, 0x00, 0x03, 0x8D, 0x00, 0x03, 0xEE, 0x00, 0x03, 0xEA, 0x20,
+    0x20, 0xE0, 0x4C, 0x11, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xAD, 0x00, 0x03, 0x60,
+];
+
+/// Its patched form: the CLI, then JMP $2000 in place of the first LDA (its first three cycles),
+/// and JSR $2040 in place of the JSR (its six).
+fn irq_patched_game() -> Vec<u8> {
+    let mut game = IRQ_GAME.to_vec();
+    game[1..4].copy_from_slice(&[0x4C, 0x00, 0x20]);
+    game[0x0E..0x11].copy_from_slice(&[0x20, 0x40, 0x20]);
+    game
+}
+
+/// The zone: at $2000 the rest of the first LDA (1), the second (4), the STA (3 reads with more
+/// to come, then its write), the INC (4 reads, then its two writes), the NOP (2), JMP $E00E; at
+/// $2040 a charge of 0 (the JSR ended with its own cycles), the LDA (4), the RTS (6), RTS.
+fn irq_zone() -> Vec<u8> {
+    let mut zone = vec![0xEA; 0x50];
+    let a: [u8; 0x26] = [
+        0xA9, 0x01, 0x8D, 0x1E, 0x50, 0xA9, 0x04, 0x8D, 0x1E, 0x50, 0xA9, 0x03, 0x8D, 0x24, 0x50,
+        0xA9, 0x01, 0x8D, 0x23, 0x50, 0xA9, 0x04, 0x8D, 0x24, 0x50, 0xA9, 0x02, 0x8D, 0x23, 0x50,
+        0xA9, 0x02, 0x8D, 0x1E, 0x50, 0x4C, 0x0E, 0xE0,
+    ];
+    zone[..a.len()].copy_from_slice(&a);
+    let b: [u8; 0x10] = [
+        0xA9, 0x00, 0x8D, 0x1E, 0x50, 0xA9, 0x04, 0x8D, 0x1E, 0x50, 0xA9, 0x06, 0x8D, 0x1E, 0x50,
+        0x60,
+    ];
+    zone[0x40..0x40 + b.len()].copy_from_slice(&b);
+    zone
+}
+
+/// The game's boundaries (after the CLI, each instruction, the RTS and the loop) by address.
+const IRQ_GAME_BOUNDARIES: [(u16, u16, u8); 8] = [
+    (0xE001, 0xE001, 0),
+    (0xE004, 0xE004, 1),
+    (0xE007, 0xE007, 2),
+    (0xE00A, 0xE00A, 3),
+    (0xE00D, 0xE00D, 4),
+    (0xE00E, 0xE00E, 5),
+    (0xE020, 0xE020, 6),
+    (0xE023, 0xE023, 7),
+];
+/// The zone's: between the two charges of the STA ($200F-$2013) and of the INC ($2019-$201D)
+/// there is none.
+const IRQ_ZONE_BOUNDARIES: [(u16, u16, u8); 10] = [
+    (0xE001, 0xE001, 0),
+    (0x2005, 0x2007, 1),
+    (0x200A, 0x200C, 2),
+    (0x2014, 0x2016, 3),
+    (0x201E, 0x2020, 4),
+    (0x2023, 0x2023, 5),
+    (0xE00E, 0xE00E, 5),
+    (0x2045, 0x2047, 6),
+    (0x204A, 0x204C, 7),
+    (0x204F, 0x204F, 8),
+];
+
+/// Items 1 and 2: an FME-7 IRQ raised on every cycle of the sequence in turn is taken at the same
+/// game cycle and the same boundary of the game's code with the patch as without: never on the
+/// patch's entry, never between the two charges of one store, one instruction later when it rose
+/// on a charge's last cycle, at the `JSR`'s own end through a charge of 0.
+#[test]
+fn an_irq_is_taken_at_the_games_own_boundary_through_the_zones_charges() {
+    let handler = [0x4C, 0x00, 0xE1];
+    let original = timed_image(69, &IRQ_GAME, &handler);
+    let patched = timed_image(69, &irq_patched_game(), &handler);
+    let zone = irq_zone();
+    for counter in 0u16..64 {
+        let mut runs = Vec::new();
+        for image in [&original, &patched] {
+            let (mut cpu, mut bus) = timed_machine(image, &zone);
+            let [low, high] = counter.to_le_bytes();
+            for (command, parameter) in [(0x0E, low), (0x0F, high), (0x0D, 0x81)] {
+                bus.write(0x8000, command);
+                bus.write(0xA000, parameter);
+            }
+            let entries = interrupt_entries(&mut cpu, &mut bus, 1, 200);
+            assert_eq!(1, entries.len(), "counter {counter}: one IRQ");
+            runs.push(entries[0]);
+        }
+        let (game, hack) = (runs[0], runs[1]);
+        assert_eq!(game.0, hack.0, "counter {counter}: the entry's game cycle ({runs:04X?})");
+        let game_boundary = boundary_of(&IRQ_GAME_BOUNDARIES, game.1);
+        let hack_boundary = boundary_of(&IRQ_ZONE_BOUNDARIES, hack.1);
+        if game.1 == 0xE011 {
+            // Past the sequence: the loop, the zone's last return included.
+            assert!(
+                hack.1 == 0xE011 || hack_boundary == Some(8),
+                "counter {counter}: {runs:04X?}"
+            );
+        } else {
+            assert!(game_boundary.is_some(), "counter {counter}: {runs:04X?}");
+            assert_eq!(game_boundary, hack_boundary, "counter {counter}: {runs:04X?}");
+        }
+    }
+}
+
+/// The loop game of the NMI and DMC tests: LDA $0300 / STA $0300 / INC $0300 / JMP $E000.
+const LOOP_GAME: [u8; 12] = [
+    0xAD, 0x00, 0x03, 0x8D, 0x00, 0x03, 0xEE, 0x00, 0x03, 0x4C, 0x00, 0xE0,
+];
+
+/// Its patched form, JMP $2000 in place of the LDA, and the zone: the LDA's last cycle, the
+/// STA's three reads then its write, the INC's four reads then its two writes, JMP $E009.
+fn loop_patched() -> (Vec<u8>, Vec<u8>) {
+    let mut game = LOOP_GAME.to_vec();
+    game[0..3].copy_from_slice(&[0x4C, 0x00, 0x20]);
+    let zone = vec![
+        0xA9, 0x01, 0x8D, 0x1E, 0x50, 0xA9, 0x03, 0x8D, 0x24, 0x50, 0xA9, 0x01, 0x8D, 0x23, 0x50,
+        0xA9, 0x04, 0x8D, 0x24, 0x50, 0xA9, 0x02, 0x8D, 0x23, 0x50, 0x4C, 0x09, 0xE0,
+    ];
+    (game, zone)
+}
+
+const LOOP_GAME_BOUNDARIES: [(u16, u16, u8); 4] = [
+    (0xE003, 0xE003, 1),
+    (0xE006, 0xE006, 2),
+    (0xE009, 0xE009, 3),
+    (0xE000, 0xE000, 4),
+];
+const LOOP_ZONE_BOUNDARIES: [(u16, u16, u8); 5] = [
+    (0x2005, 0x2007, 1),
+    (0x200F, 0x2011, 2),
+    (0x2019, 0x2019, 3),
+    (0xE009, 0xE009, 3),
+    (0xE000, 0xE000, 4),
+];
+
+/// Item 1 with the NMI: vertical blanking's NMI, from loops started on every cycle of their
+/// period, is taken at the same game cycle and boundary with the patch, frame after frame (the
+/// handler's `RTI` going back into the zone).
+#[test]
+fn an_nmi_is_taken_at_the_games_own_boundary_through_the_zones_charges() {
+    let handler = [0x40];
+    let original = timed_image(0, &LOOP_GAME, &handler);
+    let (patched_game, zone) = loop_patched();
+    let patched = timed_image(0, &patched_game, &handler);
+    for delay in 0..17 {
+        let mut runs = Vec::new();
+        for image in [&original, &patched] {
+            let (mut cpu, mut bus) = timed_machine(image, &zone);
+            bus.write(0x2000, 0x80);
+            for _ in 0..delay {
+                bus.read(0x0000);
+            }
+            runs.push(interrupt_entries(&mut cpu, &mut bus, 4, 200_000));
+        }
+        assert_eq!(4, runs[0].len(), "delay {delay}: four NMIs");
+        for (game, hack) in runs[0].iter().zip(&runs[1]) {
+            assert_eq!(game.0, hack.0, "delay {delay}: the entry's game cycle");
+            assert!(boundary_of(&LOOP_GAME_BOUNDARIES, game.1).is_some());
+            assert_eq!(
+                boundary_of(&LOOP_GAME_BOUNDARIES, game.1),
+                boundary_of(&LOOP_ZONE_BOUNDARIES, hack.1),
+                "delay {delay}: {game:04X?} {hack:04X?}"
+            );
+        }
+    }
+}
+
+/// Items 3 and 4: with the DMC fetching a byte every 432 cycles, the loop's turns start on the
+/// same game cycles with the patch as without, from every phase: a fetch due on a charge's last
+/// read halts it there and owes the read (the zone's next fetch no longer takes that halt held),
+/// one due on a store's write waits for the next read as on the console (a `$5023` charge), and a
+/// halt the zone's fetch takes after a write charge is the game's cycle.
+#[test]
+fn a_dmc_fetch_halts_the_charges_on_their_read_cycles_alone_and_costs_the_games_cycles() {
+    let original = timed_image(0, &LOOP_GAME, &[0x40]);
+    let (patched_game, zone) = loop_patched();
+    let patched = timed_image(0, &patched_game, &[0x40]);
+    for delay in 0..17 {
+        let mut runs = Vec::new();
+        for image in [&original, &patched] {
+            let (mut cpu, mut bus) = timed_machine(image, &zone);
+            // Rate 15 with the loop flag, one byte at $C000, playing.
+            for (register, value) in [(0x4010, 0x4F), (0x4012, 0x00), (0x4013, 0x00), (0x4015, 0x10)] {
+                bus.write(register, value);
+            }
+            for _ in 0..delay {
+                bus.read(0x0000);
+            }
+            let mut turns = Vec::new();
+            while turns.len() < 400 {
+                let pc = cpu.pc;
+                cpu.step(&mut bus);
+                if cpu.pc == 0xE000 && pc != 0xE000 {
+                    turns.push(bus.cycle_count());
+                }
+            }
+            runs.push(turns);
+        }
+        let first = runs[0].iter().zip(&runs[1]).position(|(a, b)| a != b);
+        assert_eq!(None, first, "delay {delay}: the turns' game cycles");
+    }
+}
+
+/// Item 5: the console's reset puts the extension back to its power-on registers: locked, the
+/// timeless zone off (`$5007`), no overclock, its RAM cleared, as a pack's reset path finds it at
+/// power-on (it then unlocks it again itself).
+#[test]
+fn a_soft_reset_puts_the_extension_back_to_its_power_on_state() {
+    let mut core = common::machine_with(&minimal_rom(0x01, None, None), "Minimal.nes");
+    for byte in *b"WIDE" {
+        core.write_memory(0x5000, byte);
+    }
+    core.write_memory(0x5007, 0x44);
+    core.write_memory(0x5006, 12);
+    core.write_memory(0x5200, 0x5A);
+    assert_eq!(Some(0x44), core.bus().ppu().wide().read(0x5007));
+    core.soft_reset();
+    let wide = core.bus().ppu().wide();
+    assert!(!wide.unlocked(), "locked again");
+    assert_eq!((0, 0), (wide.layout(), wide.overclock()));
+    for byte in *b"WIDE" {
+        core.write_memory(0x5000, byte);
+    }
+    assert_eq!(Some(0), core.bus().ppu().wide().read(0x5200), "the RAM cleared");
+}
+
+/// The demo game's ROM (`zax-app/demo`, kept out of git), whose built-in hack pack runs its code
+/// in the zone; `None` without it (the tests below then return early).
+fn flappy() -> Option<Vec<u8>> {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../zax-app/demo/FlappyZaxNes.nes");
+    std::fs::read(path).ok()
+}
+
+fn flappy_core(image: &[u8], patches: bool) -> zax_nes::NesCore {
+    let mut core = zax_nes::NesCore::new();
+    core.set_builtin_patches(patches);
+    assert!(core.load_rom(image, "FlappyZaxNes.nes").success);
+    core.set_widescreen_margin(if patches { 64 } else { 0 });
+    core
+}
+
+/// Item 5 with a pack: after the reset the pack's zone is booted again as at power-on (unlocked,
+/// the zone on), with `$5007` and the overclock at their power-on values.
+#[test]
+fn a_soft_reset_boots_a_packs_zone_again_as_at_power_on() {
+    let Some(image) = flappy() else {
+        eprintln!("skipped: no FlappyZaxNes.nes in zax-app/demo");
+        return;
+    };
+    let mut core = flappy_core(&image, true);
+    for frame in 0..300 {
+        core.run_frame(if (90..95).contains(&frame) { 0x08 } else { 0 });
+    }
+    let wide = core.bus_mut().ppu_mut().wide_mut();
+    // From the zone with its data at $3000: the registers as the zone's code reaches them.
+    wide.write(0x5006, 9);
+    wide.write(0x5007, wide.layout() | 0x40);
+    assert_eq!((0x40, 9), (wide.layout() & 0x40, wide.overclock()));
+    core.soft_reset();
+    let wide = core.bus().ppu().wide();
+    assert!(wide.unlocked(), "booted again");
+    assert_eq!(Some(0x80 | 0x40), wide.read(0x500B).map(|zone| zone & 0xC0), "the zone on");
+    assert_eq!((0, 0), (wide.layout(), wide.overclock()));
+}
+
+/// Item 6: a state made with the pack and its overclock asked for, loaded without the pack, runs
+/// the original game: the extension locked and no overclock left, whether the state carries the
+/// ROM's image or restores onto the ROM loaded (that case kept the hack's extension).
+#[test]
+fn a_state_of_the_pack_loaded_without_it_keeps_no_overclock() {
+    let Some(image) = flappy() else {
+        return;
+    };
+    let mut core = flappy_core(&image, true);
+    for frame in 0..200 {
+        core.run_frame(if (90..95).contains(&frame) { 0x08 } else { 0 });
+    }
+    core.bus_mut().ppu_mut().wide_mut().write(0x5006, 30);
+    assert_eq!(30, core.bus().ppu().wide().overclock());
+    for with_image in [true, false] {
+        let state = core.save_state(with_image).expect("a state");
+        let mut without = flappy_core(&image, false);
+        without.try_load_state(&state, 0).expect("the state loads");
+        let wide = without.bus().ppu().wide();
+        assert!(!wide.unlocked(), "image {with_image}: locked");
+        assert_eq!(0, wide.overclock(), "image {with_image}: no overclock");
+        without.run_frame(0);
+        assert!(!without.bus().ppu().wide().stalling());
+        // Loaded with the pack, the state keeps what it asked for.
+        let mut with = flappy_core(&image, true);
+        with.try_load_state(&state, 0).expect("the state loads");
+        assert_eq!(30, with.bus().ppu().wide().overclock(), "image {with_image}: with the pack");
+    }
+}
