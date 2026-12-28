@@ -112,7 +112,11 @@ scrolls back, as the decoder does. The climbing stages (mode 1, one screen) keep
   side (an object of the margins) it would land on a column the screen or the left margin shows,
   and the tile is left as it is.
 - **Children** (bank 12 `$8ABE`, `wide_child`): the child of an object still ahead of its column is
-  marked with its parent's slot, its slot given back with the parent's.
+  marked with its parent's slot, its slot given back with the parent's. The children's free slot
+  search (bank 12 `$8A97`: slots 15 to 5, 4, `$8AB0`: 3 to 1; `wide_free_*` at `$8A99`, `$8AA9`,
+  `$8AB2`) finds the slot the original finds: an object of the margins in a slot is given back
+  first (`evict_x`: the reserve for an entry the wide edge made ahead, else removed), so the game's
+  own test reads it free and takes the original's way (`BPL` taken), and the child is made there.
 - **Standing on an object** (`$F557`, `wide_near`): the op that lets Quinn stand on an object
   (`$F552`, the op table `$F363`) tested the low bytes of the x distance only (24 pixels); with
   margins the 16-bit distance is used: an object 256 pixels away is far.
@@ -159,7 +163,11 @@ page; the free slot's `BPL $F220` 4). No constant is tuned.
 The game's work for the objects the original does not have runs held (`HOLD_ON`/`HOLD_OFF`,
 `$501F`, back to `WV_HB` when an object's own hold runs). An object of the margins (`extra_of`) is
 an entry the wide edge made ahead of its column and still in its slot, a child of one, or an object
-past the original band `[-112, 368)` now or since (`WV_GONE`: the original removed it). Each slot
+the band kept past the original's `[-112, 368)` (`WV_GONE`: the original removed it at its band
+test). An object that has just gone past it is still the original's until its band test: its
+script, its removal and its moves run in the game's time that frame, the moves on status 0 as the
+original runs them on the object it has removed (`band_x`, `wide_post`), its status put back after
+them (unless they made a child in that slot, then the game's). Each slot
 loop's test of such an object takes the original's free-slot way (its cycles charged as the
 original's `BPL` skip), then its work runs held: the object loop from `$F1F9` (`wide_it`, a debt of
 1: `LDA 4`, `BPL 2` and the `JMP`'s 3 against `LDA 4`, `BPL 4`) to its moves' end (`wide_post`),
@@ -186,13 +194,24 @@ a write of the game's across a frame's end the RAM differs (the margin-0 checks'
 The NMI vector points at `wide_nmi` (`$FFFA`): when the layout's bit 6 is off (a savestate made
 without the pack's hold: an earlier pack, the option off, or the original), it writes `$5007`
 before the game's NMI code (`$E5A2`) and gives back its own 18 cycles that ran before the hold as
-a debt; otherwise it passes straight on, held. So a state made with `PATCH=0` and loaded with the
+a debt; otherwise it passes straight on, held. On that path it also sets the hack's RAM as at
+power-on (`$5200`-`$52FF`, `$5500`-`$56FF` but the saved registers `$5631`-`$5637`: zero), hides the
+second page's sprites and writes overclock 0: a state made with the pack off after a session with
+it carries that session's hack RAM (its margin `$5202`, its records), which no hook may read before
+`wide_frame` has run (from a state made at a frame's end every hook runs after this NMI). So a state made with `PATCH=0` and loaded with the
 pack has its hold from the first NMI: the cycles from the load to that NMI (a state is saved at a
 frame's end, so none of the hooks) are the only ones not held.
 
 Limits of the hold, by design: with `margin_enemies` off the layout's bit 6 is never set, so the
 aids' hooks (`no_slowdown`, `smooth_scroll`, `invincible`, `level_select`) run on the game's time
 and their debts are ignored.
+
+A limit of the asleep pictures, by design: the pack cannot know the original's later slot state. In
+8-1 (`walk1`, `$6E5`, margin 128) the entry `$92AB` is made ahead as an asleep picture at frame
+530; at its column (frame 629) the game refuses it, its slot 4 busy with the game's own enemy as in
+the original, so the picture is dropped where it stands, in the margin at the 4:3 edge, as the
+original never shows that enemy. Dropping it earlier would need the original's slot 4 at frame 629,
+which only running the original ahead would give.
 
 The code takes 2 KiB resident (`$2000`-`$27FF`: the hooks' entries, the charges, the frame, the
 shared routines), page 0 (`$2800`-`$2FFF`, the margins' paths of the hooks) and page 1 (shown at
@@ -205,7 +224,7 @@ pictures, the handover).
 column and row, `$5260` alive, `$5270` asleep, `$5280`/`$5290` the scripts, `$52A0` captured,
 `$52B0`-`$52D7` the reserve, `$52E0` children, `$52F0` play; `$5601`-`$5602` the pictures' turn,
 `$5629`-`$562B` the asleep cache, `$5630`-`$5641` the hold's base, the hooks' and the NMI's saved
-registers, the long charges; `$5650`-`$565F` the slots kept past the original's band (`WV_GONE`); `$5500`-`$554F` the slotless records,
+registers, the long charges; `$5642`-`$5643` the object in its first frame past the band and its status; `$5650`-`$565F` the slots kept past the original's band (`WV_GONE`); `$5500`-`$554F` the slotless records,
 `$5800`-`$59FF` their sprites. The second sprite page `$5300`-`$54FF` and the report `$57F0` are
 left free.
 
@@ -274,17 +293,29 @@ left free.
   same places before the first death): 1-1 54/54/54, 3-1 7/7/7, 8-1 40/40/40, 78/78/78, 107/107/107,
   9-1 19/19/19 (original/64/128); `walk1` 600 frames 1-1 39/39/39, 8-1 0/0/0; 300 frames then
   standing 7-1 7/7/7. Over the whole 2000 frames (deaths at other moments, the plays parting):
-  1-1 128/128/128, 3-1 34/33/69, 8-1 151/150/150, 9-1 124/115/115. 64 and 128 give the same frames
+  1-1 128/128/128, 3-1 34/33/69, 8-1 151/150/150, 9-1 124/115/115 (at 128 now 128, 70, 150 and
+  124, the original's last frame of an object past the band run in the game's time). 64 and 128 give the same frames
   but 3-1's second life.
 - **The galleries' end** (4-1 gallery, `sh.st`, the judge's `gal.txt`): from a state made with
   `PATCH=0` (`shn.st`, `gal.txt` one frame later), `$6E1`, margin 0: the lag frames the original's
   frame for frame over 8000 frames (21 and 21), the layout `$44` from frame 1, the CPU RAM equal at
-  37 snapshots (frames 1, 2, 3, every 240th, 8000). With `$6E3` the stage ends at frame 2566 in both
-  (2567 from `sh.st`). At margin 128 it ends at 2869: the wide run's slot-7 enemy (`$9C12`) left the
-  original band (its object removed in the original's terms), so the game's own entry `$9C4A`, which
-  the original refuses at frame 2042 (its own `$9C12` still in slot 7), is made, and walks in the
-  right margin out of the 4:3 sight's reach until it leaves the band (frame 2800); the end waits for
-  it as the original's waits for any of its enemies.
+  37 snapshots (frames 1, 2, 3, every 240th, 8000). With `$6E3` the stage ends at frame 2567 from
+  `sh.st` at margins 0 and 128, as the original's (2869 at 128 before objects in their last frame
+  past the band were run as the original's).
+- **A state from an earlier session with the pack** (the judge's `shn.st`: `sh.st`, 60 frames with
+  `PATCH=0`, its hack RAM that session's, `$5202` = `$80`), `gal.txt` 60 frames later, `$6E1`,
+  margin 0, 2000 frames: lag 12 and 12 frame for frame, the CPU RAM equal at all 100 snapshots
+  (every 20th frame; 48 differed before `wide_nmi` set the hack RAM as at power-on).
+- **Objects of the margins in the game's time** (the judge's `EXTRACHK`: an indexed read of
+  `$0160`-`$035F` for a slot whose object is the margins' while the machine is not held), stages
+  1, 2, 3, 5, 6, 7, 8, 9, 14 and 15, `walk1` 1500 frames, `$001`, `$021`, `$6E5`, margin 128 (30
+  runs): for the objects the hack's state marks (`WV_MADE`, `WV_CHILD`, `WV_GONE`) only the object
+  loop's own slot test `$F1F4` (`LDA $0160,X`, the original's cycles, its `BPL` then the original's
+  free way, `wide_it`); none at the children's search `$8A99` (hooked). The other reads the check
+  counts by position alone (an object past `[-112, 368)` whose band test has not run yet) are the
+  original's own: the frame it moves out (its moves, its draw) and the next, its script and its
+  band test, the original's last frame of it; and the transient x of `$8902`/`$8912` (`INC`/`DEC
+  $0200,X` before the low byte's `STA`).
 - **Aids.** Level select: Select in a scene opens the menu, Up x3 then A starts 4-1. Invincible: an
   enemy pinned on Quinn leaves his life at 20 (13 without), the time poked to 2 stays at 1 alive.
   Smooth scrolling: the report equal to the picture's camera over 126 frames at margins 0 and 128.
@@ -365,6 +396,8 @@ WV_SX           = EXT + $632
 WV_SY           = EXT + $633
 WV_PY           = EXT + $634    ; page2_put's saved Y
 WV_NA           = EXT + $637    ; wide_nmi's saved A
+WV_KSL          = EXT + $642    ; the slot (+1) the band keeps in its first frame past the original's
+WV_KST          = EXT + $643    ; that object's status, while its moves run as the original's
 WV_GONE         = EXT + $650    ; per slot: kept past the original's band (an object it removed)
 WV_CX           = EXT + $635    ; a charge's saved X, its count
 WV_CN           = EXT + $636
@@ -548,9 +581,25 @@ wide_ai:
 wide_post:
     LDA      WV_HB
     BNE      @held
+    LDA      WV_KSL
+    BNE      @kept
     LDA      WV_SLEEP,X
     BNE      @x
     JMP      OBJ_AFTER
+@kept:
+    JSR      OBJ_AFTER              ; the original's moves of the object it has just removed
+    LDX      OBJ_SLOT
+    LDA      OBJ_STATUS,X           ; its slot taken by them (a child made in the free slot): the
+    BMI      :+                     ; game's new object, the kept one gone as in the original
+    LDA      WV_KST                 ; else the object of the margins again
+    STA      OBJ_STATUS,X
+    LDA      #$00
+    STA      WV_KSL
+    RTS
+:   LDA      #$00
+    STA      WV_GONE,X
+    STA      WV_KSL
+    RTS
 @x:
     JMP      post_x
 @held:
@@ -841,6 +890,28 @@ wide_child:
     CHARGE   5
     JMP      $8AC3
 
+; The children's free slot search (bank 12 $8A97: slots 15 to 5, then 4 but in mode $0A; $8AB0:
+; slots 3 to 1), each test a JMP in place of LDA $0160,X (4: 3 for the JMP, 1 charged; on at its
+; BPL $8ABC). An object of the margins in the slot (extra_of: one the original does not have) is
+; given back first (evict_x: the reserve for one the wide edge made ahead, else removed), so the
+; test reads the slot free and the game's BPL takes the original's way to the same slot.
+.macro FREE_HOOK back
+    LDA      WV_OM
+    BEQ      :+
+    LDA      OBJ_STATUS,X
+    BPL      :+
+    JSR      p1_evict
+:   LDA      OBJ_STATUS,X
+    CHARGE   1
+    JMP      back
+.endmacro
+wide_free_a:
+    FREE_HOOK $8A9C
+wide_free_b:
+    FREE_HOOK $8AAC
+wide_free_c:
+    FREE_HOOK $8AB5
+
 ; The test of an object on the screen before it hurts the player from afar ($F3A8, JMP in place
 ; of LDA $0170,X / AND #$10: 4, 2) and a tile the player's attack breaks ($D279, the same in
 ; place of LDA $0170,X / ORA #$0C).
@@ -910,8 +981,10 @@ aim_game:
     JMP      AIM_BACK
 
 ; A in slot X's object of the margins (1, Z clear) or not (0): an entry the wide edge made ahead
-; of the game's own column and still in its slot, a child of one, or one past the original's band
-; now or since (where the original removed it, WV_GONE). X and Y kept.
+; of the game's own column and still in its slot, a child of one, or one the band kept past the
+; original's (WV_GONE: the original removed it at its band test, $F283). An object only now past
+; the band, its band test not yet run, is still the original's: its script, its removal and its
+; moves run in the game's time this frame as in the original (band_x, wide_post). X and Y kept.
 extra_of:
     LDA      WV_MADE_HI,X
     BEQ      :+
@@ -920,8 +993,6 @@ extra_of:
 :   LDA      WV_CHILD,X
     ORA      WV_GONE,X
     BNE      @yes
-    JSR      past_band
-    BCS      @yes
     LDA      #$00
     RTS
 @yes:
@@ -1006,15 +1077,43 @@ debt_18:
 ; hook from a state made at a frame's end, turns it on, and gives back the 18 cycles its own
 ; first instructions took before the hold (STA 4, LDA 4, AND 2, BNE 2, LDA 2, STA 4) as a debt.
 ; With the hold on (every other NMI) the whole path is held: no time.
+; Such a state may also carry the hack's RAM of an earlier session with the pack (a state made
+; with the pack off after one with it): no hook may read it before wide_frame runs, so the hack's
+; RAM is set as at power-on (zero: $5200-$52FF, $5500-$56FF but the saved registers $5631-$5637)
+; and the second page's sprites hidden; the overclock is 0 until wide_frame sets it.
 wide_nmi:
     STA      WV_NA
     LDA      WIDE_LAYOUT
     AND      #$40
-    BNE      :+
+    BNE      @on
     LDA      #LAYOUT
     STA      WIDE_LAYOUT
+    STX      WV_SX
+    LDX      #$00
+    TXA
+@zero:
+    STA      EXT + $200,X
+    STA      EXT + $500,X
+    CPX      #$31
+    BCC      :+
+    CPX      #$38
+    BCC      :++
+:   STA      EXT + $600,X
+:   INX
+    BNE      @zero
+    STA      WIDE_OVERCLOCK
+    LDA      #$F8
+@hide:
+    STA      PAGE2,X
+    INX
+    INX
+    INX
+    INX
+    BNE      @hide
+    LDX      WV_SX
     DEBT     18
-:   LDA      WV_NA
+@on:
+    LDA      WV_NA
     JMP      NMI_GAME
 NMI_GAME        = $E5A2
 
@@ -1076,6 +1175,8 @@ p1_records:
     P1_CALL  records_frame
 p1_clear:
     P1_CALL  records_clear
+p1_evict:
+    P1_CALL  evict_x
 
 ; ---------------------------------------------------------------------------------------------
 ; The frame's settings (the main loop's end, $E455, in place of JMP $E427: each frame the game
@@ -1741,7 +1842,16 @@ band_x:
 @keep:
     LDA      #$01                   ; kept past the original's band: from now on an object the
     STA      WV_GONE,X              ; original has removed (extra_of), wherever it goes
-    RTS
+    LDA      WV_HB                  ; its first frame past it (not held yet): the original runs
+    BNE      :+                     ; its moves ($F21D) on the object it has removed, status 0;
+    LDA      OBJ_STATUS,X           ; so do they, in the game's time (wide_post puts the status
+    STA      WV_KST                 ; back after them)
+    LDA      #$00
+    STA      OBJ_STATUS,X
+    INX
+    STX      WV_KSL
+    DEX
+:   RTS
 @remove:
     LDA      #$00                   ; removed as the game removes it, its record dropped (it
     STA      OBJ_STATUS,X           ; may be made again)
@@ -2508,6 +2618,32 @@ entry_x:
     CLC
     RTS
 
+; A slot the game's own search finds busy (the children's, wide_free_*): an object of the margins
+; in it (one the original does not have, extra_of) is given back as entry_x gives its slot back:
+; an entry the wide edge made ahead of its column waits in the reserve (margin_reserve), a child of
+; one or an object past the original's band (now or since) is removed; its children are the
+; game's from then on. The game's own object is left. X and Y kept.
+evict_x:
+    JSR      extra_of
+    BEQ      @done
+    LDA      WV_MADE_HI,X
+    BEQ      :+
+    LDA      WV_ALIVE,X
+    BEQ      :+
+    STY      WV_YSAVE
+    JSR      reserve_slot_entry
+    LDY      WV_YSAVE
+:   LDA      #$00
+    STA      OBJ_STATUS,X
+    STA      WV_GONE,X
+    STA      WV_ALIVE,X
+    STA      WV_SLEEP,X
+    STA      WV_MADE_HI,X
+    STA      WV_CHILD,X
+    JSR      children_free
+@done:
+    RTS
+
 ; The children marked with slot X as their parent: the game's own from now on.
 children_free:
     STX      WV_XSAVE
@@ -3207,6 +3343,11 @@ HOOKS = [
     (0xCDC6, 'bd 60 01', lambda s: jmp(s['wide_mover'])),
     (0xD118, 'bd 60 01', lambda s: jmp(s['wide_fall'])),
     (0xCDE2, 'bd 60 01', lambda s: jmp(s['wide_gal_end'])),
+    # The children's free slot search (bank 12): a slot an object of the margins holds is given
+    # back first, the original's free way taken.
+    ((12, 0x8A99), 'bd 60 01', lambda s: jmp(s['wide_free_a'])),
+    ((12, 0x8AA9), 'bd 60 01', lambda s: jmp(s['wide_free_b'])),
+    ((12, 0x8AB2), 'bd 60 01', lambda s: jmp(s['wide_free_c'])),
 ]
 # The game's code the hack relies on: (place, length).
 CHECKS = [(0xE427, 0x03)]
