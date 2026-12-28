@@ -118,11 +118,13 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
     the pack, where the reset that sets it never ran, so the first hook to run, often the NMI's,
     would else run in the game's time): `$5007` read and, without bit 6, written, the 20 cycles
     run before the hold given back with the hook's own debt; held, all of it is free.
-  - An interrupt: the core runs the entry of an NMI or IRQ taken while the CPU is in the zone in
-    the game's time (as the original, whose code would have been running). None is taken there in
-    this pack: it asks for no charge, so the machine never runs while the CPU is in the zone and
-    the PPU raises no NMI there, and the game takes no IRQ (MMC1 has none, the APU's frame IRQ is
-    off from the reset, `$4017` `$40` at `$EFF2`, and the code has no `CLI`).
+  - An interrupt: what makes the entry of an interrupt the game's time is the core's fix: the 7
+    cycles of the entry of an NMI or IRQ taken while the CPU is in the zone run held, and the
+    handler, from its first instruction, runs in the game's time (as in the original, where the
+    game's code would have been running). That rule holds whether or not one is taken; in this
+    pack the hooks ask for no charge, so the machine does not run while the CPU is in the zone, and
+    the game takes no IRQ (MMC1 has none, the APU's frame IRQ is off from the reset, `$4017` `$40`
+    at `$EFF2`, and the code has no `CLI`).
 - **The people in the margins** (`margin_enemies`, labelled "People in the margins": the maps' only
   moving things are their people, the fights are on their own screen). The game's sprites, slots
   and logic stay the original's: the sprites of a person that are in a margin are drawn there on
@@ -137,12 +139,17 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
     with the game's 8-bit x `$0550`, which the game keeps for every person), its picture as `$C876` reads it, its four sprites placed as
     the game places them (`$C974`); a sprite whose x's high byte is not 0 (the game draws those of
     high byte 0, and hides the others by the side flags) and that is in a margin of M (left from
-    `256 - M - 7`, right below `M`) is drawn, the game's rule of the rows applied (`$C90A`: a person
+    `256 - M - 7` to `-8`: one nearer, `-7` to `-1`, would show its right pixels over the centre,
+    where the game hides it; right below `M`) is drawn, the game's rule of the rows applied (`$C90A`: a person
     below or level with the leader hides a sprite of y below `$20`, one above it a sprite of y
     `$C0` up). The sprites of the last pass not made again are hidden.
   - `wide_load` (`$F8CD`, in place of `JSR $E7FC`, a map's people made) and `wide_battle` (bank 14
-    `$9B57` and `$E966`, in place of `JSR $9B5D`, a battle): the page hidden. During a menu the
-    game moves no person and the page stays.
+    `$9B57` and `$E966`, in place of `JSR $9B5D`, a battle): the page hidden. Before a menu the game finishes the
+    people's steps (`$F17D`-`$F189`: `$F70E` then the wait `$C0D5`, each frame until `$A0`'s low
+    nibble is 0); `wide_menu` only sets `WV_MW` and goes on to the wait with a `JMP` (the task's
+    stack, its pointer `$22` while it sleeps, as deep as the original's), and `wide_hide` draws the
+    people on each such frame after the game's build; `wide_pass`, `wide_load` and `wide_battle`
+    clear `WV_MW`. In the menu itself no person moves and the page stays.
   - **Still in the margins** (component `margin_freeze`, on by default, labelled "People of the
     margins shown still (as they left the screen)"): purely the drawing. The game's person goes on
     as in the original (no hook in its code: its steps, its timers and the random numbers they draw,
@@ -153,7 +160,9 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
     hack's RAM (`capture`, by slot at `$3500`-`$358F`: its block, its x and y against the block's
     estimate, its picture and attribute), drawn each pass from that block against the leader's and
     the scroll's phase (`copy_draw`, `phase`: the picture's scroll less the leader's block less 8
-    and 7, in pixels, as a person that stands is placed). Back in the window it shows where it is,
+    and 7, in pixels, as a person that stands is placed). A copy is drawn only while its block is
+    out of the window's columns (`dx` -10 or less, or 9 or more): a copy one column nearer would
+    put its sprites over the 4:3 picture. Back in the window it shows where it is,
     the copy dropped; a map's change drops them all. With the option off, or with no margin, each
     person is drawn where it is.
   - **Grey** (component `margin_freeze_tint`, on by default, "Still people in grey"): the copies'
@@ -190,7 +199,7 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
     screen's flash with it.
 - **Level select** (component `level_select`): `wide_level` at the field's test of the menu's
   buttons (`$F152`, in place of `LDA $F7 / AND #$A0`, A and the flags as the game's two
-  instructions leave them). B held and Select newly pressed (seen against the last field frame's
+  instructions leave them, X and Y kept: the Japanese Rev 1 keeps Y in `$F4` after it). B held and Select newly pressed (seen against the last field frame's
   buttons, `WV_PAD`, refreshed from `$F7` when the frame count `$33` went three or more past the
   last look: a Select held through a menu does nothing), standing (`$84` bit 0 clear): the party
   goes to the next place it has been in, as when it walks in through that place's door on the
@@ -679,6 +688,8 @@ page2_init:
 ; copies dropped.
 wide_load:
     HOLD_IN  0
+    LDA      #$00
+    STA      WV_MW
     JSR      page2_hide
     LDX      #$0F
     LDA      #$00
@@ -690,6 +701,8 @@ wide_load:
 ; A battle ($9B57 bank 14 and $E966, in place of JSR $9B5D): the map's people hidden.
 wide_battle:
     HOLD_IN  0
+    LDA      #$00
+    STA      WV_MW
     JSR      page2_hide
     JMP      BATTLE
 
@@ -697,28 +710,30 @@ wide_battle:
 ; menu ($F186, in place of JSR $C0D5): the game's sprites, then the people in the margins.
 wide_pass:
     HOLD_IN  0
+    PHP
+    PHA
+    LDA      #$00
+    STA      WV_MW                  ; out of the wait before a menu
+    PLA
+    PLP
     JSR      SPRITE_BUILD
     JMP      people
 
 ; The wait for the people's steps before a menu ($F186, in place of JSR $C0D5): the game's wait,
 ; which builds the game's sprites ($C0E2) and then sleeps a frame; the margins' people are drawn
-; with them, before the sleep (wide_hide, WV_MW set), so that both show on the same frame. A and
-; the flags as the game's wait leaves them.
+; with them, before the sleep (wide_hide, WV_MW set, cleared by the next field frame's pass, a
+; map's change or a battle), so that both show on the same frame. A JMP: the stack the task
+; sleeps on is the original's (its saved pointer $22 the same). A and the flags kept.
 MENU_WAIT       = $C0D5
 wide_menu:
     HOLD_IN  0
+    PHP
     PHA
     LDA      #$01
     STA      WV_MW
     PLA
-    JSR      MENU_WAIT
-    PHP
-    PHA
-    LDA      #$00
-    STA      WV_MW
-    PLA
     PLP
-    RTS
+    JMP      MENU_WAIT
 
 ; The game's wait's sprites hidden past the last ($C0E5, in place of JSR $C452, after its sprite
 ; build): during the wait before a menu (WV_MW), the margins' people drawn first; then the game's.
@@ -878,6 +893,12 @@ copy_draw:
     STA      WV_BSC
     JSR      relpos
     BCC      :+
+    RTS
+:   LDA      WV_DX                  ; only while its block is out of the window's columns (-9 to 8):
+    CLC                             ; nearer, its sprites at the screen's edge would show over the
+    ADC      #$09                   ; centre
+    CMP      #18
+    BCS      :+
     RTS
 :   JSR      estimate
     LDA      G_FX,X
@@ -1139,7 +1160,9 @@ sprite:
     BEQ      @right
     CMP      #$FF
     BNE      @done
-    LDA      WV_HX                  ; the left margin: from 256 - M - 7
+    LDA      WV_HX                  ; the left margin: from 256 - M - 7 to -8 (nearer, its
+    CMP      #$F9                   ; right pixels would show over the centre, where the game
+    BCS      @done                  ; hides such a sprite)
     CMP      WV_LV
     BCS      @drawn
 @done:
@@ -1382,10 +1405,10 @@ wide_level:
     EOR      #$FF
     AND      JOYPAD
     AND      #IN_SELECT
-    TAY
+    STA      WV_T1                  ; (not Y: the game keeps its Y through $F152, saved at $F4 later)
     LDA      JOYPAD
     STA      WV_PAD
-    TYA
+    LDA      WV_T1
     BEQ      @game
     LDA      JOYPAD
     AND      #IN_B
