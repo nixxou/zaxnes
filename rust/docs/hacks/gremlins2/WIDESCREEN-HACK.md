@@ -203,7 +203,15 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   ahead as free, so when the first slot it would take holds one, that enemy is dropped (the
   margins' scan makes it again) and the game's search, in game time, takes the original's slot
   (`wide_freeid`). The flash item's damage to every enemy (`$C98B`-`$C9C1`, item 3): an enemy
-  made ahead is a free slot there, no damage, the original's cycles (`wide_flash`).
+  made ahead is a free slot there, no damage, the original's cycles (`wide_flash`). A slot the hack takes
+  for an enemy made ahead keeps the original's free slot's leftovers (its 32 columns and `$015A`,
+  saved in the slot's shadow block before the hack's spawn) and gets them back on every way it is
+  given back (dropped for the children or the game's spawn, made a record, removed by `$DED0`,
+  handed over at the game's spawn, which then writes on the original's leftovers): a child's
+  setup, which writes only some columns, inherits what the original's does. The game's spawn is
+  told in advance whether it makes the entry (a free slot, not made already, not done), so those
+  leftovers go back only where it writes. The hooks after the game's shots, its hit test and the
+  sprite build's end keep the game's X and Y (the NMI saves them, `$9C`/`$9D`, in the wait).
   The game's routines the hack calls for objects the original does not have run held through
   `$501F` (an asleep enemy's `$DC21`, the margins' `$9AA7` and `$9AC8`, a record's `$DED0`), as do
   the handlers of enemies made ahead (wide_ai, ended at the loop's next slot `$E0D9`) until the
@@ -850,6 +858,7 @@ wide_freeid:
     AND      ALIVE_LO,Y
     STA      ALIVE_LO,Y
     JSR      slot_clear
+    JSR      left_load              ; as the original's free slot holds it
     LDA      #$01
     STA      WV_PEND
 @back:
@@ -1127,7 +1136,9 @@ pic_keep:
 wide_lspawn:
     JSR      hold_in                ; (a state made without the pack)
     LDA      WV_HSP
-    BNE      @game
+    BEQ      :+
+    JMP      @game
+:
     TYA
     LSR      A
     STA      WV_LE
@@ -1166,7 +1177,30 @@ wide_lspawn:
     STA      SN_MISC
     LDA      #$FF
     STA      OBJ_ID,X
-:   TSX                             ; the spawn's return (its caller's): through spawn_end
+:   LDA      #$00                   ; will the spawn make it? (a slot free, the entry not made
+    STA      WV_WS                  ; already, not done: the game's own tests)
+    JSR      first_free
+    STX      WV_FF
+    TXA
+    BMI      @nows
+    LDA      WV_LE
+    JSR      find_id
+    BEQ      @nows
+    LDX      WV_LE
+    LDA      $0100,X
+    BNE      @nows
+    INC      WV_WS
+    LDX      WV_LS                  ; then the slots it writes hold the original's leftovers: the
+    BMI      :+                     ; entry's own, and one made ahead it takes for it
+    JSR      left_load
+:   LDX      WV_FF
+    LDA      WV_HID,X
+    BEQ      @nows
+    CPX      WV_LS
+    BEQ      @nows
+    JSR      left_load
+@nows:
+    TSX                             ; the spawn's return (its caller's): through spawn_end
     LDA      $0103,X
     CLC
     ADC      #$01
@@ -1188,14 +1222,18 @@ wide_lspawn:
     JMP      debt3                      ; LDA # / STA zp 5; the site's JSR 6 and its NOP 2
 
 spawn_end:                          ; (the callers' JMP next: no register kept)
+    LDY      #$FF
+    LDA      WV_WS
+    BEQ      :+
     LDA      WV_LE
     JSR      find_id
-    STY      WV_LF                  ; ($FF: not made)
+:   STY      WV_LF                  ; ($FF: not made)
     LDX      WV_LS
     BMI      @hid
     TYA
     BPL      @made
-    LDA      WV_LE                  ; not made: the hack's object back
+    JSR      col_load               ; not made: the hack's object back
+    LDA      WV_LE
     STA      OBJ_ID,X
     BPL      @hid
 @made:
@@ -1228,6 +1266,140 @@ spawn_end:                          ; (the callers' JMP next: no register kept)
     DEX
     BPL      @slot
     JMP      (WV_LRL)
+
+; The leftovers of a free slot (brief item 27): the columns ($0300-$04F0) and $015A of a slot
+; the hack is about to take for an enemy made ahead, which the original's free slot keeps from its
+; last object (a child's setup writes only some of them). Kept in the slot's shadow block (unused
+; while the slot holds an enemy made ahead: SH_OK cleared), put back when the slot is given back.
+LEFT_OK         = 41            ; in the shadow block: 1 the leftovers kept
+WV_L0           = EXT + $262    ; $00/$01 through the copies
+WV_L1           = EXT + $263
+WV_LX           = EXT + $264
+WV_SPX          = EXT + $265    ; X and Y at the sprite build's end
+WV_SPY          = EXT + $266
+WV_RX           = EXT + $267    ; X and Y after the game's shots and hit test
+WV_RY           = EXT + $268
+WV_WS           = EXT + $269    ; 1: the game's spawn makes the entry
+WV_FF           = EXT + $26A    ; the slot it takes
+; $00:$01 to slot X's shadow block ($00/$01 kept in WV_L0/WV_L1).
+left_ptr:
+    LDA      $00
+    STA      WV_L0
+    LDA      $01
+    STA      WV_L1
+    STX      WV_LX
+    TXA
+    LSR      A
+    LSR      A
+    CLC
+    ADC      #>SH_BASE
+    STA      $01
+    TXA
+    AND      #$03
+    LSR      A
+    ROR      A
+    ROR      A
+    STA      $00
+    RTS
+left_back:
+    LDA      WV_L0
+    STA      $00
+    LDA      WV_L1
+    STA      $01
+    LDX      WV_LX
+    RTS
+; Slot X's leftovers kept (X kept, A and Y used).
+left_save:
+    JSR      left_ptr
+    LDY      #$00
+:   LDA      $0300,X
+    STA      ($00),Y
+    LDA      $0400,X
+    PHA
+    TYA
+    ORA      #$10
+    TAY
+    PLA
+    STA      ($00),Y
+    TYA
+    AND      #$0F
+    TAY
+    TXA
+    CLC
+    ADC      #$10
+    TAX
+    INY
+    CPY      #$10
+    BNE      :-
+    LDX      WV_LX
+    LDA      OBJ_FLAGS,X
+    LDY      #SH_FLAGS
+    STA      ($00),Y
+    LDA      #$00
+    LDY      #SH_OK
+    STA      ($00),Y
+    LDA      #$01
+    LDY      #LEFT_OK
+    STA      ($00),Y
+    JMP      left_back
+; Slot X given back: its leftovers put in again (when kept), the marks cleared (X kept).
+left_load:
+    JSR      left_ptr
+    LDY      #LEFT_OK
+    LDA      ($00),Y
+    BEQ      @done
+    LDA      #$00
+    STA      ($00),Y
+    LDY      #$00
+:   LDA      ($00),Y
+    STA      $0300,X
+    TYA
+    ORA      #$10
+    TAY
+    LDA      ($00),Y
+    STA      $0400,X
+    TYA
+    AND      #$0F
+    TAY
+    TXA
+    CLC
+    ADC      #$10
+    TAX
+    INY
+    CPY      #$10
+    BNE      :-
+    LDX      WV_LX
+    LDY      #SH_FLAGS
+    LDA      ($00),Y
+    STA      OBJ_FLAGS,X
+@done:
+    JMP      left_back
+; Slot X's leftovers forgotten (the slot now the original's object's).
+left_drop:
+    JSR      left_ptr
+    LDA      #$00
+    LDY      #LEFT_OK
+    STA      ($00),Y
+    JMP      left_back
+
+; The slot the list's spawn takes ($9AC8: the first free of 0-7, else of 8-9), in X ($FF: none).
+first_free:
+    LDX      #$00
+    LDA      ALIVE_LO
+:   LSR      A
+    BCC      @done
+    INX
+    CPX      #$08
+    BNE      :-
+    LDA      ALIVE_HI
+:   LSR      A
+    BCC      @done
+    INX
+    CPX      #$0A
+    BNE      :-
+    LDX      #$FF
+@done:
+    RTS
 
 res_end:
 
@@ -1493,6 +1665,8 @@ wide_spr_start:
 ; one turned each frame so that a full page drops other ones each frame; then the game's end.
 wide_spr_end:
     JSR      hold_in                ; (a state made without the pack)
+    STX      WV_SPX                 ; X and Y kept for the game's fill (its BPL out keeps
+    STY      WV_SPY                 ; them: the NMI's $9C, $9D in the wait)
     LDX      OAM_NEXT
     STX      WV_APP0
     LDA      WV_NBUF
@@ -1570,6 +1744,8 @@ wide_spr_end:
 @done:
     LDA      #$01                   ; a play build counted: the wait counts no other loop's frame
     STA      WV_PB
+    LDX      WV_SPX
+    LDY      WV_SPY
     JMP      SPR_FILL
 
 ; The frame's wait (the game's LDA $F0 / ORA #$80 at $C2FB, every loop's): when no play frame
@@ -1765,7 +1941,10 @@ wide_ai:
     LDX      SLOT
     LDA      OBJ_ID,X
     CMP      #$FF
-    BEQ      @skip
+    BNE      @here
+    JSR      left_load              ; removed: as the original's free slot holds it
+    JMP      @skip
+@here:
     LDA      WV_ANCH
     BNE      :+
     LDA      WV_K                   ; no anchor: in the screen's middle (awake), or above or
@@ -2244,6 +2423,12 @@ wide_next:
     JMP      margin_join
 :   LDA      WV_HELD
     BEQ      :+
+    LDX      SLOT                   ; its slot freed by the game ($DED0): as the original's
+    LDA      OBJ_ID,X
+    CMP      #$FF
+    BNE      @kept
+    JSR      left_load
+@kept:
     LDA      WV_R9E
     STA      $9E
     LDA      WV_R9F
@@ -2517,14 +2702,20 @@ HIT_BY          = $C7A5
 wide_shots:
     JSR      hold_in                ; (a state made without the pack)
     JSR      SHOTS_RUN
+    STX      WV_RX                  ; the game's X and Y kept (the caller's code after keeps them)
+    STY      WV_RY
     LDX      #$09
 :   LDA      GH_ON,X
     BNE      @some
     DEX
     BPL      :-
-    RTS
+    BMI      @out
 @some:
-    JMP      p1_ghosts
+    JSR      p1_ghosts
+@out:
+    LDX      WV_RX
+    LDY      WV_RY
+    RTS
 
 
 ; The hit test (bank 10's JSR $9D6C in $C67D): the game's, in game time; then the pairs the
@@ -2532,10 +2723,14 @@ wide_shots:
 wide_hits:
     JSR      hold_in                ; (a state made without the pack)
     JSR      HITS_RUN
+    STX      WV_RX                  ; the game's X and Y kept
+    STY      WV_RY
     JSR      att_wide
     BEQ      :+
-    JMP      p1_hits
-:   RTS
+    JSR      p1_hits
+:   LDX      WV_RX
+    LDY      WV_RY
+    RTS
 
 
 
@@ -2645,10 +2840,7 @@ margin_entry:
     BCC      @wait
 :   LDA      WV_N
     BEQ      @wait
-    LDY      WV_I
-    HOLD_ON
-    JSR      LIST_SPAWN
-    HOLD_OFF
+    JSR      entry_spawn
     LDX      $1F                    ; the slot it took
     LDA      WV_I
     LSR      A
@@ -2769,6 +2961,7 @@ rec_keep:
     JSR      FREE_SLOT              ; the slot freed as the game frees one
     HOLD_OFF
     LDX      WV_K
+    JSR      left_load              ; as the original's free slot holds it
     RTS
 
 ; Each frame (wide_spawn, bank 0 at $8000): the records drawn, dropped or woken.
@@ -3192,6 +3385,23 @@ ghost_run:
     LDA      #$00
     STA      WIDE_HOLD
     RTS
+
+; The hack's spawn of entry WV_I / 2 (held), the free slot it takes kept with its leftovers.
+entry_spawn:
+    JSR      first_free
+    STX      WV_N
+    JSR      left_save
+    LDY      WV_I
+    HOLD_ON
+    JSR      LIST_SPAWN
+    HOLD_OFF
+    LDX      WV_N
+    LDA      WV_I
+    LSR      A
+    CMP      OBJ_ID,X
+    BEQ      :+
+    JSR      left_drop              ; not made there
+:   RTS
 
 p1_end:
 ```
