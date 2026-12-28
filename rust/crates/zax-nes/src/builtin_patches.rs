@@ -7754,8 +7754,8 @@ const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: true,
     },
-    // An entry made in a margin sleeps (its handler not run, its first frame's picture drawn)
-    // until it reaches the 32 pixels past the screen's edges, where the game makes its entries.
+    // An entry made in a margin sleeps (its handler not run, drawn still at its spawn state)
+    // until the game's own spawn makes that entry, which then starts where the copy stood.
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
