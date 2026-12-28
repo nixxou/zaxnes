@@ -1999,6 +1999,9 @@ impl NesCore {
         } else if !(self.fast_core && self.run_fast_frame(idle_loop)) {
             self.run_standard_frame(idle_loop);
         }
+        if self.bus.ppu().wide().has_own_banks() {
+            self.apply_own_banks();
+        }
         if let Some(decoder) = decoder {
             self.decode_margins(decoder);
         }
@@ -2109,6 +2112,9 @@ impl NesCore {
             return None;
         }
         self.slice = None;
+        if self.bus.ppu().wide().has_own_banks() {
+            self.apply_own_banks();
+        }
         if let Some(decoder) = frame.decoder {
             self.decode_margins(decoder);
         }
@@ -3306,6 +3312,16 @@ impl NesCore {
             nametable_written: &|_| 0,
         };
         ppu.find_playfield_end(decoder, &memory, Some(cartridge));
+    }
+
+    /// Lot WAG-CORECHR: the frame is over; its second-page sprites with their own CHR bank get
+    /// that bank's patterns (`Ppu2C02::apply_own_banks`), before a margin decoder reads the
+    /// records.
+    #[cold]
+    #[inline(never)]
+    fn apply_own_banks(&mut self) {
+        let (_, ppu, cartridge) = self.bus.decoder_parts();
+        ppu.apply_own_banks(cartridge);
     }
 
     #[inline(never)]
