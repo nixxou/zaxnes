@@ -171,3 +171,21 @@ Left:
   object acts in the margin.
 - A player's shot moved off-screen by the scroll correction (hi set without the removal test) is
   not marked.
+## Round 7 (2026-12-28)
+
+- Bank 07 A4BC's off-screen path (freeze off, an object the original has acting in the margin):
+  its writes to slot 0's bytes (INC $0420, $04F0 = $DC, $0500 = $80) made as the original's;
+  its writes to the object itself left out (the object acts). Not for held work.
+- Player's shots (attacks out of 4:3): the edge test marks on the low byte alone, the original's
+  test, so a shot the scroll correction (B475) took past the edge is marked at its next test
+  below 8. The original keeps a wrapped shot of 8 or more on the far side: left as an open point.
+- WV_NODRAW measured (NDCOUNT build, $59B8/$59BA, ndsuite.ps1 + ndcount.py, 7E1 m128, play frames
+  4200-6600): held objects not drawn on 457/408/393/544/390/460 frames of 2401 (t40 t29 t53
+  j33f4 j47f6l j61f5: 19.0, 17.0, 16.4, 22.7, 16.2, 19.2%), 1.04/1.12/1.10/1.13/1.01/1.51
+  objects per such frame, runs up to 108/68/188/89/210/129 frames. Not a rare flicker. No exact
+  pack-side cure (last set: wrong tiles; borrowing an unused slot: the slot-state leak; MMC3 CHR
+  ROM: no spare bank). Core feature written in the hack doc's open points: per second-page sprite
+  CHR bank (flags $5401+4n bit 1, bank table $5500+n, 1 KiB banks).
+- Freeze off (01) documented as designed in the hack doc.
+- 761 table unchanged (113 148 48 134 48 73; same camera 26/25); CDL from st_o4400: 21, 761, 7E1
+  equal 120 frames.
