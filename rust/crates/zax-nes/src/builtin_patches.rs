@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 255] = [
+const CATALOGUE: [BuiltinPatch; 260] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
