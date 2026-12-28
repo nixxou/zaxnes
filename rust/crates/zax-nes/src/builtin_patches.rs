@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 260] = [
+const CATALOGUE: [BuiltinPatch; 263] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6591,6 +6591,68 @@ const CATALOGUE: [BuiltinPatch; 260] = [
         zone_data: true,
         idle_loop: Some((0xE97B, 0xE980)),
     },
+    BuiltinPatch {
+        name: CLASHATDEMONHEAD_USA,
+        game: "Clash at Demonhead",
+        rom_name: "Clash at Demonhead (USA)",
+        source_crc: 0x82AF_A828,
+        // A hack pack (`clashatdemonheadwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/clashatdemonhead.rs`: the area's screens from the game's own map). The
+        // main loop waits for the NMI at $FF28 (CMP $20 / BEQ): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "clashatdemonhead-widescreen.zxpk",
+        options: CLASHATDEMONHEAD_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen fantome: more than 4 KiB of code shown, the extension at $5000-$5FFF.
+        zone_data: false,
+        idle_loop: Some((0xFF28, 0xFF2B)),
+    },
+    BuiltinPatch {
+        name: CLASHATDEMONHEAD_JAPAN,
+        game: "Clash at Demonhead",
+        rom_name: "Dengeki - Big Bang! (Japan)",
+        source_crc: 0x23BF_0507,
+        // The USA hack built for the Japanese code (`clashatdemonheadwide`, `tools/build.py
+        // --pack`, -D JAPAN: the play loop, the route map and the new game moved; banks 4 and 5,
+        // the fixed bank's code the hack uses, the RAM and the map's tables as the USA's).
+        bps: &[],
+        pack_file: "clashatdemonhead-japan-widescreen.zxpk",
+        options: CLASHATDEMONHEAD_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen fantome: more than 4 KiB of code shown, the extension at $5000-$5FFF.
+        zone_data: false,
+        idle_loop: Some((0xFF28, 0xFF2B)),
+    },
+    BuiltinPatch {
+        name: CLASHATDEMONHEAD_JAPAN_BETA,
+        game: "Clash at Demonhead",
+        rom_name: "Dengeki - Big Bang! (Japan) (Beta)",
+        source_crc: 0x0C46_2638,
+        // The USA hack built for the Japanese prototype (`clashatdemonheadwide`, `tools/build.py
+        // --pack`, -D BETA): the same code shifted in every bank, its RAM the same; the hooks'
+        // places found by their code (BETA_PLACES) and the decoder's bank 1 tables its own
+        // (`wide_decode/clashatdemonhead.rs`, CLASH_AT_DEMONHEAD_BETA).
+        bps: &[],
+        pack_file: "clashatdemonhead-japan-beta-widescreen.zxpk",
+        options: CLASHATDEMONHEAD_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen fantome: more than 4 KiB of code shown, the extension at $5000-$5FFF.
+        zone_data: false,
+        idle_loop: Some((0xFF28, 0xFF2B)),
+    },
 ];
 
 /// Name of the Tecmo Super Bowl (USA) widescreen patch.
@@ -8109,6 +8171,104 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Level select (Select in play clears the stage)",
         label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Clash at Demonhead (USA) widescreen patch.
+pub const CLASHATDEMONHEAD_USA: &str = "Clash at Demonhead (USA) widescreen";
+/// Name of the Dengeki - Big Bang! (Japan) widescreen patch.
+pub const CLASHATDEMONHEAD_JAPAN: &str = "Dengeki - Big Bang! (Japan) widescreen";
+/// Name of the Dengeki - Big Bang! (Japan) (Beta) widescreen patch.
+pub const CLASHATDEMONHEAD_JAPAN_BETA: &str = "Dengeki - Big Bang! (Japan) (Beta) widescreen";
+
+const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
+    // The objects of the margins drawn on the second sprite page from their world place: the game's
+    // own hidden ones (b7 of $0350,X clear, $F6F9's off-screen bands) and the area list's entries
+    // whose column is in a margin (bank 4's list, scanned after the sprite 0 split, bank 6 $B9B8);
+    // the frame's settings at the NMI ($FF06). The hack's code runs with the machine held, each
+    // hook giving back the game's cycles it stands in for: the frames end as the original's. Off
+    // or margin 0: the original game.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The list's entries of the margins stay asleep until their column reaches the screen, where the
+    // game makes them (pictures, or objects whose handler is skipped, bank 5 $8083). Off: the hack
+    // makes them at once and every object of the margins acts as on the screen: its handler runs
+    // at its place in the objects' loop, held, shown inside the screen, its distance to the
+    // player, what it makes and its terrain from its true place (src/wide.s run_inloop); the original's hidden path of it
+    // runs first on the game's time when the original keeps it, and the objects only the margins
+    // keep are held through the loop and the sprites' build.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (until their column reaches the screen)",
+        label_fr: "Ennemis endormis dans les marges (jusqu'\u{e0} ce que leur colonne atteigne l'\u{e9}cran)",
+        bit: 5,
+        default: true,
+    },
+    // The asleep pictures and objects of the margins drawn in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // Before the game makes an entry at its own column (bank 4 $82D3, $8301), the objects only the
+    // margins keep leave (those made ahead, and those past the original's far band): the game's limits
+    // per kind (fewer than 3 or 4 objects, bank 4 $8449, $843F) see the original's objects.
+    HackOption {
+        key: "margin_reserve",
+        label: "Next enemies on time (the margins' objects leave when the game makes its own)",
+        label_fr: "Ennemis suivants \u{e0} l'heure (ceux des marges partent quand le jeu fait les siens)",
+        bit: 9,
+        default: true,
+    },
+    // Asleep enemies take no slot: the list's entries of the margins are pictures only, and an object
+    // past the far band ($F79A) leaves its picture there; the game's objects are its own.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until the game makes them)",
+        label_fr: "Les ennemis endormis ne prennent pas de place (images jusqu'\u{e0} ce que le jeu les fasse)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's $FF09): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera of the next picture reported at the play loop's end (bank 6 $B9D1).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The energy's loss ($C4F9, every hit and hurting place) takes the game's own no-damage path, and
+    // the kind that empties it at once (bank 5 $907F) leaves it.
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // On the game's own route map (bank 2), at a new game and at each route's end: Select or Up the
+    // next route, Down the one before, Left/Right ten (42 routes); the game enters the one shown.
+    HackOption {
+        key: "level_select",
+        label: "Level select (on the route map: Select or Up/Down, Left/Right ten)",
+        label_fr: "Choix du niveau (sur la carte : Select ou Haut/Bas, Gauche/Droite dix)",
         bit: 4,
         default: false,
     },
@@ -12562,6 +12722,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         GARGOYLESQUEST2_USA,
         GARGOYLESQUEST2_EUROPE,
         REDARREMER2_JAPAN,
+        CLASHATDEMONHEAD_USA,
+        CLASHATDEMONHEAD_JAPAN,
+        CLASHATDEMONHEAD_JAPAN_BETA,
     ];
     if ASKED_88_AT_RESET.contains(&name) {
         return Some(88);
