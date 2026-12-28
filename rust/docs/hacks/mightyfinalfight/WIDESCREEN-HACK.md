@@ -296,9 +296,10 @@ play, through every stage to the ending).
     frame while the margins hold and draw their enemies, with every way of making them: Japan
     `6E1` (asleep pictures) 5500 frames, `2E1` (asleep, made ahead: `margin_freeze_slotless`
     off) 5500, `6C1` (awake, made ahead: `margin_freeze` off) 5500; Europe `6E1` 6000 and `2E1`
-    6000. The game's RAM ($14-$FF, $0300-$07FF) equal to the original's at 13 points of 3830
-    frames with `2E1` and `6C1` (Japan): the enemies made ahead leave no trace in it. The play
-    itself first differs after frame 5500 (an object kept alive in a margin by the wider band).
+    6000. With freeze on, the game's RAM ($14-$FF, $0300-$07FF), its sprite page and its banks
+    equal to the original's at every frame (6000 frames, the three builds): the enemies made ahead,
+    drawn only on the second page, leave no trace in it. With freeze off the play first differs when
+    an awake enemy made ahead walks onto the screen and meets the player (USA `6C1` frame 1861).
 - Lag (frames in play where the NMI ran and the play loop did not), 12000 frames of
   `press3.txt`, margin 128, `no_slowdown` off:
   - edge off (`6E1`, `2E1`, `6C1`): Europe the original's 6 frames in play exactly (3400, 3681,
@@ -347,9 +348,11 @@ play, through every stage to the ending).
 - Smooth scrolling: 197 of 198 moving frames of stage 1 equal to the picture's offset, the other
   the page's turn (256), at margins 128 and 0.
 - Savestates: a state of the original (frame 3000) loaded with the pack: every frame of 1500
-  equal to the original's from it at margin 0 (`7E1`; its first NMI makes the zone timeless, the
-  cycles it ran before given back: 10 by `wide_dma`'s debt before the DMA, which a debt does not
-  hold, 6 by the tick's) and at margin 128 (`6E1`); a state of the pack (margin 0, `7E1`)
+  equal to the original's from it at margin 0 (`6E1`, `001`; its first NMI makes the zone timeless,
+  the 22 cycles it ran before given back: 4 by `wide_dma`'s debt before the DMA, which a debt does
+  not hold, the rest even so that the DMA keeps the original's cycle parity, 18 by the tick's), and
+  with `level_select` or `smooth_scroll` alone (their hooks wake the zone and pay the debt at once);
+  a state of the pack from another session (another margin or options) drops that session's records; a state of the pack (margin 0, `7E1`)
   loaded without the pack: every frame equal to the original's; a state of the pack with
   `no_slowdown` (margin 128, `7E5`) loaded without it: `$5006` reads 0 at every frame (the core
   ends the overclock at the idle scan, so no state holds one), the game runs on.
@@ -623,6 +626,7 @@ WV_KEYO         = EXT + $2F3    ; the session's key (session): its options, its 
 WV_KEYM         = EXT + $2F4
 WV_KEYN         = EXT + $2F5    ; scratch
 WV_IB           = EXT + $2F6    ; in_band's screen x
+WV_LD           = EXT + $2F7    ; 1 while the list's work draws an object the original does not have
 REC_SLP         = EXT + $2D8    ; a record made ahead: $80 asleep, 0 awake (6)
 VIRT0           = EXT + $800    ; the enemies made ahead, kept here, never in the game's slots:
 VIRT1           = EXT + $900    ; record r's byte of table $0300 + 16 n at VIRTp + 16 n + r
@@ -871,9 +875,17 @@ wide_dma:
     JSR      wake
 :   LDA      WV_LATE                ; a debt left by a hook run in the game's time: what the cycles
     BEQ      @paid                  ; up to the DMA's STA $4014 hold (LDA # and its three reads, 5;
-    CMP      #6                     ; a debt does not hold the DMA), the rest at the tick
+    CMP      #6                     ; a debt does not hold the DMA), the rest at the tick; the rest
+    BCC      :+                     ; even, so that the DMA starts on the original's cycle parity
+    LDA      #5                     ; (its alignment cycle)
+:   STA      WV_KEYN
+    LDA      WV_LATE
+    SEC
+    SBC      WV_KEYN
+    LSR
+    LDA      WV_KEYN
     BCC      :+
-    LDA      #5
+    SBC      #$01                  ; (carry set: one less)
 :   STA      WIDE_DEBT
     EOR      #$FF
     SEC
@@ -1122,6 +1134,8 @@ draw_save:
     BPL      :-
     LDA      $13
     STA      WV_DS + 15
+    LDA      $10
+    STA      WV_DS + 16
     PLA
     TAX
     PLA
@@ -1162,6 +1176,8 @@ draw_restore:
     BPL      :-
     LDA      WV_DS + 15
     STA      $13
+    LDA      WV_DS + 16
+    STA      $10
     PLA
     TAX
     PLA
@@ -1483,6 +1499,7 @@ spr_body:
     ADC      ptr01
     STA      WV_SX
     LDA      WV_MD                  ; an object the original draws: its STA $0203,X, whatever
+    ORA      WV_LD
     AND      #$01                  ; the test then does (a margin object's: none, the original
     BNE      :+                     ; does not draw it)
     LDA      WV_SX
@@ -1496,6 +1513,7 @@ spr_body:
     STA      WV_SH
     BNE      @margin
     LDA      WV_MD                  ; inside the 4:3 picture: in the game's page for an object the
+    ORA      WV_LD
     AND      #$01                  ; original draws; on the second page for a margin object's
     BEQ      @shown                 ; (an asleep one's left out)
     LDA      WV_AH
@@ -1953,10 +1971,14 @@ list_pictures:
     STA      OBJ_ANIMFLAGS,Y
     LDA      #$01
     STA      WV_PIC
+    STA      WV_LD
     LDX      WV_I
+    JSR      draw_save              ; what the game's draw writes that the original does not, back
     JSR      DRAW_OBJECT
+    JSR      draw_restore
     LDA      #$00
     STA      WV_PIC
+    STA      WV_LD
     JSR      snap_to_slot
 @next:
     DEC      WV_R
@@ -2098,10 +2120,16 @@ list_ahead:
     LDX      WV_R
     LDY      WV_SLOT
     LDA      REC_SLP,X              ; asleep: the tint, and no sprite inside the 4:3 picture (an
-                                    ; awake one is drawn wherever it walks, the 4:3 screen too)
+                                    ; awake one is drawn wherever it walks: on the second page)
     STA      WV_ESLP,Y
+    LDA      #$01                  ; an object the original does not have: every sprite of it on
+    STA      WV_LD                  ; the second page, the game's page and $97 as the original's
     LDX      WV_SLOT
+    JSR      draw_save
     JSR      DRAW_OBJECT
+    JSR      draw_restore
+    LDA      #$00
+    STA      WV_LD
     LDX      WV_SLOT
     LDA      #$00
     STA      WV_ESLP,X
@@ -2483,7 +2511,11 @@ wide_dir:
 ; made 16 pixels past an edge of the screen is made past the edge of the objects' margin, as far
 ; from the band where the game pushes it back (104 + OM) as the game's.
 wide_gen:
-    SEQ      s_g1                   ; the STA's fourth read, its write
+    BIT      WIDE_LAYOUT            ; margin_edge_spawns alone: the zone made timeless here, the
+    BVS      :+                     ; wake's debt paid (the play loop, no sprite DMA near)
+    JSR      wake
+    JSR      pay_late
+:   SEQ      s_g1                   ; the STA's fourth read, its write
     STA      OBJ_XPAGE,Y
     SEQ      s_w1
     LDA      WIDE_OPTIONS
