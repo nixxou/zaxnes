@@ -186,7 +186,8 @@ fn tile(tables: &Tables, memory: &DecoderMemory<'_>, x: i32, y: i32) -> Option<(
     }
     let column16 = x >> 1;
     let screen = column16 >> 4;
-    if screen > i32::from(memory.ram(LAST_SCREEN)) {
+    // `$033E` is the area's count of screens: data screen `$033E` is the next list's header.
+    if screen >= i32::from(memory.ram(LAST_SCREEN)) {
         return None;
     }
     let column = u16::try_from(column16 & 15).ok()?;
