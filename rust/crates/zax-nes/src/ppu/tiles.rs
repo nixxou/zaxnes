@@ -1288,8 +1288,6 @@ impl Ppu2C02 {
     /// The sprites of the extension's second page whose band starts in `band`, after the
     /// console's 64: indices 128 and up, so below them all. They take the console's sprite size:
     /// 8 x 16 (PPUCTRL bit 5) draws each as the console does, both halves under the same index.
-    /// A sprite with its own CHR bank (its flags' bit 1, lot WAG-CORECHR) takes its patterns
-    /// from that bank instead ([`Self::emit_own_bank_sprite`]).
     fn capture_extra_sprites<K: BoardKind>(
         &mut self,
         band: i32,
@@ -1323,17 +1321,6 @@ impl Ppu2C02 {
             let top = top as i16;
             #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)] // n < 64.
             let index = 128 + n as i32;
-            if let Some(bank) = self.wide.extra_sprite_bank(n) {
-                self.emit_own_bank_sprite(
-                    index,
-                    top,
-                    bank,
-                    oam[(n * 4) + 1],
-                    &sprite,
-                    cart.as_deref(),
-                );
-                continue;
-            }
             let tile = u16::from(oam[(n * 4) + 1]);
             if (self.control & 0x20) == 0 {
                 self.emit_sprite(index, top, sprite_table + (tile * 16), &sprite, cart);
@@ -1352,61 +1339,92 @@ impl Ppu2C02 {
         }
     }
 
-    /// A second-page sprite with its own 1 KiB CHR bank `bank` (lot WAG-CORECHR): its patterns
-    /// read straight from the cartridge's CHR ([`Cartridge::chr_bank_tile_planes`]), never
-    /// through the board, whatever its banks; the tile number's low six bits pick the pattern
-    /// in the bank (the pattern table bit of PPUCTRL, or of the tile in 8 x 16, does not apply).
-    /// In 8 x 16 both halves come from the same bank: tiles `T & $3E` and `T | 1`, swapped by a
-    /// vertical flip as the console does. No CHR latch moves (MMC2, MMC4): these are not the
-    /// game's patterns. The PPU's own fetches never see the second page at all, so nothing here
-    /// can reach a board's PPU bus watch.
+    /// Lot WAG-CORECHR: gives the second page's sprites with their own CHR bank the patterns of
+    /// that bank, in the records captured since the last call of this frame. Called at the
+    /// frame's end, and at an OAM DMA before the extension latches the next page (a DMA during
+    /// the picture: the records before it are those of the page it replaces).
     ///
-    /// Out of line and cold: only a pack that asks for own banks comes here, and the capture code
-    /// inlined into the PPU's dot loop stays what it was (an inlined body here cost every game
-    /// about 4 instructions a dot in register pressure, callgrind +1.8 % on SMB1).
+    /// **A pass over the records, and not a test in the capture.** The capture is inlined into
+    /// the PPU's dot loop (`run_dots`), whose register allocation any change of it moves: an
+    /// own-bank test in [`Self::capture_extra_sprites`], even with its path out of line, cost
+    /// every game a spilled PPU pointer at each dot (callgrind +1.5 to +2.7 % on SMB1, Mega Man 2
+    /// and Duelito, a game without the extension). The capture is the one before the lot; this
+    /// pass, out of line, runs only once a pack latched an own bank.
+    ///
+    /// Each record of sprite n (index `128 + n`) is rewritten from the page latched now (the one
+    /// it was captured from): the pattern of its tile in the bank
+    /// ([`Cartridge::chr_bank_tile_planes`], never through the board), its tile number's low six
+    /// bits picking it (the pattern-table bits do not apply). In 8 x 16 both halves come from the
+    /// bank: `T & $3E` above and `T | 1` below, swapped by a vertical flip as the console does;
+    /// the record at the sprite's top + 8 is its lower half, and a sprite is 8 x 16 when that
+    /// half was captured, or (its lower half past the picture) when PPUCTRL bit 5 says so now.
+    /// The capture's CHR latch walk (MMC2, MMC4) saw these sprites as the game's tiles, as it
+    /// always did. Nothing reaches the board: no bank, no latch, no PPU bus watch.
     #[cold]
     #[inline(never)]
-    fn emit_own_bank_sprite(
-        &mut self,
-        index: i32,
-        top: i16,
-        bank: u16,
-        tile: u8,
-        sprite: &SpriteAttributes,
-        cartridge: Option<&Cartridge>,
-    ) {
-        let planes = |tile: u8| {
-            cartridge.map_or((0, 0), |cartridge| {
-                cartridge.chr_bank_tile_planes(bank, tile)
-            })
-        };
-        let add = |tiles: &mut TileBuffer, y: i16, (plane0, plane1): (u64, u64)| {
-            tiles.add(TileRecord::new(
-                plane0,
-                plane1,
-                sprite.x,
-                y,
-                index,
-                sprite.mirror_h,
-                sprite.mirror_v,
-                sprite.hidden,
-                sprite.palette,
-                false,
-            ));
-        };
-        if (self.control & 0x20) == 0 {
-            add(&mut self.tiles, top, planes(tile));
+    pub(crate) fn apply_own_banks(&mut self, cartridge: Option<&Cartridge>) {
+        let frame = self.vram_clock;
+        let records = self.tiles.records().len();
+        let from = self.wide.take_own_bank_cursor(frame, records);
+        if !self.wide.has_own_banks() || from >= records {
             return;
         }
-        let (upper, lower) = if sprite.mirror_v {
-            (tile | 1, tile & 0x3E)
-        } else {
-            (tile & 0x3E, tile | 1)
-        };
-        add(&mut self.tiles, top, planes(upper));
-        if i32::from(top) + 8 < VISIBLE_SCANLINES {
-            add(&mut self.tiles, top + 8, planes(lower));
+        let oam = *self.wide.extra_oam();
+        let tall_now = (self.control & 0x20) != 0;
+        let mut tall = 0u64;
+        for record in &self.tiles.records()[from..] {
+            if let Some(n) = Self::extra_sprite_number(record) {
+                let top = i32::from(oam[n * 4]) + 1;
+                if i32::from(record.y) == top + 8 || (top + 8 >= VISIBLE_SCANLINES && tall_now) {
+                    tall |= 1 << n;
+                }
+            }
         }
+        let wide = &self.wide;
+        for record in &mut self.tiles.records_mut()[from..] {
+            let Some(n) = Self::extra_sprite_number(record) else {
+                continue;
+            };
+            let Some(bank) = wide.extra_sprite_bank(n) else {
+                continue;
+            };
+            let tile = oam[(n * 4) + 1];
+            let top = i32::from(oam[n * 4]) + 1;
+            let pattern = if tall & (1 << n) == 0 {
+                tile
+            } else {
+                // The pattern below the pair's top: the lower half, or the upper one flipped.
+                let second = (i32::from(record.y) == top + 8) ^ record.mirror_v;
+                if second {
+                    tile | 1
+                } else {
+                    tile & 0x3E
+                }
+            };
+            (record.plane0, record.plane1) = cartridge.map_or((0, 0), |cartridge| {
+                cartridge.chr_bank_tile_planes(bank, pattern)
+            });
+        }
+    }
+
+    /// An OAM DMA just copied a new sprite page from CPU page `page` (the bus, once its last byte
+    /// is written): the own-bank pass first does the records of the page it replaces, then the
+    /// extension latches the new one ([`WideExtension::latch_sprites`]).
+    #[inline(never)]
+    pub(crate) fn latch_wide_sprites(&mut self, page: u8, cartridge: Option<&Cartridge>) {
+        if self.wide.has_own_banks() {
+            self.apply_own_banks(cartridge);
+        }
+        self.wide.latch_sprites(page);
+    }
+
+    /// The second page's sprite number of a sprite record (index 128 and up), `None` for any
+    /// other record.
+    fn extra_sprite_number(record: &TileRecord) -> Option<usize> {
+        if record.background {
+            return None;
+        }
+        usize::try_from(record.index - 128).ok().filter(|&n| n < 64)
     }
 
     fn sort_sprites_by_x(&mut self, count: usize) {
