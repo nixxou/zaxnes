@@ -42,6 +42,17 @@ decoder leaves the rows straddling the split (176) and the first column to the g
 against the original at margin 128 (7E1), 3000 frames: room `$1C` 133/133, `$39` 3/3, `$28`
 64/64 with the edge spawns off (the RAM the same frame for frame), none missing or late.
 
+Judge round 3 (CHANGES), all fixed: Kuros' item touch (`$8F68`) and the list's make
+(`$EBE4`, `$EC05`) see a margin object's slot as empty (found with a game-time instruction count
+against the original, `probes/cdlg.ps1` and `cdlcmp.py`: only the hook sites and their debts are
+left); a margin object reaching the game's band is handed to the game (removed, a picture until the
+game's scan makes it, as the original); the spells' hold on `$501F` bit 0; every hook's entry takes
+the timeless bit (`HOLD_IN`), so a state made without the pack and the aids without
+`margin_enemies` are exact. Power-on, the parity inputs, 2000 frames, options 0x01, 0x21, 0x81,
+0x108, 6E1 and 7E1 at margins 0 and 128, USA, Europe and a slowed USA ROM: the original's lag
+frames and `$87EA` on the original's cycle on every frame (7E1 at margin 128 excepted: its edge
+spawns part the game from the first generator's enemy, by design).
+
 ## Choices made without asking
 
 - Objects' margin capped at 160 (the list's band must stay within the builder's `[-256, 512)`).
@@ -50,6 +61,9 @@ against the original at margin 128 (7E1), 3000 frames: room `$1C` 133/133, `$39`
 - The level select uses existing doors into the five domains' main rooms.
 - An asleep or held object's slot is given back the time of an empty slot, the original not
   having that object yet; awake margin objects (`margin_freeze` off) run held.
+- A margin's object reaching the game's band is handed to the game (removed, a picture until the
+  game makes it from its list) rather than woken: the game's objects are then the original's,
+  and an awake one that moved in a margin goes back to its list place.
 - No spawn point is registered from a margin: the enemies of the levels' spawners are the game's,
   born where the original makes them; the margins show them once they are made.
 - A new room removes the margins' objects still marked.
