@@ -21,6 +21,7 @@ const CONTROL: usize = 3;
 const TILE: usize = 4;
 const LAYOUT: usize = 5;
 const ATTRIBUTE: usize = 6;
+const MID_DMA: usize = 7;
 
 /// PPUCTRL: NMI, sprites at $1000 (8 x 8), and 8 x 16.
 const CTRL_8X8: u8 = 0x88;
@@ -37,6 +38,9 @@ struct Config {
     layout: u8,
     attribute: u8,
     chr_ram: bool,
+    /// A second own-bank sprite at the top (y 8, bank `bank`), and an OAM DMA during the
+    /// picture, from the frame's first IRQ, after its bank was changed to `bank + 1`.
+    mid_dma: bool,
 }
 
 impl Config {
@@ -49,6 +53,7 @@ impl Config {
             layout: 0x04,
             attribute: 0,
             chr_ram: false,
+            mid_dma: false,
         }
     }
 }
@@ -78,6 +83,14 @@ impl Program {
     fn store(&mut self, address: u16, value: u8) {
         self.lda_i(value);
         self.sta(address);
+    }
+    /// A branch forward, its offset filled by [`Self::land`].
+    fn branch(&mut self, opcode: u8) -> usize {
+        self.bytes(&[opcode, 0]);
+        self.0.len()
+    }
+    fn land(&mut self, after_branch: usize) {
+        self.0[after_branch - 1] = (self.0.len() - after_branch) as u8;
     }
 }
 
@@ -115,6 +128,22 @@ fn image(config: Config) -> Vec<u8> {
     p.sta(0x5402);
     p.lda(CFG + BANK_HIGH as u16);
     p.sta(0x5403);
+    // With MID_DMA, sprite 1 of the second page at the top, its own bank the same.
+    p.lda(CFG + MID_DMA as u16);
+    let no_second = p.branch(0xF0); // BEQ
+    p.store(0x5304, 0x08);
+    p.lda(CFG + TILE as u16);
+    p.sta(0x5305);
+    p.store(0x5306, 0x00);
+    p.store(0x5307, 0x80);
+    p.store(0x5404, 0x00);
+    p.lda(CFG + FLAGS as u16);
+    p.sta(0x5405);
+    p.lda(CFG + BANK_LOW as u16);
+    p.sta(0x5406);
+    p.lda(CFG + BANK_HIGH as u16);
+    p.sta(0x5407);
+    p.land(no_second);
     // A console sprite (its fetches at $1000 clock the MMC3's counter).
     p.store(0x0200, 0x20);
     p.store(0x0201, 0x05);
@@ -145,6 +174,10 @@ fn image(config: Config) -> Vec<u8> {
     // NMI: the OAM DMA (which latches the second page), the scroll.
     let nmi = p.here();
     p.bytes(&[0x48]);
+    p.store(0x0012, 0); // the frame's first IRQ is still to come
+    p.lda(CFG + BANK_LOW as u16);
+    p.sta(0x5406); // sprite 1's bank back for this DMA
+    p.sta(0xC001); // the scanline counter restarts with the frame: its IRQs at fixed lines
     p.store(0x2003, 0);
     p.store(0x4014, 2);
     p.lda_i(0);
@@ -164,7 +197,19 @@ fn image(config: Config) -> Vec<u8> {
     p.bytes(&[0x9D, 0x00, 0x03]);
     p.lda(0x5022);
     p.bytes(&[0x9D, 0x00, 0x04]);
-    p.bytes(&[0xE6, 0x10, 0x68, 0xAA, 0x68, 0x40]);
+    p.bytes(&[0xE6, 0x10]);
+    // With MID_DMA, the frame's first IRQ: sprite 1's bank + 1, and an OAM DMA mid-picture.
+    p.lda(0x0012);
+    let not_first = p.branch(0xD0); // BNE
+    p.abs(0xEE, 0x0012);
+    p.lda(CFG + MID_DMA as u16);
+    let no_dma = p.branch(0xF0); // BEQ
+    p.abs(0xEE, 0x5406);
+    p.store(0x2003, 0);
+    p.store(0x4014, 2);
+    p.land(no_dma);
+    p.land(not_first);
+    p.bytes(&[0x68, 0xAA, 0x68, 0x40]);
     assert!(p.0.len() < 0x400);
 
     let prg = 32 * 1024;
@@ -184,6 +229,7 @@ fn image(config: Config) -> Vec<u8> {
     image[cfg + TILE] = config.tile;
     image[cfg + LAYOUT] = config.layout;
     image[cfg + ATTRIBUTE] = config.attribute;
+    image[cfg + MID_DMA] = u8::from(config.mid_dma);
     let vectors = 16 + prg - 6;
     for (i, vector) in [nmi, 0xE000, irq].into_iter().enumerate() {
         image[vectors + 2 * i] = vector as u8;
@@ -343,6 +389,27 @@ fn an_own_bank_on_chr_ram_reads_the_ram() {
     let plane0 = u64::from_le_bytes([16, 15, 14, 13, 12, 11, 10, 9]);
     let plane1 = u64::from_le_bytes([8, 7, 6, 5, 4, 3, 2, 1]);
     assert_eq!(sources(&second_page(&own)), vec![(plane0, plane1, 0x41)]);
+}
+
+#[test]
+fn a_dma_during_the_picture_leaves_the_records_before_it_to_the_page_they_came_from() {
+    // Sprite 1 (y 8) is captured before the frame's first IRQ, whose OAM DMA latches its bank
+    // + 1; sprite 0 (y $40) after it. Each record has the bank of the page it was captured from.
+    let own = machine(Config {
+        flags: OWN,
+        bank: 40,
+        mid_dma: true,
+        ..Config::new()
+    });
+    let mut records = second_page(&own);
+    records.sort_by_key(|r| r.y);
+    assert_eq!(
+        sources(&records),
+        vec![(rep(40), rep(7), 0x09), (rep(40), rep(7), 0x41)],
+        "sprite 1 from the page before the DMA, sprite 0 from the one after (bank 40 for it)"
+    );
+    assert_eq!(own.bus().ppu().wide().extra_sprite_bank(1), Some(41), "latched mid-frame");
+    // Without the pass at the DMA, sprite 1 would have taken the newer page's bank.
 }
 
 /// The IRQ count and each IRQ's CPU cycle stamp, the frame count, and the whole of CPU RAM.
