@@ -118,3 +118,15 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
   game's code reaches from there.
 - Parity, options off, margins 0 and 128, 6000 frames: RAM and nametables equal.
 - Not done: brief item 27's CDL diff of every slot loop; a record woken by the camera in play.
+
+## Sixth pass (2026-12-28, the coordinator's three items)
+
+- The +n/-n pairs and the 6E1 39 for 40: the NMI's way on an unfinished frame ($E2E4 LDA $F0 /
+  BPL $E33D) costs 7, its BPL crossing a page (USA, Europe); the hook gave back 6. Each lag frame
+  moved the following frames 1 cycle earlier. Found with a per-instruction trace placed by the PPU
+  position (probe TRACEF/TRACEPC, scratch trc.ps1, t/tcmp2.py). Fixed: CHARGE 1 there. Now the
+  main loop's start equals the original's on every frame 3000-3400 (6C1, 6E1); pkH4 cycles 0 on
+  every frame 3001-3400; lag 40 for 40 with 6C1, 6E1, 2E1.
+- CDL-style diff (per-PC game cycles, 3001-3100, 6C1/6E1/2E1/01/21): only hooked places and the
+  instructions their debts hold differ.
+- Not done: a slotless record woken by the camera in play.
