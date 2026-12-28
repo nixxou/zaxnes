@@ -397,12 +397,24 @@ Details:
     bit 3, the tile's bit 0 in 8 x 16) do not apply. In 8 x 16 both halves come from the same
     aligned 1 KiB: tiles `T & $3E` and `T | 1`, swapped by a vertical flip as the console does.
   * The bytes are read straight from the cartridge's memory (`Cartridge::chr_bank_tile_planes`),
-    never through the board: no bank register is read or changed, no CHR latch moves (MMC2,
-    MMC4: the capture's own latch walk skips these sprites, they are not the game's patterns),
-    and nothing reaches a board's PPU bus watch. Since the second page is never fetched by the
-    PPU (above), the MMC3's scanline counter and IRQ timing are the same with or without own
-    banks, and with or without the page (`wide_own_bank_tests`, IRQ cycle stamps frame for
-    frame).
+    never through the board: no bank register is read or changed, no CHR latch moves, and
+    nothing reaches a board's PPU bus watch. Since the second page is never fetched by the PPU
+    (above), the MMC3's scanline counter and IRQ timing are the same with or without own banks,
+    and with or without the page (`wide_own_bank_tests`, IRQ cycle stamps frame for frame).
+  * **Applied by a pass over the frame's records, not in the capture**
+    (`Ppu2C02::apply_own_banks`, out of line): the capture is the one before the lot, the
+    second page's sprites captured with the game's banks, and the pass rewrites the planes of
+    the own-bank ones from their bank. It runs at the frame's end (`NesCore`, whole frames and
+    slices, before a margin decoder reads the records) and at an OAM DMA before the next page
+    is latched (`Ppu2C02::latch_wide_sprites`: a DMA during the picture leaves the records
+    before it to the page they were captured from), each time from the first record it has not
+    done this frame. Why: the capture is inlined into the PPU's dot loop, and an own-bank test
+    there, even with its path out of line and cold, moved the loop's register allocation: the
+    PPU's pointer spilled to the stack at every dot, callgrind +1.5 to +2.7 % on SMB1, Mega Man 2
+    and Duelito, games without the extension. A record's half of an 8 x 16 sprite is told by its
+    y (the sprite's top, or top + 8); a sprite whose lower half fell past the picture is 8 x 16
+    if PPUCTRL bit 5 says so at the pass. The capture's CHR latch walk (MMC2, MMC4) sees these
+    sprites as the game's tiles, as it always did.
   * Boards with a CHR path of their own: the MMC5 reads its CHR-ROM like any board here (its
     separate 8 x 16 sprite banks, its ExRAM attributes do not apply to an own-bank sprite); the
     boards whose pattern fetches read another memory (the VT chips' CHR in PRG-ROM, the UM6578)
@@ -421,11 +433,14 @@ Details:
   * A pack that uses own banks must keep `$5402`/`$5403 + 4n` for them; the area `$5500` and up,
     which the first proposal named, is hack RAM in several second-page packs (Contra, Adventure
     Island, Battle of Olympus).
-  * Cost: one bit test per second-page sprite captured (a 64-bit mask latched at the DMA); the
-    bank table itself is allocated only once a pack asks for an own bank.
+  * Cost: nothing in the capture; a test of a 64-bit mask (latched at the DMA) at each frame's
+    end and at each OAM DMA; the bank table and the pass's cursor are allocated only once a pack
+    asks for an own bank.
   * States: the wide block ends with the page as the last DMA latched it, its own banks
     included (format 16, 17 with the extended blocks); blocks 11 and 15 still load, the page
-    latched empty until the next DMA (which a game makes before its next picture).
+    latched empty until the next DMA (which a game makes before its next picture). NesHawk's
+    states frame the same block with its length: a block shorter than
+    `WideExtension::state_size()` is one of an earlier build, loaded the same way.
 
 Typical use:
 
