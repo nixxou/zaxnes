@@ -66,6 +66,53 @@ margin 0).
 Left: the made-ahead objects' extra game objects after handover (world divergence, see 4); kinds
 not in tails.inc use 140 cycles; DE0B in our world may pick another free slot than the original's.
 
+## Round 5 (2026-12-28, coordinator's exactness round, partial)
+
+Done:
+- Charges one instruction at a time (CYC macro, trampolines from tools/cycles.py checked against
+  costs.json), so an interrupt lands at the original's instruction end; dup test and slot search
+  charged per instruction; the long 4-cycle charges and the measured tail table removed.
+- Handover by the game's own spawn: a made-ahead copy found by the game's read-ahead is not a
+  duplicate; the game spawns the entry in the original's slot (real time, exact by construction)
+  and the copy is dropped (never ran: asleep with margin_freeze) or replaces the new object's
+  state (ran: freeze off). AHEAD sleepers no longer wake at the span: they wait for the handover.
+- Slot search (DE0B) picks the original's slot (marked slots free); a marked object there is
+  moved (move_slot, page 2, its shots' parent links remapped) or dropped; the hack's held spawns
+  take the lowest free slot. Slot loops: bank 08 $A092 / $BA6B, bank 0A $9792 see marked slots as
+  empty, with the empty slot's cycles. Band (E769) at OM charges the game's own path, and an
+  object the original removes is marked extra with the removal charged.
+- RNG ($B8/$B9) kept through every hold (held work's $C512 draws undone).
+- Held turns give back the site's cycles that ran held (E9E9 JMP + charge, AFFB JMP).
+- HOLD_IN (item 26) at every zone entry (trampolines, JMP hooks, NMI/IRQ stack-free with a 22-cycle
+  debt): from a PATCH=0 state, 300 frames, every sync place equal frame for frame except the
+  first NMI's own entry (paid back by the debt), no lag mismatch.
+- Zone pages 1 and 2 (page 2 called from page 1 only); NMI/IRQ restore whatever page they broke in.
+
+Results:
+- Margin 0, 7E1: lag one for one until the first flips (play frames 1606 884 1380 470 604 1583),
+  RNG first differs at play frames 580, 220, 1186, 175, 480, 1158. flipchk.ps1 traces the first
+  timing difference of every script: each is the NMI taken 1-3 cycles off inside a hook's
+  charges (t40 E9E9, t29 C776 left path, t53 C636, j33f4 AFFB, j47f6l C789/C79B, j61f5 AFFB),
+  the open core item (an interrupt asserted on an instruction's last cycle is taken by the
+  console after the next one, by the pack at the charge's end).
+- Margin 128, 7E1 (m128suite.ps1, objcmp.py, slotcmp.py): same camera at the same frame lag
+  86 orig / 85 pack (5/5, 10/9, 5/5, 40/39, 5/5, 21/22); objects the game ran per such frame
+  1.65/1.54, 2.05/2.01, 1.96/1.95, 1.76/1.79, 2.28/2.26, 2.17/2.16; game objects in the
+  original's slots on 93% of those frames (384/425 ... 567/585).
+- Options off: RAM equal at every 100th frame to 6600 (t40 m128, j33f4 m0), stack included.
+
+Left (not exact yet):
+- The graphics slots ($07C4-$07CA, C143): margin objects load their sets into the game's three
+  sprite graphics slots, so the game's own request takes another path (+39 cycles seen at
+  margin 128, freeze off, from a PATCH=0 state, frame 2) and its state differs from the
+  original's. Exactness there needs the margins' sprites to stop sharing the game's CHR slots.
+- With freeze off (381) the original's off-screen sleep (E7BE) of objects the hack runs is not
+  charged; the CDL tool (cdldiff.py, probe GPR=1) attributes debts to game PCs, so its per-PC
+  numbers are not yet usable; only the sync/trace tools are.
+- Enemy shots made by held objects (table $0520) are not marked: the shot loop (bank 0D $95C7)
+  runs them in game time.
+- The 761 table and the camera-paired table were not re-run this round.
+
 Probe accessors (local, never commit): tools/zaxnes-probe-accessors.patch plus
 nes_bus.rs zz_stall_cycles; scratch scripts in G:/3DSen/tmp-ag-gijoe (reapply.py re-inserts them).
 
