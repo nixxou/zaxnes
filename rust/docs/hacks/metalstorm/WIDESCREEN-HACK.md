@@ -124,10 +124,17 @@ disassembler, at the addresses this document gives.
   the game would make it (asleep or not), or an enemy that went out of the game's band
   `[camera - 64, camera + 320)` after being in it (the original removed it there; the player's
   shots: past the band alone). An enemy the game's edge spawns put out of the wide view's edge is
-  the original's. When an enemy made early reaches its list column's spawn, where the game
-  finds it made, it becomes the original's and the game's making is charged: per kind, measured
-  in the original with the probe (the spawn's `$CE60` / `$CED4` to its RTS, 1190 to 1916 cycles,
-  `making.inc`). The hooks that may run first (the NMI's `wide_nmi`, `wide_clock` and `wide_smooth`,
+  the original's. The game's own spawn of a column (`$CC54`) first gives back the slots and
+  pictures the margins' spawns made early for it, so that the game makes those enemies itself,
+  in game time, with the original's cycles and slots; a slot the hack took while free gets the
+  original's free-slot fields back (`save_slot` / `restore_slot`: the 24 fields as they were).
+  For the game's own spawns the free slot search (`$D492`) takes a slot the original does not
+  have as free, as the original's. The object loop's band test uses the game's band for the
+  original's objects (they are removed where the original removes them, the same test and
+  cycles) and the wide band only for the hack's own and for an edge spawn placed out of the wide
+  view's edge. The terrain past the ring is read from the map only for held work and those edge
+  spawns: the original's objects read what the original reads. With `player_attacks_4_3` the
+  player's shots never meet a sleeper or a picture (they wake none). The hooks that may run first (the NMI's `wide_nmi`, `wide_clock` and `wide_smooth`,
   the level select's `wide_level`: a state made without the pack, or `margin_enemies` off) make
   the zone timeless when it is not yet and give back the 24 cycles that ran before as a debt
   (`HOLD_IN`); that first entry also starts the hack's RAM again (`session_fresh`: the slots' marks, the holds, the records, the sweep's columns, the smooth y), as it may be another session's. An NMI taken inside the zone counts as game time in the core.
@@ -196,12 +203,12 @@ Japanese build: every option off, RAM byte for byte from power-on at margins 0 a
 With `margin_enemies` on and `no_slowdown` off (every other option on), the frames missed (an
 NMI that finds the logic busy) over 2000 frames of play from states of stages 1, 3, 6, `$0D`,
 `$10` and `$13`: at margin 0 the original's frames one for one (11, 22, 10, 13, 13, 0, the
-same frame numbers). At margin 128 the picture of each frame's logic (the line it ends on) is
-the original's while the scene is the same (stage 1 to frame 111, stage `$10` and stage `$13`
-over all 2000 frames: 13 / 13 and 0 / 0, the same frames); after that the margins change the
-play itself (an enemy seen and shot earlier in a margin lives or dies otherwise, the player
-waits for no slowdown the original had), and the totals are 5 / 11 (stage 1), 10 / 22 (stage 3),
-10 / 10 (stage 6), 14 / 13 (stage `$0D`), with the paths no longer the same.
+same frame numbers). At margin 128 (`0x7E1`) each frame's logic ends on the original's cycle up to
+frame 405 of stage 1; stage 6 with `margin_edge_spawns` off (`0x6E1`) up to frame 1427; with the
+edge spawns on, stage 6 departs at frame 103 by that option's design (its generators' enemies
+come out of the wide view's edge, later than the original's). With `margin_freeze` or
+`margin_freeze_slotless` off (sleepers or awake margin enemies in slots) stage 1 is 6 cycles a
+frame above the original from frame 28 (open).
 
 ## 5. Checks
 
@@ -385,6 +392,10 @@ WV_INB          = EXT + $2B0    ; per slot ($18): it was in the game's band
 WV_EARLY        = EXT + $2C8    ; per slot ($18): made by a margin's spawn, before the game would
 WV_DRET         = EXT + $2E0    ; a held draw's caller, returned to after the release (+ 1, 2 bytes)
 WV_L4HOLD       = EXT + $2E2    ; the stage loop's (bank 4) hold of a margins' enemy is on
+WV_SAVED        = EXT + $2E3    ; per slot ($18): its free fields kept in WV_SAVE (the hack took it)
+WV_CNT          = EXT + $281    ; scratch: a count
+WV_SAVE         = EXT + $5AE    ; a free slot's 24 fields as the original has them, field k at
+                                ; + 24 k + X (slots 4-23: $35B2-$37ED)
 
 ; The machine runs n cycles now (the game's code a hook stands in for took that many more than
 ; its site).
@@ -776,7 +787,7 @@ wide_slot_band:
     CPX      #$04                   ; a margins' enemy: the rest of its pass held (its removal
     BCC      :++                    ; test, its calls, its draw: the original has no such object)
     JSR      early_check            ; (made early by a margin's spawn: none in the original,
-    BNE      :+                     ; until its column's spawn, its making paid there)
+    BNE      :+                     ; until the game's spawn of its column frees it)
     LDA      WV_SLEEP,X
     BNE      :+
     JSR      margin_obj
@@ -787,14 +798,23 @@ wide_slot_band:
     STA      WV_LHOLD
 :   LDA      WV_OM
     BEQ      @go
-    LDY      #$01                   ; the band slot X takes
-    CPX      #$04
-    BCS      :+
-    LDA      WIDE_OPTIONS
-    AND      #OPT_ATTACKS_4_3
-    BEQ      :+
+    LDY      #$01                   ; the band slot X takes: the wide one for the hack's own
+    CPX      #$04                   ; (made early, asleep) and an edge spawn placed out of the
+    BCS      @enemy                 ; wide view's edge (never in the game's band yet); the game's
+    LDA      WIDE_OPTIONS           ; for the original's objects, removed where the original
+    AND      #OPT_ATTACKS_4_3       ; removes them (the same test, the same cycles); the player's
+    BEQ      @sel                   ; shots: the game's with player_attacks_4_3
     DEY
-:   CPY      WV_BANDSEL
+    BPL      @sel
+@enemy:
+    LDA      WV_EARLY,X
+    ORA      WV_SLEEP,X
+    BNE      @sel
+    LDA      WV_INB,X
+    BEQ      @sel
+    DEY
+@sel:
+    CPY      WV_BANDSEL
     BEQ      @go
     STY      WV_BANDSEL
     TXA
@@ -987,11 +1007,15 @@ spawn_column:
     LDA      WV_LO
     CMP      WV_HI
     BCC      @wait
-    LDX      #$17                   ; the slots taken before the spawn
+    LDX      #$17                   ; the slots taken before the spawn (the free ones' fields kept)
 :   LDA      OBJ_ACTIVE,X
     STA      WV_PRE,X
-    DEX
-    BNE      :-
+    BNE      :+
+    CPX      #$04
+    BCC      :+
+    JSR      save_slot
+:   DEX
+    BNE      :--
     JSR      hold_on                ; the margin column's spawn: held (the original has none)
     JSR      SPAWN_COLUMN
     JSR      hold_off
@@ -1030,6 +1054,7 @@ mark_new:
     STA      WV_SLEEP,X
     LDA      #$01                   ; made before the game would: none in the original yet
     STA      WV_EARLY,X
+    STA      WV_SAVED,X
     JSR      find_record            ; already a picture: this one made again is given back
     BCC      :+
     JSR      free_slot
@@ -1102,9 +1127,87 @@ find_record:
     SEC
     RTS
 
+; Slot X's 24 fields ($0480 + 24 k + X) into WV_SAVE, and back. Keep X and Y.
+save_slot:
+    TYA
+    PHA
+    TXA
+    TAY
+    LDA      #10
+    STA      WV_CNT
+:   LDA      $0480,Y
+    STA      WV_SAVE,Y
+    JSR      next_field
+    BNE      :-
+    TXA
+    TAY
+    LDA      #10
+    STA      WV_CNT
+:   LDA      $0570,Y
+    STA      WV_SAVE + $F0,Y
+    JSR      next_field
+    BNE      :-
+    TXA
+    TAY
+    LDA      #4
+    STA      WV_CNT
+:   LDA      $0660,Y
+    STA      WV_SAVE + $1E0,Y
+    JSR      next_field
+    BNE      :-
+    PLA
+    TAY
+    RTS
+
+restore_slot:
+    TYA
+    PHA
+    TXA
+    TAY
+    LDA      #10
+    STA      WV_CNT
+:   LDA      WV_SAVE,Y
+    STA      $0480,Y
+    JSR      next_field
+    BNE      :-
+    TXA
+    TAY
+    LDA      #10
+    STA      WV_CNT
+:   LDA      WV_SAVE + $F0,Y
+    STA      $0570,Y
+    JSR      next_field
+    BNE      :-
+    TXA
+    TAY
+    LDA      #4
+    STA      WV_CNT
+:   LDA      WV_SAVE + $1E0,Y
+    STA      $0660,Y
+    JSR      next_field
+    BNE      :-
+    PLA
+    TAY
+    RTS
+
+next_field:                         ; Y + 24, the count down (Z set at 0)
+    TYA
+    CLC
+    ADC      #$18
+    TAY
+    DEC      WV_CNT
+    RTS
+
 ; Slot X given back free, as the game frees one ($DAF3).
 free_slot:
+    LDA      WV_SAVED,X             ; a slot the hack took while free: its fields back as the
+    BEQ      :+                     ; original's free slot has them
     LDA      #$00
+    STA      WV_SAVED,X
+    STA      WV_SLEEP,X
+    STA      WV_EARLY,X
+    JMP      restore_slot
+:   LDA      #$00
     STA      OBJ_ACTIVE,X
     STA      $06A8,X
     STA      WV_SLEEP,X
@@ -1253,14 +1356,17 @@ wide_slotless_draw:
     BNE      :+
     JMP      @next
 :
-    LDX      #$17                   ; a free slot to lend
+    LDX      #$17                   ; a free slot to lend (its fields kept, given back after)
 :   LDA      OBJ_ACTIVE,X
     BEQ      :+
     DEX
     CPX      #$04
     BCS      :-
     JMP      @done
-:   STY      WV_RIX
+:   JSR      save_slot
+    LDA      #$01
+    STA      WV_SAVED,X
+    STY      WV_RIX
     LDA      WV_RID,Y
     STA      OBJ_ID,X
     STA      WV_SID,X
@@ -1594,7 +1700,12 @@ shot_on:
 :   RTS
 
 shot_near:
-    TXA
+    LDA      WIDE_OPTIONS           ; with player_attacks_4_3 the game's own shots: they never
+    AND      #OPT_ATTACKS_4_3       ; meet the hack's sleepers or pictures (none in the original)
+    BEQ      :+
+    CLC
+    RTS
+:   TXA
     PHA
     LDX      #$03
 @loop:
@@ -1643,6 +1754,7 @@ wide_init:
     STA      WV_GHOST,X
     STA      WV_INB,X
     STA      WV_EARLY,X
+    STA      WV_SAVED,X
     STA      $04C8,X
     RTS
 
@@ -1655,23 +1767,7 @@ is_asleep:
     BEQ      @wake
     LDA      OBJ_ID,X
     CMP      WV_SID,X
-    BNE      @wake
-    AND      #$7F                   ; its column against [K - 1, K + 17]
-    STA      WV_LO
-    LDA      CAM_COL
-    CLC
-    ADC      #$11
-    BCS      :+
-    CMP      WV_LO
-    BCC      @asleep
-:   LDA      CAM_COL
-    BEQ      @made
-    SEC
-    SBC      #$01
-    CMP      WV_LO
-    BEQ      @made
-    BCS      @asleep
-@made:                              ; where the game makes it (made early: paid by early_check)
+    BEQ      @asleep
 @wake:
     LDA      #$00
     STA      WV_SLEEP,X
@@ -1682,39 +1778,10 @@ is_asleep:
     LDA      #$01
     RTS
 
-; Z clear when slot X was made early by a margin's spawn and its list column is not yet the game's
-; own [K - 1, K + 17]; there it becomes the original's (the game's spawn finds it made): its
-; making paid as the game's. Keeps X and Y.
+; Z clear when slot X was made early by a margin's spawn (none in the original: it is freed when
+; the game's own spawn reaches its column, which then makes the original's in game time).
 early_check:
     LDA      WV_EARLY,X
-    BEQ      @no
-    LDA      OBJ_ID,X
-    AND      #$7F
-    STA      WV_LO
-    LDA      CAM_COL
-    CLC
-    ADC      #$11
-    BCS      :+
-    CMP      WV_LO
-    BCC      @early
-:   LDA      CAM_COL
-    BEQ      @made
-    SEC
-    SBC      #$01
-    CMP      WV_LO
-    BEQ      @made
-    BCS      @early
-@made:
-    LDA      #$00
-    STA      WV_EARLY,X
-    STA      WV_GHOST,X
-    STA      WV_SLEEP,X
-    JSR      pay_making
-@no:
-    LDA      #$00
-    RTS
-@early:
-    LDA      #$01
     RTS
 
 ; The game's loops over the slots that only test or tidy them (the player's solid objects, bank
@@ -1784,29 +1851,68 @@ stage4_release:
     PLA
     RTS
 
-; The game's making of slot X's enemy at its column's spawn (the spawn's entry $CE60 to its
-; RTS: the slot found and cleared, the fields, the kind's init $D2AF), measured per kind in the
-; original (CYCLOG, the six stages): charged when a sleeper wakes where the game makes it.
-pay_making:
+; The game's own spawn of a column ($CC54, in place of JSR $CE45; the column in $071D): the
+; slots and pictures the margins' spawns made early for that column given back first, so the
+; game makes them itself, in game time, the original's making and slots.
+wide_game_spawn:
+    TXA
+    PHA
     TYA
     PHA
-    LDA      OBJ_TYPE,X
-    LDY      #MAKE_KINDS - 1
-:   CMP      make_kind,Y
+    LDX      #$17
+@slot:
+    LDA      OBJ_ACTIVE,X
+    BEQ      @next
+    LDA      WV_EARLY,X
+    BEQ      @next
+    LDA      OBJ_ID,X
+    AND      #$7F
+    CMP      COLUMN
+    BNE      @next
+    JSR      free_slot
+@next:
+    DEX
+    CPX      #$04
+    BCS      @slot
+    LDY      #RES_SIZE - 1
+@rec:
+    LDA      WV_RUSE,Y
     BEQ      :+
-    DEY
-    BPL      :-
-    LDY      #MAKE_KINDS            ; another kind: the mean
-:   LDA      make_cost,Y            ; (in 8-cycle units)
-    TAY
-:   CHARGE   8
-    DEY
-    BNE      :-
+    LDA      WV_RID,Y
+    AND      #$7F
+    CMP      COLUMN
+    BNE      :+
+    LDA      #$00
+    STA      WV_RUSE,Y
+:   DEY
+    BPL      @rec
     PLA
     TAY
-    RTS
+    PLA
+    TAX
+    JMP      SPAWN_COLUMN
 
-.include "making.inc"
+; The free slot search ($D492, in place of LDA $0510,X, the BEQ to the slot found kept): for the
+; game's own spawns (no hold), a slot the original does not have is free, as the original's:
+; given back and taken (the margins' spawns, held, take only free ones). The game's 4 cycles,
+; the site's JSR 6.
+wide_free_seen:
+    DEBT     2
+    LDA      OBJ_ACTIVE,X
+    BEQ      :+
+    CPX      #$04
+    BCC      :+
+    LDA      WV_HOLDN
+    BNE      :++
+    LDA      WV_EARLY,X
+    ORA      WV_SLEEP,X
+    ORA      WV_GHOST,X
+    BEQ      :++
+    JSR      free_slot
+    LDA      #$00
+:   RTS
+:   LDA      OBJ_ACTIVE,X
+    RTS
 
 ; ---------------------------------------------------------------------------------------------
 ; The terrain past the ring (the collision lookup $EB22, in place of LDA $5A / BMI $EB19): a
@@ -1852,7 +1958,17 @@ wide_cell:
     CMP      WV_LO
     BCS      @game
 @rom:
-    LDA      WV_LO
+    LDA      WV_HOLDN               ; the original's own objects read what the original reads (the
+    BNE      :+                     ; ring, wrapped): the map only for held work (none in the
+    CPX      #$04                   ; original) or an enemy the edge spawns placed out of the wide
+    BCC      @game                  ; view's edge (never in the game's band yet)
+    CPX      #$18
+    BCS      @game
+    LDA      OBJ_ACTIVE,X
+    BEQ      @game
+    LDA      WV_INB,X
+    BNE      @game
+:   LDA      WV_LO
     CMP      WV_LEFTMOST
     BEQ      :+
     BCS      @game                  ; past the stage's end: the game's answer
@@ -2044,8 +2160,9 @@ wide_obj_draw:
     BNE      :+                     ; the build's end
     JSR      margin_obj
     BCC      :++
-:   JSR      hold_on
-    LDA      #$01
+:   DEBT     14                     ; (the original's empty slot: the build's LDA / BEQ 7; here
+    JSR      hold_on                ; LDA / BEQ 6, JSR $F282 6, this JSR 6 less 2 above, then
+    LDA      #$01                   ; CPY / BEQ 5 after the release: 14 more)
     STA      WV_DHOLD
     TXA                             ; the draw's RTS to draw_back, the hold dropped there
     PHA
@@ -2467,6 +2584,10 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     (0xDCE7, '20 48 dd 20 2b e3 20 9b db', lambda s: jsr(s['wide_obj']) + jmp(0xDCF0)),
     # The loop's next slot (PLA / JMP $D783): a margins' enemy's hold dropped.
     (0xDCF3, '68 4c 83 d7', lambda s: jmp(s['wide_loop_end'])),
+    # The game's own column spawn: the early-made slots and pictures of that column given back.
+    (0xCC54, '20 45 ce', lambda s: jsr(s['wide_game_spawn'])),
+    # The free slot search: for the game's own spawns, the slots the original has not are free.
+    (0xD492, 'bd 10 05', lambda s: jsr(s['wide_free_seen'])),
     # The player's loop over the solid objects (bank 0): the slots the original has not seen empty.
     ((0, 0x8BDF), 'bd 10 05', lambda s: jsr(s['wide_seen'])),
     ((0, 0x9F69), 'bd 10 05', lambda s: jsr(s['wide_seen'])),
@@ -2672,18 +2793,4 @@ def main():
 
 if __name__ == '__main__':
     main()
-```
-
-### C. `src/making.inc`
-
-```asm
-; The game's making of an enemy at its column's spawn, per kind ($0528), in 8-cycle units:
-; measured in the original (CYCLOG CALLLOG $CE60 and $CED4, the six stages, 2000 frames each:
-; the entry to its RTS, means over the makings seen). Generated by hand from those runs.
-make_kind:
-    .byte    $09, $11, $2B, $24, $2C, $58, $39, $3A, $08
-MAKE_KINDS = * - make_kind
-make_cost:
-    .byte    217, 226, 155, 180, 161, 158, 155, 157, 216
-    .byte    185                    ; any other kind: the mean of all
 ```
