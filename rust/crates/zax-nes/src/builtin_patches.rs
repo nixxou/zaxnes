@@ -7676,8 +7676,9 @@ const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
         default: true,
     },
     // On: Gizmo's shots removed at the screen's edge as in the original (bank 10 $9CA5). Off:
-    // they fly on into the margins, drawn there, and hit the awake enemies there (the hit test's
-    // list and its distance made 16-bit, $9D77 and $9DC4).
+    // the game removes them there as the original does, the hack keeps a ghost of each that flies
+    // on into the margins, drawn there, its code run held, and the pairs the original lacks
+    // (ghosts, the margins' awake enemies) are tested in zone time after the game's hit test.
     HackOption {
         key: "gizmo_attacks_4_3",
         label: "Gizmo's shots limited to 4:3",
