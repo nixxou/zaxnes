@@ -160,3 +160,29 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
 - Re-checked: judge's scene 0 a frame; pkH4 0 a frame 3001-3400; lag 40 for 40 (6C1, 6E1, 2E1);
   flash 0; st2new RNG equal 1200 frames; s0_2999 margin 0 (6E1, 1) cycles and RAM equal but the
   free stack; parity off at margins 0 and 128.
+
+## Ninth pass (2026-12-28, the held calls' scratch; core lot 2)
+
+- Zero page: margin_scan (LIST_TABLES, LIST_SPAWN), every held handler of an enemy made ahead
+  (wide_ai to wide_next) and the asleep enemy's held $DC21 run between zp_save and zp_load: the
+  game's scratch ($00/$01, $17, $19, $20-$2B, $2E/$2F) and the RNG put back. $0414 equal in the
+  split repro now (it came from the same held calls).
+- Merged feat/wide-new (96d9d24c, core lot 2, no stash: accessors copied aside and re-applied
+  with git apply); catalogue 260 after the merge.
+- Per-instruction charges ($501E reads, $5024/$5023 stores): every hook site whose first game
+  instruction takes 3 cycles or more is now a JMP into the zone, the rest of the replaced
+  instructions charged one by one, back to the game's next instruction; JSR sites stand for the
+  game's JSR. The sprite fill's start charged before the margin sprites, the game's fill going on
+  from the next place. Three sites start with a 2-cycle instruction (9AC8 LDA #, DEF7 LDY #, JP
+  E3BF LDX #): the boundary after it is not kept. Debts left: the object loop's BNE taken for an
+  enemy made ahead (1), the hit list's (5).
+- DMC on, power-on, margin 128, 6E1: 0 cycles on every frame 1-4000 (was a +-1 drift from 502).
+  Japan, beta, Europe: see the checks below.
+- DMC off re-checks: judge's scene 0 a frame 3001-3300; pkH4 0 a frame 3001-3400; lag 40 for 40
+  (6C1, 6E1, 2E1); split repro 0 cycles, RAM equal outside the stack but slot 4 (as designed);
+  power-on 6C1/6E1 RAM equal at 2540-2560; st2new 6C1 RAM equal to 1100 (sprite page aside), 6E1
+  cycles and RNG equal 1200 frames; flash 0.
+- Open: 6C1/01/2E1/21 from power-on part at 3845-3850 (pre-existing in the eighth pass's pack,
+  DMC on or off): a slot loop still to find. st2new 6C1 parts at 1151: the game's spawn hands over
+  an enemy made ahead that moved (by design).
+
