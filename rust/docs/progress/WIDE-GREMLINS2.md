@@ -145,3 +145,18 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
 - Minor: wide_vis returns Y = $14 as $DC21 does; wide_wait keeps X; the attacks comments fixed.
 - pkH4 lag 40 for 40 with 6C1, 6E1, 2E1; judge's scene 0 a frame; pkH4 0 a frame 3001-3400;
   parity off at margins 0 and 128 over 6000 frames.
+
+## Eighth pass (2026-12-28, the judge's one defect)
+
+- Free-slot leftovers: the hack saves a slot's 32 columns and $015A (in the slot's shadow block)
+  before making an enemy ahead there, and puts them back on every drop path (children's search,
+  game's spawn eviction and handover, records, $DED0 in a held handler or an asleep $DC21). The
+  game's spawn path now decides in advance whether the spawn makes the entry (free slot, no dup,
+  not done): a first try restored leftovers when the spawn found a dup and broke slot 4 (+281 at
+  3089 of the judge's scene), fixed.
+- X and Y kept at wide_shots, wide_hits and wide_spr_end (the NMI's $9C/$9D in the wait differed).
+- Judge's split repro (pkH4s/pkO4s): 6C1, 2E1, 01, 21: 0 cycles on every frame 3001-3100, zero
+  page equal at 3010, 3030, 3100 (slot 4 keeps the hack's enemy made ahead, as designed).
+- Re-checked: judge's scene 0 a frame; pkH4 0 a frame 3001-3400; lag 40 for 40 (6C1, 6E1, 2E1);
+  flash 0; st2new RNG equal 1200 frames; s0_2999 margin 0 (6E1, 1) cycles and RAM equal but the
+  free stack; parity off at margins 0 and 128.
