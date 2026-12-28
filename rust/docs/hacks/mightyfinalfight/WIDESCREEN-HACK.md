@@ -96,8 +96,12 @@ limits that stay). Sections 2 to 5 give the USA build's addresses; section 6 the
     them: the enemy AI takes a byte of that page as a random number (bank 12 `$9D07`, `LDA $020F`).
     The original's `STA $0203,X` is done for every sprite of an object it draws; for a margin
     object's held drawing, what the game's draw writes that the original does not (its entry at
-    `$97`, the PRG bank at `$A000` with `$F0`/`$F3`/`$F5`, the pointers `$00`-`$06` and `$13`) is
-    put back at the hold's end (`draw_save`/`draw_restore`).
+    `$97`, the PRG bank at `$A000` with `$F0`/`$F3`/`$F5`, the pointers `$00`-`$06`, `$10`-`$13`) is
+    put back at the hold's end (`draw_save`/`draw_restore`), for the held draws and the list's
+    (asleep pictures, enemies made ahead). A margin object always takes the held drawing, even an
+    awake one the attacks can hit (its `$0560` bit 7 set with `cody_attacks_4_3` off): the
+    original does not draw it. The list's record of an entry (`record_new`) puts back the game's
+    `$04`/`$05` it uses as a pointer.
   - The AI's distance (`$F374` `JMP wide_dist`, `$F3A0` `wide_dir`): the game's for distances
     within 255 pixels, and the game's wrapped 8-bit result for an object within the original's
     band past the screen (104 pixels: the original has it there too); with OM, a distance past
@@ -296,10 +300,17 @@ play, through every stage to the ending).
     frame while the margins hold and draw their enemies, with every way of making them: Japan
     `6E1` (asleep pictures) 5500 frames, `2E1` (asleep, made ahead: `margin_freeze_slotless`
     off) 5500, `6C1` (awake, made ahead: `margin_freeze` off) 5500; Europe `6E1` 6000 and `2E1`
-    6000. With freeze on, the game's RAM ($14-$FF, $0300-$07FF), its sprite page and its banks
-    equal to the original's at every frame (6000 frames, the three builds): the enemies made ahead,
-    drawn only on the second page, leave no trace in it. With freeze off the play first differs when
-    an awake enemy made ahead walks onto the screen and meets the player (USA `6C1` frame 1861).
+    6000. With freeze on, the game's RAM (all of it but the stack: `$0000`-`$00FF`,
+    `$0300`-`$07FF`) and its sprite page equal to the original's at the end of every frame, and the
+    marks equal on every frame (6000 frames: USA `6E1`, `4E1`, `0E1`, `6A1` at margin 128, `6E1` at
+    margins 0, 64, 128 and 248, Europe and Japan `6E1`; from the original's state `p0_3000.st`
+    1500 frames of `6E1`, `001`, `621`, `7E1`): the enemies made ahead, drawn only on the second
+    page, leave no trace in it. With freeze off the play first differs when an awake enemy made
+    ahead walks onto the screen and meets the player (USA `6C1` and `001` frame 1860). With
+    `cody_attacks_4_3` off (`621`, `021`) it first differs when Cody hits an enemy in a margin (USA
+    frame 3437, Europe 3333, Japan 3652): the RAM first, the marks equal at that frame; on every
+    frame that starts as the original's (RAM and marks equal at the previous frame's end) and ends
+    with the same RAM, the marks are equal.
 - Lag (frames in play where the NMI ran and the play loop did not), 12000 frames of
   `press3.txt`, margin 128, `no_slowdown` off:
   - edge off (`6E1`, `2E1`, `6C1`): Europe the original's 6 frames in play exactly (3400, 3681,
@@ -1136,6 +1147,10 @@ draw_save:
     STA      WV_DS + 15
     LDA      $10
     STA      WV_DS + 16
+    LDA      $11
+    STA      WV_DS + 17
+    LDA      $12
+    STA      WV_DS + 18
     PLA
     TAX
     PLA
@@ -1178,6 +1193,10 @@ draw_restore:
     STA      $13
     LDA      WV_DS + 16
     STA      $10
+    LDA      WV_DS + 17
+    STA      $11
+    LDA      WV_DS + 18
+    STA      $12
     PLA
     TAX
     PLA
@@ -1416,11 +1435,9 @@ wide_flag:
 ; screen, or in a margin.
 wide_vis:
     SEQ      s_r1                   ; the LDA's last cycle (the patch's JMP its first three)
-    LDA      OBJ_FLAGS,X
-    BMI      @back
-    LDA      WV_MD
-    LSR
-    BCC      @back
+    LDA      WV_MD                  ; a margin object first, whatever its flag (with the attacks
+    LSR                            ; reaching the margins an awake one has bit 7 set, hittable):
+    BCC      @back                  ; the original does not draw it
     LDA      WV_HOLD                ; drawn in a margin: its drawing the margins' work, held; the
     BNE      :+                     ; original's BPL taken and RTS charged at the hold's end
     JSR      hold_on
@@ -1764,6 +1781,10 @@ record_new:
     STA      REC_Y,X
     LDA      (SPAWN_YPAGE),Y
     STA      REC_YP,X
+    LDA      ptr04                  ; the game's pointer, put back (the frame ends with the
+    PHA                            ; original's $04/$05)
+    LDA      ptr05
+    PHA
     LDA      #<TYPES
     STA      ptr04
     LDA      #>TYPES
@@ -1784,6 +1805,10 @@ record_new:
     STA      REC_AN,X
     LDA      #$01
     STA      REC_ST,X
+    PLA
+    STA      ptr05
+    PLA
+    STA      ptr04
 @full:
     RTS
 
