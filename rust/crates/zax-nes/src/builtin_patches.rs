@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 255] = [
+const CATALOGUE: [BuiltinPatch; 260] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6282,6 +6282,104 @@ const CATALOGUE: [BuiltinPatch; 255] = [
         idle_loop: Some((0xFB20, 0xFB2A)),
     },
     BuiltinPatch {
+        name: GREMLINS2_USA,
+        game: "Gremlins 2 - The New Batch",
+        rom_name: "Gremlins 2 - The New Batch (USA)",
+        source_crc: 0x0ED9_6F42,
+        // A hack pack (`gremlins2wide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/gremlins2.rs`: the stage's screens from the game's map). The main loop
+        // waits for the NMI at $C303 (JSR $C1C7, the random number stirred, / LDA $F0 / BMI): the
+        // overclock ends at that wait.
+        bps: &[],
+        pack_file: "gremlins2-widescreen.zxpk",
+        options: GREMLINS2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC303, 0xC308)),
+    },
+    BuiltinPatch {
+        name: GREMLINS2_EUROPE,
+        game: "Gremlins 2 - The New Batch",
+        rom_name: "Gremlins 2 - The New Batch (Europe)",
+        source_crc: 0x2B20_B022,
+        // The USA pack for the PAL build (`BUILDS` in `tools/build.py`, `-D EUROPE`): the same code,
+        // the fixed bank's from $C900 and from $DA00 on 12 bytes earlier, its reset 3 bytes later.
+        bps: &[],
+        pack_file: "gremlins2-europe-widescreen.zxpk",
+        options: GREMLINS2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC303, 0xC308)),
+    },
+    BuiltinPatch {
+        name: GREMLINS2_EUROPE_BETA,
+        game: "Gremlins 2 - The New Batch",
+        rom_name: "Gremlins 2 - The New Batch (Europe) (Beta)",
+        source_crc: 0x8BDD_3D93,
+        // The Europe pack, taken by its signatures: the Europe build's code at every place the
+        // hack uses (PAL).
+        bps: &[],
+        pack_file: "gremlins2-europe-widescreen.zxpk",
+        options: GREMLINS2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC303, 0xC308)),
+    },
+    BuiltinPatch {
+        name: GREMLINS2_JAPAN,
+        game: "Gremlins 2 - The New Batch",
+        rom_name: "Gremlin 2 - Shinshu Tanjou (Japan)",
+        source_crc: 0x0897_021B,
+        // The USA pack for the Japanese build (mapper 69, Sunsoft FME-7; `BUILDS` in
+        // `tools/build.py`, `-D JAPAN`): the same program and RAM, its main loop and fixed bank
+        // moved (the NMI's FME-7 IRQ writes first), bank 10 10 bytes later. Its wait for the
+        // NMI is the USA's, at the same place.
+        bps: &[],
+        pack_file: "gremlins2-japan-widescreen.zxpk",
+        options: GREMLINS2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC303, 0xC308)),
+    },
+    BuiltinPatch {
+        name: GREMLINS2_USA_BETA,
+        game: "Gremlins 2 - The New Batch",
+        rom_name: "Gremlins 2 - The New Batch (USA) (Beta)",
+        source_crc: 0xDCEC_4A59,
+        // The USA pack for the beta (`BUILDS` in `tools/build.py`, `-D BETA`): the same program
+        // reworked in places (47 % of the USA's 16-byte code windows found as they are, its
+        // fixed bank's $C000 code 43 %), every place of the hack found by its code's context; its
+        // own main loop, a sprite page without the full flag. It waits for the NMI at $C2EA (JSR
+        // $C1AD, the random number stirred, / LDA $F0 / BMI).
+        bps: &[],
+        pack_file: "gremlins2-beta-widescreen.zxpk",
+        options: GREMLINS2_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC2EA, 0xC2EF)),
+    },
+    BuiltinPatch {
         name: TMNT_USA,
         game: "Teenage Mutant Ninja Turtles",
         rom_name: "Teenage Mutant Ninja Turtles (USA)",
@@ -7626,6 +7724,111 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         key: "level_select",
         label: "Match select (pause, then Select: the match won)",
         label_fr: "Choix du match (pause, puis Select : match gagn\u{e9})",
+        bit: 4,
+        default: false,
+    },
+];
+
+/// Name of the Gremlins 2: The New Batch (USA) widescreen patch.
+pub const GREMLINS2_USA: &str = "Gremlins 2: The New Batch (USA) widescreen";
+
+/// Name of the Gremlins 2: The New Batch (Europe) widescreen patch.
+pub const GREMLINS2_EUROPE: &str = "Gremlins 2: The New Batch (Europe) widescreen";
+
+/// Name of the Gremlins 2: The New Batch (Europe) (Beta) widescreen patch.
+pub const GREMLINS2_EUROPE_BETA: &str = "Gremlins 2: The New Batch (Europe) (Beta) widescreen";
+
+/// Name of the Gremlin 2: Shinshu Tanjou (Japan) widescreen patch.
+pub const GREMLINS2_JAPAN: &str = "Gremlin 2: Shinshu Tanjou (Japan) widescreen";
+
+/// Name of the Gremlins 2: The New Batch (USA) (Beta) widescreen patch.
+pub const GREMLINS2_USA_BETA: &str = "Gremlins 2: The New Batch (USA) (Beta) widescreen";
+
+const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
+    // The stage list's entries of the margins' columns made, moving and drawn there (up to 160
+    // pixels each side; the pack's component margin_enemies).
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An entry made in a margin sleeps (its handler not run, drawn still at its spawn state)
+    // until the game's own spawn makes that entry, which then starts where the copy stood.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Gizmo's shots removed at the screen's edge as in the original (bank 10 $9CA5). Off:
+    // the game removes them there as the original does, the hack keeps a ghost of each that flies
+    // on into the margins, drawn there, its code run held, and the pairs the original lacks
+    // (ghosts, the margins' awake enemies) are tested in zone time after the game's hit test.
+    HackOption {
+        key: "gizmo_attacks_4_3",
+        label: "Gizmo's shots limited to 4:3",
+        label_fr: "Tirs de Gizmo limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // A margin's spawn leaves two of the list's ten slots free for the game's own spawns, and waits
+    // (tried again each frame) when it cannot; the game makes it at its own column at the latest.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a record (its entry, its place, its kept picture) drawn
+    // each frame, made again by the game's spawn from its entry where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll the next picture is drawn at ($C6:$FD across, $C9 x 240 + $FC down) and the
+    // render camera's fractions, reported at the main loop's wait ($C83C), in play only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The two DEC $AD that take a heart (a hit's knock-back's end, a fall's end) made LDA $AD.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (hits and falls cost no heart)",
+        label_fr: "Invincible (coups et chutes sans perte de c\u{153}ur)",
+        bit: 1,
+        default: false,
+    },
+    // Select in play ends the stage the game's way (the state a boss's end sets, $CD = $82).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in play: next stage)",
+        label_fr: "Choix du niveau (Select en jeu : stage suivant)",
         bit: 4,
         default: false,
     },
@@ -12328,6 +12531,11 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         SUPERDODGEBALL_JAPAN,
         SUPERDODGEBALL_JAPAN_VC,
         ADVENTUREISLAND2_USA,
+        GREMLINS2_USA,
+        GREMLINS2_EUROPE,
+        GREMLINS2_EUROPE_BETA,
+        GREMLINS2_JAPAN,
+        GREMLINS2_USA_BETA,
         DRAGONWARRIOR4_USA,
         DRAGONQUEST4_JAPAN,
         DRAGONQUEST4_JAPAN_REV1,
