@@ -85,3 +85,36 @@ Branch `feat/wag-gremlins2` (from `feat/wide-new`), packs repository branch `wag
   from the hack's object, the original spawns it then, as at 3088).
 - Not done: the attacks-off holds (a kept shot, the hit test's pairs) in bank 10; the play checks
   (a shot hitting a margin enemy with the attacks on and off, a slotless record woken).
+
+## Fifth pass (2026-12-28, the coordinator's tasks 1-7)
+
+- Attacks off: a shot leaving the screen is removed by the game in game time (its RAM and time the
+  original's); the hack keeps a ghost (its move of the frame undone) that runs the game's shot code
+  held after the game's shots' turn (`JSR $9573` hooked), in the arrays with the game's shots
+  hidden, everything but the sprite page's place put back. The pairs the original lacks (ghosts x
+  every enemy, game shots x awake margin enemies and enemies made ahead) are tested in zone time
+  after `JSR $9D6C` (hooked), 16-bit across; the game's hit list is the original's. The 16-bit
+  distance hook `$9DC4` dropped. Checked with a poked shot: removed at 256, its ghost hits the bat
+  at 262 (hp `$00`->`$FF`, sound `$21`); with the attacks on, no hit. The beam weapon (`$96D5`)
+  keeps no ghost.
+- f3088 (-60): the hack's slots full of enemies made ahead, so the game's own spawn stopped at its
+  full test. `wide_lspawn` at `$9AC8` (the game's calls): every enemy made ahead hidden from the
+  spawn, the entry's own handed over (its columns into the slot the game made), a slot the game
+  took for another entry drops the hack's enemy (made again by the scan). Enemies made ahead stay
+  so until that spawn (no band test any more); records are made again by the game's spawn only.
+  Judge's scene: 0 on all frames 3001-3300.
+- Also found: margin_join's page test charged 4 for every BNE (LDA #3 cleared Z); an enemy made
+  ahead's held turn owed a charge of 2, not a debt of 4 (the two errors cancelled in the judge's
+  scene, -6 a frame in pkH4); column copies of $0400-$04F0 (8-bit index wrap); sh_mark read a
+  table from the zone (PPU registers): computed now.
+- Lag, pkH4/pkO4, DMC off, to 3400: 6C1 40 for 40 (same set); 6E1 39 for 40 (parts at 3364):
+  with slotless off (2E1) the cycles match but for the +n/-n pairs around lag frames; with
+  slotless on the frames around each lag frame shift by ~20 cycles from 3005 (open, records'
+  path).
+- Brief item 26: `hold_in` at every hook's entry; from a PATCH=0 state loaded with the pack (6E1)
+  the game's cycles equal the original's on all 300 frames. A state made with the pack loaded
+  without it: no hang, same cycles.
+- Code: page 1 of the zone ($500B = $C1) for the cold routines; resident 2 KiB holds what the
+  game's code reaches from there.
+- Parity, options off, margins 0 and 128, 6000 frames: RAM and nametables equal.
+- Not done: brief item 27's CDL diff of every slot loop; a record woken by the camera in play.
