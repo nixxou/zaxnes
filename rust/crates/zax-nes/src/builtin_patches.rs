@@ -5528,6 +5528,62 @@ const CATALOGUE: [BuiltinPatch; 250] = [
         idle_loop: Some((0xFF77, 0xFF7F)),
     },
     BuiltinPatch {
+        name: DESTINYEMPEROR_USA,
+        game: "Destiny of an Emperor",
+        rom_name: "Destiny of an Emperor (USA)",
+        source_crc: 0xA558_FB52,
+        // A hack pack (`destinyofanemperorwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core (MMC1, bank 15 fixed at $C000). The
+        // margins are the margin decoder's (`wide_decode/destinyemperor.rs`: the world's grid of
+        // screens in bank 9). The game is a scheduler of four tasks (`$20,X`); with no task ready
+        // it loops at $C003-$C018, the JMP $C003 at $C016 reached only then: the overclock ends there.
+        bps: &[],
+        pack_file: "destinyofanemperor-widescreen.zxpk",
+        options: DESTINYEMPEROR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC016, 0xC018)),
+    },
+    BuiltinPatch {
+        name: TENCHIOKURAU_JAPAN,
+        game: "Destiny of an Emperor",
+        rom_name: "Tenchi o Kurau (Japan)",
+        source_crc: 0x1AC7_01B5,
+        // The Japanese build's own pack (`destinyofanemperorwide`, `tools/build.py`, `JAPAN_REV0`
+        // and `-D JAPAN`): the same engine, its places moved; the decoder's `JAPAN` tables.
+        bps: &[],
+        pack_file: "tenchiokurau-japan-widescreen.zxpk",
+        options: DESTINYEMPEROR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC016, 0xC018)),
+    },
+    BuiltinPatch {
+        name: TENCHIOKURAU_JAPAN_REV1,
+        game: "Destiny of an Emperor",
+        rom_name: "Tenchi o Kurau (Japan) (Rev 1)",
+        source_crc: 0x637A_7ACB,
+        // Rev 1: the Japanese places but bank 14's, moved again (`JAPAN_REV1`, `-D REV1`).
+        bps: &[],
+        pack_file: "tenchiokurau-japan-rev1-widescreen.zxpk",
+        options: DESTINYEMPEROR_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC016, 0xC018)),
+    },
+    BuiltinPatch {
         name: BATTLEOFOLYMPUS_USA,
         game: "The Battle of Olympus",
         rom_name: "Battle of Olympus, The (USA)",
@@ -8880,6 +8936,83 @@ const DRAGONWARRIOR4_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Destiny of an Emperor (USA) widescreen patch.
+pub const DESTINYEMPEROR_USA: &str = "Destiny of an Emperor (USA) widescreen";
+/// Name of the Tenchi o Kurau (Japan) widescreen patch.
+pub const TENCHIOKURAU_JAPAN: &str = "Tenchi o Kurau (Japan) widescreen";
+/// Name of the Tenchi o Kurau (Japan) (Rev 1) widescreen patch.
+pub const TENCHIOKURAU_JAPAN_REV1: &str = "Tenchi o Kurau (Japan) (Rev 1) widescreen";
+
+const DESTINYEMPEROR_USA_OPTIONS: &[HackOption] = &[
+    // The people of the maps (the maps' only moving things: the fights are random or scripted,
+    // on their own screen) drawn in the margins on the extension's second sprite page, from their
+    // block and the game's 8-bit x (the field's sprite build $F6EF, the wait before a menu $F186),
+    // the game's own sprites and logic untouched; the NMI's count ($EEE0) sets the frame.
+    HackOption {
+        key: "margin_enemies",
+        label: "People in the margins",
+        label_fr: "Habitants dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // The drawing alone: the game's person goes on as in the original (its steps and the random
+    // numbers they draw untouched); on, a person out of the game's window around the leader
+    // ($F79F bit 0) is drawn in the margins as it was when it left the window, a copy in the
+    // hack's RAM, until it is back in the window; off, each person drawn where it is.
+    HackOption {
+        key: "margin_freeze",
+        label: "People of the margins shown still (as they left the screen)",
+        label_fr: "Habitants des marges montr\u{e9}s immobiles (comme ils ont quitt\u{e9} l'\u{e9}cran)",
+        bit: 5,
+        default: true,
+    },
+    // The still copies of the margins drawn grey (the second page's asleep flag).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Still people in grey",
+        label_fr: "Habitants immobiles en gris",
+        bit: 6,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the NMI's $EEFF): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The scroll the next NMI writes ($FD, $FF bit 0, $FC), in world pixels from the leader's
+    // block, reported at the field frame's wait ($F70A): x and y (the game scrolls whole pixels).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // No soldier lost by a party general ($60D0 + 4 n, n 0-6): the battles' damage (bank 14
+    // $9916), the effect that takes a general out (bank 14 $BA8D), the event that halves them
+    // (bank 13 $AB2F), the field's loss ($E5B1: the food run out, the hurting ground).
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no soldiers lost, in battle or in the field)",
+        label_fr: "Invincible (aucun soldat perdu, en combat ni sur le terrain)",
+        bit: 1,
+        default: false,
+    },
+    // In the field, B held and Select newly pressed, standing (the menu's test $F152): the next
+    // place the party has been in ($6700 bit 1), entered through its door on the world map as
+    // when walked in (the door records of bank 7, the way in $BC67); the story's flags unchanged.
+    HackOption {
+        key: "level_select",
+        label: "Level select (in the field, hold B and press Select: the next place visited)",
+        label_fr: "S\u{e9}lecteur de niveau (sur le terrain, B tenu et Select : le lieu visit\u{e9} suivant)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// Name of the Dragon Warrior III (USA) widescreen patch.
 pub const DRAGONWARRIOR3_USA: &str = "Dragon Warrior III (USA) widescreen";
 /// Name of the Dragon Quest III (Japan) widescreen patch.
@@ -12045,6 +12178,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         DRAGONWARRIOR4_USA,
         DRAGONQUEST4_JAPAN,
         DRAGONQUEST4_JAPAN_REV1,
+        DESTINYEMPEROR_USA,
+        TENCHIOKURAU_JAPAN,
+        TENCHIOKURAU_JAPAN_REV1,
         METALGEAR_USA,
         METALGEAR_EUROPE,
         METALGEAR_JAPAN,

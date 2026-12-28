@@ -46,6 +46,7 @@ mod cityconnection;
 mod contra;
 mod crystalis;
 mod dd2;
+mod destinyemperor;
 mod doubledragon;
 mod excitebike;
 mod faxanadu;
@@ -505,6 +506,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         dragonwarrior2::SOURCE_CRC => Some(&dragonwarrior2::DRAGON_WARRIOR_2),
         dragonwarrior2::SOURCE_CRC_JAPAN => Some(&dragonwarrior2::DRAGON_QUEST_2_JAPAN),
         dragonwarrior4::SOURCE_CRC => Some(&dragonwarrior4::DRAGON_WARRIOR_4),
+        destinyemperor::SOURCE_CRC => Some(&destinyemperor::USA),
+        destinyemperor::SOURCE_CRC_JAPAN | destinyemperor::SOURCE_CRC_JAPAN_REV1 => {
+            Some(&destinyemperor::JAPAN)
+        }
         dragonwarrior4::SOURCE_CRC_JAPAN | dragonwarrior4::SOURCE_CRC_JAPAN_REV1 => {
             Some(&dragonwarrior4::DRAGON_QUEST_4_JAPAN)
         }
