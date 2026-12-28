@@ -6622,7 +6622,7 @@ const CATALOGUE: [BuiltinPatch; 257] = [
         rom_name: "Juuryoku Soukou Metal Storm (Japan)",
         source_crc: 0xFDB8_AA9A,
         // The Japanese original's own pack (`BUILDS` of `metalstormwide/tools/build.py`, `-D JAPAN`):
-        // the same code and RAM, the NMI and banks 1, 5, 7 and 9 moved by blocks; the same decoder.
+        // the same code and RAM, the NMI and banks 0, 1, 5, 7 and 9 moved by blocks; the same decoder.
         bps: &[],
         pack_file: "metalstorm-japan-widescreen.zxpk",
         options: METALSTORM_USA_OPTIONS,
