@@ -7564,7 +7564,7 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
         bit: 5,
         default: true,
     },
-    // The still copies of the margins drawn grey (the second page's asleep flag).
+    // The still people of the margins drawn grey (the second page's asleep flag).
     HackOption {
         key: "margin_freeze_tint",
         label: "Still people in grey",
@@ -8883,7 +8883,7 @@ const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
         bit: 5,
         default: true,
     },
-    // The still copies of the margins drawn grey (the second page's asleep flag).
+    // The still people of the margins drawn grey (the second page's asleep flag).
     HackOption {
         key: "margin_freeze_tint",
         label: "Still people in grey",
