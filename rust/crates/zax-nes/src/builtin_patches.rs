@@ -1246,7 +1246,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 247] = [
+const CATALOGUE: [BuiltinPatch; 249] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
