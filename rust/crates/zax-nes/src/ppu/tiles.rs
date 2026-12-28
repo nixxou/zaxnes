@@ -1288,6 +1288,8 @@ impl Ppu2C02 {
     /// The sprites of the extension's second page whose band starts in `band`, after the
     /// console's 64: indices 128 and up, so below them all. They take the console's sprite size:
     /// 8 x 16 (PPUCTRL bit 5) draws each as the console does, both halves under the same index.
+    /// A sprite with its own CHR bank (its flags' bit 1, lot WAG-CORECHR) takes its patterns
+    /// from that bank instead ([`Self::emit_own_bank_sprite`]).
     fn capture_extra_sprites<K: BoardKind>(
         &mut self,
         band: i32,
@@ -1321,6 +1323,17 @@ impl Ppu2C02 {
             let top = top as i16;
             #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)] // n < 64.
             let index = 128 + n as i32;
+            if let Some(bank) = self.wide.extra_sprite_bank(n) {
+                self.emit_own_bank_sprite(
+                    index,
+                    top,
+                    bank,
+                    oam[(n * 4) + 1],
+                    &sprite,
+                    cart.as_deref(),
+                );
+                continue;
+            }
             let tile = u16::from(oam[(n * 4) + 1]);
             if (self.control & 0x20) == 0 {
                 self.emit_sprite(index, top, sprite_table + (tile * 16), &sprite, cart);
@@ -1336,6 +1349,57 @@ impl Ppu2C02 {
             if i32::from(top) + 8 < VISIBLE_SCANLINES {
                 self.emit_sprite(index, top + 8, tall_table + (lower * 16), &sprite, cart);
             }
+        }
+    }
+
+    /// A second-page sprite with its own 1 KiB CHR bank `bank` (lot WAG-CORECHR): its patterns
+    /// read straight from the cartridge's CHR ([`Cartridge::chr_bank_tile_planes`]), never
+    /// through the board, whatever its banks; the tile number's low six bits pick the pattern
+    /// in the bank (the pattern table bit of PPUCTRL, or of the tile in 8 x 16, does not apply).
+    /// In 8 x 16 both halves come from the same bank: tiles `T & $3E` and `T | 1`, swapped by a
+    /// vertical flip as the console does. No CHR latch moves (MMC2, MMC4): these are not the
+    /// game's patterns. The PPU's own fetches never see the second page at all, so nothing here
+    /// can reach a board's PPU bus watch.
+    fn emit_own_bank_sprite(
+        &mut self,
+        index: i32,
+        top: i16,
+        bank: u16,
+        tile: u8,
+        sprite: &SpriteAttributes,
+        cartridge: Option<&Cartridge>,
+    ) {
+        let planes = |tile: u8| {
+            cartridge.map_or((0, 0), |cartridge| {
+                cartridge.chr_bank_tile_planes(bank, tile)
+            })
+        };
+        let add = |tiles: &mut TileBuffer, y: i16, (plane0, plane1): (u64, u64)| {
+            tiles.add(TileRecord::new(
+                plane0,
+                plane1,
+                sprite.x,
+                y,
+                index,
+                sprite.mirror_h,
+                sprite.mirror_v,
+                sprite.hidden,
+                sprite.palette,
+                false,
+            ));
+        };
+        if (self.control & 0x20) == 0 {
+            add(&mut self.tiles, top, planes(tile));
+            return;
+        }
+        let (upper, lower) = if sprite.mirror_v {
+            (tile | 1, tile & 0x3E)
+        } else {
+            (tile & 0x3E, tile | 1)
+        };
+        add(&mut self.tiles, top, planes(upper));
+        if i32::from(top) + 8 < VISIBLE_SCANLINES {
+            add(&mut self.tiles, top + 8, planes(lower));
         }
     }
 
