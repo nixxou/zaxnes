@@ -301,7 +301,8 @@ Details:
   in place of `LDA zp` 3 then more): an interrupt the original takes there waits for the first
   charge's end. Put a hook where the first instruction replaced is at least as long as the
   patch's own, or the interrupt there is late (Gargoyle's Quest II's sprite-x site `$822B`, whose
-  `JSR` covers `LDA $13` and `CLC`: its split IRQ there is 7 cycles late, 3 before the lot). Not
+  `JSR` covered `LDA $13` and `CLC`: its split IRQ there was 7 cycles late, 3 before the lot; its
+  hook is now a `JMP` in place of the `STA $0203,X` at `$8230`). Not
   covered: an instruction the hook replaces that changes `I` (`CLI`, `SEI`, `PLP`, `RTI`; the
   `I` flag at the boundary is the one used), an /IRQ that drops again inside a charge after its
   second-to-last cycle (the CPU never sees it pending), a branch's own early poll.
