@@ -155,19 +155,22 @@ frame's NMI and every return to the idle loop come on the original's very dot (s
   original's empty one. When the original makes that list entry again (the game's own scan reaches
   it), the object is handed over to the game at that moment (`wide_hand_save` / `wide_hand_over`):
   the game's spawn runs in real time in the slot the original's search takes (the first free one,
-  hidden slots counted free), then, held, the object's 32 bytes of slot RAM replace the fresh
+  hidden slots counted free), then, held, the object's 27 columns of slot RAM (`$0400`-`$05A0`) replace the fresh
   spawn's, so the enemy goes on where it was, now the game's, in the original's slot. An asleep
   copy has not moved since its spawn, nor has one woken at the spawn's own place (woken that
   frame on reaching the screen, or one that does not walk): the game's fresh spawn is the
   original's and stays as it is (the copy's held draws wrote its shown flag and counters). An
-  awake copy elsewhere is the game's from then on where it stood, so the game no longer makes a
-  second one at the entry's place: from that frame the game's state differs from the original's
-  (st1 at frame 2945: an enemy the original removed at 2943, 344 pixels on, given back while the
-  original makes the entry again at 68). When the game's spawn of another
+  awake copy elsewhere within the original's band (16 pixels off the screen) is the game's from
+  then on where it stood, so the game no longer makes a second one at the entry's place: from that
+  frame the game's state differs from the original's (st2 frame 330). A copy past that band would
+  be removed by the game's draw at once and its entry lost: the fresh spawn stays instead. The
+  slot the game takes is the game's own from then on (not marked new, no leftovers kept). While
+  a hand-over waits, a hidden object moved out of the slot the spawn takes keeps the copy's
+  bytes intact (`WV_HBK`). When the game's spawn of another
   entry takes the slot of a hidden object, the hidden object moves to a free slot the game's gas
   loop skips while empty (`$0570` bit 6 clear: the game reads that byte of an empty slot), keeping
   that slot's four bytes the game reads ($04C0, $04D0, $0570, $0590); with no such slot it is
-  dropped. Either way the slot it leaves gets back the 32 bytes the original left there when it
+  dropped. Either way the slot it leaves gets back the 27 columns the original left there when it
   removed the object (`stale_save` / `stale_load`): the game's spawn sets some of them only, and
   the others are the original's leftovers. A slot the game takes by itself (Darkwing's gas, made in
   its own slots 2-4) drops the hidden object and its kept leftovers. The game's clear of the
@@ -175,7 +178,7 @@ frame's NMI and every return to the idle loop come on the original's very dot (s
   object first, each slot back as the original left it, then clears. The hack's slot search (`wide_slot`) gives back the
   original search's time on the original's slots, and its spawn always takes the original's slot.
 - **Darkwing's gas against a hidden enemy** (`wide_hidden_hit`). The game's own gas test of its
-  objects' loop (bank 6 `$8032`-`$8138`) skips a hidden slot (the removal's hitbox 0), so the hack
+  objects' loop (bank 6 `$8032`-`$8138`) skips a hidden slot as the original's empty one (its `$0570` bit 6 as the original has it), so the hack
   runs it at the start of the hidden enemy's held turn, with the hidden objects shown: the flash's
   blink and count, `$FAAE` against the gas' slots, and on a hit the game's damage (the bounce off
   `$81C0`, the hit points by the gas' state, the flash, the gas' end `$F872`, or the explosion with
@@ -333,28 +336,27 @@ the margin asked, so its margins and second-page sprites show (below).
   and idle on the original's dot in all four builds (Europe included, through frame 3859 where the
   place test's per-instruction charge matters), the busy frames one for one, and the RAM (with
   the hidden slots' four bytes) the original's at every frame's end but a lone sprite-page byte
-  being written in the few frames whose end comes mid-work (USA 3240, Europe 3254, 3830, 3850,
+  being written in the few frames whose end comes mid-work (USA and Afternoon 3240, Europe 3254, 3830, 3850, 5410, Germany none,
   the same as at margin 0). From the stages' states (3000 frames each; `6E1`, `2E1`, `4E1`, `6C1`,
   `2C1`, `661`), the game's RAM outside the hidden slots, and the hidden slots' four bytes, stays
   the original's up to a real change of the game's state, and on every frame before it the NMI
   and idle are on the original's dot:
   - st0, frame 1051: Darkwing's gas hits a hidden enemy back on the 4:3 screen (its sound `$1D`
     queued, the gas ended): the game plays on differently;
-  - st1, frame 2945: the original makes entry 1 again at x 68, while that entry's enemy, which the
-    original removed at 2943 after it walked to x 344, is the pack's still: it is handed over where
-    it stands (item 33), and the game makes no second one;
-  - st2, frame 330: an awake copy handed over at its own place.
-  With freeze off (`6C1`, `2C1`) the same kind of hand-over comes earlier (st0 687, st1 1061, USA
-  power-on 3116). With the gas reaching the margins (`darkwing_attacks_4_3` off, `661`) the gas
+  - st1: none in 3000 frames, at margins 64, 128 and 248 (`6E1`, `2E1`, `4E1`, `661`);
+  - st2, frame 330: an awake copy handed over at its own place (item 33).
+  With freeze off (`6C1`, `2C1`) the awake enemies in the margins change the game earlier (st1
+  1061; USA, Europe and Afternoon power-on 3126, Germany 3257), the option's purpose; st0 still
+  first at 1051. With the gas reaching the margins (`darkwing_attacks_4_3` off, `661`) the gas
   lives past the edge where the original removes it (bank 6 `$8335`, st2 frame 57 at x 257): the
   original's branch and removal (`$FA9A`) are charged there, the slot becomes the original's empty
   one (hidden, its leftovers kept) and the rest of the gas' turn is held up to the loop's next
   slot (`wide_edge_gone`, `wide_ai_done`); its test against an enemy only the wide view shows is
   held (`gas_test_held`). The game's RAM and cycles stay the original's (st0 to 1051, st2 to 330,
-  as with `6E1`) until the gas hits an enemy in a margin (the option's purpose), with one
-  exception: when Darkwing fires again into a slot whose gas the hack still keeps (st1 frame 505),
-  the game's new gas finds the hack's gas' sub-pixel bytes (`$0460`/`$0470`) where the original
-  left its own: the game writes the slot itself, without a search the hack sees.
+  as with `6E1`; st1 none) until the gas hits an enemy in a margin (the option's purpose). When
+  Darkwing fires into a slot whose gas the hack still keeps, the gas' slot search (`$CE48`,
+  `wide_gas_free`) drops it first, the slot's leftovers back. The clears of the objects' RAM
+  (`$C838`, `wide_clear_ram`) and table (`$C235`, `wide_clear`) drop the hidden objects first too.
   Children and shots the game makes ($FA4C) and the list spawn take the original's slots: a hidden
   object there moves out and the slot gets back what the original left in it.
 - **Invincible**: the bridge, 1500 frames walking into enemies: no heart lost; without it Darkwing
@@ -519,6 +521,7 @@ WV_ZP           = EXT + $530    ; the game's scratch $00-$13, kept over the oute
 WV_ZP2          = EXT + $770    ; and $40-$44, $4A (6)
 WV_PRE          = EXT + $776    ; an object's $0400, $0410, $0430, $0440 before the margin's draw (4)
 WV_V70          = EXT + $780    ; + slot: a hidden slot's $0570 as the original has it (16)
+WV_HBK          = EXT + $790    ; WV_HBUF kept over a move during a hand-over (27)
 WV_PRE0         = EXT + $2FA    ; the slots in use before a held turn (7-0, 15-8)
 WV_PRE1         = EXT + $2FB
 WV_T8           = EXT + $2FC
@@ -580,8 +583,12 @@ FIRST_ENEMY     = $05           ; the list's slots: 5 to 15 (2 to 4 Darkwing's g
 RESET_GO        = $FE00
 .ifdef GERMANY                  ; (the German build: its fixed bank moved by $0C from $C5F8 on)
 CAMERA          = $DA7C
+GAS_SEARCH_BPL  = $CE57
+CLEAR_RAM       = $C844
 .else
 CAMERA          = $DA70         ; the play loop's camera
+GAS_SEARCH_BPL  = $CE4B         ; Darkwing's gas slot search: its BPL after LDA $04D0,X
+CLEAR_RAM       = $C838         ; the clear of the objects' RAM ($0400 up, every byte)
 .endif
 HIDE_REST       = $C21E
 RNG             = $E4           ; the game's RNG, $E4-$E7 ($C2DE)
@@ -2501,7 +2508,7 @@ wide_v70_new:
     LDA     WV_STALE + $170,x
 :   STA     WV_V70,x
     RTS
-; Slot X's 32 columns ($0400-$05F0) as the original has them while empty: kept when the original
+; Slot X's 27 columns ($0400-$05A0) as the original has them while empty: kept when the original
 ; removes the object (stale_save), put back when the game takes the slot again and the hidden
 ; object leaves it (stale_load): the game's spawn sets some columns only, the rest are the
 ; original's leftovers. X, Y kept.
@@ -2620,7 +2627,7 @@ wide_slots_mask:                        ; A: bit 7-0 the slots 15-8 in use ($04D
     LDX     WV_HX
     RTS
 ; A hand-over (wide_slot, the game's own scan making entry Y again while hidden object X has it):
-; X's own bytes kept (its 32 columns $0400-$05F0, then its four hidden ones), its record dropped;
+; X's own bytes kept (its 27 columns $0400-$05A0, then its four hidden ones), its record dropped;
 ; the game's spawn then runs in the original's slot, in the original's time; after the scan
 ; (wide_hand_over, held) that slot takes the object back: the game's own object from then on.
 wide_hand_save:
@@ -2645,6 +2652,17 @@ wide_hand_over:
 :   LDY     WV_HOV                      ; an asleep copy has not moved since its spawn: the game's
     LDA     WV_SLEEP,y                  ; fresh spawn is the original's, kept as it is (the copy's
     BNE     @left                       ; held draws and turns wrote its shown flag and counters)
+    LDA     WV_HBUF + 15                ; nor one past the original's band (16 pixels off the
+    SEC                                 ; screen): the game's draw would remove it at once, the
+    SBC     CAM_LO                      ; entry lost to the game
+    STA     WV_SL
+    LDA     WV_HBUF + 16
+    SBC     CAM_HI
+    STA     WV_SH
+    LDA     #$10
+    JSR     wide_within
+    BCS     @left
+    LDY     WV_HOV
     LDA     WV_HBUF + 15                ; nor one woken at the same place as the spawn (woken this
     CMP     OBJ_XLO,x                   ; frame on reaching the screen, or one that does not walk):
     BNE     :+                          ; its x and y (columns $04F0-$0520) the fresh spawn's
@@ -2674,8 +2692,15 @@ wide_hand_over:
     STA     WV_SLEEP,x
     LDA     WV_DORM,y
     STA     WV_DORM,x
+    LDA     #$00                        ; the game's own object now: not the hack's (its spawn in
+    STA     WV_NEWM,x                   ; a margin marked it new), no leftovers kept
+    STA     WV_HID,x
+    STA     WV_SVAL,x
     HOLD_OFF
 @left:                                  ; the copy's own slot, left: as the original has it, empty
+    LDX     WV_HOX                      ; (the game's spawn the game's own, even made past the
+    LDA     #$00                        ; screen: not hidden as new)
+    STA     WV_NEWM,x
     LDX     WV_HOV
     CPX     WV_HOX
     BEQ     @end
@@ -2693,7 +2718,7 @@ wide_hand_over:
     STA     WV_HOV
 @rts:
     RTS
-; Slot X's 32 columns of $0400-$05F0: into WV_HBUF (Y 0) or from it (Y 1). $0E-$0F kept.
+; Slot X's 27 columns of $0400-$05A0: into WV_HBUF (Y 0) or from it (Y 1). $0E-$0F kept.
 wide_columns:
     STY     WV_T8
     LDA     $0E
@@ -2806,6 +2831,22 @@ wide_free:
 wide_move_hidden:
     STY     WV_T1
     STX     WV_T2
+    LDX     #$1A                        ; a hand-over's copy waits in WV_HBUF: kept over the move
+:   LDA     WV_HBUF,x
+    STA     WV_HBK,x
+    DEX
+    BPL     :-
+    LDX     WV_T2
+    JSR     @move
+    LDX     #$1A
+:   LDA     WV_HBK,x
+    STA     WV_HBUF,x
+    DEX
+    BPL     :-
+    LDX     WV_T2
+    LDY     WV_T1
+    RTS
+@move:
     LDX     WV_T1                       ; the free slot as the original has it, kept for when the
     JSR     stale_save                  ; hidden object leaves it
     LDX     WV_T2
@@ -2857,6 +2898,33 @@ wide_move_hidden:
     STA     WV_DORM,x
     STA     WV_NEWM,x
     RTS
+
+; Darkwing's gas slot search (bank 7 $CE48, in place of LDA $04D0,X; then BPL: the slot is free,
+; the game makes its gas there): a hidden object in a free slot is dropped first, the slot as the
+; original left it (its leftovers), as the original's gas finds it.
+wide_gas_free:
+    HOLD_IN
+    CHARGE  1                           ; the LDA abs,X's last cycle (the site's JMP its first 3)
+    LDA     OBJ_ACTIVE,x
+    BMI     @busy
+    LDA     WV_HID,x
+    BEQ     @free
+    LDA     #$00
+    STA     WV_HID,x
+    STA     WV_SLEEP,x
+    STA     WV_DORM,x
+    STA     WV_NEWM,x
+    JSR     stale_load
+@free:
+    LDA     OBJ_ACTIVE,x
+@busy:
+    JMP     GAS_SEARCH_BPL
+
+; The clear of the objects' RAM (JSR $C838, its callers $C5BD, $C812, $D47C): as wide_clear.
+wide_clear_ram:
+    HOLD_IN
+    JSR     wide_drop_hidden
+    JMP     CLEAR_RAM
 
 ; The object table's clear (JSR $C235, its callers): the hidden objects dropped (each slot as the
 ; original left it), the clear's own writes then the original's. The JSR as the site's.
@@ -3700,7 +3768,8 @@ BUILDS = {
     0x443FC6CD: ('Darkwing Duck (Germany) widescreen', 'pal',
                  {0xCA59: (0xCA65, '20 7c da'), 0xCA6B: 0xCA77, 0xCAB8: 0xCAC4, 0xCACE: 0xCADA, 0xCAD8: 0xCAE4,
                   0xCADB: 0xCAE7, 0xDE9E: 0xDEAA, 0xDEA1: 0xDEAD,
-                  0xC95C: 0xC968, 0xD42A: 0xD436, 0xD4E9: 0xD4F5, 0xD986: 0xD992, 0xDE27: 0xDE33}, ('GERMANY',)),
+                  0xC95C: 0xC968, 0xD42A: 0xD436, 0xD4E9: 0xD4F5, 0xD986: 0xD992, 0xDE27: 0xDE33, 0xCE48: 0xCE54,
+                  0xC5BD: (0xC5BD, '20 44 c8'), 0xC812: (0xC81E, '20 44 c8'), 0xD47C: (0xD488, '20 44 c8')}, ('GERMANY',)),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (1,)
@@ -3746,6 +3815,14 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     (0xD4E9, '20 35 c2', lambda s: jsr(s['wide_clear'])),
     (0xD986, '20 35 c2', lambda s: jsr(s['wide_clear'])),
     (0xDE27, '20 35 c2', lambda s: jsr(s['wide_clear'])),
+    # Darkwing's gas slot search ($CE48, LDA $04D0,X, the loop's branch target, the hook's first
+    # byte): a hidden object in the slot the gas takes is dropped first, the slot's leftovers back.
+    (0xCE48, 'bd d0 04', lambda s: jmp(s['wide_gas_free'])),
+    # The clear of the objects' RAM ($C838, every byte from $0400), its three callers: the hidden
+    # objects dropped first, as for the table's clear.
+    (0xC5BD, '20 38 c8', lambda s: jsr(s['wide_clear_ram'])),
+    (0xC812, '20 38 c8', lambda s: jsr(s['wide_clear_ram'])),
+    (0xD47C, '20 38 c8', lambda s: jsr(s['wide_clear_ram'])),
     (0xDE9E, '20 40 80', lambda s: jsr(s['wide_scan_start'])),
     (0xDEA1, '20 90 80', lambda s: jsr(s['wide_scan'])),
     # The objects' loops (bank 6, bank 1): an asleep enemy's routine skipped (LDA $04D0,X; its
