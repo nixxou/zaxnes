@@ -2458,7 +2458,9 @@ draw_deferred:
     INX
     BEQ      @full
 @skip:
-    INY
+    LDA      #$F4                   ; the entry's y, tile and attributes are written: hidden again
+    STA      OAM,x                  ; (else, the object's last piece skipped, the entry showed
+    INY                             ; that tile at the x the page held: a stray copy, 2026-12-29)
     DEC      WV_N
     BEQ      @done
     JMP      @sprite
