@@ -95,6 +95,7 @@ mod zelda2;
 mod rcproam;
 mod mightyfinalfight;
 mod darkwingduck;
+mod ironsword;
 
 /// What a decoder may read once the frame has run.
 #[derive(Clone, Copy)]
@@ -624,6 +625,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | darkwingduck::SOURCE_CRC_EUROPE
         | darkwingduck::SOURCE_CRC_AFTERNOON => Some(&darkwingduck::USA),
         darkwingduck::SOURCE_CRC_GERMANY => Some(&darkwingduck::GERMANY),
+        ironsword::SOURCE_CRC | ironsword::SOURCE_CRC_EUROPE => Some(&ironsword::IRONSWORD),
         ghostsngoblins::SOURCE_CRC
         | ghostsngoblins::SOURCE_CRC_EUROPE
         | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),
