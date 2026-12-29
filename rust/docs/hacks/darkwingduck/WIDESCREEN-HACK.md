@@ -17,7 +17,7 @@ of the list entries killed for good).
 |---|---|
 | Source ROM | *Darkwing Duck (USA)*, MMC1 (mapper 1), 128 KiB PRG in 16 KiB banks (bank 7 fixed at `$C000`), 128 KiB CHR-ROM, vertical mirroring |
 | Source data (iNES header excluded) | CRC-32 `5DCE2EEA` |
-| Other builds | *Darkwing Duck (Europe)*, CRC-32 `66F6A39E`, PAL: the same code at every place the hack uses (bank 1's boss code moved, the sound banks 2 and 3, three PAL timings of the fixed bank `$C71E`, `$C773`-`$C779`, `$FFF0` differ); *Darkwing Duck (World) (The Disney Afternoon Collection)*, CRC-32 `EDC7E8C6`: only bank 2's title text `$808C`-`$809F` differs; *Darkwing Duck (Germany)*, CRC-32 `443FC6CD`, PAL: its fixed bank moved by `$0C` from `$C5F8` on and bank 5's draw tables moved (below, "The German build"); its CHR and bank 4's metatiles differ |
+| Other builds | *Darkwing Duck (Europe)*, CRC-32 `66F6A39E`, PAL: the same code at every place the hack uses (bank 1's boss code moved, the sound banks 2 and 3, three PAL timings of the fixed bank `$C71E`, `$C773`-`$C779`, `$FFF0` differ); *Darkwing Duck (World) (The Disney Afternoon Collection)*, CRC-32 `EDC7E8C6`: only bank 2's title text `$808C`-`$809F` differs; *Darkwing Duck (Germany)*, CRC-32 `443FC6CD`, PAL: its fixed bank moved by `$0C` from `$C5F8` to about `$F1E6` (the same as the USA's again from there: `$F5FC`, `$FA4E`, `$FBBD` at the USA's places) and bank 5's draw tables moved (below, "The German build"); its CHR and bank 4's metatiles differ |
 | Packs | `darkwingduck-widescreen.zxpk` (NTSC), `darkwingduck-europe-widescreen.zxpk` (PAL), `darkwingduck-afternoon-widescreen.zxpk` (NTSC), `darkwingduck-germany-widescreen.zxpk` (PAL); format 2, mapper 1 |
 | Changes | new code in the zone fantome (8 KiB of code at `$2000`-`$3FFF`; the extension's registers and RAM at `$5000`-`$5FFF`), the reset vector, hooks in the fixed bank and in banks 1, 4, 5 and 6; nothing in the game's free space |
 | Margin decoder | `rust/crates/zax-nes/src/wide_decode/darkwingduck.rs` |
@@ -278,7 +278,10 @@ MA the gas' (MO, or 0 with `darkwing_attacks_4_3`).
 The same code built with `-D GERMANY` (`tools/build.py` passes it, with the places moved):
 the fixed bank's hooks at their German places (`$CA59` to `$CA65`, whose bytes are `20 7C DA`;
 `$CA6B` to `$CA77`, `$CAB8` to `$CAC4`, `$CACE` to `$CADA`, `$CAD8` to `$CAE4`, `$DE9E` to
-`$DEAA`, `$DEA1` to `$DEAD`), the camera `$DA7C`, and bank 5's draw tables (states `$B43B`/`$B502`,
+`$DEAA`, `$DEA1` to `$DEAD`; the table clear's callers `$C95C`, `$D42A`, `$D4E9`, `$D986`, `$DE27`
+to `$C968`, `$D436`, `$D4F5`, `$D992`, `$DE33`; the RAM clear's callers `$C812`, `$D47C` to `$C81E`,
+`$D488`, all three now `JSR $C844` (`$C5BD` stays); the gas slot search `$CE48` to `$CE54`, its
+return `$CE57`; the slot 5 spawn `$D2DE` to `$D2EA`), the camera `$DA7C`, and bank 5's draw tables (states `$B43B`/`$B502`,
 sprites `$9B11`/`$9C4B` and `$9C11`/`$9D4B`, offsets `$AE65`/`$AF35`). Banks 1, 4 and 6 and every
 other place are the USA's. The decoder reads the stage table at `$DF5C` (the USA's `$DF50`); it
 reads the metatiles from PRG, so the German bank 4 and its CHR need nothing more.
