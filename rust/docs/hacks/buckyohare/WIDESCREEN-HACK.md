@@ -240,7 +240,12 @@ so the RAM differs by timing only (from frame 2000 of the run below).
 - Not checked in play: the floating logs in their own level (level 1 screen 24, not reached by the
   probe's inputs; checked with a poked spawner), the deadly sides under invincible, the aimed shots
   of a shooter in a margin (no shooter reached a margin in the runs: the children's move is checked
-  by reading only), the escape pod's ride, the owner's movies (none for this game).
+  by reading only), the escape pod's ride.
+- The owner's movies (level 1): `.mv1`, pieces of edge objects left at a stale x (a skipped piece
+  hides its OAM entry again); `.mv2`, the cannon's shot made 36 pixels aside (`wide_child` read
+  `$00` for the offset after `SetEnemyAnimation` had used it: the shot now keeps the x
+  `SpawnEnemy` gave it and its maker's ninth bit). Replayed: the shots made by the pack at the
+  original's x and y, frame for frame, until one flies on into the left margin as designed.
 
 ### A. `src/wide.s`
 
@@ -1087,20 +1092,10 @@ wide_child:
     STA      TRK_ON,x
     BNE      @screen
 @true:
-    LDA      ENEMY_X,y              ; the maker's x
-    CLC
-    ADC      $00                    ; plus the offset SpawnEnemy was given
-    STA      ENEMY_X,x
-    STA      TRK_X,x
-    LDA      $00
-    BMI      :+
-    LDA      TRK_HI,y
-    ADC      #$00
-    JMP      @high
-:   LDA      TRK_HI,y
-    ADC      #$FF
-@high:
-    STA      TRK_HI,x
+    LDA      ENEMY_X,x              ; the x SpawnEnemy gave it (the maker's plus the offset; $00 is
+    STA      TRK_X,x                ; no longer the offset here, SetEnemyAnimation used it: read
+    LDA      TRK_HI,y               ; again it put a cannon's shot 36 pixels aside, 2026-12-29);
+    STA      TRK_HI,x               ; SpawnEnemy_NoSpawn kept it on the maker's side: its ninth bit
     LDA      #$80
     STA      TRK_ON,x
 @screen:
