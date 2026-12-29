@@ -185,12 +185,17 @@ impl MarginDecoder for Castlevania3 {
     }
 }
 
-/// How many of a column's playfield rows must show the map for the nametables to hold it.
-const CURRENT_ROWS: i32 = 8;
+/// How many of a column's 22 playfield rows must show the map for the nametables to hold it:
+/// all but two blocks' worth (a broken wall, a crumbling floor the game redrew). A column the
+/// game has not drawn yet still holds the one 256 pixels away, whose rows of plain sky match the
+/// map's: with 8 such rows it was taken as drawn, and its old trees showed under the new sky as
+/// the game scrolled left (owner's movie mv11, Castlevania III, 2026-12-29).
+const CURRENT_ROWS: i32 = 16;
 
 /// The screen columns the nametables hold whole: the game keeps the blocks from 64 pixels left
-/// of the screen to 16 pixels right of it at least (`$59`, `$5A`).
-const HELD_COLUMNS: std::ops::Range<i32> = -8..34;
+/// of the screen to 16 pixels right of it at least (`$59`, `$5A`), and draws the new ones at
+/// those edges, over a few frames: the two columns at each edge are left to the map.
+const HELD_COLUMNS: std::ops::Range<i32> = -6..33;
 
 /// Whether screen column `column` of the nametables (on the plane of two) holds room tile column
 /// `world` as the game drew it: a column near the screen enough of whose playfield rows show
