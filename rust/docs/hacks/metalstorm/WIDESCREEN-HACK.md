@@ -83,7 +83,23 @@ disassembler, at the addresses this document gives.
     (the metatile's solidity byte), the pair switched through `$D783` and given back;
   - the sprite build places each sprite on 16 bits (`$EB5D`, `$F282`, `$F400`, `$F489`,
     `$F399`, `$EEAB`): on the screen as the game does, in a margin written to the second
-    sprite page (`$3300`, its high bytes at `$3400`), past it hidden.
+    sprite page (`$3300`, its high bytes at `$3400`), past it hidden;
+  - a margin sprite reads its patterns from its own CHR bank where the game's banks would show
+    another enemy's. An object's frame names the 1 KiB bank its sprites need (`$7F`, set at
+    `$F3FC`), and the game loads it into the register its first cell's tile falls in (`$0130`
+    bits 7-6, R2-R5: `$F39F`-`$F3B9`) only once the object placed a sprite on the screen. An
+    enemy still in a margin placed none, so that register held another enemy's patterns: the
+    crab of stage `$10` came in from the right margin as letters and blocks (bank `$7A`) until
+    it reached the screen, where its bank `$FF` was loaded (frame 46 from the state), and stage
+    1's robots showed as white blocks. The placer (`$F400`, `wide_sx1`) keeps that request as
+    the game would have made it, and each margin sprite whose tile falls in the same register
+    takes the bank as its own (the second page's flag bit 1, the bank at `$3402 + 4n`, the core's
+    own-bank sprites): the object's own, or for an object whose frame names none the last one
+    asked for in this build (the crab's mouths, type `$3C`, use the crab's). The other
+    registers' sprites read the game's banks. Limit: for the first 5 or 6 frames after the crab is
+    made (asleep in the right margin), before its frame asks for its bank, one of its mouths
+    still shows as a block. The placers of the shots, the items and the HUD (`$F489`) name no
+    bank and keep the game's.
 - **Asleep enemies** (`margin_freeze`, tint `margin_freeze_tint`). An enemy the sweep made in a
   margin sleeps: the object loop (`$DCE7`, `wide_obj`) runs neither its script, nor its
   collisions, nor its fall; it is still removed past the band. Its record is its list entry
@@ -230,6 +246,12 @@ frame above the original from frame 28 (open).
 - The reserve: the build where every margin spawn waits gives the original's entries at the same
   frames (stage 1, stage 3).
 - Edge spawns: stage 6's generators born at dx 384 instead of 256.
+- The margin sprites' own banks: stage `$10`'s crab and its mouths drawn whole in the right
+  margin from frame 35 (from frame 46 before, as blocks and letters until then); stage 1's robots
+  in the right margin drawn as on the screen. The game's RAM over 2000 frames of stages 1, 3, 6
+  and `$10` (margins 0 and 128, played) is the previous pack's byte for byte outside the stack
+  page (the hooks' return addresses moved with the code). The code area is full (`$2000`-`$2FFF`):
+  the room was found by sharing the code's `LDA #0 / RTS` returns.
 - Invincible: 2000 frames of stage 1 played into everything: no death (two without), the clock
   stopped.
 - Level select: Select at frame 50 of stage 1: "STAGE 2 CLEARED", then stage 2 (`$51` = 1).
@@ -398,6 +420,9 @@ WV_DRET         = EXT + $2E0    ; a held draw's caller, returned to after the re
 WV_L4HOLD       = EXT + $2E2    ; the stage loop's (bank 4) hold of a margins' enemy is on
 WV_SAVED        = EXT + $2E3    ; per slot ($18): its free fields kept in WV_SAVE (the hack took it)
 WV_CNT          = EXT + $281    ; scratch: a count
+WV_BANK         = EXT + $282    ; a margin sprite's own 1 KiB CHR bank (0: the game's banks)
+WV_RQB          = EXT + $283    ; the last bank an object drawn in a margin asked for (0: none)
+WV_RQR          = EXT + $284    ; ... its register (bits 7-6, as the tile's)
 WV_SAVE         = EXT + $5AE    ; a free slot's 24 fields as the original has them, field k at
                                 ; + 24 k + X (slots 4-23: $35B2-$37ED)
 
@@ -1836,8 +1861,7 @@ is_asleep:
 @wake:
     LDA      #$00
     STA      WV_SLEEP,X
-@awake:
-    LDA      #$00
+@awake:                             ; (A = 0, Z set)
     RTS
 @asleep:
     LDA      #$01
@@ -1864,6 +1888,7 @@ wide_seen:
     ORA      WV_SLEEP,X
     ORA      WV_GHOST,X
     BEQ      :++
+ret0b:                              ; (A = 0, Z set: shared)
     LDA      #$00
 :   RTS
 :   LDA      OBJ_ACTIVE,X
@@ -1876,14 +1901,12 @@ wide_seen:
 wide_seen_y:
     DEBT     2
     LDA      OBJ_ACTIVE,Y
-    BEQ      :+
+    BEQ      ret0b
     LDA      WV_EARLY,Y
     ORA      WV_SLEEP,Y
     ORA      WV_GHOST,Y
-    BEQ      :++
-    LDA      #$00
-:   RTS
-:   LDA      OBJ_ACTIVE,Y
+    BNE      ret0b
+    LDA      OBJ_ACTIVE,Y
     RTS
 
 ; The stage loop of pair 2 (bank 4 $827E, in place of LDA $0510,X, the BEQ to the next slot kept:
@@ -1903,10 +1926,8 @@ wide_stage4:
     CPX      #$04
     BCC      @done
     LDA      WV_SLEEP,X
-    BEQ      :+
-    LDA      #$00
-    RTS
-:   LDA      WV_EARLY,X
+    BNE      ret0b
+    LDA      WV_EARLY,X
     ORA      WV_GHOST,X
     BEQ      @game
     JSR      hold_on
@@ -2247,6 +2268,7 @@ wide_spr_start:
 :   LDA      #$00
     STA      WV_P2N
     STA      WV_MS
+    STA      WV_RQB                 ; (the bank requests are this build's)
     INC      $0431
     RTS
 
@@ -2340,7 +2362,8 @@ wide_drawn:
     LDY      WV_P2FIRST
 :   CPY      WV_P2N
     BCS      @not
-    LDA      #$01
+    LDA      PAGE2_HI + 1,Y         ; greyed, its own bank kept
+    ORA      #$01
     STA      PAGE2_HI + 1,Y
     INY
     INY
@@ -2479,17 +2502,38 @@ wide_sx1:
     LDY      $7A                    ; the tile; a blank one is not placed ($F423)
     LDA      $0130,Y
     BEQ      skip_sprite
-    LSR      A
-    BCS      :+
+    LSR      A                      ; bit 0: the attributes $79, else $62; the tile with bit 0 set
+    PHP
     SEC
     ROL      A
     STA      WV_TILE
+    ; Its own CHR bank. The object's frame names the 1 KiB bank its sprites need ($7F, set at
+    ; $F3FC; 0 for none) and the game loads it into the register its first cell's tile falls in
+    ; ($0130 bits 7-6: R2-R5, $F39F-$F3B9) only once the object placed a sprite on the screen.
+    ; An object still in a margin placed none, so that register may hold another enemy's
+    ; patterns (the crab of stage $10, its bank loaded once it reaches the screen). Such a
+    ; request is kept here (WV_RQB, the register in WV_RQR) as the game would have made it, and
+    ; a margin sprite of that register reads its patterns from that bank: the object's own, or,
+    ; for an object that names none, the last one asked for (the crab's parts, type $3C, use
+    ; the crab's bank). The other registers' sprites read the game's banks.
+    LDA      $7F
+    BEQ      :+
+    STA      WV_RQB
+    LDA      $0130
+    STA      WV_RQR
+:   LDA      WV_TILE
+    EOR      WV_RQR
+    AND      #$C0
+    BNE      :+
+    LDA      WV_RQB
+    .byte    $2C                    ; (BIT abs: skips the LDA)
+:   LDA      #$00
+    STA      WV_BANK
+    PLP
     LDA      $62
-    JMP      page2_sprite
-:   ROL      A
-    STA      WV_TILE
+    BCC      :+
     LDA      $79
-    JMP      page2_sprite
+:   JMP      page2_sprite
 
 ; The same in the explosions' and the HUD's placer ($F489, in place of the same instructions):
 ; its tile from $0130 as it is, its attributes from $0150 ($F492-$F4BB).
@@ -2511,12 +2555,15 @@ wide_sx2:
     LDA      $0130,Y
     BEQ      skip_sprite
     STA      WV_TILE
+    LDA      #$00                   ; the game's banks
+    STA      WV_BANK
     LDA      $0150,Y
     JMP      page2_sprite
 
 ; An asleep enemy's sprite on the screen: greyed (A = 1). Z set: placed.
 tint_main:
     STA      WIDE_SPRHI + 1,X
+ret0:                               ; (A = 0, Z set: shared)
     LDA      #$00
     RTS
 
@@ -2531,21 +2578,18 @@ skip_sprite:
 ; edge, as in the original).
 margin_sprite:
     JSR      margin_of
-    BEQ      @no
+    BEQ      ret0
     STA      WV_MS
     LDA      $50
     BNE      :+
     LDA      $74
-    BNE      @no
+    BNE      ret0
     LDA      $73
     CMP      #$F0
-    BCS      @no
+    BCS      ret0
 :   JSR      hidden_attack
-    BNE      @no
+    BNE      ret0
     LDA      WV_MS
-    RTS
-@no:
-    LDA      #$00
     RTS
 
 ; A margin's sprite to the second page (while it has room): y $73, the tile WV_TILE, the
@@ -2553,7 +2597,7 @@ margin_sprite:
 page2_sprite:
     LDY      WV_P2N
     CPY      #$FC
-    BCS      @full
+    BCS      skip_sprite            ; (full)
     STA      PAGE2 + 2,Y
     LDA      $73
     STA      PAGE2,Y
@@ -2563,30 +2607,30 @@ page2_sprite:
     STA      PAGE2 + 3,Y
     LDA      WV_MS
     STA      PAGE2_HI,Y
-    LDA      WV_TINT
+    LDA      WV_BANK                ; its own bank (flag bit 1; its high byte, +3, never written:
+    STA      PAGE2_HI + 2,Y         ; 0), the tint (bit 0)
+    BEQ      :+
+    LDA      #$02
+:   ORA      WV_TINT
     STA      PAGE2_HI + 1,Y
     INY
     INY
     INY
     INY
     STY      WV_P2N
-    LDA      #$01
+    LDA      #$01                   ; (A = 1, Z clear)
     STA      WV_DREWM
-@full:
-    LDA      #$01
     RTS
 
 ; Z clear when the object being drawn ($60) is one of the player's shots (slots 1-3) and
 ; player_attacks_4_3 is on: not drawn past the screen's edge, as in the original.
 hidden_attack:
     LDA      $60
-    BEQ      :+
+    BEQ      ret0
     CMP      #$04
-    BCS      :+
+    BCS      ret0
     LDA      WIDE_OPTIONS
     AND      #OPT_ATTACKS_4_3
-    RTS
-:   LDA      #$00
     RTS
 
 wide_end:
