@@ -246,6 +246,12 @@ so the RAM differs by timing only (from frame 2000 of the run below).
   `$00` for the offset after `SetEnemyAnimation` had used it: the shot now keeps the x
   `SpawnEnemy` gave it and its maker's ninth bit). Replayed: the shots made by the pack at the
   original's x and y, frame for frame, until one flies on into the left margin as designed.
+  `.mv4`, a "ghost" of the player falling in the sky: a stray object (kind 03, the Blinky fire,
+  drawn with animation 0) made by `SpawnLevelEnemy` reading its entry 24 bytes on, in screen 9's
+  list: the hook `wide_slot` putting a margin holder in the reserve (`release`) lost the Y the
+  game reads the entry with. Y is kept now; with the same inputs from the movie's state (6000
+  frames, screens 3-6, back and forth), the old pack made such objects (slot 4, from frame 943),
+  the new one none.
 
 ### A. `src/wide.s`
 
@@ -1531,7 +1537,11 @@ wide_slot:
     CMP      TRK_EL,x
     BEQ      @busy                  ; this very entry, made ahead or come back
 @give:
-    JSR      release
+    TYA                             ; Y kept: SpawnLevelEnemy reads the entry on with it after
+    PHA                             ; the hook (release loses it: the entry read 24 bytes on, in
+    JSR      release                ; another screen's list, made a stray object, a "Blinky fire"
+    PLA                             ; drawn as the player, the owner's movie mv4, 2026-12-29)
+    TAY
 @take:
     LDA      WV_KH                  ; the slot made from this entry
     STA      TRK_EH,x
