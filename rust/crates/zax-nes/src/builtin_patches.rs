@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 272] = [
+const CATALOGUE: [BuiltinPatch; 275] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6829,6 +6829,176 @@ const CATALOGUE: [BuiltinPatch; 272] = [
         boot_zone: true,
         zone_data: false,
         idle_loop: Some((0xFE92, 0xFEA7)),
+    },
+    BuiltinPatch {
+        name: LITTLESAMSON_USA,
+        game: "Little Samson",
+        rom_name: "Little Samson (USA)",
+        source_crc: 0xB5E3_92E2,
+        // A hack pack (`littlesamsonwide`, `tools/build.py --pack`): the code in the zone fantome
+        // (timeless: each hook gives back the cycles of the game's code it replaces), the reset
+        // and NMI vectors in the core (the game has no IRQ), every option's code a component. The
+        // margins are the margin decoder's (`wide_decode/littlesamson.rs`: the stage's screens from
+        // the game's world map).
+        // The game's logic runs in its main loop, which waits for the NMI at $E701 (LDA $12 / BNE).
+        bps: &[],
+        pack_file: "littlesamson-widescreen.zxpk",
+        options: LITTLESAMSON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: false,
+        idle_loop: Some((0xE701, 0xE704)),
+    },
+    BuiltinPatch {
+        name: LITTLESAMSON_EUROPE,
+        game: "Little Samson",
+        rom_name: "Little Samson (Europe)",
+        source_crc: 0x5B5A_B1F8,
+        // The USA hack built for the European ROM (`littlesamsonwide`, `tools/build.py`, PAL, `-D
+        // EUROPE`): banks 0-$1D at the USA's places but for two damage places, the fixed bank's code
+        // moved (`EUROPE_FIXED`). The decoder is the USA's, its tables 20 bytes further.
+        bps: &[],
+        pack_file: "littlesamson-europe-widescreen.zxpk",
+        options: LITTLESAMSON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: false,
+        idle_loop: Some((0xE715, 0xE718)),
+    },
+    BuiltinPatch {
+        name: LITTLESAMSON_JAPAN,
+        game: "Little Samson",
+        rom_name: "Seirei Densetsu Lickle (Japan)",
+        source_crc: 0x0D34_82D7,
+        // The USA hack built for the Japanese ROM (`littlesamsonwide`, `tools/build.py`, `-D JAPAN`):
+        // the object banks at the USA's places, the fixed bank's code moved (`JAPAN_FIXED`), three
+        // damage places moved. The decoder is the USA's, its tables 6 bytes further.
+        bps: &[],
+        pack_file: "littlesamson-japan-widescreen.zxpk",
+        options: LITTLESAMSON_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: false,
+        idle_loop: Some((0xE70A, 0xE70D)),
+    },
+];
+
+/// Name of the Little Samson (USA) widescreen patch.
+pub const LITTLESAMSON_USA: &str = "Little Samson (USA) widescreen";
+
+/// Name of the Little Samson (Europe) widescreen patch.
+pub const LITTLESAMSON_EUROPE: &str = "Little Samson (Europe) widescreen";
+
+/// Name of the Seirei Densetsu Lickle (Japan) widescreen patch.
+pub const LITTLESAMSON_JAPAN: &str = "Seirei Densetsu Lickle (Japan) widescreen";
+
+const LITTLESAMSON_USA_OPTIONS: &[HackOption] = &[
+    // The objects live across the screen's edge in the margins (up to 192 pixels): the scroll, the
+    // moves and the scripts carry a page per slot, the stage's list read ahead at the wide edge, the
+    // sprites of a margin drawn there; their bit read by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy the list makes at the wide edge waits, its script not run and out of the
+    // collisions, until it reaches the place the game makes it at (x $F8, or 8 scrolling left).
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: the attacks of the four heroes (slots 0-3: Samson's bells, Kikira's fire, Gamm's
+    // punches, K.O.'s bombs) removed and unseen past the screen's edge as in the original. Off:
+    // they fly on into the margins and hit the enemies there (16-bit distances).
+    HackOption {
+        key: "samson_attacks_4_3",
+        label: "Attacks limited to 4:3 (all four heroes)",
+        label_fr: "Attaques limit\u{e9}es au 4:3 (les quatre h\u{e9}ros)",
+        bit: 7,
+        default: true,
+    },
+    // The generators (bank 18 $8073: the walkers and fliers a stage sends at the screen's edge,
+    // x $F8 or $08) send them from the wide view's edge instead.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's spawn leaves two enemy slots free for the game's own, and waits for the game's
+    // column when it cannot.
+    HackOption {
+        key: "margin_reserve",
+        label: "Margin enemies leave room for the game's own",
+        label_fr: "Les ennemis des marges laissent de la place \u{e0} ceux du jeu",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn by the game's own draw in a slot lent for
+    // the draw alone, made by the game's spawn from its list entry where it wakes.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($2F:$2E, its fraction $2D; down too in a stage scrolling down) reported at the play
+    // loop's wait ($E30A), its scroll final.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The touch of an enemy or its shot and each hero's hurting tiles take no life; the pits still
+    // kill (bank 0E $8594).
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select in play (where the game would open its heroes' menu) starts the next stage from its
+    // beginning, the way the game restarts one after a death; a prologue with its own hero.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in play: the next stage)",
+        label_fr: "Choix du niveau (Select en jeu : le stage suivant)",
+        bit: 4,
+        default: false,
     },
 ];
 
@@ -13246,6 +13416,9 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         DARKWINGDUCK_EUROPE,
         DARKWINGDUCK_AFTERNOON,
         DARKWINGDUCK_GERMANY,
+        LITTLESAMSON_USA,
+        LITTLESAMSON_EUROPE,
+        LITTLESAMSON_JAPAN,
         GARGOYLESQUEST2_USA,
         GARGOYLESQUEST2_EUROPE,
         REDARREMER2_JAPAN,

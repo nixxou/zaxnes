@@ -76,6 +76,7 @@ mod megaman5;
 mod megaman6;
 mod metalforce;
 mod metalgear;
+mod littlesamson;
 mod metroid;
 mod ng3;
 mod ninjagaiden;
@@ -456,6 +457,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         vice::SOURCE_CRC | vice::SOURCE_CRC_JAPAN => Some(&vice::Vice),
         metalgear::SOURCE_CRC | metalgear::SOURCE_CRC_EUROPE => Some(&metalgear::METALGEAR),
         metalgear::SOURCE_CRC_JAPAN => Some(&metalgear::METALGEAR_JAPAN),
+        littlesamson::SOURCE_CRC => Some(&littlesamson::USA),
+        littlesamson::EUROPE_CRC => Some(&littlesamson::EUROPE),
+        littlesamson::JAPAN_CRC => Some(&littlesamson::JAPAN),
         tmnt3::SOURCE_CRC | tmnt3::SOURCE_CRC_JAPAN => Some(&tmnt3::Tmnt3),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
         gauntlet::SOURCE_CRC | gauntlet::UNLICENSED_CRC => Some(&gauntlet::Gauntlet),
