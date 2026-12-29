@@ -166,7 +166,9 @@ frame's NMI and every return to the idle loop come on the original's very dot (s
   be removed by the game's draw at once and its entry lost: the fresh spawn stays instead. The
   slot the game takes is the game's own from then on (not marked new, no leftovers kept). While
   a hand-over waits, a hidden object moved out of the slot the spawn takes keeps the copy's
-  bytes intact (`WV_HBK`). When the game's spawn of another
+  bytes intact (`WV_HBK`). One scan of the game may make several entries: a hand-over keeps its
+  entry (`WV_HOE`), only that entry's spawn takes it, and it is done before the scan's next spawn
+  (`wide_slot`). When the game's spawn of another
   entry takes the slot of a hidden object, the hidden object moves to a free slot the game's gas
   loop skips while empty (`$0570` bit 6 clear: the game reads that byte of an empty slot), keeping
   that slot's four bytes the game reads ($04C0, $04D0, $0570, $0590); with no such slot it is
@@ -345,9 +347,10 @@ the margin asked, so its margins and second-page sprites show (below).
     queued, the gas ended): the game plays on differently;
   - st1: none in 3000 frames, at margins 64, 128 and 248 (`6E1`, `2E1`, `4E1`, `661`);
   - st2, frame 330: an awake copy handed over at its own place (item 33).
-  With freeze off (`6C1`, `2C1`) the awake enemies in the margins change the game earlier (st1
-  1061; USA, Europe and Afternoon power-on 3126, Germany 3257), the option's purpose; st0 still
-  first at 1051. With the gas reaching the margins (`darkwing_attacks_4_3` off, `661`) the gas
+  With freeze off (`6C1`, `2C1`) the awake enemies in the margins change the game earlier, the
+  option's purpose: st1 at margin 128 1061 and at 248 1772 (a margin enemy's own shot sound),
+  none at 64; USA, Europe and Afternoon power-on 3126 (a moved copy handed over where it stands);
+  Germany 3932 (3717 at margin 64); st0 still first at 1051, st2 at 330. With the gas reaching the margins (`darkwing_attacks_4_3` off, `661`) the gas
   lives past the edge where the original removes it (bank 6 `$8335`, st2 frame 57 at x 257): the
   original's branch and removal (`$FA9A`) are charged there, the slot becomes the original's empty
   one (hidden, its leftovers kept) and the rest of the gas' turn is held up to the loop's next
@@ -356,7 +359,11 @@ the margin asked, so its margins and second-page sprites show (below).
   as with `6E1`; st1 none) until the gas hits an enemy in a margin (the option's purpose). When
   Darkwing fires into a slot whose gas the hack still keeps, the gas' slot search (`$CE48`,
   `wide_gas_free`) drops it first, the slot's leftovers back. The clears of the objects' RAM
-  (`$C838`, `wide_clear_ram`) and table (`$C235`, `wide_clear`) drop the hidden objects first too.
+  (`$C838`, `wide_clear_ram`) and table (`$C235`, `wide_clear`) drop the hidden objects first too,
+  as do the game's own objects made in slot 5 without a search (`$D2DE`/`$D2E3`, bank 4 `$9144`:
+  `wide_slot5_*`). The touch test's distance across (`$FBBD`, `wide_touch_dx`: Darkwing against an
+  object, the items' pickup and the enemies' contact) is the game's 8-bit one, but no touch for an
+  object past the original's band: a hidden one 268 pixels away no longer wraps into a pickup.
   Children and shots the game makes ($FA4C) and the list spawn take the original's slots: a hidden
   object there moves out and the slot gets back what the original left in it.
 - **Invincible**: the bridge, 1500 frames walking into enemies: no heart lost; without it Darkwing
@@ -522,6 +529,7 @@ WV_ZP2          = EXT + $770    ; and $40-$44, $4A (6)
 WV_PRE          = EXT + $776    ; an object's $0400, $0410, $0430, $0440 before the margin's draw (4)
 WV_V70          = EXT + $780    ; + slot: a hidden slot's $0570 as the original has it (16)
 WV_HBK          = EXT + $790    ; WV_HBUF kept over a move during a hand-over (27)
+WV_HOE          = EXT + $7AB    ; a hand-over's list entry
 WV_PRE0         = EXT + $2FA    ; the slots in use before a held turn (7-0, 15-8)
 WV_PRE1         = EXT + $2FB
 WV_T8           = EXT + $2FC
@@ -1852,7 +1860,14 @@ wide_spawn_x:
 ; waits in a record, tried again each frame until the original's place.
 wide_slot:
     HOLD_IN
-    LDA     WV_WIDE                     ; the game's own scan: a hidden object of this entry (the
+    LDA     WV_HOV                      ; one scan makes several entries: the last one's hand-over
+    BMI     :+                          ; is done before this spawn (or its copy hidden again when
+    TYA                                 ; its spawn was not made)
+    PHA
+    JSR     wide_hand_over
+    PLA
+    TAY
+:   LDA     WV_WIDE                     ; the game's own scan: a hidden object of this entry (the
     BNE     @nodup                      ; original has removed it, or never made it) is handed over
     LDX     #$0F                        ; to the game, in the slot the original's spawn takes
 @dup:
@@ -1938,6 +1953,8 @@ wide_slot:
 @take:
     LDA     WV_HOV                      ; a hand-over: the game's spawn in the original's slot; the
     BMI     :+                          ; copy in that slot itself (its bytes kept by hand_save):
+    CPY     WV_HOE                      ; (this spawn the hand-over's entry's)
+    BNE     :+
     STX     WV_HOX                      ; the slot as the original left it, the spawn's own bytes
     CPX     WV_HOV                      ; on the original's leftovers
     BNE     :+
@@ -2260,8 +2277,8 @@ wide_think:
     RTS
 
 ; Darkwing's gas against a hidden enemy X (bank 6's classes; held, its bytes shown): the game's own
-; test of its loop ($8032-$8138), which the hidden slot skips in the game's time (its hitbox the
-; removal's 0). Only with the gas free of 4:3 (MA): its flash's blink and count, $FAAE (the gas
+; test of its loop ($8032-$8138), which the hidden slot skips in the game's time (its $0570 bit 6
+; the original's). Only with the gas free of 4:3 (MA): its flash's blink and count, $FAAE (the gas
 ; slots), and on a hit the game's damage: the bounce off ($81C0), the hit points by the gas' state,
 ; the flash, the gas' end ($F872), or the explosion (class 5) with its sound.
 wide_hidden_hit:
@@ -2633,6 +2650,7 @@ wide_slots_mask:                        ; A: bit 7-0 the slots 15-8 in use ($04D
 wide_hand_save:
     STX     WV_HOV
     STY     WV_E
+    STY     WV_HOE
     LDA     #$FF
     STA     WV_HOX
     LDY     #$00
@@ -2926,6 +2944,38 @@ wide_clear_ram:
     JSR     wide_drop_hidden
     JMP     CLEAR_RAM
 
+; The game's own objects made in slot 5 without a search (bank 7 $D2E3, after JSR $F5FC; bank 4
+; $9144, STA $04D5): a hidden object there is dropped first, the slot as the original left it.
+wide_slot5_drop:                        ; A, X, Y and the flags kept
+    PHP
+    PHA
+    TXA
+    PHA
+    LDX     #$05
+    LDA     WV_HID,x
+    BEQ     :+
+    LDA     #$00
+    STA     WV_HID,x
+    STA     WV_SLEEP,x
+    STA     WV_DORM,x
+    STA     WV_NEWM,x
+    JSR     stale_load
+:   PLA
+    TAX
+    PLA
+    PLP
+    RTS
+wide_slot5_jsr:                         ; bank 7 $D2DE, in place of JSR $F5FC (the JSR as the site's)
+    HOLD_IN
+    JSR     wide_slot5_drop
+    JMP     $F5FC
+wide_slot5_sta:                         ; bank 4 $9144, in place of STA $04D5 (then RTS at $9147)
+    HOLD_IN
+    WRITE   1                           ; STA abs: its write (the site's JMP its 3 reads)
+    JSR     wide_slot5_drop
+    STA     OBJ_ACTIVE + 5
+    JMP     $9147
+
 ; The object table's clear (JSR $C235, its callers): the hidden objects dropped (each slot as the
 ; original left it), the clear's own writes then the original's. The JSR as the site's.
 wide_clear:
@@ -3056,6 +3106,54 @@ gas_test_held:
     TAY
     CLC
     JMP     $FB07
+
+; The touch test's distance across ($FBBD, Darkwing against object X, in place of the game's 8-bit
+; |$0500:$04F0 - x|; then on to its compare $FBD2): the game's own result, but $FF for an object
+; past the original's band (16 pixels off the screen), which the original never has: a hidden
+; object in a margin no longer wraps into a touch 256 pixels away.
+wide_touch_dx:
+    HOLD_IN
+    JSR     wide_screen_x
+    LDA     #$10
+    JSR     wide_within
+    PHP
+    LDA     OBJ_XLO
+    SEC
+    SBC     OBJ_XLO,x
+    STA     WV_T0
+    LDA     OBJ_XHI
+    SBC     OBJ_XHI,x
+    BCC     @neg
+    CHARGE  1                           ; LDA abs's last cycle (the site's JMP its first 3)
+    CHARGE  2                           ; SEC
+    CHARGE  4                           ; SBC abs,X
+    STORE   2, 1                        ; PHA
+    CHARGE  4                           ; LDA abs
+    CHARGE  4                           ; SBC abs,X
+    CHARGE  4                           ; PLA
+    CHARGE  3                           ; BCS taken
+    LDA     WV_T0
+    JMP     @out
+@neg:
+    CHARGE  1
+    CHARGE  2
+    CHARGE  4
+    STORE   2, 1
+    CHARGE  4
+    CHARGE  4
+    CHARGE  4
+    CHARGE  2                           ; BCS not taken, EOR #, ADC #
+    CHARGE  2
+    CHARGE  2
+    LDA     WV_T0
+    EOR     #$FF
+    CLC
+    ADC     #$01
+@out:
+    PLP                                 ; past the band: never a touch
+    BCC     :+
+    LDA     #$FF
+:   JMP     $FBD2
 
 ; Their distance across ($FB0F, in place of the game's 8-bit |$01:$00 - x|; then on to its compare
 ; $FB22): with his gas reaching the margins, $FF past 255 pixels.
@@ -3769,7 +3867,8 @@ BUILDS = {
                  {0xCA59: (0xCA65, '20 7c da'), 0xCA6B: 0xCA77, 0xCAB8: 0xCAC4, 0xCACE: 0xCADA, 0xCAD8: 0xCAE4,
                   0xCADB: 0xCAE7, 0xDE9E: 0xDEAA, 0xDEA1: 0xDEAD,
                   0xC95C: 0xC968, 0xD42A: 0xD436, 0xD4E9: 0xD4F5, 0xD986: 0xD992, 0xDE27: 0xDE33, 0xCE48: 0xCE54,
-                  0xC5BD: (0xC5BD, '20 44 c8'), 0xC812: (0xC81E, '20 44 c8'), 0xD47C: (0xD488, '20 44 c8')}, ('GERMANY',)),
+                  0xC5BD: (0xC5BD, '20 44 c8'), 0xC812: (0xC81E, '20 44 c8'), 0xD47C: (0xD488, '20 44 c8'),
+                  0xD2DE: 0xD2EA}, ('GERMANY',)),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (1,)
@@ -3818,6 +3917,14 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     # Darkwing's gas slot search ($CE48, LDA $04D0,X, the loop's branch target, the hook's first
     # byte): a hidden object in the slot the gas takes is dropped first, the slot's leftovers back.
     (0xCE48, 'bd d0 04', lambda s: jmp(s['wide_gas_free'])),
+    # The game's objects made in slot 5 without a search ($D2DE JSR $F5FC before its STA $04D5;
+    # bank 4 $9144 STA $04D5): a hidden object there dropped first, the slot's leftovers back.
+    (0xD2DE, '20 fc f5', lambda s: jsr(s['wide_slot5_jsr'])),
+    ((4, 0x9144), '8d d5 04', lambda s: jmp(s['wide_slot5_sta'])),
+    # The touch test's distance across ($FBBD-$FBD1, Darkwing against an object, 8 bits): $FF for
+    # an object past the original's band (a hidden object in a margin), else the game's own.
+    (0xFBBD, 'ad f0 04 38 fd f0 04 48 ad 00 05 fd 00 05 68 b0 04 49 ff 69 01',
+     lambda s: jmp(s['wide_touch_dx']) + bytes([NOP] * 18)),
     # The clear of the objects' RAM ($C838, every byte from $0400), its three callers: the hidden
     # objects dropped first, as for the table's clear.
     (0xC5BD, '20 38 c8', lambda s: jsr(s['wide_clear_ram'])),
