@@ -53,6 +53,15 @@ the timeless bit (`HOLD_IN`), so a state made without the pack and the aids with
 frames and `$87EA` on the original's cycle on every frame (7E1 at margin 128 excepted: its edge
 spawns part the game from the first generator's enemy, by design).
 
+Core lot 2 (feat/wide-new 96d9d24c) merged: every hook charges the game's instructions one by
+one with their read/write pattern (`$501E`, `$5024`, `$5023`), every hook's `JMP`/`JSR` is no
+longer than the first instruction it replaces (`JMP` over the loads, the builders' loops hooked
+at their `STA abs,X`, the list's next entry `$EB5F` and the spells' next slot `$8ECA` no longer
+hooked: the margin entry's test down and the spells' test on a margin object are made in the
+zone), the frame's start sets the objects' margin (a state of another session) and drops the
+holds of a frame the NMI cut. A slowed ROM (`probes/mkslow.py`) shows the original's lag frames
+and `$87EA` on the original's cycle on every frame.
+
 ## Choices made without asking
 
 - Objects' margin capped at 160 (the list's band must stay within the builder's `[-256, 512)`).
