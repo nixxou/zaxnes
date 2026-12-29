@@ -1143,7 +1143,7 @@ pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Annive
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 266] = [
+const CATALOGUE: [BuiltinPatch; 270] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6710,6 +6710,83 @@ const CATALOGUE: [BuiltinPatch; 266] = [
         zone_data: true,
         idle_loop: Some((0xFED0, 0xFED2)),
     },
+    BuiltinPatch {
+        name: DARKWINGDUCK_USA,
+        game: "Darkwing Duck",
+        rom_name: "Darkwing Duck (USA)",
+        source_crc: 0x5DCE_2EEA,
+        // A hack pack (`darkwingduckwide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core, every per-frame hook in its
+        // option's component (the core group holds the reset vector alone). The margins are the
+        // margin decoder's (`wide_decode/darkwingduck.rs`: the stage's grid of screens and their
+        // layouts). The task scheduler waits for a task to wake at $FE92-$FEA7 (the NMI wakes
+        // them, the play loop's task yields at $CADF): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "darkwingduck-widescreen.zxpk",
+        options: DARKWINGDUCK_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: false,
+        idle_loop: Some((0xFE92, 0xFEA7)),
+    },
+    BuiltinPatch {
+        name: DARKWINGDUCK_EUROPE,
+        game: "Darkwing Duck",
+        rom_name: "Darkwing Duck (Europe)",
+        source_crc: 0x66F6_A39E,
+        // The PAL build: the same code at every place the hack uses (bank 1's boss code, the
+        // sound banks and three PAL timings of the fixed bank differ), its own pack of the same
+        // sources (`BUILDS`).
+        bps: &[],
+        pack_file: "darkwingduck-europe-widescreen.zxpk",
+        options: DARKWINGDUCK_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: false,
+        idle_loop: Some((0xFE92, 0xFEA7)),
+    },
+    BuiltinPatch {
+        name: DARKWINGDUCK_AFTERNOON,
+        game: "Darkwing Duck",
+        rom_name: "Darkwing Duck (World) (The Disney Afternoon Collection)",
+        source_crc: 0xEDC7_E8C6,
+        // The Disney Afternoon Collection's build: only bank 2's title text differs from the
+        // USA's, its own pack of the same sources (`BUILDS`).
+        bps: &[],
+        pack_file: "darkwingduck-afternoon-widescreen.zxpk",
+        options: DARKWINGDUCK_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: false,
+        idle_loop: Some((0xFE92, 0xFEA7)),
+    },
+    BuiltinPatch {
+        name: DARKWINGDUCK_GERMANY,
+        game: "Darkwing Duck",
+        rom_name: "Darkwing Duck (Germany)",
+        source_crc: 0x443F_C6CD,
+        // The German PAL build: its text moved the fixed bank's code by $0C from $C5F8 on and
+        // bank 5's draw tables; its own pack of the same sources (`BUILDS`, `-D GERMANY`).
+        bps: &[],
+        pack_file: "darkwingduck-germany-widescreen.zxpk",
+        options: DARKWINGDUCK_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: false,
+        idle_loop: Some((0xFE92, 0xFEA7)),
+    },
 ];
 
 /// Name of the Mighty Final Fight (USA) widescreen patch.
@@ -8346,6 +8423,112 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+/// Name of the Darkwing Duck (USA) widescreen patch.
+pub const DARKWINGDUCK_USA: &str = "Darkwing Duck (USA) widescreen";
+/// Name of the Darkwing Duck (Europe) widescreen patch.
+pub const DARKWINGDUCK_EUROPE: &str = "Darkwing Duck (Europe) widescreen";
+/// Name of the Darkwing Duck (World) (The Disney Afternoon Collection) widescreen patch.
+pub const DARKWINGDUCK_AFTERNOON: &str =
+    "Darkwing Duck (World) (The Disney Afternoon Collection) widescreen";
+/// Name of the Darkwing Duck (Germany) widescreen patch.
+pub const DARKWINGDUCK_GERMANY: &str = "Darkwing Duck (Germany) widescreen";
+
+const DARKWINGDUCK_USA_OPTIONS: &[HackOption] = &[
+    // The component margin_enemies: the stage list's scan widened to the margins (bank 4 $80DE,
+    // within the section the camera can scroll through), the objects alive to 16 pixels past
+    // the wide view and drawn there on the extension's second sprite page (the draw's place
+    // test bank 5 $8042 / bank 4 $9842, its sprite loop $81AB / $999C), never shown for the
+    // game's collisions there; the distances across ($F928, $F95C) and the walkers' edges
+    // (bank 6) in 16 bits. Up to 248 pixels.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An entry made in a margin is passed over by the objects' loops (bank 6 $8008, bank 1
+    // $8808, wide_think) until it reaches the screen or is hit.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies' sprites flagged grey on the second page.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Darkwing's gas (slots 2-4) removed 16 pixels past the screen as in the original. Off:
+    // it flies into the margins and hits the enemies there ($FAAE's shown tests, $FB0F's
+    // distance in 16 bits).
+    HackOption {
+        key: "darkwing_attacks_4_3",
+        label: "Darkwing's gas limited to 4:3",
+        label_fr: "Gaz de Darkwing limit\u{e9} au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // A margin's spawn leaves two enemy slots free for the screen's (bank 4 $8126, wide_slot);
+    // a spawn that waits is tried again each frame, last at the original's place.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // With margin_freeze: an entry of a margin is a picture of the reserve, no slot taken, until
+    // the game makes it at its own place (wide_slot, wide_pictures at $CAB8 / $CACE).
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255, the play loop's $CA59): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($FD:$FC across, $FB x 240 + $FA down) reported at the play loop's frame end
+    // ($CADB).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The hurt routine $F9C2 returns at once: no heart lost to a touch, a shot or a hurting
+    // tile; a fall off the screen still kills.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits still kill)",
+        label_fr: "Invincible (les trous tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // In the pause, Select clears the stage the game's own way (Darkwing's state $11, the boss's
+    // capture's end): the scene, the stage counted, back to the map.
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: stage cleared)",
+        label_fr: "Choix du niveau (pause, puis Select : niveau termin\u{e9})",
+        bit: 4,
+        default: false,
+    },
+];
+
 
 /// Name of the Clash at Demonhead (USA) widescreen patch.
 pub const CLASHATDEMONHEAD_USA: &str = "Clash at Demonhead (USA) widescreen";
@@ -12890,6 +13073,10 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         TMNT_ITALY,
         TMNT_JAPAN,
         TMNT_JAPAN_VC,
+        DARKWINGDUCK_USA,
+        DARKWINGDUCK_EUROPE,
+        DARKWINGDUCK_AFTERNOON,
+        DARKWINGDUCK_GERMANY,
         GARGOYLESQUEST2_USA,
         GARGOYLESQUEST2_EUROPE,
         REDARREMER2_JAPAN,
@@ -13283,6 +13470,10 @@ mod tests {
         for name in [GOONIES2_USA, GOONIES2_EUROPE, GOONIES2_JAPAN] {
             assert!(by_name(name).is_some(), "{name} is in the catalogue");
             assert_eq!(margin_at_reset(name), Some(88), "{name}");
+        }
+        for name in [DARKWINGDUCK_USA, DARKWINGDUCK_EUROPE, DARKWINGDUCK_AFTERNOON, DARKWINGDUCK_GERMANY] {
+            assert!(by_name(name).is_some(), "{name} is in the catalogue");
+            assert_eq!(margin_at_reset(name), Some(248), "{name}");
         }
         // Ice Hockey asks every frame, from its NMI.
         assert_eq!(margin_at_reset(ICEHOCKEY_USA), None);
