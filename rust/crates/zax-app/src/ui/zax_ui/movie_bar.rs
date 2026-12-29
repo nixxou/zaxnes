@@ -124,6 +124,8 @@ impl ZaxUi {
             self.movie_bar.dragged_to = Some(value);
             seek_to = Some(value);
         }
+        // The marked frames (notes, drawings), as yellow ticks over the slider.
+        mark_ticks(ui, &host.movie_marked_frames(), length);
         self.movie_bar.dragging = ui.is_item_active();
         if !self.movie_bar.dragging {
             self.movie_bar.dragged_to = None;
@@ -137,6 +139,21 @@ impl ZaxUi {
                 CommandArgs::of_number(i32::try_from(frame).unwrap_or(i32::MAX)),
             );
         }
+    }
+}
+
+/// Yellow ticks over the slider just drawn at the movie frames `marked` of a movie of `length`
+/// frames.
+fn mark_ticks(ui: &Ui, marked: &[u32], length: u32) {
+    let (min, max) = (ui.item_rect_min(), ui.item_rect_max());
+    let list = ui.get_window_draw_list();
+    for &frame in marked {
+        #[allow(clippy::cast_possible_truncation)]
+        let share = (f64::from(frame) / f64::from(length.max(1))) as f32;
+        let x = min[0] + (max[0] - min[0]) * share.clamp(0.0, 1.0);
+        list.add_line([x, min[1]], [x, min[1] + 6.0], [1.0, 0.85, 0.0, 1.0])
+            .thickness(2.0)
+            .build();
     }
 }
 
