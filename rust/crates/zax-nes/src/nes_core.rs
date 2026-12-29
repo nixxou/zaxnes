@@ -3465,7 +3465,6 @@ impl NesCore {
         };
         // A widescreen option's component belongs to the widescreen: it stays off while the
         // pack's widescreen does not run, whatever its bit says. Aids apply either way.
-        const WIDESCREEN_BITS: u16 = 1 | (0x3F << 5);
         let running = self.builtin_patch == Some(patch.name);
         let mut turned_off = false;
         let mut margin_objects_off = false;
@@ -3474,7 +3473,7 @@ impl NesCore {
                 continue;
             };
             let mask = 1 << (option.bit & 15);
-            let on = self.host_options & mask != 0 && (running || WIDESCREEN_BITS & mask == 0);
+            let on = self.host_options & mask != 0 && (running || !option.is_widescreen());
             if on != (self.aids_on & mask != 0) {
                 component.apply(cartridge.rom_mut().prg_rom_mut(), on);
                 self.aids_on ^= mask;

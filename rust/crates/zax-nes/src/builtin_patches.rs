@@ -12573,11 +12573,10 @@ impl BuiltinPatch {
         // stays one even when its pack applies its hooks as a component, so that they cost
         // nothing while it is off (Blades of Steel, Super Dodge Ball): it is shown with the
         // widescreen's options and turned on with it, not among the aids.
-        const WIDESCREEN_BITS: u16 = 1 | (0x3F << 5);
         if self
             .options
             .iter()
-            .any(|option| option.key == key && WIDESCREEN_BITS & (1 << (option.bit & 15)) != 0)
+            .any(|option| option.key == key && option.is_widescreen())
         {
             return false;
         }
@@ -12731,6 +12730,21 @@ pub struct HackOption {
     pub bit: u8,
     /// Whether it is on until the player says otherwise.
     pub default: bool,
+}
+
+impl HackOption {
+    /// Whether the option belongs to the widescreen rather than being an aid: shown with the
+    /// widescreen's options, its pack component (if any) applied only while the widescreen runs.
+    /// Bits 0 and 5-10 are the margins' enemies and what goes with them; "No slowdown" is the
+    /// widescreen's too whatever its bit (owner's rule of 2026-10-30: the overclock is what the
+    /// widescreen needs to run the game right), although the packs of the widescreen series
+    /// apply it as a component of its own (owner's report, Bionic Commando, 2026-12-29: it showed
+    /// among the hacks).
+    #[must_use]
+    pub fn is_widescreen(&self) -> bool {
+        const WIDESCREEN_BITS: u16 = 1 | (0x3F << 5);
+        WIDESCREEN_BITS & (1 << (self.bit & 15)) != 0 || self.key == "no_slowdown"
+    }
 }
 
 /// A ROM image with the built-in patch it matched applied.
@@ -13663,6 +13677,11 @@ mod tests {
         assert!(applied.component(crate::hack_pack::WIDESCREEN).is_none());
         assert!(zelda.is_aid("invincible"));
         assert!(applied.component("invincible").is_some());
+        // "No slowdown" is the widescreen's in every pack, even where it is a component of its
+        // own (Bionic Commando, owner's report 2026-12-29): never among the aids.
+        for patch in patches() {
+            assert!(!patch.is_aid("no_slowdown"), "{}", patch.name);
+        }
         // Forcing does not help, and must not: it only leaves the checksums of a BPS patch
         // unasked (`apply_bps_checked`), and every built-in patch is a hack pack, whose hooks are
         // checked byte by byte whatever the CRC. `zax-app` gates its own force button on the same
