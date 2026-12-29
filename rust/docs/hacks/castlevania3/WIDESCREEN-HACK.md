@@ -83,7 +83,12 @@ reads the room maps (`tools/genTilemap.py`).
 The margins are the margin decoder's (Zaxnes, `wide_decode/castlevania3.rs`): for each row of
 the playfield, the tiles of the room's map at the margins' places, from the blocks and their
 attributes the game keeps the addresses of. A column the nametables still hold for its place, as
-the game drew it, is taken from them (the game redraws blocks: broken walls, crumbling floors). A
+the game drew it, is taken from them (the game redraws blocks: broken walls, crumbling floors):
+a column 48 pixels left of the screen to 8 right of it, 16 of whose 22 playfield rows show the
+map. The two columns at each edge are left to the map: the game draws its new columns there over
+a few pictures, and a column it has not drawn yet still holds the one 256 pixels away, whose rows
+of plain sky match the map's (with 8 rows asked, the owner's movie mv11 showed the old trees
+under the new sky for three pictures as the camera went left past `$0100`). A
 row whose centre does not show what the map gives (the title, a transition) keeps the
 nametables; past the room's ends the margins are empty. The PPU's x on the plane of two
 nametables is the camera plus a multiple of 256: a room can start on the second nametable
@@ -139,7 +144,11 @@ ground the game keeps, fell (the player's movie, room 1-3). With `margin_enemies
 - `wide_terrain` (at `$FD02`, in place of `LDA $56` / `CLC` / `ADC $10` / `STA $13` / `LDA $57`
   / `ADC #$00`) takes the x on 9 bits for an object on the other page (the one being run, `$6C`,
   or during the spawners' turn the one just made), up to 288 on the right and from -32 on the
-  left; past that, the ground at that limit;
+  left; past that, the ground at that limit. Only for the objects' entry of the look-up
+  (`sub_0x03FC26`, `$FC16`, noted by `wide_tile`), never for the player's (`sub_0x03FCED`,
+  `$FCE8`, `wide_tile_player`): during the player's own look-ups `$6C` is another object's
+  index, and a margin object's there made the player find no ground and fall to his death (the
+  player's fourth movie, frame 140; with this, he walks on as in the game);
 - a zombie (`$48`) is pushed at most 40 pixels (to 288 or -32), then back 8 pixels at a time
   until `wide_ground` finds ground under it (`$B0`, or the step at `$A4` its spawner tests), at
   the game's edge if none.
@@ -186,17 +195,70 @@ Made in 1500 frames walking right, `margin_freeze` off against every option off:
 rooms 0-0-0, 3-1-0, 6-0-1, 4-0-0, 5-0-0; 2-1-0 8 owls for 6 and 8-1-0 12 of kind `$4A` for 8
 (spawners that make again once theirs is gone start earlier); `margin_freeze` on: unchanged.
 
-The 6 spawners hold 384 pixels of the room around the screen; a margin of 128 shows 512. A
-spawner whose column is loaded while its place is already in the margin (from 320 - k on, the
-column's own x past that) still makes its enemy there, in the margin: the flea man at 288, a bone
-pillar at 263 (the player's second movie). Loading the columns 64 pixels further the way the
-camera goes was tried and left out: the column behind is then dropped early, and the spawners
-that make their enemies behind the player made fewer (room 8-1-0: kind `$40` once for 4). A still
-enemy, the bone pillar (`$56`), is shown ahead from the room's columns not loaded yet whatever
-`margin_freeze` (as the candles are), as the game draws it: from x 383 on, it is made at its
-place when its column loads (the movie: shown at 305 down to 272, made at 264). Its look is the
-game's (picture `$3E`, sprite set `$08`, palette 0) before the game drew one in the stage, facing
-the screen.
+The 6 spawners hold 384 pixels of the room around the screen; a margin of 128 shows 512. With
+`margin_freeze` off, the columns of the margins no slot holds get extra spawners (up to 4, kept
+in the hack's RAM, `wide_vspawners`): a column's spawner is made from its template as `sub_80FC`
+makes it (script, x, y, its two settings, its delay) once its place is in a margin, and a slot's
+is kept as it is when the game reloads that slot while its place is still in a margin (the
+column left behind). Each frame each one runs through the game's own code on a slot lent for
+the turn (slot 5: its 7 bytes put aside and given back; the script `sub_8505` unless `$B2`, the
+move `sub_83CD`), so its enemy is made in the margin as soon as its place shows, as a loaded
+spawner's is (wide_page). When the game loads its column, the slot takes the extra spawner's
+bytes in place of its fresh copy (`wide_load_after`, bank `$14` `$817E`): no second enemy. Out
+of the margins it is dropped, its object's bit 2 cleared as the game does a slot's; a room's
+start clears them all (`$81F8`). The edge scripts and the kinds outside the enemies' are left
+out (as the previews). Checked: the player's first movie, the flea man made in the right margin
+from its start (x 363 on frame 10, drawn, jumping in from frame 50; was 288 on frame 85), the
+bone pillar made at 375 at frame 102 (was 264 at frame 432); room 4-0-0, its second pillar made at 375 and once (walking right
+then left, no copy made when its column loads); rooms 2-1-0, 7-0-0, 8-1-0: more enemies of the
+spawners that make again (theirs started in the margins). Loading the columns 64 pixels further
+the way the camera goes was tried first and left out: the column behind is then dropped early.
+With `margin_freeze` on, the spawners past the loaded ones are previews (below).
+
+The player's sixth movie (USA, `$030F`), fixed:
+
+- the bone-throwing skeleton (`$4D`) turns round itself on the other page after `sub_8230`
+  (bank `$16` `$9379`, `EOR #$01` on its facing): with `wide_facing` already turning it, it
+  faced away and threw its bones away from the player. `wide_skeleton_face` leaves its own turn
+  out with `margin_enemies`; it now faces the player from the margin (facing 1 from 289);
+- a boss's fight: the game's spawners around its arena are on the other page and make nothing,
+  but `wide_page` and the extra spawners made their zombies and kind `$4B` in the margins through
+  the 1-4 boss's fight (none in the game, checked from the same state with every option off).
+  While a game slot holds a boss script (05-07, 1B-26, 43) past its first step
+  (`wide_boss_on`), neither makes anything in the margins. The boss itself appears as in the
+  game (`$07F3` set at the same frame with every option off, before the camera stops);
+- a Medusa head drawn from a sprite set not loaded: the extra spawners were kept through a
+  restart at the room's start (same room numbers, `sub_8369` not called on that way), and one put
+  a generator of the room's end back at its start. They are now cleared when the room's numbers
+  change or the camera moves more than 16 pixels at once (`wide_vs_room`), and a slot's spawner
+  is kept as one only for an enemy script (not the edges');
+- the ground past the one the game keeps: the objects' probe relative to an object (fixed bank
+  `sub_0x03FC2E`, already on 9 bits for an object on the other page) took an x from `$21` up as
+  the left margin's (the game's 48 pixels), so a skeleton at 289-321 found the ground 512 pixels
+  off (`wide_probe_side`, `$FC39`: below `$80` the right margin with `margin_enemies`). Past 288
+  and before -32 the ground is read from the room's map (`wide_probe` at `$FC79`, `wide_terrain`
+  for the other entry): the block of the map, its tile row 2 x (row & 1), its first or third
+  tile, through the game's own `sub_D3B9`, in the room's bank (`sub_C905`, the bank in use kept in
+  `$21` given back). Checked against the ground the game keeps on the movie's frames: 240 of 240
+  cells the same at a room's start. The skeleton now lands at its ledge's height; once standing
+  it slides on in some of its states without looking for ground (as in the game, where it would
+  be out of the screen by then), so it can still stand past a ledge's end in the margin.
+
+The player's seventh movie (the second skeleton of room 1-2: throwing with no bone, backing
+away as the player came, a jump back and then frozen), fixed:
+
+- frozen: the removal's code (bank 9 `$B7C2`) turns an object's AI off (bit 6) on the other
+  page past 32 pixels from the screen. With `margin_enemies` and `margin_freeze` off it stays on
+  within the objects' band (`wide_wake`); with `margin_freeze` on the game's 32 pixels stay (the
+  enemies asleep in the margins);
+- backing away: on the other page the skeleton reads its 8-bit distance the other way (bank
+  `$16` `$9369`: near for far), now that `wide_object_distance` gives the 9-bit one it backed
+  away from a far player; with `margin_enemies` it takes the screen's path (`wide_skeleton_page`);
+- no bone: the bone (`$43`), like every kind the game removes at once on the other page
+  (`tbl_B806` 0: $40-$48, $4B, $51), gets the band with `margin_enemies` (`wide_kind_band`).
+
+Checked on the movie: the skeleton made at 288 walks in, facing the player, and throws its bones
+from frame 111 (x 250, 214, 162...); the game's (every option off) is made at 255 on frame 258.
 
 ### The asleep enemies (previews) and the slot kept
 
@@ -261,7 +323,7 @@ picture with every option off differs only by those candles.
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) | off | `$E0B1` (`LDA #$00` / `JSR $ED14`, the NMI's last call; Europe `$E0D6`, Japan `$E0CA`): `wide_smooth`, the camera `$57:$56` and its fraction `$58` reported once the main script has moved it for the next picture (at the NMI's copy, `$E098`, it was one picture late: the PPU's scroll of the frame is written before); in a room that scrolls down the same bytes are the camera down, 240 lines a screen (`$CA62`), reported down as `$57` x 240 + `$56` (the core smooths across only: no shift there, where reporting them across shook the picture by half a pixel, the fraction going `$80`, `$00`) |
 | 4 | `level_select` | Level select (title: Select, room menu) | off | `$E3BE` (`LDA $F8` / `AND #$30`): `wide_title`; on the title Select, which there does what Start does, opens the game's debug menu (A and B change the number, Select moves, Start plays), the lives set to 2 as a new game sets them |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the enemies the spawners send in at the screen's edges sent from E pixels farther (bank `$14`, nine table reads and `$8E05`); needs `margin_enemies` |
-| 5 | `margin_freeze` | Enemies asleep in the margins (spawners shown ahead) / Ennemis figés dans les marges (générateurs montrés en avance) | on | the spawners in the margins and the room's columns past the loaded ones shown as still pictures of their enemy, no slot (section 3); the candles of those columns are shown with `margin_enemies` alone; off, the spawners in the wide view make their enemies there, awake (section 3) |
+| 5 | `margin_freeze` | Enemies asleep in the margins (spawners shown ahead) / Ennemis figés dans les marges (générateurs montrés en avance) | on | the spawners in the margins and the room's columns past the loaded ones shown as still pictures of their enemy, no slot (section 3); the candles of those columns are shown with `margin_enemies` alone; off, the spawners in the wide view make their enemies there, awake, the margins' columns no slot holds included (extra spawners, section 3) |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | those pictures in grey |
 | 9 | `margin_reserve` | The margins' enemies never take the last free slot / Les ennemis des marges ne prennent jamais la dernière case libre | on | an object past the game's 48 pixels kept only while an enemy slot is free |
 
@@ -403,6 +465,46 @@ PV_KIND         = EXT + $260    ; the previews: the kind each spawner or candle 
 PV_X            = EXT + $270    ;   its x's low byte on the other page,
 PV_H            = EXT + $280    ;   the margin (1 right, $FF left),
 PV_Y            = EXT + $290    ;   its y
+VS_MAX          = 4             ; the spawners past the game's 6 (margin_freeze off): the margins'
+VS_COL          = EXT + $2A0    ;   columns no slot holds; each its column + 1 (0: none),
+VS_ST           = EXT + $2A8    ;   its 7 bytes (8 a spawner; the 5th: the lent slot's own)
+VS_SCRATCH      = 4 * 8
+VS_I            = EXT + $2D0    ; the extra spawner being run
+VS_CAPT         = EXT + $2D1    ; a slot's spawner kept as it is reloaded: its object + 1 (0 none)
+VS_KEEP4        = EXT + $2D2    ;   that object's bit 2 of its flags (owned by its spawner)
+VS_IO           = EXT + $2D3    ; VS_I x 8
+WV_TOBJ         = EXT + $2D4    ; non-zero: the ground looked up is an object's (not the player's)
+WV_BX           = EXT + $2D5    ; wide_boss_on's X kept
+WV_VCAML        = EXT + $2D6    ; the camera and the room the extra spawners were last run in
+WV_VCAMH        = EXT + $2D7
+WV_VROOM        = EXT + $2D8    ;   (3: group, section, room)
+WV_RXL          = EXT + $2DB    ; the room x of a ground looked up past the kept one,
+WV_RXH          = EXT + $2DC
+WV_MG           = EXT + $2DD    ;   its ground nibble from the map,
+WV_MSIDE        = EXT + $2DE    ;   the kept ground's edge it is past ($20 or $E0),
+WV_GS           = EXT + $2DF    ;   its screen
+.ifdef JAPAN
+PRG_SHADOW      = $23           ; the game's copy of its bank at $8000 (VRC6 $8000)
+PRG_SELECT      = $E2D0         ; the bank at $8000 selected and noted (A)
+ROOM_MAP        = $4D           ; the room's map and its blocks' tiles (CPU addresses at $8000)
+ROOM_TILES      = $5A
+CONVERT_TILE    = $D367         ; a tile's ground (A in, Y out)
+GROUND_TAIL     = $FD0E         ; the ground look-up after its room x (STA $14 / TAY / ...)
+.else
+PRG_SHADOW      = $21           ; the game's copy of its MMC5 $5115
+.ifdef EUROPE
+PRG_SELECT      = $E30B
+GROUND_TAIL     = $FD2B
+.else
+PRG_SELECT      = $E2E6         ; sub_E2E6: the bank at $8000 selected and noted (A)
+GROUND_TAIL     = $FD0D         ; sub_FCED after its room x (STA $14 / TAY / ...)
+.endif
+ROOM_MAP        = $50           ; the room's map and its blocks' tiles (CPU addresses at $8000)
+ROOM_TILES      = $5D
+CONVERT_TILE    = $D3B9         ; sub_D3B9: a tile's ground (A in, Y out)
+.endif
+SELECT_ROOM_BANK = $C905        ; sub_C905: the room group's bank at $8000 (every build)
+VS_LENT         = 5             ; the game's slot lent to an extra spawner for its turn
 CACHE_ANIM      = EXT + $400    ; the kinds' cache, by kind: the first picture drawn of it
 CACHE_TYPE      = EXT + $500    ;   (anim 0: not met yet), its sprite set,
 CACHE_PAL       = EXT + $600    ;   its palette,
@@ -463,9 +565,17 @@ SP_X            = $07DA         ;   their x,
 SP_PAGE         = $07E0         ;   bit 0 their x's other page
 .ifdef JAPAN
 SPAWNER_INDEX   = $69           ; the spawner or object being run (Akumajou Densetsu)
+SP_HANDLER      = $8501         ; bank $14: a spawner's turn (its script), its move with the camera,
+SP_MOVE         = $83D1         ;   the spawners cleared (a room's start)
+SP_CLEAR        = $836D
 .else
 SPAWNER_INDEX   = $6C           ; the spawner or object being run (bank $14 LDX $6C)
+SP_HANDLER      = $8505         ; bank $14 sub_8505: a spawner's turn (its script),
+SP_MOVE         = $83CD         ;   sub_83CD: its move with the camera,
+SP_CLEAR        = $8369         ;   sub_8369: the spawners cleared (a room's start)
+SP_PAUSE        = $B2           ; the spawners' turn skipped while non-zero (bank $14 $84F3)
 .endif
+SP_ALL          = $07C2         ; the spawners' 7 arrays of 6, from SP_SCRIPT
 QUEST           = $07F6         ; 0 the first quest
 .ifdef JAPAN
 SP_DATA         = $95           ; Akumajou Densetsu: its zero page and bank $14's tables moved
@@ -490,7 +600,7 @@ KIND_SHIFT      = 0
 .endif
 ENEMY_KINDS     = $40 - KIND_SHIFT  ; the enemies' kinds [ENEMY_KINDS, CANDLE_KINDS)
 CANDLE_KINDS    = $90 - KIND_SHIFT  ; the candles' from there (bank $14 $81D7)
-STILL_KIND      = $56 - KIND_SHIFT  ; the bone pillar: still, shown ahead without margin_freeze too
+STILL_KIND      = $56 - KIND_SHIFT  ; the bone pillar: its own look in a preview (margin_freeze)
 STILL_ANIM      = $3E           ;   its picture, sprite set (as the game sets them), palette 0
 STILL_TYPE      = $08
 CANDLES_BROKEN  = $F0           ; a bit a column: its candle broken (bank $14 sub_843C)
@@ -722,27 +832,19 @@ wide_kind_band:
     LDA      KINDS_BAND,Y
     BNE      @game
     LDA      WV_MO
-    BEQ      @removed
-    CPY      #$08
-    BEQ      @band
-    CPY      #$0B
-    BEQ      @band
-    CPY      #$11
-    BNE      @removed
-@band:
-    LDA      #$02
-    RTS
-@removed:
-    LDA      #$00
-@game:
-    RTS
+    BEQ      @game
+    LDA      #$02                   ; every kind the band keeps (the skeleton's bones, $43, thrown
+@game:                              ;   from the margin, were removed at once: the sixth and
+    RTS                             ;   seventh movies)
 
 ; The AI's turn to the player (bank $16 sub_8230, in place of LDA #$00 / LDY $0438,X: a JMP,
 ; the routine's own end left unused): facing right (0) when the object's x is below the
 ; player's, else left (1), from the 8-bit x's, so that an object on the other page (a margin)
-; faces away. The game turns it round after in sub_8243 only; with margin_enemies the turn is
-; made here for every handler (the Medusa heads sent from 72 pixels out fly in), and sub_8243's
-; own left out (below). A the facing, Y the object's x, as the game's.
+; faces away. The game turns it round after in sub_8243 only, and only right while the player is
+; on the screen's far side of the 8-bit x; with margin_enemies an object on the other page faces
+; the screen here for every handler (left in the right margin, right in the left one: the Medusa
+; heads sent from 72 pixels out fly in), and sub_8243's own turn is left out (below). A the
+; facing, Y the object's x, as the game's.
 wide_facing:
     LDA      OBJ_X,X
     CMP      PLAYER_X
@@ -752,15 +854,17 @@ wide_facing:
 @side:
     LDY      WV_MO
     BEQ      @store
-    LDY      OBJ_FLAGS,X
+    LDY      ROOM_KIND
+    BMI      @store
     PHA
-    TYA
-    AND      #$01
-    TAY
+    LDA      OBJ_FLAGS,X
+    LSR      A
     PLA
-    CPY      #$00
-    BEQ      @store
-    EOR      #$01
+    BCC      @store                 ; on the screen's page: the compare holds
+    LDA      #$01                   ; the right margin: the player is left of it
+    LDY      OBJ_X,X
+    BPL      @store
+    LDA      #$00                   ; the left one: right of it
 @store:
     STA      OBJ_FACE,X
     LDY      OBJ_X,X
@@ -768,6 +872,33 @@ wide_facing:
     RTS
 ; sub_8243's turn round on the other page ($8246, in place of LDA $0470,X / AND #$01 before
 ; BEQ): with margin_enemies none (wide_facing made it).
+; The bone-throwing skeleton's own turn on the other page (bank $16 $9379, in place of LDA
+; $04A8,X / EOR #$01, after its JSR sub_8230): with margin_enemies sub_8230 has turned it
+; already (wide_facing), so not twice (it faced away and threw its bones away from the player,
+; the player's sixth movie).
+; Its page test before (bank $16 $9369, in place of LDA $0470,X / AND #$01): on the other page
+; the game turns it round and reads its 8-bit distance the other way (near for far). With
+; margin_enemies the turn and the distance are the 9-bit ones already (wide_facing,
+; wide_object_distance): the screen's path (the seventh movie: from the margin it backed away
+; when the player came, its distance read the wrong way).
+wide_skeleton_page:
+    LDA      WV_MO
+    BEQ      @game
+    LDA      #$00
+    RTS
+@game:
+    LDA      OBJ_FLAGS,X
+    AND      #$01
+    RTS
+
+wide_skeleton_face:
+    LDA      OBJ_FACE,X
+    LDY      WV_MO
+    BNE      @keep
+    EOR      #$01
+@keep:
+    RTS
+
 wide_facing_page:
     LDA      WV_MO
     BEQ      @game
@@ -819,6 +950,8 @@ wide_page:
     BNE      @off
     LDA      ROOM_KIND
     BMI      @off
+    JSR      wide_boss_on
+    BCS      @off
     LDA      SP_X,X
     BMI      @left
     CMP      WV_M
@@ -891,6 +1024,95 @@ wide_spawner_distance:
 @plain:
     SEC
     LDA      SP_X,X
+    SBC      PLAYER_X
+    BCS      @abs
+    EOR      #$FF
+    ADC      #$01
+@abs:
+    RTS
+; The AI's side of the player (bank $16 sub_9127 and sub_9134, in place of LDY #imm / LDA $0438:
+; a JMP): Y 1 when the player is left of the object (sub_9127) or right of it (sub_9134), from
+; the 8-bit x's, so that an object on the other page (a margin) went the wrong way (the mermen
+; of room 8-1-0, made 72 pixels out, swam away). With margin_enemies such an object sees the
+; player on the screen's side: left of it in the right margin, right of it in the left one. A the
+; player's x, as the game's.
+wide_side_left:
+    JSR      wide_side
+    BCS      @game
+    TAY                             ; 1: the player left of it (the right margin)
+    LDA      PLAYER_X
+    CPY      #$00
+    RTS
+@game:
+    LDY      #$01
+    LDA      PLAYER_X
+    CMP      OBJ_X,X
+    BCC      @left
+    LDY      #$00
+@left:
+    RTS
+wide_side_right:
+    JSR      wide_side
+    BCS      @game
+    EOR      #$01                   ; 1: the player right of it (the left margin)
+    TAY
+    LDA      PLAYER_X
+    CPY      #$00
+    RTS
+@game:
+    LDY      #$00
+    LDA      PLAYER_X
+    CMP      OBJ_X,X
+    BCC      @right
+    LDY      #$01
+@right:
+    RTS
+; Carry clear and A 1 (right margin) or 0 (left): the object X is on the other page, with
+; margin_enemies, in a room across.
+wide_side:
+    LDA      WV_MO
+    BEQ      @no
+    LDA      ROOM_KIND
+    BMI      @no
+    LDA      OBJ_FLAGS,X
+    AND      #$01
+    BEQ      @no
+    LDA      OBJ_X,X
+    BMI      @left
+    LDA      #$01
+    CLC
+    RTS
+@left:
+    LDA      #$00
+    CLC
+    RTS
+@no:
+    SEC
+    RTS
+; The object's distance to the player across (bank $16 sub_80B3, in place of LDA $0438,X: a JMP
+; to it, then sub_80B6): on 9 bits on the other page (at most 255), as for the spawners.
+wide_object_distance:
+    JSR      wide_side
+    BCS      @game
+    CMP      #$01
+    BNE      @left
+    LDA      OBJ_X,X                ; the right margin: 256 + x - the player's
+    SEC
+    SBC      PLAYER_X
+    BCS      @far
+    RTS
+@left:
+    LDA      PLAYER_X               ; the left one: the player's + 256 - x
+    SEC
+    SBC      OBJ_X,X
+    BCS      @far
+    RTS
+@far:
+    LDA      #$FF
+    RTS
+@game:
+    LDA      OBJ_X,X
+    SEC
     SBC      PLAYER_X
     BCS      @abs
     EOR      #$FF
@@ -1249,6 +1471,25 @@ wide_ground:
     LDA      #$00
     RTS
 
+; The ground's two entries: the objects' (fixed bank $FC16 sub_0x03FC26, in place of STY $10 /
+; TAY / LDA $10) noted, the player's (sub_0x03FCED, $FCE8, in place of TXA / CLC / ADC $041C)
+; not: $6C is not the player during his own look-ups (a margin object's index there made the
+; player find no ground, the player's fourth movie).
+wide_tile:
+    STY      $10
+    TAY
+    LDA      #$01
+    STA      WV_TOBJ
+    LDA      $10
+    RTS
+wide_tile_player:
+    LDA      #$00
+    STA      WV_TOBJ
+    TXA
+    CLC
+    ADC      $041C
+    RTS
+
 ; The ground under an object (fixed bank $FD02, in place of LDA $56 / CLC / ADC $10 / STA $13 /
 ; LDA $57 / ADC #$00 in sub_FCED: the room x of the screen's x $10, the high byte in A). The game
 ; adds the 8-bit x to the camera, so an object on the other page (a margin) finds the ground 256
@@ -1257,26 +1498,33 @@ wide_ground:
 ; left: the ground the game keeps ($06E0, 12 columns of 32 pixels from 64 + (camera & 31) left of
 ; the screen: it always holds 288); past it, the ground at that edge.
 wide_terrain:
+    LDA      WV_TOBJ                ; an object's look-up only (the player's own entry is 8 bits)
+    BEQ      @pl
+    LDA      #$00
+    STA      WV_TOBJ
     LDA      WV_MO
-    BEQ      @plain
+    BEQ      @pl
     LDA      WV_INSPAWN
     BEQ      @object
     LDA      WV_LASTPAGE
-    BEQ      @plain
+    BEQ      @pl
     BNE      @side
 @object:
     LDY      SPAWNER_INDEX
     CPY      #$1C
-    BCS      @plain
+    BCS      @pl
     LDA      OBJ_FLAGS,Y
     AND      #$01
-    BEQ      @plain
+    BEQ      @pl
     LDA      OBJ_X,Y
     BMI      @left_side
     LDA      #$01
     BNE      @side
 @left_side:
     LDA      #$FF
+    BNE      @side
+@pl:
+    JMP      @plain
 @side:
     BMI      @left
     LDA      $10                    ; right: 256 + x, unless back on the screen
@@ -1284,7 +1532,14 @@ wide_terrain:
     BCS      @plain
     CMP      #$21
     BCC      @right
+    CLC                             ; past the ground the game keeps: the room's map's
+    ADC      CAMERA_LOW
+    STA      WV_RXL
+    LDA      CAMERA_HIGH
+    ADC      #$01
+    STA      WV_RXH
     LDA      #$20
+    JMP      wide_map_terrain
 @right:
     CLC
     ADC      CAMERA_LOW
@@ -1298,6 +1553,16 @@ wide_terrain:
     BCC      @plain
     CMP      #$E0
     BCS      @left_x
+    CLC                             ; past the ground the game keeps: the room's map's
+    ADC      CAMERA_LOW
+    STA      WV_RXL
+    LDA      CAMERA_HIGH
+    ADC      #$FF
+    BMI      @before                ; before the room: its start, as below
+    STA      WV_RXH
+    LDA      #$E0
+    JMP      wide_map_terrain
+@before:
     LDA      #$E0
 @left_x:
     CLC
@@ -1319,6 +1584,258 @@ wide_terrain:
     ADC      #$00
     RTS
 
+; The ground past the one the game keeps (an object beyond 288 or -32, room x WV_RXH:WV_RXL, A
+; the kept ground's edge $20 or $E0): read from the room's map as the game builds its ground
+; ($CC23-$CC3B, as the column drawer writes a block's tile row to the nametables: a row of 16
+; lines takes tile row 2 x (row & 1) of its block, its left 16 pixels the block row's first tile,
+; its right ones the third, through the game's own tile-to-ground sub_D3B9). The game's look-up
+; then runs on the kept edge for its own outputs (Y, $13, $14), its answer the map's: A (Z set
+; when no ground) and $A5 (0 the left 16 pixels, 1 the right ones), back to its caller. The
+; player's sixth movie: a skeleton jumped back to 305-321 stood in the air, on the ground of 288.
+wide_map_terrain:
+    JSR      wide_map_answer
+    PLA                             ; past the hook's return: to the look-up's caller
+    PLA
+    LDA      WV_MG
+    RTS
+
+; The objects' probe relative to an object (fixed bank sub_0x03FC2E, $FC79, in place of JMP
+; loc_FD0D, A:$13 the room x, already on 9 bits for an object on the other page): past the
+; ground the game keeps (beyond 288, before -32 from the screen) the map's, as above (the
+; skeleton of the player's sixth movie: its own probes).
+wide_probe:
+    STA      WV_RXH
+    LDA      $13
+    STA      WV_RXL
+    LDA      WV_MO
+    BEQ      @plain
+    LDA      WV_RXL
+    SEC
+    SBC      CAMERA_LOW
+    STA      WV_T
+    LDA      WV_RXH
+    BMI      @plain                 ; before the room
+    SBC      CAMERA_HIGH
+    BEQ      @plain                 ; on the screen's page
+    CMP      #$01
+    BNE      @left
+    LDA      WV_T
+    CMP      #$21
+    BCC      @plain
+    LDA      #$20
+    JMP      wide_map_answer
+@left:
+    CMP      #$FF
+    BNE      @plain
+    LDA      WV_T
+    CMP      #$E0
+    BCS      @plain
+    LDA      #$E0
+    JMP      wide_map_answer
+@plain:
+    LDA      WV_RXH
+    JMP      GROUND_TAIL
+
+; That probe's side of an object on the other page (sub_0x03FC2E $FC39, in place of LDA
+; $0438,X / CMP #$21, carry clear: the right page): the game's 48 pixels make an x below $21
+; the right margin, any other the left one; with margin_enemies the objects' band reaches 120,
+; so below $80 (a skeleton at 289-321 of the player's sixth movie found the ground 512 pixels
+; off, its room x below the room). Y (the probe's y) kept.
+wide_probe_side:
+    LDA      WV_MO
+    BEQ      @game
+    LDA      OBJ_X,X
+    CMP      #$80
+    RTS
+@game:
+    LDA      OBJ_X,X
+    CMP      #$21
+    RTS
+
+; The game's sleep of an object on the other page (bank 9 $B7C2, in place of LDA $0438,X /
+; CMP #$E0 / BCS / CMP #$20 / BCS, the kinds of band 1): its AI on (bit 6 of its flags) within
+; 32 pixels of the screen, off past them, so off the screen it waits, frozen. With
+; margin_enemies and margin_freeze off its AI runs within the objects' band (as the extra
+; spawners make enemies there awake); with margin_freeze on they sleep, the game's 32 pixels (the
+; player's sixth movie: a skeleton jumped back to 289 froze in the air there). Carry set: asleep.
+wide_wake:
+    LDA      WV_MO
+    BEQ      @game
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BNE      @game
+    LDA      OBJ_X,X
+    BMI      @left
+    CMP      WV_FLO                 ; the right margin: awake below FLO
+    RTS
+@left:
+    CMP      WV_FHI                 ; the left one: awake from FHI
+    BCS      @awake
+    SEC
+    RTS
+@game:
+    LDA      OBJ_X,X
+    CMP      #$E0
+    BCS      @awake
+    CMP      #$20
+    RTS
+@awake:
+    CLC
+    RTS
+
+; The map's answer for WV_RXH:WV_RXL past the kept ground's edge A ($20 or $E0): the game's
+; look-up run on that edge for Y, $13 and $14, then A the map's nibble (Z) and $A5 its half.
+wide_map_answer:
+    STA      WV_MSIDE
+    JSR      wide_map_ground
+    STA      WV_MG
+    LDA      WV_MSIDE
+    CLC
+    ADC      CAMERA_LOW
+    STA      $13
+    LDA      WV_MSIDE
+    BMI      @left
+    LDA      CAMERA_HIGH
+    ADC      #$01
+    JMP      @tail
+@left:
+    LDA      CAMERA_HIGH
+    ADC      #$FF
+    BPL      @tail
+    LDA      #$00                   ; the edge before the room: its start
+    STA      $13
+@tail:
+    JSR      @game
+    LDA      #$00
+    STA      $A5
+    LDA      WV_RXL
+    AND      #$10
+    BEQ      @half
+    INC      $A5
+@half:
+    LDA      WV_MG
+    RTS
+@game:
+    JMP      GROUND_TAIL
+
+; The ground nibble of room x WV_RXH:WV_RXL, ground row $11 (0-11), from the room's map in its
+; group's bank (sub_C905 selects it, the bank in use kept and given back, $00/$01 too).
+wide_map_ground:
+    LDA      $00
+    PHA
+    LDA      $01
+    PHA
+    LDA      PRG_SHADOW
+    PHA
+    JSR      SELECT_ROOM_BANK
+    LDY      #$00
+    LDA      WV_RXH                 ; its screen, the room's last at most
+    STA      WV_GS
+    LDA      (ROOM_MAP),Y
+    CMP      WV_GS
+    BCS      @screen
+    STA      WV_GS
+@screen:
+    LDA      WV_GS                  ; 48 a screen
+    STA      $00
+    STY      $01
+    ASL      $00
+    ROL      $01
+    ASL      $00
+    ROL      $01
+    ASL      $00
+    ROL      $01
+    ASL      $00
+    ROL      $01
+    LDA      $00
+    STA      WV_T
+    LDA      $01
+    STA      WV_H
+    ASL      $00
+    ROL      $01
+    LDA      $00
+    CLC
+    ADC      WV_T
+    STA      $00
+    LDA      $01
+    ADC      WV_H
+    STA      $01
+    LDA      $11                    ; + 1 + 8 a block row + its block column
+    LSR      A
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_T
+    LDA      WV_RXL
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    CLC
+    ADC      WV_T
+    ADC      #$01
+    CLC
+    ADC      $00
+    STA      $00
+    LDA      $01
+    ADC      #$00
+    STA      $01
+    LDA      $00
+    CLC
+    ADC      ROOM_MAP
+    STA      $00
+    LDA      $01
+    ADC      ROOM_MAP + 1
+    STA      $01
+    LDA      ($00),Y                ; its block
+    STA      $00                    ; 16 bytes a block, + 8 its odd row, + 2 its right half
+    STY      $01
+    ASL      $00
+    ROL      $01
+    ASL      $00
+    ROL      $01
+    ASL      $00
+    ROL      $01
+    ASL      $00
+    ROL      $01
+    LDA      $11
+    AND      #$01
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_T
+    LDA      WV_RXL
+    AND      #$10
+    LSR      A
+    LSR      A
+    LSR      A
+    ORA      WV_T
+    CLC
+    ADC      $00
+    STA      $00
+    LDA      $01
+    ADC      #$00
+    STA      $01
+    LDA      $00
+    CLC
+    ADC      ROOM_TILES
+    STA      $00
+    LDA      $01
+    ADC      ROOM_TILES + 1
+    STA      $01
+    LDA      ($00),Y                ; its tile
+    JSR      CONVERT_TILE
+    STY      WV_MG
+    PLA
+    JSR      PRG_SELECT
+    PLA
+    STA      $01
+    PLA
+    STA      $00
+    LDA      WV_MG
+    RTS
+
 ; The previews (margin_freeze). The game makes its enemies from 6 spawners, one a column of 64
 ; pixels ([-64 - k, 320 - k) around the screen, k = the camera & 63; bank $14 sub_80FC loads
 ; each from the room's data, template tbl_A03F: script, x, y), and a spawner's script makes
@@ -1334,6 +1851,7 @@ wide_spawners:
     LDA      #$01
     STA      WV_INSPAWN
     JSR      $84EA                  ; the game's spawners
+    JSR      wide_vspawners         ; and the margins' columns no slot holds
     LDA      #$00
     STA      WV_INSPAWN
     STA      WV_SPMARGIN            ; (wide_page's note, for this turn only)
@@ -1435,7 +1953,7 @@ wide_pv_try:
 ; 64 c - 64 less the camera from the screen's left (sub_0x028057 loads column camera / 64 at
 ; $1C0 - k, sub_80FC the next one at 256 or -64 once k is 0); each is listed there plus its x
 ; when in a margin.
-wide_pv_column:
+wide_col_read:
     ASL      A
     STA      PV_DIDX
     LDA      WV_PCOL                ; the column's place: 64 c - camera - 64, on 16 bits
@@ -1487,6 +2005,9 @@ wide_pv_column:
     LDA      SPAWNER_TPL + $101,Y
 @template:
     STA      $01
+    RTS
+wide_pv_column:
+    JSR      wide_col_read          ; its place (PV_PBL, PV_PBH), its template at $00
     LDY      #$00
     LDA      ($00),Y                ; its script (0: none)
     BEQ      @candle
@@ -1576,11 +2097,510 @@ wide_pv_place:
     RTS
 ; A spawner slot loaded with a column of the room (bank $14 sub_80FC, in place of LDY $76 /
 ; LDX tbl_840C,Y): the column noted for that slot.
+; With the extra spawners on (below), the slot's spawner is kept as one of them first when its
+; place is still in a margin (the column left behind as the camera goes on): the game drops its
+; object's bit 2 then (sub_80FC), given back after (wide_load_after).
 wide_load:
+    JSR      wide_vs_room
     LDY      LOAD_COLUMN
     LDX      SLOT_OF_COLUMN,Y
+    LDA      #$00
+    STA      VS_CAPT
+    JSR      wide_vs_active
+    BCS      @note
+    LDA      SP_SCRIPT,X
+    BEQ      @note
+    LDA      SP_PAGE,X
+    AND      #$01
+    BEQ      @note
+    LDA      SP_X,X
+    STA      PV_TX
+    JSR      wide_pv_side
+    BCS      @note
+    LDY      SP_SCRIPT,X            ; as the extra spawners made from the room's data
+    JSR      wide_vs_kind
+    BCS      @note
+    JSR      wide_vs_free
+    BCS      @note
+    LDA      PV_SLOTCOL,X
+    CLC
+    ADC      #$01
+    STA      VS_COL,Y
+    TYA
+    ASL      A
+    ASL      A
+    ASL      A
+    TAY
+    JSR      wide_vs_save
+    TXA
+    PHA
+    LDA      SP_ALL + 6,X           ; its object (the subscript's high nibble)
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    TAX
+    LDA      OBJ_FLAGS,X
+    AND      #$04
+    STA      VS_KEEP4
+    INX
+    STX      VS_CAPT
+    PLA
+    TAX
+@note:
+    LDY      LOAD_COLUMN
     TYA
     STA      PV_SLOTCOL,X
+    RTS
+
+; The slot loaded (bank $14 $817E, in place of TXA / CLC / ADC #$0D, X the slot): the kept
+; spawner's object its bit 2 back; an extra spawner holding the column just loaded goes on in
+; the slot, as it is (no second enemy made: the slot's fresh copy of the column given up).
+wide_load_after:
+    LDA      VS_CAPT
+    BEQ      @transfer
+    TXA
+    PHA
+    LDX      VS_CAPT
+    DEX
+    LDA      OBJ_FLAGS,X
+    ORA      VS_KEEP4
+    STA      OBJ_FLAGS,X
+    LDA      #$00
+    STA      VS_CAPT
+    PLA
+    TAX
+@transfer:
+    LDA      PV_SLOTCOL,X
+    CLC
+    ADC      #$01
+    LDY      #VS_MAX - 1
+@held:
+    CMP      VS_COL,Y
+    BEQ      @found
+    DEY
+    BPL      @held
+    BMI      @done
+@found:
+    LDA      #$00
+    STA      VS_COL,Y
+    TYA
+    ASL      A
+    ASL      A
+    ASL      A
+    TAY
+    JSR      wide_vs_load
+@done:
+    TXA
+    CLC
+    ADC      #$0D
+    RTS
+
+; A room's start (bank $14 $81F8, in place of JSR sub_8369): the extra spawners cleared too.
+wide_clear_spawners:
+    LDA      #$00
+    LDY      #VS_MAX - 1
+@clear:
+    STA      VS_COL,Y
+    DEY
+    BPL      @clear
+    JMP      SP_CLEAR
+
+; The extra spawners (margin_enemies on, margin_freeze off, a room across): the game's 6 slots
+; hold 384 pixels around the screen, the margins show up to 512. A column of the room no slot
+; holds, whose spawner's place is in a margin, gets one of these: its 7 bytes kept here (the
+; template's, as sub_80FC sets them), run each frame through the game's own code on a slot lent
+; for the turn (slot 5, its own bytes kept aside and given back). Its enemy is then made in the
+; margin as soon as its place shows, as the loaded ones' are. Given to the slot when the game
+; loads its column (wide_load_after), dropped once out of the margins (its object's bit 2
+; cleared, as the game does).
+wide_vs_active:
+    LDA      WV_MO
+    BEQ      @no
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BNE      @no
+    LDA      ROOM_KIND
+    BMI      @no
+    JMP      wide_boss_on
+@no:
+    SEC
+    RTS
+
+; A boss on (carry set): a game slot holding a boss script (05-07, 1B-26, 43: sub_8ED7's family,
+; sub_8FFC, sub_90A0, sub_90DD, sub_914A, sub_8CD9) past its first step. Its arena is the
+; screen: the game's spawners around it are on the other page and make nothing, so the margins
+; make nothing either (the player's sixth movie: zombies and kind $4B came in from the margins
+; through the 1-4 boss's fight, none in the game). X and Y kept.
+wide_boss_on:
+    STX      WV_BX
+    LDX      #$05
+@slot:
+    LDA      SP_SCRIPT,X
+    CMP      #$05
+    BCC      @next
+    CMP      #$08
+    BCC      @boss
+    CMP      #$1B
+    BCC      @next
+    CMP      #$27
+    BCC      @boss
+    CMP      #$43
+    BNE      @next
+@boss:
+    LDA      SP_ALL + 6,X
+    AND      #$0F
+    BEQ      @next
+    LDX      WV_BX
+    SEC
+    RTS
+@next:
+    DEX
+    BPL      @slot
+    LDX      WV_BX
+    CLC
+    RTS
+
+; Another room, or the camera moved more than 16 pixels at once (a death's restart at the room's
+; start keeps the room's numbers, and sub_8369 is not called on every way in): the extra
+; spawners are another place's, cleared (the objects they made are the game's to clear). The
+; player's sixth movie: kept through a restart, one put a Medusa head generator of the room's
+; end back at its start, the head drawn from a sprite set not loaded there.
+wide_vs_room:
+    LDA      BLK_HI
+    CMP      WV_VROOM
+    BNE      @clear
+    LDA      BLK_HI + 1
+    CMP      WV_VROOM + 1
+    BNE      @clear
+    LDA      BLK_HI + 2
+    CMP      WV_VROOM + 2
+    BNE      @clear
+    LDA      CAMERA_LOW
+    SEC
+    SBC      WV_VCAML
+    STA      WV_T
+    LDA      CAMERA_HIGH
+    SBC      WV_VCAMH
+    TAY                             ; the move's high byte: 0 forward, $FF back
+    LDA      WV_T
+    CLC
+    ADC      #$10
+    BCC      @back
+    INY
+@back:
+    CPY      #$00
+    BNE      @clear
+    CMP      #$21
+    BCC      @keep
+@clear:
+    LDA      #$00
+    LDY      #VS_MAX - 1
+@empty:
+    STA      VS_COL,Y
+    DEY
+    BPL      @empty
+@keep:
+    LDA      BLK_HI
+    STA      WV_VROOM
+    LDA      BLK_HI + 1
+    STA      WV_VROOM + 1
+    LDA      BLK_HI + 2
+    STA      WV_VROOM + 2
+    LDA      CAMERA_LOW
+    STA      WV_VCAML
+    LDA      CAMERA_HIGH
+    STA      WV_VCAMH
+    RTS
+
+wide_vspawners:
+    JSR      wide_vs_room
+    JSR      wide_vs_active
+    BCC      @on
+    LDY      #VS_MAX - 1
+@off:
+    LDA      VS_COL,Y
+    BEQ      @offnext
+    TYA
+    PHA
+    JSR      wide_vs_drop
+    PLA
+    TAY
+@offnext:
+    DEY
+    BPL      @off
+    RTS
+@on:
+    LDA      $00
+    STA      WV_SAVE0
+    LDA      $01
+    STA      WV_SAVE1
+    LDA      CAMERA_LOW             ; the camera's column, as the previews' (camera + 2) >> 6
+    CLC
+    ADC      #$02
+    STA      WV_T
+    LDA      CAMERA_HIGH
+    ADC      #$00
+    ASL      WV_T
+    ROL      A
+    ASL      WV_T
+    ROL      A
+    STA      PV_CAMCOL
+    LDA      #$FE
+    JSR      wide_vs_try
+    LDA      #$FF
+    JSR      wide_vs_try
+    LDA      #$05
+    JSR      wide_vs_try
+    LDA      #$06
+    JSR      wide_vs_try
+    LDA      #$07
+    JSR      wide_vs_try
+    LDA      WV_SAVE0
+    STA      $00
+    LDA      WV_SAVE1
+    STA      $01
+    LDY      #$00
+@run:
+    STY      VS_I
+    LDA      VS_COL,Y
+    BEQ      @next
+    SEC                             ; its column loaded meanwhile (no transfer made): the slot's
+    SBC      #$01
+    TAX
+    LDA      SLOT_OF_COLUMN,X
+    TAX
+    LDA      PV_SLOTCOL,X
+    CLC
+    ADC      #$01
+    CMP      VS_COL,Y
+    BNE      @own
+    LDA      #$00
+    STA      VS_COL,Y
+    BEQ      @next
+@own:
+    JSR      wide_vs_turn
+@next:
+    LDY      VS_I
+    INY
+    CPY      #VS_MAX
+    BCC      @run
+    RTS
+
+; Column d (A) of the camera's: an extra spawner made for it unless a slot or one holds it, its
+; script none, an edge's or no enemy's, or its place in no margin.
+wide_vs_try:
+    CLC
+    ADC      PV_CAMCOL
+    STA      WV_PCOL
+    TAY
+    LDA      SLOT_OF_COLUMN,Y
+    TAY
+    LDA      PV_SLOTCOL,Y
+    CMP      WV_PCOL
+    BEQ      @rts
+    LDA      WV_PCOL
+    CLC
+    ADC      #$01
+    LDY      #VS_MAX - 1
+@held:
+    CMP      VS_COL,Y
+    BEQ      @rts
+    DEY
+    BPL      @held
+    LDA      WV_PCOL
+    JSR      wide_col_read
+    LDY      #$00
+    LDA      ($00),Y
+    BEQ      @rts
+    STA      PV_TS
+    TAY
+    JSR      wide_vs_kind
+    BCS      @rts
+    LDY      #$01
+    LDA      ($00),Y
+    JSR      wide_pv_place
+    BNE      @rts
+    JSR      wide_pv_side
+    BCS      @rts
+    JSR      wide_vs_free
+    BCS      @rts
+    LDA      WV_PCOL
+    CLC
+    ADC      #$01
+    STA      VS_COL,Y
+    TYA
+    ASL      A
+    ASL      A
+    ASL      A
+    TAX
+    LDA      PV_TS
+    STA      VS_ST,X                ; script
+    LDA      #$00
+    STA      VS_ST + 1,X            ; subscript
+    LDY      #$04
+    LDA      ($00),Y
+    STA      VS_ST + 2,X            ; delay
+    LDY      #$02
+    LDA      ($00),Y
+    STA      VS_ST + 3,X            ; y
+    LDA      PV_TX
+    STA      VS_ST + 4,X            ; x, on the other page
+    LDA      #$01
+    STA      VS_ST + 5,X
+    LDY      #$03
+    LDA      ($00),Y
+    STA      VS_ST + 6,X
+@rts:
+    RTS
+
+; A script (Y) an extra spawner runs: carry clear. Not the edges' (no place of their own), an
+; enemy's kind only (as the previews').
+wide_vs_kind:
+    CPY      #$01
+    BEQ      @no
+    CPY      #$03
+    BEQ      @no
+    CPY      #$04
+    BEQ      @no
+    CPY      #$0C
+    BEQ      @no
+    CPY      #$12
+    BEQ      @no
+    CPY      #$2B
+    BEQ      @no
+    CPY      #$3A
+    BEQ      @no
+    CPY      #$3B
+    BEQ      @no
+    LDA      SPAWNER_OBJ_ID,Y
+    CMP      #ENEMY_KINDS
+    BCC      @no
+    CMP      #CANDLE_KINDS
+    BCS      @no
+    CLC
+    RTS
+@no:
+    SEC
+    RTS
+
+; A free extra spawner: Y its index, carry set: none.
+wide_vs_free:
+    LDY      #$00
+@free:
+    LDA      VS_COL,Y
+    BEQ      @found
+    INY
+    CPY      #VS_MAX
+    BCC      @free
+    SEC
+    RTS
+@found:
+    CLC
+    RTS
+
+; Extra spawner Y dropped: its object's bit 2 cleared, as sub_80FC does a slot's.
+wide_vs_drop:
+    LDA      #$00
+    STA      VS_COL,Y
+    TYA
+    ASL      A
+    ASL      A
+    ASL      A
+    TAY
+    LDA      VS_ST + 1,Y
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    TAX
+    LDA      OBJ_FLAGS,X
+    AND      #$FB
+    STA      OBJ_FLAGS,X
+    RTS
+
+; Extra spawner VS_I's turn on the lent slot: its script (unless the game's pause), its move with
+; the camera, as the game's loop (bank $14 $84EC).
+wide_vs_turn:
+    TYA
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      VS_IO
+    LDX      #VS_LENT
+    LDY      #VS_SCRATCH
+    JSR      wide_vs_save
+    LDY      VS_IO
+    JSR      wide_vs_load
+    LDA      #$00
+    STA      WV_SPMARGIN
+    STX      SPAWNER_INDEX
+.ifndef JAPAN
+    LDA      SP_PAUSE
+    BNE      @move
+.endif
+    JSR      SP_HANDLER
+@move:
+    LDX      #VS_LENT
+    JSR      SP_MOVE
+    LDX      #VS_LENT
+    LDY      VS_IO
+    JSR      wide_vs_save
+    LDY      #VS_SCRATCH
+    JSR      wide_vs_load
+    LDA      #$00
+    STA      WV_SPMARGIN
+    LDY      VS_IO
+    LDA      VS_ST,Y
+    BEQ      @ended
+    LDA      VS_ST + 5,Y
+    AND      #$01
+    BEQ      @keep
+    LDA      VS_ST + 4,Y
+    STA      PV_TX
+    JSR      wide_pv_side
+    BCC      @keep
+    LDY      VS_I
+    JMP      wide_vs_drop
+@ended:
+    LDY      VS_I                   ; its script over: nothing more to run
+    LDA      #$00
+    STA      VS_COL,Y
+@keep:
+    RTS
+
+; The 7 bytes of spawner slot X to an extra one's (Y its index x 8), and back.
+wide_vs_save:
+    LDA      SP_ALL,X
+    STA      VS_ST,Y
+    LDA      SP_ALL + 6,X
+    STA      VS_ST + 1,Y
+    LDA      SP_ALL + 12,X
+    STA      VS_ST + 2,Y
+    LDA      SP_ALL + 18,X
+    STA      VS_ST + 3,Y
+    LDA      SP_ALL + 24,X
+    STA      VS_ST + 4,Y
+    LDA      SP_ALL + 30,X
+    STA      VS_ST + 5,Y
+    LDA      SP_ALL + 36,X
+    STA      VS_ST + 6,Y
+    RTS
+wide_vs_load:
+    LDA      VS_ST,Y
+    STA      SP_ALL,X
+    LDA      VS_ST + 1,Y
+    STA      SP_ALL + 6,X
+    LDA      VS_ST + 2,Y
+    STA      SP_ALL + 12,X
+    LDA      VS_ST + 3,Y
+    STA      SP_ALL + 18,X
+    LDA      VS_ST + 4,Y
+    STA      SP_ALL + 24,X
+    LDA      VS_ST + 5,Y
+    STA      SP_ALL + 30,X
+    LDA      VS_ST + 6,Y
+    STA      SP_ALL + 36,X
     RTS
 
 ; A preview listed: PV_TS its script (in Y too), PV_TX its x's low byte on the other page,
@@ -1611,10 +2631,7 @@ wide_pv_add:
     CMP      #CANDLE_KINDS
     BCS      @out
     LDX      WV_PVE
-    BNE      @store
-    CMP      #STILL_KIND            ; margin_freeze off: a still enemy only
-    BNE      @out
-@store:
+    BEQ      @out                   ; margin_freeze off: the extra spawners make them (below)
     JMP      wide_pv_store
 @out:
     RTS
@@ -1814,11 +2831,11 @@ EUROPE = 0x671F23A8             # Castlevania III - Dracula's Curse (Europe), PA
 EUROPE_PLACES = {
     (0x1F, 0xE0A0): (0x1F, 0xE0B1), (0x1F, 0xE098): (0x1F, 0xE0A9), (0x1F, 0xE0B1): (0x1F, 0xE0D6),
     (0x1F, 0xE24E): (0x1F, 0xE273), (0x1F, 0xE3BE): (0x1F, 0xE3E3),
-    (0x09, 0xB7EE): (0x09, 0xB7F6), (0x09, 0xB7F7): (0x09, 0xB7FF), (0x09, 0xB7B9): (0x09, 0xB7C1), (0x12, 0x9C6D): (0x12, 0x9C6D), (0x1F, 0xFD02): (0x1F, 0xFD20),
-    (0x1F, 0xFE8B): (0x1F, 0xFEA9),
+    (0x09, 0xB7EE): (0x09, 0xB7F6), (0x09, 0xB7F7): (0x09, 0xB7FF), (0x09, 0xB7B9): (0x09, 0xB7C1), (0x09, 0xB7C2): (0x09, 0xB7CA), (0x12, 0x9C6D): (0x12, 0x9C6D), (0x1F, 0xFD02): (0x1F, 0xFD20),
+    (0x1F, 0xFE8B): (0x1F, 0xFEA9), (0x1F, 0xFC16): (0x1F, 0xFC34), (0x1F, 0xFCE8): (0x1F, 0xFD06), (0x1F, 0xFD0D): (0x1F, 0xFD2B), (0x1F, 0xFC79): (0x1F, 0xFC97), (0x1F, 0xFC39): (0x1F, 0xFC57),
 }
 # The European bytes where they are not the USA's: the NMI's call of its moved sound.
-EUROPE_ORIGINAL = {0xE0A0: '20 73 e2', 0xE0B1: 'a9 00 20 3c ed', (0x09, 0xB7B9): 'b9 0e b8',
+EUROPE_ORIGINAL = {0xE0A0: '20 73 e2', (0x1F, 0xFC79): '4c 2b fd', 0xE0B1: 'a9 00 20 3c ed', (0x09, 0xB7B9): 'b9 0e b8',
                    (0x12, 0x9C6D): '20 4e ff'}
 EUROPE_ON = False               # set by main() for the European build
 
@@ -1831,24 +2848,26 @@ JAPAN_PLACES = {
     (0x1F, 0xE0A0): (0x1F, 0xE0B9), (0x1F, 0xE098): (0x1F, 0xE0B1), (0x1F, 0xE0B1): (0x1F, 0xE0CA),
     (0x1F, 0xE24E): (0x1F, 0xE238), (0x1F, 0xE3BE): (0x1F, 0xE39F),
     (0x09, 0xB7EE): (0x16, 0x8203), (0x09, 0xB7F7): (0x16, 0x820C), (0x09, 0xB7B9): (0x16, 0x81D8),
-    (0x16, 0x8230): (0x16, 0x839C),
+    (0x09, 0xB7C2): (0x16, 0x81E1),
+    (0x16, 0x8230): (0x16, 0x839C), (0x16, 0x9127): (0x16, 0x91B6), (0x16, 0x9134): (0x16, 0x91C3),
     # The spawners' page tests (found by their code; $8AC5 has none) and the distance's sub_8E1A.
     **{(0x14, a): (0x14, b) for a, b in ((0x86C9, 0x86AA), (0x8A63, 0x8A19), (0x8AB5, 0x8A6B),
        (0x8AF5, 0x8AA6), (0x8B1C, 0x8ACD), (0x8B32, 0x8AE3), (0x8B53, 0x8B04), (0x8B67, 0x8B18),
        (0x8BB1, 0x8B2C), (0x8C02, 0x8B7D), (0x8C18, 0x8B93), (0x8C57, 0x8BD2), (0x8C84, 0x8BFF),
        (0x8CBB, 0x8C36), (0x8D6A, 0x8CE1), (0x8D73, 0x8CEA), (0x8D7B, 0x8CF2), (0x8D83, 0x8CFA),
        (0x8D8B, 0x8D02), (0x8D99, 0x8D10), (0x8DCB, 0x8D42), (0x8E1A, 0x8D91))},
-    (0x1F, 0xFD02): (0x1F, 0xFD03), (0x16, 0x8246): (0x16, 0x83B2), (0x12, 0x9C6D): (0x12, 0x9B80),
+    (0x1F, 0xFD02): (0x1F, 0xFD03), (0x16, 0x8246): (0x16, 0x83B2), (0x16, 0x9379): (0x16, 0x940A), (0x16, 0x9369): (0x16, 0x93FA), (0x12, 0x9C6D): (0x12, 0x9B80),
     (0x1C, 0x8263): (0x1C, 0x8259),
     **{(0x1A, a): (0x1A, a - 9) for a in (0x800A, 0x8026, 0x802B, 0x80CE, 0x80DA, 0x812A, 0x8139,
                                           0x8041, 0x8045, 0x8079)},
-    (0x1F, 0xFE8B): (0x1F, 0xFE7B),
+    (0x1F, 0xFE8B): (0x1F, 0xFE7B), (0x1F, 0xFC16): (0x1F, 0xFC17), (0x1F, 0xFCE8): (0x1F, 0xFCE9), (0x1F, 0xFD0D): (0x1F, 0xFD0E), (0x1F, 0xFC79): (0x1F, 0xFC7A), (0x1F, 0xFC39): (0x1F, 0xFC3A),
     # The spawners of bank $14 (found by their code, the operands into the bank left out).
     **{(0x14, a): (0x14, b) for a, b in ((0x85F6, 0x85F0), (0x866C, 0x8666), (0x8696, 0x8690),
        (0x86DF, 0x86C0), (0x883F, 0x8820), (0x88A7, 0x8888), (0x89A6, 0x8969), (0x8A4E, 0x8A04),
        (0x8900, 0x88DA), (0x8E05, 0x8D7C), (0x8E0A, 0x8D81), (0x85E4, 0x85DE), (0x8882, 0x8863),
        (0x891D, 0x88F7), (0x80FC, 0x8106), (0x8101, 0x810B), (0x840C, 0x8410), (0x92DA, 0x91EC),
-       (0xA03F, 0x9F6E))},
+       (0xA03F, 0x9F6E), (0x817E, 0x8182), (0x81F8, 0x81FC), (0x8505, 0x8501),
+       (0x8369, 0x836D))},
 }
 JAPAN_ORIGINAL = {0xE0A0: '20 38 e2', 0xE098: 'a5 53 85 6c', 0xE0B1: 'a9 00 20 72 ec',
                   # the edge tables' reads, the tables moved
@@ -1856,14 +2875,14 @@ JAPAN_ORIGINAL = {0xE0A0: '20 38 e2', 0xE098: 'a5 53 85 6c', 0xE0B1: 'a9 00 20 7
                   **{(0x14, a): 'b9 63 88' for a in (0x883F, 0x88A7, 0x89A6, 0x8A4E)},
                   (0x14, 0x8900): 'b9 f7 88',
                   # the spawner load's zero page and slot table moved
-                  (0x14, 0x80FC): 'a4 73 be 10 84',
+                  (0x14, 0x80FC): 'a4 73 be 10 84', (0x1F, 0xFC79): '4c 0e fd', (0x14, 0x81F8): '20 6d 83',
                   # the removal's kinds table moved
-                  (0x09, 0xB7B9): 'b9 1b 82',
+                  (0x09, 0xB7B9): 'b9 1b 82', (0x09, 0xB7C2): 'bd 38 04 c9 e0 b0 04 c9 20 b0 0d',
                   # the fixed bank's aim moved
                   (0x12, 0x9C6D): '20 7a ff',
                   (0x1F, 0xFD02): 'a5 53 18 65 10 85 13 a5 54 69 00'}
 JAPAN_ON = False                # set by main() for Akumajou Densetsu
-JAPAN_NONE = {(0x14, 0x8AC5)}   # USA places Akumajou Densetsu has no counterpart of
+JAPAN_NONE = {(0x14, 0x8AC5), (0x16, 0x80B3)}   # USA places Akumajou Densetsu has no counterpart of
 
 
 def cpu(address):
@@ -1884,11 +2903,24 @@ HOOKS = [
     # The removal's kind (bank 9, LDA tbl_B806,Y): the edge kinds the game removes at once on the
     # other page (zombie, Medusa head, bat) given the band instead.
     ((0x09, 0xB7B9), 'b9 06 b8', lambda s: jsr(s['wide_kind_band'])),
+    # The removal's sleep of an object on the other page (bank 9 $B7C2: its AI off past 32 pixels
+    # from the screen): awake within the objects' band with margin_freeze off.
+    ((0x09, 0xB7C2), 'bd 38 04 c9 e0 b0 04 c9 20 b0 12',
+     lambda s: jsr(s['wide_wake']) + bytes([0xB0, 0x13 if JAPAN_ON else 0x18]) + bytes([NOP] * 6)),
     # The AI's turn to the player (bank $16 sub_8230, from the 8-bit x's): the other page's fix
     # the game makes in sub_8243 only, made in sub_8230 itself (every handler calling it), and
     # left out of sub_8243 then (not turned twice).
     ((0x16, 0x8230), 'a9 00 bc 38 04', lambda s: jmp(s['wide_facing'])),
-    ((0x16, 0x8246), 'bd 70 04 29 01', lambda s: jsr(s['wide_facing_page'])),    # The spawners' tests of their page (bank $14, LDA $07E0,X before BNE or BEQ: a script
+    ((0x16, 0x8246), 'bd 70 04 29 01', lambda s: jsr(s['wide_facing_page'])),
+    # The bone-throwing skeleton's own turn on the other page (bank $16 $9379): not twice.
+    ((0x16, 0x9369), 'bd 70 04 29 01', lambda s: jsr(s['wide_skeleton_page']) + bytes([NOP, NOP])),
+    ((0x16, 0x9379), 'bd a8 04 49 01', lambda s: jsr(s['wide_skeleton_face']) + bytes([NOP, NOP])),
+    # The AI's side of the player and its distance to him (bank $16 sub_9127, sub_9134,
+    # sub_80B3), from the 8-bit x's: on the other page, the screen's side and 9 bits.
+    ((0x16, 0x9127), 'a0 01 ad 38 04', lambda s: jmp(s['wide_side_left'])),
+    ((0x16, 0x9134), 'a0 00 ad 38 04', lambda s: jmp(s['wide_side_right'])),
+    ((0x16, 0x80B3), 'bd 38 04 38 ed 38 04', lambda s: jmp(s['wide_object_distance'])),
+    # The spawners' tests of their page (bank $14, LDA $07E0,X before BNE or BEQ: a script
     # makes nothing off the screen's page), the bosses' left out; and the spawner's distance to
     # the player (sub_8E1A, SEC / LDA $07DA,X): made in the wide view (wide_page, wide_spawn).
     *[((0x14, a), 'bd e0 07', lambda s: jsr(s['wide_page'])) for a in (
@@ -1897,6 +2929,14 @@ HOOKS = [
     ((0x14, 0x8E1A), '38 bd da 07', lambda s: jmp(s['wide_spawner_distance'])),
     # The ground under an object (fixed bank sub_FCED, the room x of its 8-bit x).
     ((0x1F, 0xFD02), 'a5 56 18 65 10 85 13 a5 57 69 00', lambda s: jsr(s['wide_terrain'])),
+    # Its two entries: the objects' (sub_0x03FC26, STY $10 / TAY / LDA $10) and the player's
+    # (sub_0x03FCED, TXA / CLC / ADC $041C): only the objects' get the 9 bits.
+    (0xFC16, '84 10 a8 a5 10', lambda s: jsr(s['wide_tile']) + bytes([NOP, NOP])),
+    (0xFCE8, '8a 18 6d 1c 04', lambda s: jsr(s['wide_tile_player']) + bytes([NOP, NOP])),
+    # The objects' probe relative to an object (sub_0x03FC2E, JMP loc_FD0D with the room x on 9
+    # bits): past the ground the game keeps, the room's map's.
+    ((0x1F, 0xFC79), '4c 0d fd', lambda s: jmp(s['wide_probe'])),
+    ((0x1F, 0xFC39), 'bd 38 04 c9 21', lambda s: jsr(s['wide_probe_side']) + bytes([NOP, NOP])),
     # The AI's aim at the player (bank $12, handler 41: JSR $FF30, an angle from the 8-bit x's):
     # an object on the other page aims from the screen's edge.
     ((0x12, 0x9C6D), '20 30 ff', lambda s: jsr(s['wide_aim'])),
@@ -1917,6 +2957,10 @@ HOOKS = [
     # (bank $14 sub_80FC), the spawners' turn of the objects' loop (the fixed bank, JSR $84EA),
     # the sprites' build's end, before the unused sprites are hidden (LDX $04 / LDY $07).
     ((0x14, 0x80FC), 'a4 76 be 0c 84', lambda s: jsr(s['wide_load'])),
+    # The extra spawners (margin_freeze off): the slot just loaded (bank $14 sub_80FC, TXA / CLC /
+    # ADC #$0D), a room's start (JSR sub_8369).
+    ((0x14, 0x817E), '8a 18 69 0d', lambda s: jsr(s['wide_load_after']) + bytes([NOP])),
+    ((0x14, 0x81F8), '20 69 83', lambda s: jsr(s['wide_clear_spawners'])),
     (0xFE8B, '20 ea 84', lambda s: jsr(s['wide_spawners'])),
     ((0x1A, 0x8041), 'a6 04 a4 07', lambda s: jsr(s['wide_previews'])),
 ]
@@ -1926,7 +2970,9 @@ CHECKS = [(0xE24E, 0x06), ((0x14, 0x85E4), 2), ((0x14, 0x8882), 2), ((0x14, 0x89
           ((0x14, 0x8E0A), 0x10), ((0x09, 0xB7F7), 0x01), ((0x1A, 0x80DA), 0x10), ((0x1A, 0x8139), 0x10),
           ((0x1A, 0x802B), 0x12), ((0x14, 0x8101), 0x08), ((0x14, 0x84EA), 0x03),
           ((0x14, 0x840C), 0x20), ((0x14, 0x92DA), 0x40), ((0x14, 0xA03F), 0x04),
-          ((0x1A, 0x8045), 0x0E), ((0x1A, 0x8079), 0x10)]
+          ((0x1A, 0x8045), 0x0E), ((0x1A, 0x8079), 0x10), ((0x14, 0x8505), 0x05),
+          ((0x14, 0x8369), 0x06),
+          ((0x1F, 0xFD0D), 0x05)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Invincible: the damage a hit deals ($8263 of bank $1C, Z set: still alive) is none; the
