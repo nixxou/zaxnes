@@ -160,6 +160,10 @@ pub struct NesCore {
     steady_places: Vec<(i16, i16)>,
     shown_camera: Option<i32>,
     sprite_places: Vec<(i16, i16)>,
+    /// The places of the sprites that kept their column at the last picture the camera moved
+    /// for: a sprite is taken as moving with the camera once it kept it at two such pictures in a
+    /// row ([`NesCore::find_steady_sprites`]).
+    kept_places: Vec<(i16, i16)>,
     /// The state of the real frame of a run-ahead sequence (AMD-041 REQ-LOOP-065 step 2), kept
     /// from one real frame to the next so that nothing is allocated per frame. Empty, and never
     /// touched, while run-ahead is off.
@@ -252,6 +256,7 @@ impl NesCore {
             camera_before: None,
             steady_sprites: Vec::new(),
             steady_places: Vec::new(),
+            kept_places: Vec::new(),
             shown_camera: None,
             sprite_places: Vec::new(),
             real_frame: CoreState::default(),
@@ -3242,25 +3247,46 @@ impl NesCore {
             .map_or(0..0, |(_, start, end)| start..end);
         let all = std::mem::take(&mut self.sprite_places);
         let steady = std::mem::take(&mut self.steady_places);
-        let reference = if moved { all } else { steady };
+        // The camera moving, the sprites that kept their column at the last picture it moved
+        // for; still, those found then stay as they are.
+        let kept_before = if moved {
+            std::mem::take(&mut self.kept_places)
+        } else {
+            Vec::new()
+        };
+        let reference = if moved { &all } else { &steady };
         self.steady_sprites.clear();
+        // The shift is horizontal: a sprite moves with the camera when it keeps its column on
+        // screen, whatever it does up and down (owner, 2026-12-19: Mario gliding with the raccoon
+        // tail in Super Mario Bros. 3 drifts down a line a frame; held to his exact place, he was
+        // taken for the playfield's and slid with it, blurred at 120 Hz).
+        let near = |places: &[(i16, i16)], place: (i16, i16)| {
+            places.iter().any(|&(x, y)| {
+                x == place.0 && (i32::from(y) - i32::from(place.1)).abs() <= STEADY_DRIFT_LINES
+            })
+        };
         for record in self.bus.ppu().tile_records() {
             if record.background {
                 continue;
             }
             let place = (record.x, record.y);
             self.sprite_places.push(place);
-            // The shift is horizontal: a sprite moves with the camera when it keeps its column
-            // on screen, whatever it does up and down (owner, 2026-12-19: Mario gliding with the
-            // raccoon tail in Super Mario Bros. 3 drifts down a line a frame; held to his exact
-            // place, he was taken for the playfield's and slid with it, blurred at 120 Hz).
-            let keeps_column = reference.iter().any(|&(x, y)| {
-                x == place.0 && (i32::from(y) - i32::from(place.1)).abs() <= STEADY_DRIFT_LINES
-            });
-            if band.contains(&i32::from(record.y)) && keeps_column {
-                self.steady_sprites.push(record.index);
-                self.steady_places.push(place);
+            if !band.contains(&i32::from(record.y)) || !near(reference, place) {
+                continue;
             }
+            if moved {
+                // Kept at one picture is not enough: a townsperson walking half a pixel a frame
+                // while the camera moves one keeps their column every other picture, and taken
+                // for the camera's one picture in two, they shook against the playfield sliding
+                // under them (owner's movie, Castlevania II, 2026-12-29). Kept at the last
+                // picture the camera moved for as well, or already moving with it: the camera's.
+                self.kept_places.push(place);
+                if !near(&kept_before, place) && !near(&steady, place) {
+                    continue;
+                }
+            }
+            self.steady_sprites.push(record.index);
+            self.steady_places.push(place);
         }
     }
 
