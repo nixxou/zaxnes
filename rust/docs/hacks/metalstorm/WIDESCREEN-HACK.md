@@ -119,17 +119,19 @@ disassembler, at the addresses this document gives.
   the JMP); the walker pushed out of the wide view's edge pays the game's own scan (7, its
   lookup 98, 44 per row passed, 12 for the floor found). The work the original has no part of
   is held through the game's code with the explicit hold (`$501F`): a margins' enemy's whole pass
-  of the object loop (from its band test to the next slot) and its draw, the margins' spawns, the
-  pictures' draws, the hack's bank switches. A margins' enemy is one the original does not have: made by a margins' spawn before
-  the game would make it (asleep or not), or an enemy that went out of the game's band
-  `[camera - 64, camera + 320)` after being in it (the original removed it there; the player's
-  shots: past the band alone). An enemy the game's edge spawns put out of the wide view's edge is
-  the original's. The game's own spawn of a column (`$CC54`) first gives back the slots and
+  of the object loop (from the loop's test of its slot, `$DCD8`, to the next slot, the original's
+  empty slot paid) and its draw, the margins' spawns, the pictures' draws, the hack's bank
+  switches. A margins' enemy is one the original does not have: made by a margins' spawn before
+  the game would make it (asleep or not). An enemy that was once in the game's band
+  `[camera - 64, camera + 320)` takes the game's band from then on, so the game removes it where
+  the original does; one of the player's shots past that band (attacks 4:3 off) is held. An
+  enemy the game's edge spawns put out of the wide view's edge is the original's. The game's own spawn of a column (`$CC54`) first gives back the slots and
   pictures the margins' spawns made early for it, so that the game makes those enemies itself,
   in game time, with the original's cycles and slots; a slot the hack took while free gets the
   original's free-slot fields back (`save_slot` / `restore_slot`: the 24 fields as they were).
   For the game's own spawns the free slot search (`$D492`) takes a slot the original does not
-  have as free, as the original's. The object loop's band test uses the game's band for the
+  have as free, as the original's, and the search for an entry already made (`$D4A1`) sees it
+  empty. The object loop's band test uses the game's band for the
   original's objects (they are removed where the original removes them, the same test and
   cycles) and the wide band only for the hack's own and for an edge spawn placed out of the wide
   view's edge. The terrain past the ring is read from the map only for held work and those edge
@@ -139,8 +141,10 @@ disassembler, at the addresses this document gives.
   the zone timeless when it is not yet and give back the 24 cycles that ran before as a debt
   (`HOLD_IN`); that first entry also starts the hack's RAM again (`session_fresh`: the slots' marks, the holds, the records, the sweep's columns, the smooth y), as it may be another session's. An NMI taken inside the zone counts as game time in the core.
   The game's other loops over the slots see the original's empty slot for a slot the original
-  does not have: the player's solid objects (bank 0 `$8BDF`), the removal of undrawn objects
-  (bank 0 `$9F69`), the kind `$5D`'s count (bank 1 `$A8A5`) and pair 2's stage loop of kind
+  does not have: the sprite builds' slot tests (`$EB89`, `$EBE2`: that enemy drawn there, held),
+  the player's solid objects (bank 0 `$8BDF`), the removal of undrawn objects
+  (bank 0 `$9F69`), the kind `$5D`'s count (bank 1 `$A8A5`), bank 5's loop over the enemies
+  left of a point (`$A5C4`: one met is set going, so neither met nor paid for) and pair 2's stage loop of kind
   handlers (bank 4 `$827E`, where an awake margins' enemy's handler runs held and an asleep
   one's not at all); the object loop's and the draws' holds end with the slot's own pass (the
   draw's return goes through `draw_back`), so the empty slots after it run in game time. No overclock lines
@@ -649,10 +653,11 @@ pay:
     STA      WIDE_DEBT
     RTS
 
-; Carry set when slot X is one the original does not have: past the game's band [camera - 64,
-; camera + 320) after being in it, there or since (the original removed it there; none with no
-; objects' margin). An enemy the game's edge spawns placed out of the wide view's edge is the
-; original's until it went into the band and out again. Keeps X and Y.
+; Carry set when slot X is one the original does not have: one of the player's shots past the game's
+; band [camera - 64, camera + 320) with player_attacks_4_3 off (the wide band then keeps it; none
+; with no objects' margin). The enemies take the game's band for that test (the hack's own the
+; wide one, held anyway): the game removes the original's where the original does (also keeping
+; one still drawn, $06A8 bit 7). Notes WV_INB: the enemy was in the game's band. Keeps X and Y.
 margin_obj:
     LDA      WV_OM
     BEQ      @no
@@ -685,12 +690,8 @@ margin_obj:
     CLC
     RTS
 @yes:
-    CPX      #$04
-    BCC      @past
-    LDA      WV_INB,X               ; past it after being in it: the original removed it
-    BEQ      @no                    ; (never in it: an edge spawn pushed out, the original's)
-    LDA      #$01
-    STA      WV_GHOST,X
+    CPX      #$04                   ; an enemy past it: the original's (its band test is the
+    BCS      @no                    ; game's, which removes it where the original does)
 @past:
     SEC
     RTS
@@ -783,16 +784,13 @@ wide_band:
 ; (slots 1-3) with player_attacks_4_3 keep the game's band; the others the wide one. Then the
 ; game's instructions: A = 0 (Z) when the y tests are skipped ($50 set or $04C8 0), else $04C8,X.
 wide_slot_band:
-    JSR      loop_release           ; the last slot's hold, if any
-    CPX      #$04                   ; a margins' enemy: the rest of its pass held (its removal
-    BCC      :++                    ; test, its calls, its draw: the original has no such object)
-    JSR      early_check            ; (made early by a margin's spawn: none in the original,
-    BNE      :+                     ; until the game's spawn of its column frees it)
-    LDA      WV_SLEEP,X
+    LDA      WV_LHOLD               ; (an enemy the original has not: held from the loop's test)
     BNE      :+
-    JSR      margin_obj
-    BCC      :++
-:   JSR      hold_on
+    JSR      margin_obj             ; one of the player's shots past the game's band (attacks
+                                    ; off): the rest of its pass held; an enemy: its WV_INB noted
+                                    ; (in the game's band once: then the game's band for it)
+    BCC      :+
+    JSR      hold_on
     STX      WV_LSLOT
     LDA      #$01
     STA      WV_LHOLD
@@ -855,18 +853,84 @@ wide_slot_band:
 loop_release:
     PHA
     LDA      WV_LHOLD
-    BEQ      :+
+    BEQ      :++
+    PHA
     LDA      #$00
     STA      WV_LHOLD
     JSR      hold_off
+    PLA
+    CMP      #$02                   ; (an enemy's, from the loop's test: its JMP $DCF0 3 stands
+    BEQ      :+                     ; for the original's BEQ 3, DEX / BNE its own: nothing owed)
     DEBT     10
+:
 :   PLA
+    RTS
+
+; The object loop's test of slot X ($DCD8, in place of LDA $0510,X, the BEQ kept): an enemy the
+; original does not have (made early, asleep) run held from here, the original's empty slot paid:
+; LDA 4 here (the JSR 6 less a debt 2), its BEQ 3 by the JMP $DCF0 after the calls. A hold left
+; from the last slot (removed in its test): the original's empty slot then, BEQ 3, DEX 2, BNE 3,
+; and this LDA 4, all run held: 12.
+wide_loop_slot:
+    LDA      WV_LHOLD
+    CMP      #$02
+    BNE      :+
+    LDA      #$00
+    STA      WV_LHOLD
+    JSR      hold_off
+    CHARGE   12
+    JMP      :++
+:   JSR      loop_release
+    DEBT     2
+:   LDA      OBJ_ACTIVE,X
+    BEQ      @done
+    CPX      #$04
+    BCC      @game
+    LDA      WV_EARLY,X
+    ORA      WV_SLEEP,X
+    BEQ      @game
+    JSR      hold_on
+    STX      WV_LSLOT
+    LDA      #$02
+    STA      WV_LHOLD
+@game:
+    LDA      OBJ_ACTIVE,X
+@done:
+    RTS
+
+; The sprite builds' test of slot X ($EB89, $EBE2, in place of LDA $0510,X, the BEQ to the next
+; slot kept): an enemy the original does not have drawn here, held, then seen empty (the
+; original's LDA 4: the JSR 6 less a debt 2, its BEQ 3).
+wide_build_slot:
+    DEBT     2
+    LDA      OBJ_ACTIVE,X
+    BEQ      @done
+    CPX      #$04
+    BCC      @game
+    LDA      WV_EARLY,X
+    ORA      WV_SLEEP,X
+    BEQ      @game
+    JSR      hold_on
+    JSR      $F282
+    JSR      hold_off
+    LDA      #$00
+    RTS
+@game:
+    LDA      OBJ_ACTIVE,X
+@done:
     RTS
 
 ; The object loop's end ($DCF3, in place of PLA / JMP $D783): the last hold dropped, the pair put
 ; back as the game does.
 wide_loop_end:
-    JSR      loop_release
+    LDA      WV_LHOLD               ; an enemy's hold left (removed in its test): the original's
+    CMP      #$02                   ; empty last slot, BEQ 3, DEX 2, BNE 2, ran held
+    BNE      :+
+    LDA      #$00
+    STA      WV_LHOLD
+    JSR      hold_off
+    CHARGE   7
+:   JSR      loop_release
     CHARGE   4                      ; PLA / JMP 7, the site's JMP 3
     PLA
     JMP      SET_PAIR
@@ -1749,6 +1813,7 @@ shot_near:
 
 ; A slot's init ($D45E, in place of LDA #$00 / STA $04C8,X; every spawn goes through it): awake.
 wide_init:
+    DEBT     3                      ; LDA / STA 7, the site's JSR 6 and NOPs 4
     LDA      #$00
     STA      WV_SLEEP,X
     STA      WV_GHOST,X
@@ -1802,6 +1867,23 @@ wide_seen:
     LDA      #$00
 :   RTS
 :   LDA      OBJ_ACTIVE,X
+    RTS
+
+; Bank 5's loop over the enemies left of a point (bank 5 $A5C4, Japan $A626, slot Y, in place of
+; LDA $0510,Y, the BEQ to the next slot kept: each one met set going, $04E0 = $80 and its counters
+; cleared): a slot the original does not have (made early, asleep, or removed there) seen empty,
+; as the original's, so neither met nor paid for; the game's 4 cycles, the site's JSR 6.
+wide_seen_y:
+    DEBT     2
+    LDA      OBJ_ACTIVE,Y
+    BEQ      :+
+    LDA      WV_EARLY,Y
+    ORA      WV_SLEEP,Y
+    ORA      WV_GHOST,Y
+    BEQ      :++
+    LDA      #$00
+:   RTS
+:   LDA      OBJ_ACTIVE,Y
     RTS
 
 ; The stage loop of pair 2 (bank 4 $827E, in place of LDA $0510,X, the BEQ to the next slot kept:
@@ -1912,6 +1994,24 @@ wide_free_seen:
     LDA      #$00
 :   RTS
 :   LDA      OBJ_ACTIVE,X
+    RTS
+
+; The search for an entry already made ($D4A1, in place of LDA $0513,X: slot X + 3, the BEQ to
+; the next slot kept): for the game's own spawns (no hold), an enemy the original does not have
+; (made early, asleep) is seen empty, as the original's (the game's spawn of a column gave back
+; that column's early ones first, $CC54). The margins' spawns, held, see every slot. The game's
+; 4 cycles, the site's JSR 6.
+wide_id_seen:
+    DEBT     2
+    LDA      WV_HOLDN
+    BNE      :+
+    LDA      WV_EARLY + 3,X
+    ORA      WV_SLEEP + 3,X
+    ORA      WV_GHOST + 3,X
+    BEQ      :+
+    LDA      #$00
+    RTS
+:   LDA      OBJ_ACTIVE + 3,X
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -2522,6 +2622,7 @@ JAPAN = {
     (5, 0xA67C): (5, 0xA6DE), (9, 0xB303): (9, 0xB2CB),
     (5, 0xAF30): (5, 0xAF92), (5, 0xB07C): (5, 0xB0DE), (5, 0xAF18): (5, 0xAF7A),
     (7, 0xAB00): (7, 0xAAC0),
+    (5, 0xA5C4): (5, 0xA626),
     (0, 0x8BDF): (0, 0x8B5F), (0, 0x9F69): (0, 0x9EE9), (1, 0xA8A5): (1, 0xA825),
     (1, 0xBA1F): (1, 0xB99F), (1, 0xB6EB): (1, 0xB66B), (1, 0xADC5): (1, 0xAD45),
     # their bytes where the build's own table addresses differ (D20)
@@ -2584,14 +2685,25 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     (0xDCE7, '20 48 dd 20 2b e3 20 9b db', lambda s: jsr(s['wide_obj']) + jmp(0xDCF0)),
     # The loop's next slot (PLA / JMP $D783): a margins' enemy's hold dropped.
     (0xDCF3, '68 4c 83 d7', lambda s: jmp(s['wide_loop_end'])),
+    # The object loop's and the sprite builds' tests of a slot: the enemies the original has not run
+    # or drawn held, the original's empty slot paid. The slot's init (every spawn): its marks cleared.
+    (0xDCD8, 'bd 10 05', lambda s: jsr(s['wide_loop_slot'])),
+    (0xEB89, 'bd 10 05', lambda s: jsr(s['wide_build_slot'])),
+    (0xEBE2, 'bd 10 05', lambda s: jsr(s['wide_build_slot'])),
+    (0xD45E, 'a9 00 9d c8 04', lambda s: jsr(s['wide_init'])),
     # The game's own column spawn: the early-made slots and pictures of that column given back.
     (0xCC54, '20 45 ce', lambda s: jsr(s['wide_game_spawn'])),
     # The free slot search: for the game's own spawns, the slots the original has not are free.
     (0xD492, 'bd 10 05', lambda s: jsr(s['wide_free_seen'])),
+    # The search for an entry already made: for the game's own spawns, the slots the original has
+    # not are empty.
+    (0xD4A1, 'bd 13 05', lambda s: jsr(s['wide_id_seen'])),
     # The player's loop over the solid objects (bank 0): the slots the original has not seen empty.
     ((0, 0x8BDF), 'bd 10 05', lambda s: jsr(s['wide_seen'])),
     ((0, 0x9F69), 'bd 10 05', lambda s: jsr(s['wide_seen'])),
     ((1, 0xA8A5), 'bd 10 05', lambda s: jsr(s['wide_seen'])),
+    # Bank 5's loop over the enemies left of a point: the slots the original has not seen empty.
+    ((5, 0xA5C4), 'b9 10 05', lambda s: jsr(s['wide_seen_y'])),
     # The stage loop of pair 2 (bank 4): asleep slots seen empty, the margins' enemies held.
     ((4, 0x827E), 'bd 10 05', lambda s: jsr(s['wide_stage4'])),
     ((4, 0x82A9), '4c 2d 84', lambda s: jmp(s['wide_stage4_end'])),
