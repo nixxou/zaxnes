@@ -496,6 +496,19 @@ impl Ppu2C02 {
             if let Some(from) = redrawn_from.get_mut(row_index).filter(|_| first_right < 32) {
                 *from = column_x(first_right, fine_x);
             }
+            // With a fine X, the PPU shows the last `fine X` pixels of the line from the 33rd
+            // column it fetches, the one at the seam a scrolling game is writing (hidden by a
+            // TV's overscan on the console). In a wide picture it sits in the middle: a game
+            // that writes that column late or blanks it first shows a thin black or stale band
+            // there (Adventure Island II, 2026-12-29). When the decoder placed that column, those
+            // pixels are composed from its record, as the margin right of them is.
+            let seam_decoded = fine_x > 0
+                && tiles
+                    .iter()
+                    .any(|tile| tile.column == 32 && tile.kept(host_options));
+            if let Some(from) = redrawn_from.get_mut(row_index).filter(|_| seam_decoded) {
+                *from = (*from).min(column_x(32, fine_x));
+            }
             for &DecodedTile {
                 column,
                 tile,
