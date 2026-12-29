@@ -76,9 +76,12 @@ bank is an 8 KiB bank of the file (bank 0 is `prg0.asm`'s first half).
   ring goes on as the band does.
 - **The ship fins** (level 1, `Enemy0E`, x from its band's scroll, `ShipPartSetXPos` bank 2): the
   band shows its ship twice across the wide picture, 256 pixels apart, and the game's one fin goes
-  on the copy on the screen. `wide_spr` draws the fin a second time 256 pixels away, on the other
-  copy's side, its pieces in the margins only (with `margin_enemies`; a picture: the game's fin is
-  the one that shoots).
+  on the copy on the screen. `wide_spr` draws the fin twice more from its x (`Enemy_X`), its
+  pieces in the margins only (with `margin_enemies`; pictures: the game's fin is the one that
+  shoots): at that x, for its pieces past the screen's edge (four columns, -8 to +16: at x
+  `$F9`-`$FF` the game drops the left ones and wraps the right ones to the left edge, where they
+  fall on the other copy), and 256 pixels away on the other copy's side. The dropped columns on
+  the screen stay dropped, as in the original (the centre is the game's).
 - **The margin** is asked for once, at the reset: the reset vector points to `wide_boot`, which does
   the game's `CLD`/`SEI`, asks for 248 and goes on to the game's `$FB3D` on its own cycle.
 - **The enemies in the margins** (`margin_enemies`, component of the same name: none of its hooks
@@ -268,7 +271,10 @@ so the RAM differs by timing only (from frame 2000 of the run below).
   appearing at once (the game's one fin jumping to the other copy of its ship when its x wraps).
   Replayed: the ships whole in both margins, both copies with the same fin each frame, the
   centre the PPU's (equal to the margin-0 picture); at the equal-scroll frames of the run (163,
-  419, 675) the ships stay; the other movies' frames (options off) unchanged.
+  419, 675) the ships stay; the other movies' frames (options off) unchanged. `.mv6`, the lower
+  ships' fin cut in the margins when the fin's x wrapped to `$FF` (the copy was placed from the
+  draw's x, not the fin's): from `Enemy_X`, both copies' fins whole in the margins (frame 275:
+  -9 to 15 on the left, 263 and 271 on the right).
 
 ### A. `src/wide.s`
 
@@ -2350,21 +2356,35 @@ wide_spr:
     CMP      #$0E
     BNE      @game
     LDY      DEF_N
-    CPY      #DEF_MAX
+    CPY      #DEF_MAX - 1
     BCS      @game
     LDA      #$01                   ; its pieces in the margins only: the centre is the game's
-    JSR      defer
+    JSR      defer                  ; at its own x: the pieces past the edge (the game wraps
+    LDY      DEF_N                  ; those of a fin at x $F9-$FF to the left edge, where the
+    DEY                             ; other copy is)
+    LDA      #$00
+    JSR      fin_at
+    LDA      #$01
+    JSR      defer                  ; on the other copy, 256 pixels away on its side
     LDY      DEF_N
     DEY
-    LDA      $00
+    LDA      ENEMY_X,x
     ASL      A                      ; C: in the right half, the copy on the left
     LDA      #$01
     BCC      :+
     LDA      #$FF
-:   STA      DEF_XH,y
+:   JSR      fin_at
+    JMP      DRAW_SPRITE
+
+; Deferred draw Y of the fin X: at its x (ENEMY_X, not the draw's: $00 is not it when the game
+; wraps the fin), A its high byte, not grey.
+fin_at:
+    STA      DEF_XH,y
+    LDA      ENEMY_X,x
+    STA      DEF_X,y
     LDA      #$00
     STA      DEF_TINT,y
-    JMP      DRAW_SPRITE
+    RTS
 
 ; Keeps slot X's draw, A its mode.
 defer:
