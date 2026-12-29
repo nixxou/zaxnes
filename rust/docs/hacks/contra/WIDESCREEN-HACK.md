@@ -139,11 +139,19 @@ the bridge blown up in the right margin dug a hole under the players (the owner'
 `wide_ntflip`): its tiles go to its own place in the ring of 512 pixels, where the decoder shows
 them (a column the nametables hold for its place).
 
-**The first level's bridge sleeps in a margin whatever the options.** The bridge (type `$12` of
-the first level, bank 0 `$8C5C`) blows up once a player is within 24 pixels of its 8-bit x
-(`$ECF5`, `CMP #$18`): made in the right margin and awake (`margin_freeze` off), its low byte was
-beside the players and it blew up before they reached it. It sleeps there as the asleep enemies do
-until it reaches the original screen, where it is the game's.
+**The weapon boxes and the first level's bridge sleep in a margin whatever the options**, their
+first frame not run either (`DORM` 2; the other asleep enemies run theirs, their set up). Both
+decide from their 8-bit x, which in the right margin is a screen's x. The bridge (type `$12` of
+the first level, bank 0 `$8C5C`) blows up once a player is within 24 pixels of it (`$ECF5`,
+`CMP #$18`), and that is its first step: made in the right margin (low byte 112, true x 368), it
+blew up the next frame, before the players reached it. A weapon box (type 2) made there (x 336 at
+the first level's start) opened and closed by its low byte and took itself off at x 24 as if
+leaving the screen on the left, 279 pixels right of it: it never reached the players, who saw it
+neither open nor give its item (the owner's movies mv2 and mv6 against mv4, without the
+widescreen, 2026-12-30). Asleep they move with the scroll only and wake on the original screen's
+edge (x 255), where they are the game's: replaying mv6, the box opens at x 208 and 128, closes at
+192 and 112 and goes at 23, and the bridge blows up at x 151 with the player at 128, all as in
+mv4.
 
 **The players' shots in the margins** (`contra_attacks_4_3` off): their x in 16 bits as the
 enemies' (`BL`/`BH`, `$3530`/`$3540`), removed past the wide view's edges; an enemy's touch by the
@@ -747,9 +755,12 @@ wide_enemy:
     JSR     wide_unwrap
     LDA     DORM,x
     BEQ     @awake
+    CMP     #$02                        ; (2: not even its first frame)
+    BEQ     :+
     LDA     ENEMY_ROUTINE,x             ; its first frame runs (it sets the enemy up)
     CMP     #$02
     BCC     @awake
+:
     LDA     PH,x
     BEQ     @wake
     SEC                                 ; asleep: moved by the scroll only
@@ -1036,11 +1047,21 @@ wide_make:
     BEQ     @rts                        ; in a margin: asleep, with the option
     LDA     WV_FREEZE_ON
     STA     DORM,x
-    LDA     LEVEL                       ; the first level's bridge (type $12) always: it blows up
-    BNE     @rts                        ; once a player is within 24 pixels of its 8-bit x
-    LDA     ENEMY_TYPE,x                ; (bank 0 $8C5F), which in the right margin is beside
-    CMP     #$12                        ; them, and it would have gone before they reached it
-    BNE     @rts                        ; (the owner's movie mv2, 2026-12-30)
+    ; Whatever the options, and its first frame not run either (DORM 2): the weapon boxes (type
+    ; 2) and the first level's bridge (type $12). Both decide from their 8-bit x, which in the
+    ; right margin is a screen's x: the box opened and closed there and took itself off at x 24
+    ; as if leaving the screen on the left, 279 pixels right of it, never reaching the players;
+    ; the bridge's first step (bank 0 $8C5C) blows it up once a player is within 24 pixels
+    ; ($8C5F), at once beside them (the owner's movies mv2, mv6, 2026-12-30).
+    LDA     ENEMY_TYPE,x
+    CMP     #$02
+    BEQ     @deep
+    CMP     #$12
+    BNE     @rts
+    LDA     LEVEL
+    BNE     @rts
+@deep:
+    LDA     #$02
     STA     DORM,x
 @rts:
     RTS
