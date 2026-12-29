@@ -1141,9 +1141,112 @@ pub const DD2_JAPAN: &str = "Sou Setsu Ryuu II: The Revenge (Japan) widescreen";
 /// Name of the Crystalis (USA, Europe) (SNK 40th Anniversary Collection) widescreen patch.
 pub const CRYSTALIS_USA_EUROPE: &str = "Crystalis (USA, Europe) (SNK 40th Anniversary Collection) widescreen";
 
+/// Name of the Metal Storm (USA) widescreen patch.
+pub const METALSTORM_USA: &str = "Metal Storm (USA) widescreen";
+
+/// Name of the Juuryoku Soukou Metal Storm (Japan) widescreen patch.
+pub const METALSTORM_JAPAN: &str = "Juuryoku Soukou Metal Storm (Japan) widescreen";
+
+const METALSTORM_USA_OPTIONS: &[HackOption] = &[
+    // The stage's enemies made, moving and drawn in the margins (up to 160 pixels), their bit read
+    // by the pack's code.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // A margin spawn sleeps (the object loop $DCE7 skips its script, collisions and fall)
+    // until its list column reaches the game's own, or a shot reaches it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies' sprites given the grey palette (the placers $F400 / $F489).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // The zones' generators (bank 5 $AF30, $B07C, $AF18) and bank 7's edge entries ($AB00)
+    // placed at the wide view's edge.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "G\u{e9}n\u{e9}rateurs d'ennemis repouss\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // The player's shots keep the game's band ($DA8F): removed at the 4:3 edge.
+    HackOption {
+        key: "gunner_attacks_4_3",
+        label: "Attacks limited to 4:3",
+        label_fr: "Attaques limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // A margin spawn leaves 4 of the 20 enemy slots free for the game's own, else waits.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy is a record drawn by the game's draw ($F282, from $EBA6), its slot
+    // given back.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Extra scanlines each frame ($FD04, the pads read at $FD3D): the game's logic ends in
+    // one frame.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($0711:$0710, $0713) and its fraction reported each frame ($FD35).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The player's damage tests ($E5AF, bank 1 $BA1F and $B6EB) and the stage clock ($F5B4)
+    // skipped; the crush ($907B, no invincibility test in the game) still kills.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (being crushed still kills)",
+        label_fr: "Invincible (l'\u{e9}crasement tue toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select in play (bank 1 $ADC5): the stage's end, its tally, then the next stage.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select in play clears the stage)",
+        label_fr: "Choix du niveau (Select en jeu finit le stage)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 275] = [
+const CATALOGUE: [BuiltinPatch; 277] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6889,6 +6992,44 @@ const CATALOGUE: [BuiltinPatch; 275] = [
         boot_zone: true,
         zone_data: false,
         idle_loop: Some((0xE70A, 0xE70D)),
+    },
+    BuiltinPatch {
+        name: METALSTORM_USA,
+        game: "Metal Storm",
+        rom_name: "Metal Storm (USA)",
+        source_crc: 0xBCAC_BBF4,
+        // A hack pack (`metalstormwide`, `tools/build.py --pack`): the code in the zone fantome,
+        // the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/metalstorm.rs`: the stage's map). The game's logic runs in its NMI; the
+        // reset ends in JMP $FCBA, the overclock ends there.
+        bps: &[],
+        pack_file: "metalstorm-widescreen.zxpk",
+        options: METALSTORM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFCBA, 0xFCBD)),
+    },
+    BuiltinPatch {
+        name: METALSTORM_JAPAN,
+        game: "Metal Storm",
+        rom_name: "Juuryoku Soukou Metal Storm (Japan)",
+        source_crc: 0xFDB8_AA9A,
+        // The Japanese original's own pack (`BUILDS` of `metalstormwide/tools/build.py`, `-D JAPAN`):
+        // the same code and RAM, the NMI and banks 0, 1, 5, 7 and 9 moved by blocks; the same decoder.
+        bps: &[],
+        pack_file: "metalstorm-japan-widescreen.zxpk",
+        options: METALSTORM_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xFCAE, 0xFCB1)),
     },
 ];
 

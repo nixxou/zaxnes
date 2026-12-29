@@ -77,6 +77,7 @@ mod megaman6;
 mod metalforce;
 mod metalgear;
 mod littlesamson;
+mod metalstorm;
 mod metroid;
 mod ng3;
 mod ninjagaiden;
@@ -562,6 +563,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&ff1::FinalFantasy)
         }
         metalforce::SOURCE_CRC => Some(&metalforce::MetalForce),
+        metalstorm::SOURCE_CRC | metalstorm::SOURCE_CRC_JAPAN => Some(&metalstorm::MetalStorm),
         felix::SOURCE_CRC | felix::SOURCE_CRC_EUROPE => Some(&felix::Felix),
         blastermaster::SOURCE_CRC => Some(&blastermaster::USA),
         blastermaster::SOURCE_CRC_JAPAN => Some(&blastermaster::JAPAN),
