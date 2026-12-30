@@ -27,6 +27,11 @@
 //! screen's two edges are what the nametables show (the title, the menus, the status screen, the
 //! transitions keep empty margins), and past the area's last screen ($15's screens are 16 at
 //! most) nothing is drawn.
+//!
+//! The terrain port (`$500D`-`$501C`): once the strip routine has queued a column it calls bank 6's
+//! `$9235` (from `$C531`), which sets the column's bits in the collision rings the objects read
+//! (bank 5 `$9273`); the decoder runs the same column and gives the pack those bytes, for its
+//! objects active in the margins (`rygarwide`, `margin_run`).
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -71,6 +76,10 @@ const EDGE_COLUMNS: i32 = 6;
 const EDGE_MATCHES: usize = 5;
 /// The world is 16 screens across at most (`$15 & $0F`).
 const WORLD_COLUMNS: i32 = 16 * 32;
+/// The collision rings bank 6 `$9235` fills and the objects read (`$9273`), and their slots.
+const TERRAIN_SOLID: u16 = 0x038A;
+const TERRAIN_SECOND: u16 = 0x040E;
+const TERRAIN_SLOTS: i32 = 33;
 
 /// One drawn column: its 30 tiles by nametable row, and the 8 attribute bytes of its column of
 /// 32-pixel cells.
@@ -80,10 +89,36 @@ struct Strip {
     attributes: [Option<u8>; 8],
 }
 
-/// The columns drawn for one area and camera row.
+/// The columns drawn for one area and camera row, and their terrain ([`column_terrain`]).
 struct Columns {
     key: [u8; 6],
     strips: HashMap<i32, Option<Strip>>,
+    terrain: HashMap<i32, Option<[u8; 8]>>,
+}
+
+/// What the columns drawn depend on: the area, its kind, the camera's 8-pixel row.
+fn columns_key(memory: &DecoderMemory<'_>) -> [u8; 6] {
+    [
+        memory.ram(AREA),
+        memory.ram(AREA_VARIANT),
+        memory.ram(STRIP_FLAGS) & 0x02,
+        memory.ram(CAMERA_Y) & 0xF8,
+        memory.ram(CAMERA_Y_SCREEN) & 0x0F,
+        memory.ram(0x0301),
+    ]
+}
+
+/// The cache of `memory`'s area and camera row (emptied when they change).
+fn columns_for<'a>(cache: &'a mut Option<Columns>, memory: &DecoderMemory<'_>) -> &'a mut Columns {
+    let key = columns_key(memory);
+    if cache.as_ref().is_none_or(|c| c.key != key) {
+        *cache = None;
+    }
+    cache.get_or_insert_with(|| Columns {
+        key,
+        strips: HashMap::new(),
+        terrain: HashMap::new(),
+    })
 }
 
 static COLUMNS: Mutex<Option<Columns>> = Mutex::new(None);
@@ -107,23 +142,7 @@ impl MarginDecoder for Rygar {
         let Ok(mut cache) = COLUMNS.lock() else {
             return true;
         };
-        let key = [
-            memory.ram(AREA),
-            memory.ram(AREA_VARIANT),
-            memory.ram(STRIP_FLAGS) & 0x02,
-            memory.ram(CAMERA_Y) & 0xF8,
-            memory.ram(CAMERA_Y_SCREEN) & 0x0F,
-            memory.ram(0x0301),
-        ];
-        if cache.as_ref().is_none_or(|c| c.key != key) {
-            *cache = Some(Columns {
-                key,
-                strips: HashMap::new(),
-            });
-        }
-        let Some(cache) = cache.as_mut() else {
-            return true;
-        };
+        let cache = columns_for(&mut cache, memory);
         let mut tile_at = |world: i32| -> Option<(u8, u8)> {
             let strip = *cache
                 .strips
@@ -160,10 +179,60 @@ impl MarginDecoder for Rygar {
         }
         true
     }
+
+    fn provides_terrain(&self) -> bool {
+        true
+    }
+
+    /// The collision bits of world tile column `column` (8 pixels wide, from the area's first
+    /// screen) for the rows the camera's y shows, as the game sets them when it draws the column
+    /// ([`column_terrain`]): bytes 0-3 its `$038A` slot, 4-7 its `$040E` slot, the rest 0. `None`
+    /// off the area's 16 screens or when the routine did not return. Kept with the columns drawn,
+    /// until the area or the camera's 8-pixel row changes.
+    fn margin_terrain(&self, memory: &DecoderMemory<'_>, column: u16) -> Option<[u8; 13]> {
+        let world = i32::from(column);
+        let mut cache = COLUMNS.lock().ok()?;
+        let known = *columns_for(&mut cache, memory)
+            .terrain
+            .entry(world)
+            .or_insert_with(|| column_terrain(memory, world, self.strip));
+        let terrain = known?;
+        let mut answer = [0; 13];
+        answer[..8].copy_from_slice(&terrain);
+        Some(answer)
+    }
 }
 
 /// The game's column at world tile column `world`, drawn in the sandbox.
 fn draw_column(memory: &DecoderMemory<'_>, world: i32, draw_strip: u16) -> Option<Strip> {
+    let sandbox = run_column(memory, world, draw_strip, |_| {})?;
+    let mut strip = Strip {
+        tiles: [None; 30],
+        attributes: [None; 8],
+    };
+    sandbox.read_queue(|address, value| {
+        let address = address & 0x0FFF;
+        let within = address & 0x03FF;
+        if within >= 0x03C0 {
+            let row = usize::from((within - 0x03C0) >> 3);
+            if let Some(slot) = strip.attributes.get_mut(row) {
+                *slot = Some(value);
+            }
+        } else if let Some(slot) = strip.tiles.get_mut(usize::from(within >> 5)) {
+            *slot = Some(value);
+        }
+    });
+    Some(strip)
+}
+
+/// The sandbox once the game's strip routine has drawn world tile column `world` with the
+/// camera's y, as bank 6 `$91EB`-`$9234` calls it for a column.
+fn run_column<'a>(
+    memory: &DecoderMemory<'a>,
+    world: i32,
+    draw_strip: u16,
+    prepare: impl FnOnce(&mut Sandbox<'a>),
+) -> Option<Sandbox<'a>> {
     if !(0..WORLD_COLUMNS).contains(&world) {
         return None;
     }
@@ -190,26 +259,34 @@ fn draw_column(memory: &DecoderMemory<'_>, world: i32, draw_strip: u16) -> Optio
     sandbox.poke_ram(STRIP_FLAGS, (flags & 0xFA) | (((flags ^ 0x02) & 0x02) << 1));
     sandbox.poke_ram(QUEUE_COMMAND_END, 0);
     sandbox.poke_ram(QUEUE_BYTE_END, 0);
+    prepare(&mut sandbox);
     if !sandbox.call(draw_strip, 60_000) {
         return None;
     }
-    let mut strip = Strip {
-        tiles: [None; 30],
-        attributes: [None; 8],
-    };
-    sandbox.read_queue(|address, value| {
-        let address = address & 0x0FFF;
-        let within = address & 0x03FF;
-        if within >= 0x03C0 {
-            let row = usize::from((within - 0x03C0) >> 3);
-            if let Some(slot) = strip.attributes.get_mut(row) {
-                *slot = Some(value);
-            }
-        } else if let Some(slot) = strip.tiles.get_mut(usize::from(within >> 5)) {
-            *slot = Some(value);
+    Some(sandbox)
+}
+
+/// The terrain of world tile column `world` as the strip routine leaves it: once it has queued
+/// a column, the fixed bank's `$C531` calls bank 6's `$9235`, which sets the column's bits in
+/// the two collision rings `$038A` and `$040E` (33 columns of 8 pixels, slot = column mod 33
+/// through `$C55D`, 4 bytes each: one bit per 8-pixel row, the row's bit `$C555[row & 7]` of byte
+/// `(row >> 3) & 3`). The 4 bytes of each ring, `$038A`'s first. The slot is emptied first: the
+/// two rows the column leaves (30 of 32) read free, whatever column held the slot.
+fn column_terrain(memory: &DecoderMemory<'_>, world: i32, draw_strip: u16) -> Option<[u8; 8]> {
+    let slot = u16::try_from(world.rem_euclid(TERRAIN_SLOTS) * 4).ok()?;
+    let sandbox = run_column(memory, world, draw_strip, |sandbox| {
+        for offset in 0..4 {
+            sandbox.poke_ram(TERRAIN_SOLID + slot + offset, 0);
+            sandbox.poke_ram(TERRAIN_SECOND + slot + offset, 0);
         }
-    });
-    Some(strip)
+    })?;
+    let mut terrain = [0; 8];
+    for (index, byte) in terrain.iter_mut().enumerate() {
+        let ring = if index < 4 { TERRAIN_SOLID } else { TERRAIN_SECOND };
+        let offset = u16::try_from(index & 3).ok()?;
+        *byte = sandbox.peek_ram(ring + slot + offset);
+    }
+    Some(terrain)
 }
 
 /// The nametable address of screen column `column` (0 = the left edge) of `row`.
