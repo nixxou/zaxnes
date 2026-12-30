@@ -34,24 +34,51 @@
 
 use super::{resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
-/// The decoder of a build: where its tile layouts' table is.
+/// The decoder of a build: where its tile layouts' tables are.
 pub struct SuperMarioBros3 {
-    /// Offset in PRG bank 30 of `TileLayout_ByTileset`.
+    /// Offset in PRG bank 30 (the one before the last) of `TileLayout_ByTileset`.
     tile_layout_by_tileset: usize,
+    /// Offsets in that bank of `PAGE_C000_ByTileset` and `PAGE_A000_ByTileset`.
+    page_c000_by_tileset: usize,
+    page_a000_by_tileset: usize,
+    /// How many tilesets the build has.
+    tilesets: u8,
+    /// `Level_7Vertical`.
+    level_vertical: u16,
 }
 
 /// The USA builds.
 pub const USA: SuperMarioBros3 = SuperMarioBros3 {
     tile_layout_by_tileset: 0x19F7,
+    page_c000_by_tileset: PAGE_C000_BY_TILESET,
+    page_a000_by_tileset: PAGE_A000_BY_TILESET,
+    tilesets: TILESETS,
+    level_vertical: LEVEL_VERTICAL,
 };
 /// The Japanese builds.
 pub const JAPAN: SuperMarioBros3 = SuperMarioBros3 {
     tile_layout_by_tileset: 0x19E8,
+    ..USA
 };
 /// The European build.
 pub const EUROPE: SuperMarioBros3 = SuperMarioBros3 {
     tile_layout_by_tileset: 0x19F0,
+    ..USA
 };
+/// Super Mario Bros. 3Mix (rev 2B), the hack built from the SMB3 disassembly: the same tile map in
+/// PRG-RAM, its RAM moved, a 20th tileset, its tables at other places of bank 62 (the one before
+/// the last of its 64), found by the code that reads them (`smb3mixwide/tools/operand.py`).
+pub const MIX: SuperMarioBros3 = SuperMarioBros3 {
+    tile_layout_by_tileset: 0x18A2,
+    page_c000_by_tileset: 0x03B0,
+    page_a000_by_tileset: 0x03C4,
+    tilesets: 20,
+    level_vertical: 0x03D6,
+};
+
+/// CRC-32 of the data of Super Mario Bros. 3Mix (rev 2B): Super Mario Bros. 3 (USA) with the
+/// hack's PRG0 patch.
+pub const SOURCE_CRC_MIX: u32 = 0xD698_5B26;
 
 /// CRC-32 of the ROM's data, iNES header excluded: Super Mario Bros. 3 (USA) (Rev 1).
 pub const SOURCE_CRC: u32 = 0x2E63_01ED;
@@ -128,11 +155,11 @@ struct Level<'a> {
 
 impl Level<'_> {
     fn of<'a>(game: &SuperMarioBros3, memory: &DecoderMemory<'a>) -> Option<Level<'a>> {
-        if memory.ram(LEVEL_VERTICAL) != 0 {
+        if memory.ram(game.level_vertical) != 0 {
             return None;
         }
         let tileset = memory.ram(LEVEL_TILESET);
-        if tileset >= TILESETS {
+        if tileset >= game.tilesets {
             return None;
         }
         let rom = memory.prg_rom;
@@ -141,9 +168,9 @@ impl Level<'_> {
         let pointer = u16::from_le_bytes([*rom.get(entry)?, *rom.get(entry + 1)?]);
         let pages = bank_30
             + if pointer >= 0xC000 {
-                PAGE_C000_BY_TILESET
+                game.page_c000_by_tileset
             } else {
-                PAGE_A000_BY_TILESET
+                game.page_a000_by_tileset
             };
         // The world map's entry of the page table is not used: its layout is in bank 12.
         let bank = if tileset == 0 {

@@ -513,6 +513,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         smb3::SOURCE_CRC => Some(&smb3::USA),
         smb3::SOURCE_CRC_JAPAN | smb3::SOURCE_CRC_JAPAN_REV1 => Some(&smb3::JAPAN),
         smb3::SOURCE_CRC_EUROPE => Some(&smb3::EUROPE),
+        smb3::SOURCE_CRC_MIX => Some(&smb3::MIX),
         cityconnection::SOURCE_CRC => Some(&cityconnection::CityConnection),
         castlevania::SOURCE_CRC => Some(&castlevania::USA),
         castlevania::SOURCE_CRC_REV1 => Some(&castlevania::USA_REV1),
