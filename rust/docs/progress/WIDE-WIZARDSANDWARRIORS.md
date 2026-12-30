@@ -48,7 +48,7 @@ edge spawns; margin passes make no entry past the wide view; the pause clears th
 hold_in at every hook (states made without the pack); the NMI stub removed (the core counts the
 entry). Merged feat/wide-new (TMNT, DW2, core lot).
 
-Takeover round (2026-12-28, second agent), in progress:
+Takeover round (2026-12-28, second agent), done (finished by the main session, 2026-12-30):
 
 - f744 cause found and fixed: the margins' objects drawn held in the timed sprite build took the
   page's places before the screen's objects ($68 further on: the later objects' ($64),Y reads
@@ -75,5 +75,14 @@ Takeover round (2026-12-28, second agent), in progress:
   and 795 the handover (an awake margin's object moved into the slot the game makes its entry
   in: its own fields, design), 3681 the low-slot search (fixed since). 000 margin 0: RAM and
   split equal every frame over 6000.
-- Harness: G:/3DSen/tmp-ag-wizardsandwarriors/j3/jb3.ps1 (-Dir sp3), strict2.py, align.py;
-  TRACEX=1 adds the registers to TRACEF's trace (zz_judge.rs, uncommitted).
+- Harness: wizardsandwarriorswide/probes/jb3.ps1 (-Dir sp3), strict2.py, align.py;
+  TRACEX=1 adds the registers to TRACEF's trace (probes/zz_judge.rs).
+
+Judge round 5 (2026-12-30): a margin's own object past the wide view is flagged off the screen
+in the late pass too (before: drawn and kept, its slot held, 1080 frames at -172 in the forest
+walk), so the spawner's removal loop frees it; one name per build in the catalogue; the
+generated doc and the master packs brought in step; the judge's harness and the accessors patch
+in the hack's probes. The seam at the status bar's split (whole tile rows), the canopy's top row
+and the edge spawns' later all-enemies-destroyed event ($E03E) written in the doc as limits and
+design. Checks: no slot past the wide view over 3000 and 6000 frames, made flags 15 of 15 as
+the original, parity options off at margin 128 and $7E1 at margin 0 (stack only), lib tests 265.
