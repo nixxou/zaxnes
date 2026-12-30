@@ -94,7 +94,7 @@ the other objects are drawn by `ObjDrawFrame` (`$DE4A`), which keeps the test's 
 An enemy updates when it shows on the original screen (it then wakes), or within the margins
 awake: what enemies fire (offsets `$60` up) is always awake. Asleep in a margin, a room's enemy
 shows but its routine does not run: it neither moves nor attacks until it reaches the original
-screen; awake, it stays awake (option `margin_freeze`, on by default here; off, a room's enemy is
+screen; awake, it stays awake (option `margin_freeze`, off by default as every pack, the common default of the options window; off, a room's enemy is
 awake within the margins from the start; `margin_freeze_tint` draws the asleep ones and the
 previews in grey, the flags byte of `$5101 + 4n`, kept with the high bytes at `$5401 + 4n`).
 With `margin_enemies` off the enemies show where they show on the original screen and there are
@@ -136,6 +136,7 @@ the fixed bank (`$C000-$FFFF`) are written into both its copies (7 and 15).
 | Address | Replaces | With |
 |---|---|---|
 | `$C0C7` | `LDA #$00 / STA $1A` | `JSR wide_frame / NOP` |
+| `$C0C2` (component `smooth_scroll`) | `JSR $C114` | `JSR wide_smooth` (the game's routine, then the camera reported) |
 | `$CB29` | `LDX #$00 / STX $5B` | `JSR wide_world / NOP` |
 | `$DFDF` | `LDX #$01 / LDA` (IsObjectVisible) | `JMP wide_visible` |
 | `$EA05` | `JSR $EB85` (SelectRoomRAM) | `JSR wide_select_room` |
@@ -163,7 +164,7 @@ game has not built are previews). Zaxnes writes their bits at `$500A` every fram
 | 0 | `level_select` | Level select (hold a direction at START: ...) / Sélecteur de niveau (...) | off | a testing aid: a new game starts in the area a direction held at START picks: up Norfair, right Kraid, left Tourian, down Ridley (none: Brinstar) |
 | 1 | `invincible` | Invincible | off | a testing aid: Samus takes no damage (her knockback stays) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid: at the main loop's wait, in play while the screen scrolls across, the camera reported at `$57F0`-`$57F3` (status `$03` last): the screen's left room on the map (`$50`, less one scrolling right past 0) and the scroll `$FD`; when the screen moved as far as Samus, its fraction is hers (`$0311`, `SamusSubPixelX` in the disassembly) |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid, a component of its own (with or without the widescreen; hook `$C0C2`, the main loop's call of the game's routine, the camera reported after it, before the wait): in play while the screen scrolls across, the camera reported at `$57F0`-`$57F3` (status `$03` last): the screen's left room on the map (`$50`, less one scrolling right past 0) and the scroll `$FD`; when the screen moved as far as Samus, its fraction is hers (`$0311`, `SamusSubPixelX` in the disassembly) |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the enemies shown, living and previewed within the margins; off, the original screen's, no previews |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** (the common default) | a room's enemy asleep in a margin until it reaches the original screen (the hack's behaviour from the start); off, awake within the margins |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **on** (the common default) | the asleep enemies and the previews drawn in grey |
@@ -263,6 +264,7 @@ OPT_LEVEL_SELECT = $01         ; a testing aid: a new game in the area a directi
 OPT_INVINCIBLE  = $02           ; a testing aid: Samus takes no damage
 OPT_NO_SLOWDOWN = $04           ; nearly a frame more of CPU time: the game never runs late
 OPT_SMOOTH      = $08           ; an aid: the camera across reported to Zaxnes
+GO_MAIN_ROUTINE = $C114         ; the main loop's routine of the game's mode (GoMainRoutine)
 OPT_MARGINS     = $10           ; the enemies (and the previews) within the margins (off: the
                                 ; original screen's)
 OPT_FREEZE      = $20           ; a room's enemy asleep in a margin until the original screen
@@ -445,11 +447,6 @@ wide_frame:
     AND     #OPT_ATTACKS_4_3
     EOR     #OPT_ATTACKS_4_3
     STA     WV_SHOTS
-    LDA     WIDE_OPTIONS                ; smooth scrolling (the aid, option bit 3)
-    AND     #OPT_SMOOTH
-    BEQ     @reported
-    JSR     wide_report
-@reported:
     LDA     GAME_MODE                   ; out of play the sprites have no high bytes
     BEQ     @done
     JSR     clear_high_bytes
@@ -1487,7 +1484,16 @@ wide_new_game:
 ; work done): the camera across of the picture coming, the screen's left room on the map and the
 ; scroll in it, reported to Zaxnes (status $57F0 last: across, whole pixels), in play while the
 ; screen scrolls across. The scroll follows Samus by whole pixels; when the screen moved as far
-; as she did, its fraction is hers ($0311).
+; as she did, its fraction is hers ($0311). A component of its own, applied with or without the
+; widescreen: the main loop's call of the game's routine ($C0C2, in place of JSR $C114), then the
+; camera it left, before the wait for the NMI.
+wide_smooth:
+    JSR     GO_MAIN_ROUTINE
+    LDA     WIDE_OPTIONS
+    AND     #OPT_SMOOTH
+    BNE     wide_report
+    RTS
+
 wide_report:
     LDA     GAME_MODE
     BNE     @done
@@ -1617,6 +1623,8 @@ def hooks(sym):
     # The main loop's wait for the NMI: the extension's settings; the world's update: the
     # sprites built again.
     put(7, 0xC0C7, 'a9 00 85 1a', jsr(sym['wide_frame']))
+    # The main loop's call of the game's routine: the camera reported after it (smooth scroll).
+    put(7, 0xC0C2, '20 14 c1', jsr(sym['wide_smooth']))
     put(7, 0xCB29, 'a2 00 86 5b', jsr(sym['wide_world']))
     # An object's place on the screen (IsObjectVisible), an enemy's drawing and its update test.
     put(7, 0xDFDF, 'a2 01 a5', jmp(sym['wide_visible']))
@@ -1693,6 +1701,7 @@ GROUPS = {
     'previews': {0xCB66},
     'invincible': {0xCE92},
     'level select': {0x9354},
+    'smooth scroll': {0xC0C2},
 }
 
 # The game's code the hack's code relies on, by group: (bank, address, length), checked by Zaxnes
@@ -1730,7 +1739,9 @@ def pack(data, crc, out):
     # The aids: components of their own, applied while their option is on, with or without the
     # widescreen (their code in the zone, their hooks their own).
     for group, label, label_fr in (('invincible', 'Invincible', 'Invincible'),
-                                   ('level select', 'Level select', 'Sélecteur de niveau')):
+                                   ('level select', 'Level select', 'Sélecteur de niveau'),
+                                   ('smooth scroll', 'Smooth scrolling (from game RAM)',
+                                    'Défilement lissé (RAM du jeu)')):
         key = group.replace(' ', '_')
         groups[group] = pack.component(key).group(key, label=label, label_fr=label_fr)
 

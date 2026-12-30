@@ -180,6 +180,7 @@ the fixed bank; banks 0 and 6 are those the game maps at `$8000` while the routi
 | 0 | `$811C` | `$811C` | `CLC / ADC $02 / STA $0203,X` | `JSR wide_sprite_x` |
 | 6 | `$AB5B` | `$AB5B` | `LDA $10 / CLC / ADC #$10 / STA $038C,X` | `JSR wide_platform_x` |
 | 7 | `$C0A0` | `$C0A4` | `JSR $C1A1` (Rev 1 `JSR $C1E4`) | `JSR wide_frame` |
+| 7 | `$C0A5` | `$C0A9` | `JSR $C195` (Rev 1 `JSR $C1D6`; component `smooth_scroll`) | `JSR wide_smooth` (the camera reported, then that call) |
 | 7 | `$E734` | `$E758` | `SEC / SBC $4B / STA $45` | `JSR wide_damage` |
 | 7 | `$EA0C` | `$EA30` | `JSR $EAA7` (Rev 1 `JSR $EACB`) | `JSR wide_bounds` |
 | 7 | `$EC11` | `$EC35` | `CLC / ADC $2E / STA $12 / LDA $2F / ADC #0 / STA $13` | `JSR wide_terrain_x` |
@@ -217,7 +218,7 @@ reads them there.
 | 0 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : stage suivant) | off | a testing aid: Select in a stage (state `$05`, `$F4` clear) goes on to the next stage (after the last, stage 18, the first), as a routine the base build keeps unused does (`$CF61`): the state that begins a stage (`$06`) with the graphics of the stage's block (`$C861`, then `$FCFF`; Rev 1 `$C8B0`, `$FD23`), and the life that state takes given back |
 | 1 | `invincible` | Invincible | off | a testing aid: a hit takes nothing from Simon's health (`wide_damage`); pits still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of none: the game never runs late (no lag frame) |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid: after the state dispatch, while playing, the camera `$2F:$2E` reported at `$57F0`-`$57F2` (status `$01` last; Simon walks by whole pixels: no fraction). Stage 1: the report is the scroll the PPU draws the next picture with, frame for frame |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid, a component of its own (with or without the widescreen; its hook the NMI's call after the state dispatch, `JSR $C195` / Rev 1 and Europe `JSR $C1D6`, Japan `$C0CF` `JSR $C1FC`, PlayChoice-10 `$C0A9` `JSR $C1B7`): after the state dispatch, while playing, the camera `$2F:$2E` reported at `$57F0`-`$57F2` (status `$01` last; Simon walks by whole pixels: no fraction). Stage 1: the report is the scroll the PPU draws the next picture with, frame for frame |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the objects followed in 16 bits and kept as far as the margins; off, the game's bounds (`wide_bounds` and the terrain the game's, the 9-bit objects removed 64 pixels past an edge), the margins still showing what the game keeps there |
 | 7 | `simon_attacks_4_3` | Simon's attacks limited to 4:3 / Attaques de Simon limitées au 4:3 | **on** (the common default) | Simon's weapons hit nothing past an edge (the hack's behaviour so far); off, an object past an edge (flags `$01`) goes to the weapons' test alone, their distance across in 16 bits from both 9-bit x, never to the whip's test or Simon's contact (its 8-bit x would be 256 pixels off). Stage 1, daggers thrown running right: a candle at x 284 burnt, none with the option |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the spawners' enemies made at an edge place put the objects' margin further out (`$501D` bit 0; needs `margin_enemies`) |
@@ -354,6 +355,7 @@ OPT_HI_EDGE     = $01           ; (bits 8-15) the spawners' enemies come from th
 ; Akumajou Dracula (Japan): the same RAM and states, its code banks rebuilt (most routines $60-$70
 ; further), a shorter state dispatch, and a hit's damage read from a table (DAMAGE_TABLE,Y).
 DISPATCH        = $C20A
+SET_BANK        = $C1FC
 MOVE_SCROLL     = $EB38
 SPAWNER_NEXT    = $F3EA
 ROOM_LENGTHS    = $FC1B
@@ -365,6 +367,7 @@ WHIP_TEST       = $E56E
 ; Castlevania (PlayChoice-10): the base build's data banks, its code banks rebuilt (the state
 ; dispatch $24 further, most routines from $D000 on $19 further), the same RAM.
 DISPATCH        = $C1C5
+SET_BANK        = $C1B7
 MOVE_SCROLL     = $EAC0
 SPAWNER_NEXT    = $F372
 ROOM_LENGTHS    = $FBA5
@@ -375,6 +378,7 @@ WHIP_TEST       = $E506
 ; Castlevania (Europe): the USA builds' data banks, its code banks rebuilt (as the Rev 1's, most
 ; routines $0C further), the same RAM.
 DISPATCH        = $C1E4
+SET_BANK        = $C1D6
 MOVE_SCROLL     = $EAD7
 SPAWNER_NEXT    = $F389
 ROOM_LENGTHS    = $FBB7
@@ -383,6 +387,7 @@ BLOCK_OF_STAGE  = $C8B0
 WHIP_TEST       = $E51D
 .elseif .defined(REV1)
 DISPATCH        = $C1E4         ; the game's state dispatch, called by the NMI
+SET_BANK        = $C1D6         ; the NMI's next call, Y = 0 after the dispatch (its bank)
 MOVE_SCROLL     = $EACB         ; an object's x moved by the scroll of the frame
 SPAWNER_NEXT    = $F37D         ; the spawners' loop, on to the next one
 ROOM_LENGTHS    = $FBB0         ; per stage: the camera's last screen in its rooms 0 and 1
@@ -391,6 +396,7 @@ BLOCK_OF_STAGE  = $C8B0         ; the block of each stage
 WHIP_TEST       = $E511         ; the test of the whip against an object
 .else
 DISPATCH        = $C1A1
+SET_BANK        = $C195
 MOVE_SCROLL     = $EAA7
 SPAWNER_NEXT    = $F359
 ROOM_LENGTHS    = $FB8C
@@ -460,12 +466,7 @@ wide_frame:
 .ifndef ZONE_DATA
         JSR level_select
 .endif
-        LDA WIDE_OPTIONS        ; smooth scrolling (the aid, option bit 3): the dispatch, then
-        AND #OPT_SMOOTH         ; the camera it left
-        BNE :+
         JMP DISPATCH
-:       JSR DISPATCH
-        JMP wide_report
 
 .ifdef ZONE_DATA
 ; The state dispatch's start (in place of INC $1A / LDA STATE).
@@ -1044,6 +1045,15 @@ x_high_x:
 ; Smooth scrolling (the aid smooth_scroll, option bit 3; after the state dispatch, the frame's
 ; work done): the camera of the frame coming, the room's x of the screen's left edge, reported to
 ; Zaxnes (status $57F0 last: across, whole pixels: Simon walks by whole pixels), while playing.
+; A component of its own, applied with or without the widescreen: the NMI's next call after the
+; state dispatch (in place of JSR SET_BANK, Y = 0, kept), then that call.
+wide_smooth:
+        LDA WIDE_OPTIONS
+        AND #OPT_SMOOTH
+        BEQ :+
+        JSR wide_report
+:       JMP SET_BANK
+
 wide_report:
         LDA STATE
         CMP #STATE_PLAYING
@@ -1310,6 +1320,10 @@ def hooks(build, sym):
     # the same in every build).
     if 'wide_level_select' in sym:
         put(7, DISPATCH[build], 'e6 1a a5 18', jsr(sym['wide_level_select']), 'level_select')
+    # Smooth scrolling, an aid of its own: the NMI's call after the state dispatch (LDY #0 /
+    # JSR SET_BANK), the camera reported first.
+    address, call = SMOOTH[build]
+    put(7, address, call, jsr(sym['wide_smooth']), 'smooth_scroll')
     # After an object's routine: the bounds it is removed past (its JSR MOVE_SCROLL, base build
     # $EA0C; the compares after it stay, the objects moved by $EE70 jump to them), past the
     # margins.
@@ -1393,6 +1407,8 @@ def assemble(name, defines, start=WINDOW_START):
 
 
 # The game's state dispatch per build, which the NMI calls.
+SMOOTH = {BASE: (0xC0A5, '20 95 c1'), REV1: (0xC0A9, '20 d6 c1'), EUROPE: (0xC0A9, '20 d6 c1'),
+          JAPAN: (0xC0CF, '20 fc c1'), PC10: (0xC0A9, '20 b7 c1')}
 DISPATCH = {BASE: 0xC1A1, REV1: 0xC1E4, EUROPE: 0xC1E4, JAPAN: 0xC20A, PC10: 0xC1C5}
 
 # The hook of the option "Invincible" (SEC / SBC DAMAGE / STA HEALTH, bank 7) per build: in the
@@ -1459,6 +1475,9 @@ def pack(data, crc, window, sym, out, ntsc=False):
         # widescreen (its code in the zone, its hook its own).
         'level select': pack.component('level_select').group(
             'level_select', label='Level select', label_fr='Sélecteur de niveau'),
+        'smooth scroll': pack.component('smooth_scroll').group(
+            'smooth_scroll', label='Smooth scrolling (from game RAM)',
+            label_fr='Défilement lissé (RAM du jeu)'),
     }
     core = groups['core']
     for name, checks in CHECKS[crc].items():

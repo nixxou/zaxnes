@@ -79,11 +79,11 @@ screen (high byte 0), and a slot that was free (the object loop's test and store
 | sideways move (bank 4 `$99DA`, `$99FA`, ending `PHP / JMP $9A45`) | removed when the 8-bit add carries | removed when the 16-bit x leaves `[LO, HI)` |
 | enemy list, right edge (bank 4 `$827E`) | entry Y appears when its column is `$D1 + $86` (the one past the right edge), at x `$88` (`$FF`) | up to K = M / 16 columns earlier, at x `$88` + 16 x the columns early (in the right margin); once its slot (`(Y & 3) \| 4`) holds no object on the original screen |
 | enemy list, left edge (bank 4 `$8293`) | when its column is `$D1 + 1`, at x `$87` (0) | the same to the left |
-| object loop, behaviour (`$CDB3`) and background (`$CDB0`) | for slots 4-7 and 16-23 | with "Enemies asleep in the margins" (on by default), skipped while the object is outside the original screen (dormant: drawn, moved by its speed and the scroll); off, or once Ryu hit it there, run there (below) |
+| object loop, behaviour (`$CDB3`) and background (`$CDB0`) | for slots 4-7 and 16-23 | with "Enemies asleep in the margins" on (off by default, as every pack: the common default of the options window), skipped while the object is outside the original screen (dormant: drawn, moved by its speed and the scroll); off, or once Ryu hit it there, run there (below) |
 | background collision's two reads of the ring (bank 4 `$8AE6`, `$8B12`: `JSR $9055`) | the ring of collisions at `$0300`, which holds the screen and a column more | a probe past the original screen reads the area's layout and its block's collision bytes instead (`wide_tile`, below) |
 | collisions (bank 5 `$A050`, `$A12C`, `$A1DB`, `$A234`, `$A2CA`: `LDA $0516,X`) | 8-bit x differences | an object outside the original screen is put 128 pixels from Ryu: nothing touches it |
 | sprites (bank 4 `$81E6`, `$8222`) | x = 8-bit x + offset, a sprite whose add carries skipped, an object flipped at x < 8 skipped | 16-bit x, shown within `[-M - 8, 256 + M)`, high byte to `$5100` + OAM offset |
-| second list (bank 4 `$807B`: lanterns, items and enemies) | entry Y is made (slots 16-23) at screen x 16 x its low nibble when the camera column is its column (going right) or its column - 1 (going left) | the same; before, an entry of the right edge (x 224-240, going right) or of the left edge (x 0-16, going left) within the next K columns is shown still in the margin where it will be made (the hack's own list, below) |
+| second list (bank 4 `$807B`: lanterns, items and enemies) | entry Y is made (slots 16-23) at screen x 16 x its low nibble when the camera column is its column (going right) or its column - 1 (going left) | the same; before, an entry of the right edge (x 224-240, going right) or of the left edge (x 0-16, going left) within the next K columns is shown still in the margin where it will be made (the hack's own list, below); with the objects awake, made ahead there instead, in the hack's reserve (below) |
 | sprite builder, start and end (bank 4 `$819A`, `$81BA`) | | the hack's list drawn through free slots of 16-23, their bytes put back at the end |
 
 `LO = -M`, `HI = 256 + M`; M is 0 when the option "Enemies in the margins" is off and in vertical
@@ -102,13 +102,35 @@ of the entries the game will make within the next K columns, at most 4, each at 
 it will be made (`16 x (x / 16 + c) - camera x % 16` going right, `c` columns ahead;
 `16 x (x / 16 - c) + 15 - camera x % 16` going left), shown still with the object's first picture.
 That picture is read by making the object as the game would (`$8E76`, its kind, a free slot,
-facing Ryu from the side it will be made on), then putting the slot's 27 bytes (`$0366` + 24 n)
+facing Ryu from the side it will be made on), then putting the slot's 26 bytes (`$037E` + 24 n, n = 0-25: the 126 bytes before, `$0300`-`$037D`, are the ring of collisions)
 and the zero page bytes the making uses (`$57`-`$58`, `$F8`-`$FF`) back; the sprite builder draws
 the list through free slots of 16-23 (`$819A`), given back as they were at its end (`$81BA`). The
 game then makes the object at that place, on its own: its lists, slots, entry bits and behaviours
 stay the original's. Only the entries of the edge the camera goes towards are shown (an entry the
 game makes inside the screen, x 16 going right for instance, would show in the margin, then go
-until it appears inside). Checked with the same inputs, 1680 frames of the first area to its end, 960 going
+until it appears inside).
+
+**The reserve.** With the objects awake ("Enemies asleep in the margins" off, the default) and the option `margin_reserve` (on), the
+same entries are made ahead instead of shown still: in the hack's reserve, 4 objects at most kept
+in the extension's RAM (`RS_*`), not in the game's slots, which the shots need. An entry is made
+there as a preview is read (`$8E76` in a free slot of 16-23), then its slot's 26 bytes are kept
+with its 16-bit x and the slot given back. Each frame, from the second list's hook (before the
+object loop), every reserve object takes its turn of the object loop through a free slot of 16-23
+(`wide_reserve_run`: its bytes put in, the loop's animation `$802C`, move `$9873`, background and
+behaviour as an awake object's outside the screen, its bytes kept back, the slot's own put back);
+with no free slot it only follows the scroll (`$49`) that frame. An object the turn removes (beaten,
+or past the margins) leaves the reserve, as a slot's does. The reserve object goes to the game:
+when the game makes its entry (`$80F1`, the game's free slot gets the object as it is instead of
+a new one), or when it reaches the original screen first (a free slot gets it and its entry's bit
+`$D7` is set, as the game sets it when it makes it). The reserve is drawn as the previews are (the
+same list, through free slots). It is emptied in a new area, while Ryu dies, for an entry 24
+columns from the camera or more (a respawn), and with the option on (previews again) or the
+enemies off. Checked: 6000 frames through areas 4, 5, 10, 11 and 16, both builds, objects made
+ahead (16), moved in the margins, given to the game's slots (13) or removed; with the option on,
+the RAM the previous pack's byte for byte, sprites included; and the ring of collisions (`$0300`-`$037D`,
+right before the slots' arrays) the area's layout on every frame of play, 6 runs of 12000 frames of
+random play, objects awake and asleep (a first build copied `$0366` + slot as a slot's byte: the
+ring's end, a hole in the floor where a reserve object went back to its slot). Checked with the same inputs, 1680 frames of the first area to its end, 960 going
 right then back left, and the Japanese build: the RAM the game's, but for the stack, the sprite
 page and its rotation (`$5D`), the builder's count `$F8`, the registers the NMI saves (`$27`-`$29`,
 where it interrupts) and the scratch bytes `$2A`, `$30`-`$32`; the option off: the same sprites.
@@ -142,7 +164,10 @@ $5280`, per object (4) the 16-bit x `SH_XL $5281`/`SH_XH $5285`, y `SH_Y $5289`,
 $528D`, attributes `SH_ATR $5291`, the slot drawn through `SH_SLOT $5295` and that slot's bytes
 `SV_* $5299`-`$52B8`; the entry looked at `WV_I $52B9`, the entries left `WV_C $52BA`, the slot
 made in `WV_SL $52BB`, the entry's x `WV_SXL $52BC`/`WV_SXH $52BD`; the free slot's bytes while
-the object is made `SC_COLUMNS $52C0`-`$52DA`, the zero page bytes `SC_ZP $52E0`-`$52E9`.
+the object is made `SC_COLUMNS $52C0`-`$52D9`, the zero page bytes `SC_ZP $52E0`-`$52E9`. The
+reserve: per object (4) its entry `RS_ENTRY $5340` (`$FF`: none) and its x's high byte `RS_XHI
+$5344`, its slot's 26 bytes at `RS_BYTES $5350` (column I at `$5350 + 4 I`), the area it was made
+in `RS_AREA $5348` and the object being run `RS_R $5349`.
 
 ## 4. Hooks
 
@@ -164,6 +189,7 @@ Each is checked against the bytes it replaces; NOP (`$EA`) fill to the original 
 | bank 4 `$82A8` | `LDA #$80 / STA $04E6,X` | `JSR wide_list_made` |
 | bank 4 `$82B2` | `STA $0516,X / LDA $DA / STA $04FE,X` | `JSR wide_list_x` |
 | bank 4 `$807B` | `LDA #$06 / JSR $C00F` | `JSR wide_list2` |
+| bank 4 `$80F1` | `JMP $8E76` (Japan `JMP $8E6E`) | `JMP wide_list2_make` |
 | bank 4 `$819A` | `LDA #$01 / JSR $C00F` | `JSR wide_draw_begin` |
 | bank 4 `$81BA` | `JMP $8000` | `JMP wide_draw_end` |
 | bank 5 `$A050`, `$A12C`, `$A1DB`, `$A234`, `$A2CA` | `LDA $0516,X` | `JSR wide_collision_x` |
@@ -183,7 +209,8 @@ Zaxnes writes their bits at `$500A` every frame, the hack reads them there (`WID
 | 4 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off (the common default of the hacks' smooth scrolling, on, applies) | a component of its own: the main loop's wait (`$CD1F`, `JSR $9A87`; Japanese `$CCE9`, `JSR $9A77`) becomes `JSR wide_smooth`, which reports the camera (`$DC:$DB` across and its fraction `$DA`, in 256ths: the camera moves 1.5 pixels a frame) to Zaxnes at `$57F1`-`$57F3`, status `$57F0` = 3, then waits: the frame's logic done, the camera is the next picture's. Checked: the camera reported is the scroll the PPU draws, picture after picture (none late) |
 | 5 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **on** (the common default) | the sprites of a dormant object (slots 4-7 and 16-23 outside the original screen) and of the second list's previews get flag bit 0 at `$5101 + 4n`: Zaxnes draws them in the asleep tint (`wide_sprite_origin` notes the object, `wide_sprite_x` writes the flag) |
 | 6 | `ryu_attacks_4_3` | Ryu's attacks limited to 4:3 / Attaques de Ryu limitées au 4:3 | **on** (the common default) | off: the collisions of Ryu's attacks (bank 5 `$A050`, `$A12C`: his slots 0-2; `$A1DB`, `$A234`: his weapons, slots 8-10) see the target's x from its attacker, the two objects' 16-bit x apart (`wide_hit_x0`, `wide_hit_x8`: the attacker's 8-bit x plus the distance when within 128 pixels, else 128 away), so a weapon flying in a margin, or his sword at the screen's edge, hits what is there; an object hit in a margin (`$A07D`, `$A210`: `JSR $A083`; `$A15F`, an item) is woken (`WAKE`, per slot, cleared when the slot is free): its behaviour and background collision run there. An enemy's contact with Ryu (`$A2CA`) still ignores the margins. On: the original screen only, as before. Checked: Ryu at x 8 attacking left hits an enemy at x -17 with the option off, never with it on |
-| 7 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** (the common default) | off: the objects outside the original screen live there (section 5.1) |
+| 7 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** (the common default) | on: the objects outside the original screen dormant; off: the objects outside the original screen live there (section 5.1), and the second list's objects are made ahead in the reserve instead of shown still (section 2) |
+| 9 (`$501D` bit 1) | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | with the objects awake, the second list's objects made ahead in the reserve; off, shown still (the previews) until the game makes them |
 
 **Testing aids** (both packs, each at its build's own places). *Invincible*: the two damage routines of bank 5 take 0 from Ryu's life (`$A7`) instead
 of the damage (`$A2AB` `SBC #$06` becomes `SBC #$00`, a hazard; `$A30A` `SBC $03DE,X` becomes
@@ -250,15 +277,19 @@ for testing.
 
 ## 7. Limits
 
-* With the objects asleep (the default), a dormant object does not behave: an enemy waits in the margin until it comes onto the screen,
+* With the objects asleep (option on), a dormant object does not behave: an enemy waits in the margin until it comes onto the screen,
   and one that walks off the screen goes on at its speed, its behaviour still, until it leaves the
   margin. A spawner of the list in a margin makes nothing until it is on the screen, so the
   enemies it makes still appear at the original edge.
-* The second list's objects shown before the game makes them are still (their first picture),
+* With the objects asleep, the second list's objects shown before the game makes them are still (their first picture),
   do not move but with the scroll and touch nothing; at most 4 at once, each needing a free slot
   of 16-23 when it is first seen and when the sprites are built (none free: not shown that
   frame). They add sprites, so when a frame has more than the builder's 64 the objects drawn
   later flicker as in the game, with their rotation moved by the added ones.
+* With the objects awake, the reserve's objects are not in the game's slots during the
+  collisions: Ryu's attacks do not reach them until they are in a slot (on the screen, or made
+  by the game), and they touch nothing; at most 4 at once, each needing a free slot of 16-23 to
+  take its turn (none free: it only follows the scroll that frame).
 * Slots 11-15 keep their own 16-bit x and hide outside the original screen, as in the game.
 * No vertical margin (the decoder draws the sides only), and vertical areas keep their edges.
 
@@ -294,7 +325,9 @@ for testing.
 ;  * the objects of the area's second list (lanterns, items and enemies placed at a screen x when
 ;    the camera reaches their column) are shown still in the margins before the game makes them:
 ;    the hack's own list of them, drawn through free slots while the sprites are built, the game's
-;    slots and lists left as the original's.
+;    slots and lists left as the original's; with the objects awake (option margin_freeze off),
+;    made ahead instead, in the hack's reserve (its own RAM, not the game's slots), where they
+;    live, run through a free slot each frame, until the game makes them or they reach the screen.
 ;
 ; Vertical areas, as wide as the screen, keep the original edges (M = 0). With M = 0 every routine
 ; does what the code it replaces does.
@@ -317,6 +350,8 @@ WIDE_OPTIONS    = EXT + $00A    ; R: the options the player turned on (bit 0: en
 OPT_TINT        = $20
 OPT_ATTACKS_4_3 = $40           ; Ryu's attacks kept to the original screen
 OPT_FREEZE      = $80           ; the objects outside the original screen dormant (else awake)
+WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
+OPT_HI_RESERVE  = $02           ; ($501D) the second list made ahead in the reserve (awake)
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling (+1 x, +2 x high,
                                 ; +3 its fraction; the status $03 last)
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n
@@ -366,8 +401,8 @@ WV_C            = EXT + $2BA    ; entries left to look at
 WV_SL           = EXT + $2BB    ; the free slot an object is made in to read its picture
 WV_SXL          = EXT + $2BC    ; the 16-bit screen x of the entry looked at
 WV_SXH          = EXT + $2BD
-SLOT_COLUMNS    = 27            ; the per-slot arrays, every 24 bytes from $0366
-SC_COLUMNS      = EXT + $2C0    ; a free slot's bytes while an object is made in it
+SLOT_COLUMNS    = 26            ; the per-slot arrays, every 24 bytes from $037E to $05D6
+SC_COLUMNS      = EXT + $2C0    ; a free slot's bytes while an object is made in it ($2C0-$2D9)
 SC_ZP           = EXT + $2E0    ; and the zero page bytes the making uses
 WV_TINT_ON      = EXT + $2F0    ; non-zero: the dormant objects in grey (option)
 WV_TINT         = EXT + $2F1    ; non-zero while a dormant object or a preview is drawn
@@ -401,6 +436,12 @@ WV_SV25         = EXT + $32C
 WV_SV4B         = EXT + $32D
 WV_SV4C         = EXT + $32E
 WV_BYTE         = EXT + $32F
+RESERVE         = 4             ; the second list's objects made ahead, awake, at most
+RS_ENTRY        = EXT + $340    ; per reserve object: its entry of the second list ($FF: none),
+RS_XHI          = EXT + $344    ; the high byte of its 16-bit screen x,
+RS_AREA         = EXT + $348    ; the area the reserve was made in, plus 1
+RS_R            = EXT + $349    ; the reserve object being run
+RS_BYTES        = EXT + $350    ; and its slot's bytes: column I at RS_BYTES + 4 I ($350-$3B7)
 
 ; The game.
 .ifdef JAPAN
@@ -413,6 +454,7 @@ BEHAVIOUR       = $CDC7         ; runs the behaviour of object X
 BG_COLLISION    = $8AB4         ; bank 4: object X against the background
 FREE_SLOT       = $8DDF         ; bank 4: X = a free slot of 16-23, N set when none
 MAKE_OBJECT     = $8E6E         ; bank 4: makes object Y in slot X (X = $45 after, Y = the slot)
+MOVEMENT        = $986B         ; bank 4: the object loop's move of object X (speed and scroll)
 .else
 ORIGINAL_RESET  = $CCC6
 WAIT_NMI        = $9A87
@@ -423,7 +465,9 @@ BEHAVIOUR       = $CDFD
 BG_COLLISION    = $8ABC
 FREE_SLOT       = $8DE7
 MAKE_OBJECT     = $8E76
+MOVEMENT        = $9873
 .endif
+ANIMATION       = $802C         ; bank 4: the object loop's animation of object $45
 SELECT_A000     = $C00F         ; maps PRG bank A at $A000
 SELECT_8000     = $C000         ; maps PRG bank A at $8000
 BANK_8000       = $1D           ; the banks the game has mapped at $8000 and $A000 (the NMI puts
@@ -439,12 +483,15 @@ VSCROLL_FINE    = $DF           ; the vertical scroll the ring's rows follow
 VSCROLL_ROW     = $E0
 BANK_4_END      = $8000         ; bank 4's entry that maps bank 5 at $A000 back, then returns
 ENTRY_BIT       = $C279         ; $80 >> n, n = 0-7
-SLOT_BYTES      = $0366         ; the first per-slot array; the others every 24 bytes
+SLOT_BYTES      = $037E         ; the first per-slot array; the others every 24 bytes (the 126
+                                ; bytes before it, $0300-$037D, are the ring of collisions)
 OBJ_SPRITE      = $03C6         ; the object's picture
 OBJ_ATTR        = $04CE         ; its attributes (bit 2: hidden, bit 6: flipped)
 OBJ_Y           = $058E
 OBJ_ENTRY       = $043E         ; the list entry that made it
 OBJ_KIND        = $03DE         ; its kind (an item's: what it gives)
+OBJ_ATTRS       = $D3           ; the object loop's copy of OBJ_ATTR
+SCROLL_DX       = $49           ; the scroll's move of the objects this frame (signed)
 SCROLL_LEFT     = $6A           ; bit 7: the camera goes left (the lists are read that way)
 CAMERA_LOW      = $DB           ; camera x, low byte
 LIST2_INDEX     = $70           ; the second list's next entry
@@ -1404,13 +1451,41 @@ wide_list_x:
 ; the next K columns shows still in the margin, where the game will make it: the hack's own list
 ; (SH_*), the game's lists, slots and bits untouched. Its picture is the object's first one, read
 ; by making it in a free slot whose bytes are then put back (the making changes nothing else but
-; the zero page bytes saved around it).
+; the zero page bytes saved around it). With the objects awake (option margin_freeze off), such an
+; entry is made ahead instead, in the hack's reserve, where it lives (wide_reserve_run) until the
+; game makes it (wide_list2_make: the game's slot gets the object as it is) or it reaches the
+; original screen (put in a free slot, its entry's bit set as the game sets it): the reserve is
+; drawn as the previews are. A new area, a death or the option off empties the reserve.
 wide_list2:
     LDA      #$00
     STA      SH_N
+    LDA      AREA
+    CLC
+    ADC      #$01
+    CMP      RS_AREA
+    BEQ      @same
+    STA      RS_AREA
+    JSR      wide_reserve_clear
+@same:
     LDA      WV_K
-    BEQ      @bank
+    BEQ      @off
+    LDA      WV_AWAKE
+    BEQ      @asleep
+    LDA      WIDE_OPTIONS_HI            ; the reserve's option (margin_reserve): off, previews
+    AND      #OPT_HI_RESERVE
+    BEQ      @asleep
+    LDA      DYING                      ; a death: the reserve emptied, the previews as before
+    BNE      @asleep
+    JSR      wide_reserve_run
     JSR      wide_shadows
+    JSR      wide_reserve_show
+    JMP      @bank
+@asleep:
+    JSR      wide_reserve_clear
+    JSR      wide_shadows
+    JMP      @bank
+@off:
+    JSR      wide_reserve_clear
 @bank:
     LDA      #$06
     JMP      SELECT_A000
@@ -1530,8 +1605,15 @@ wide_minus_fine:
     RTS
 
 ; Entry WV_I at WV_SX: added to the list when the game did not make it yet, there is room, and a
-; free slot to read its picture in.
+; free slot to read its picture in; with the objects awake, made in the reserve instead.
 wide_shadow:
+    LDA      WV_AWAKE
+    BEQ      @preview
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_HI_RESERVE
+    BEQ      @preview
+    JMP      wide_reserve_make
+@preview:
     LDA      SH_N
     CMP      #SHADOWS
     BCS      @rts
@@ -1619,6 +1701,282 @@ wide_restore_slot:
     LDA      SC_ZP + 2 + I
     STA      $F8 + I
 .endrepeat
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; The reserve: the second list's objects made ahead, awake, in the hack's RAM.
+RS_COL_ACTIVE   = (OBJ_ACTIVE - SLOT_BYTES) / 24
+RS_COL_ATTR     = (OBJ_ATTR - SLOT_BYTES) / 24
+RS_COL_SPRITE   = (OBJ_SPRITE - SLOT_BYTES) / 24
+RS_COL_X        = (OBJ_X - SLOT_BYTES) / 24
+RS_COL_Y        = (OBJ_Y - SLOT_BYTES) / 24
+
+wide_reserve_clear:
+    LDA      #$FF
+    LDX      #RESERVE - 1
+@next:
+    STA      RS_ENTRY,x
+    DEX
+    BPL      @next
+    RTS
+
+; Entry WV_I made at WV_SX in the reserve, when the game did not make it yet, it is not there
+; already, there is room and a free slot to make it in (whose bytes are then put back).
+wide_reserve_make:
+    LDA      WV_I
+    AND      #$07
+    TAX
+    LDA      ENTRY_BIT,x
+    STA      WV_T1
+    LDA      WV_I
+    LSR      A
+    LSR      A
+    LSR      A
+    TAX
+    LDA      LIST2_MADE,x
+    AND      WV_T1
+    BNE      @rts
+    LDA      #$FF
+    STA      WV_T2
+    LDX      #RESERVE - 1
+@find:
+    LDA      RS_ENTRY,x
+    CMP      WV_I
+    BEQ      @rts                       ; there already
+    CMP      #$FF
+    BNE      @used
+    STX      WV_T2
+@used:
+    DEX
+    BPL      @find
+    LDA      WV_T2
+    BMI      @rts                       ; no room
+    JSR      FREE_SLOT
+    BMI      @rts
+    STX      WV_SL
+    JSR      wide_save_slot
+    LDY      WV_I
+    LDX      WV_SL
+    LDA      WV_SXH                     ; the side it will be made on: it faces Ryu
+    BMI      @left
+    LDA      #$FF
+    BNE      @x
+@left:
+    LDA      #$00
+@x:
+    STA      OBJ_X,x
+    LDA      (LIST2_PLACES),y
+    AND      #$F0
+    STA      OBJ_Y,x
+    TYA
+    STA      OBJ_ENTRY,x
+    LDA      (LIST2_KINDS),y
+    TAY
+    JSR      MAKE_OBJECT
+    LDX      WV_SL
+    LDA      WV_SXL                     ; where it is made: its place in the margin
+    STA      OBJ_X,x
+    LDY      WV_T2
+    JSR      wide_reserve_store
+    LDA      WV_SXH
+    STA      RS_XHI,y
+    LDA      WV_I
+    STA      RS_ENTRY,y
+    LDX      WV_SL
+    JSR      wide_restore_slot
+    LDA      #$06                       ; the making mapped bank 5 back
+    JMP      SELECT_A000
+@rts:
+    RTS
+
+; Each object of the reserve, once a frame before the object loop: dropped when its entry is far
+; from the camera (a respawn); on the original screen, given to a free slot (its entry's bit set,
+; as the game sets it when it makes it); otherwise its turn of the object loop (animation, move,
+; background and behaviour, as wide_behaviour runs an awake object outside the screen) run through
+; a free slot of 16-23, whose bytes are put back after. With no free slot, it only follows the
+; scroll this frame.
+wide_reserve_run:
+    LDX      #RESERVE - 1
+@next:
+    STX      RS_R
+    LDA      RS_ENTRY,x
+    CMP      #$FF
+    BEQ      @skip
+    JSR      wide_reserve_one
+@skip:
+    LDX      RS_R
+    DEX
+    BPL      @next
+    RTS
+
+wide_reserve_one:
+    LDA      #$06
+    JSR      SELECT_A000
+    LDX      RS_R
+    LDY      RS_ENTRY,x
+    LDA      (LIST2_COLUMNS),y          ; its column - the camera's within 24 either way
+    SEC
+    SBC      CAMERA_COLUMN
+    CLC
+    ADC      #24
+    CMP      #49
+    BCS      @drop
+    LDA      RS_XHI,x
+    BNE      @run                       ; outside the screen
+    JSR      FREE_SLOT                  ; on it: the game's from now on
+    BPL      @hand
+    JMP      @scroll
+@hand:
+    LDY      RS_R
+    JSR      wide_reserve_load
+    LDA      RS_ENTRY,y
+    PHA
+    AND      #$07
+    TAX
+    LDA      ENTRY_BIT,x
+    STA      WV_T1
+    PLA
+    LSR      A
+    LSR      A
+    LSR      A
+    TAX
+    LDA      LIST2_MADE,x
+    ORA      WV_T1
+    STA      LIST2_MADE,x
+@drop:
+    LDX      RS_R
+    LDA      #$FF
+    STA      RS_ENTRY,x
+    RTS
+@run:
+    JSR      FREE_SLOT
+    BPL      @borrow
+    JMP      @scroll
+@borrow:
+    STX      WV_SL
+    JSR      wide_save_slot
+    LDY      RS_R
+    JSR      wide_reserve_load
+    STX      SLOT                       ; the object loop's turn ($CD8E-$CDBF)
+    LDA      OBJ_ACTIVE,x
+    STA      OBJ_FLAGS
+    LDA      OBJ_ATTR,x
+    STA      OBJ_ATTRS
+    JSR      ANIMATION
+    JSR      MOVEMENT
+    LDX      SLOT
+    JSR      wide_background
+    LDX      SLOT
+    JSR      wide_behaviour
+    LDX      SLOT
+    LDA      OBJ_FLAGS
+    STA      OBJ_ACTIVE,x
+    LDA      OBJ_ATTRS
+    STA      OBJ_ATTR,x
+    LDY      RS_R
+    LDA      OBJ_ACTIVE,x
+    BPL      @gone                      ; removed (beaten, or past the margins)
+    JSR      wide_hi
+    LDY      RS_R
+    JSR      wide_reserve_store
+    LDA      WX_HI,x
+    STA      RS_XHI,y
+    JMP      @give_back
+@gone:
+    LDA      #$FF
+    STA      RS_ENTRY,y
+@give_back:
+    LDX      WV_SL
+    JSR      wide_restore_slot
+    LDA      #$00
+    STA      WX_ACT,x
+    STA      WAKE,x
+    RTS
+@scroll:
+    LDX      RS_R                       ; no free slot: it follows the scroll only
+    LDA      SCROLL_DX
+    BPL      @positive
+    DEC      RS_XHI,x
+@positive:
+    CLC
+    ADC      RS_BYTES + 4 * RS_COL_X,x
+    STA      RS_BYTES + 4 * RS_COL_X,x
+    BCC      @rts
+    INC      RS_XHI,x
+@rts:
+    RTS
+
+; Reserve object Y into slot X, followed at its 16-bit x.
+wide_reserve_load:
+.repeat SLOT_COLUMNS, I
+    LDA      RS_BYTES + 4 * I,y
+    STA      SLOT_BYTES + 24 * I,x
+.endrepeat
+    LDA      OBJ_X,x
+    STA      WX_LO,x
+    LDA      RS_XHI,y
+    STA      WX_HI,x
+    LDA      #$01
+    STA      WX_ACT,x
+    LDA      #$00
+    STA      WAKE,x
+    RTS
+
+; Slot X into reserve object Y.
+wide_reserve_store:
+.repeat SLOT_COLUMNS, I
+    LDA      SLOT_BYTES + 24 * I,x
+    STA      RS_BYTES + 4 * I,y
+.endrepeat
+    RTS
+
+; The second list's making (bank 4 $80F1, in place of JMP $8E76: X its free slot, Y its kind, $F8
+; its entry): an entry the reserve holds goes on in the game's slot as it is, else it is made.
+wide_list2_make:
+    STY      WV_T2
+    LDY      #RESERVE - 1
+@find:
+    LDA      RS_ENTRY,y
+    CMP      $F8
+    BEQ      @found
+    DEY
+    BPL      @find
+    LDY      WV_T2
+    JMP      MAKE_OBJECT
+@found:
+    TXA
+    ORA      #$10
+    TAX
+    JSR      wide_reserve_load
+    LDA      #$FF
+    STA      RS_ENTRY,y
+    RTS
+
+; The reserve drawn as the previews are (the list SH_*).
+wide_reserve_show:
+    LDY      #RESERVE - 1
+@next:
+    LDA      RS_ENTRY,y
+    CMP      #$FF
+    BEQ      @skip
+    LDX      SH_N
+    CPX      #SHADOWS
+    BCS      @rts
+    LDA      RS_BYTES + 4 * RS_COL_X,y
+    STA      SH_XL,x
+    LDA      RS_XHI,y
+    STA      SH_XH,x
+    LDA      RS_BYTES + 4 * RS_COL_Y,y
+    STA      SH_Y,x
+    LDA      RS_BYTES + 4 * RS_COL_SPRITE,y
+    STA      SH_SPR,x
+    LDA      RS_BYTES + 4 * RS_COL_ATTR,y
+    STA      SH_ATR,x
+    INC      SH_N
+@skip:
+    DEY
+    BPL      @next
+@rts:
     RTS
 
 ; ---------------------------------------------------------------------------- ;
@@ -1917,6 +2275,8 @@ def hooks(sym, pack=False):
     # Bank 4: the second list, its objects shown in the margins before they are made, drawn
     # through free slots from the sprite builder's start to its end.
     put(4, 0x807B, 'a9 06 20 0f c0', jsr(sym['wide_list2']))
+    # The second list's making: an entry the reserve holds (the objects awake) goes on as it is.
+    put(4, 0x80F1, '4c 76 8e', jmp(sym['wide_list2_make']))
     put(4, 0x819A, 'a9 01 20 0f c0', jsr(sym['wide_draw_begin']))
     put(4, 0x81BA, '4c 00 80', jmp(sym['wide_draw_end']))
     # Bank 5: the collisions. Ryu's attacks (his slots, then his weapons') reach the margins
@@ -1987,16 +2347,16 @@ JAPAN_PLACES = {
     0xCDFD: 0xCDC7, 0x8ABC: 0x8AB4, 0x99F6: 0x99E6, 0x9A07: 0x99F7, 0xA050: 0xA040,
     0xA12C: 0xA11C, 0xA1DB: 0xA1CB, 0xA234: 0xA224, 0xA2CA: 0xA2BA,
     0x8DE7: 0x8DDF, 0x8E76: 0x8E6E, 0xA07D: 0xA06D, 0xA210: 0xA200, 0xA15F: 0xA14F,
-    0x8AE6: 0x8ADE, 0x8B12: 0x8B0A,
+    0x8AE6: 0x8ADE, 0x8B12: 0x8B0A, 0x9873: 0x986B,
 }
 # Its hooks whose bytes differ (a JSR's or a JMP's target moved).
 JAPAN_ORIGINAL = {0xCDB0: '20 b4 8a', 0xCDB3: '20 c7 cd', 0x99F6: '08 4c 35 9a',
                   0x9A07: '08 4c 35 9a', 0xA07D: '20 73 a0', 0xA210: '20 73 a0',
-                  0x8AE6: '20 4d 90', 0x8B12: '20 4d 90'}
+                  0x8AE6: '20 4d 90', 0x8B12: '20 4d 90', 0x80F1: '4c 6e 8e'}
 
 # The enemies group: the area's enemy list and the second list's objects shown before they are
 # made (bank 4).
-ENEMIES = {0x827E, 0x8293, 0x82A8, 0x82B2, 0x807B, 0x819A, 0x81BA}
+ENEMIES = {0x827E, 0x8293, 0x82A8, 0x82B2, 0x807B, 0x80F1, 0x819A, 0x81BA}
 
 # The testing aids: components of their own, applied while their option is on, with or without
 # the widescreen. Invincible: the two damage routines take 0 from Ryu's life ($A7) instead of the
@@ -2022,12 +2382,12 @@ LEVEL_SELECT_CHECKS = {
 # sprite past the margins is skipped. Enemies: where the list goes on for an entry that does not
 # appear, and for one that does on either side; the second list the hack reads as the game does,
 # the free slot search and the making of an object it runs, the bank 5 mapping it ends with, the
-# $A000 mapping and the entries' bits.
+# $A000 mapping and the entries' bits; the object loop's animation and move the reserve runs.
 CHECKS = {
     'core': [(None, 0xCDFD, 3), (4, 0x8ABC, 3), (4, 0x81F4, 3), (4, 0x8262, 3)],
     'enemies': [(4, 0x826E, 3), (4, 0x8287, 3), (4, 0x829B, 3), (4, 0x8080, 0x75),
                 (4, 0x8DE7, 16), (4, 0x8E76, 0xCE), (4, 0x8000, 15), (None, 0xC00F, 14),
-                (None, 0xC279, 8)],
+                (None, 0xC279, 8), (4, 0x802C, 0x3A), (4, 0x9873, 3)],
 }
 
 

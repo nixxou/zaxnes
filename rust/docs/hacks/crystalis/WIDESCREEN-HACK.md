@@ -57,6 +57,14 @@ project's, which rebuilds the ROM bank by bank (16 KiB PRG banks, the fixed code
   map in its margins when a row 8 or 12 tiles away shows it. The status bar keeps empty margins.
   Past the area's edges there is nothing: the margins show the backdrop, as do the houses' single
   screens. The masked leftmost column is decoded too (the status bar's is the backdrop).
+- **The columns beside the seam** (`redrawn_left_columns` 2, `redrawn_right_columns` 1): the
+  column the game draws next (hidden at the left, or the 33rd past the right edge with a fine x)
+  shares its attribute bytes with the visible column beside it, and the game writes them for the
+  incoming metatiles: column 1, or column 31 at the other side, shows its own tiles in the
+  incoming column's colours, an 8-pixel band of the wrong palette at the 4:3 edge (a red band
+  down a yellow path in the owner's movie of 2026-12-30, Leaf). The decoder redraws those columns:
+  the map's tile and palette where the game shows the map's tile, else the game's own tile in its
+  own colours (a dialog, past the area's edge).
 - **The frame's settings** (`wide_nmi`, `$F417` in place of `JSR $F6AD`): the margin asked for
   (the host's, whole tiles), the objects' margin (below), the CPU time (`no_slowdown`), then the
   game's call. The extents stay as Zaxnes powers them on.

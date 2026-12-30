@@ -8,7 +8,10 @@ rebuilt identically.
 The background of the margins is not the hack's work: the emulator's Mega Man margin decoder reads
 the stage layout in PRG-ROM (see [`../../WIDESCREEN-EXTENSION.md`](../../WIDESCREEN-EXTENSION.md),
 section 4); it widens the game on its own, the simple mode. The hack does the objects: enemies that
-spawn, sleep, live and show in the margins, the way the Mega Man 2 hack does them.
+spawn, live and show in the margins (and, with the option `margin_freeze`, sleep there until the
+original screen reaches them), Mega Man's weapons flying on into the margins and hitting the
+enemies there, the way the Mega Man 2 hack does them; and, as a component of its own, the camera
+reported to Zaxnes for its smooth scrolling.
 
 At the screen's edges the decoder keeps to the section being played: past it, and while the game
 scrolls to another section (`$26` non-zero), the margins stay empty. With the video setting that
@@ -25,7 +28,7 @@ picture then ends where it does without a vertical margin.
 |---|---|
 | Source ROM | *Mega Man (USA)*, UxROM (mapper 2), 128 KiB PRG (8 banks of 16 KiB, bank 7 fixed at `$C000`), CHR-RAM |
 | Source data (iNES header excluded) | CRC-32 `6EE4BB0A` |
-| Target data | CRC-32 `6292CD89` (the hack's version in savestate headers; `tools/build.py` prints it) |
+| Target data | CRC-32 `D2198417` (the hack's version in savestate headers; `tools/build.py` prints it) |
 | Changes | PRG grown to 256 KiB (16 banks): the game's banks 0-7 where they were, the hack's code as bank 8, banks 9-14 of `$FF`, the fixed bank copied to bank 15 (the one UxROM fixes at `$C000`); hooks in bank 5 and bank 7 (both copies of the fixed bank) |
 | Patch | `megaman1-usa-widescreen.bps` (built by `tools/build.py`, kept in the private sources repository, not published), made against the data without header; the fixed bank's copy is SourceCopy, no game data in the patch |
 
@@ -53,12 +56,16 @@ European build (`-D EUROPE`) has the same routines, its fixed bank's code 6 byte
 and applied by Zaxnes; the ROM keeps its size (no bank added, nothing moved or copied). UxROM, MMC3,
 MMC5 and GxROM (the conversions). The widescreen is in two groups: "core" (Base: the sprites, their
 16-bit x, the second page, the energy bars) and "enemies" (Enemies in the margins, needing it: the
-spawn window, the culling, the sleeping enemies), with checks of the game's code the hack relies on:
+spawn window, the culling, the sleeping enemies, the weapons' hit test across, the enemies'
+distance to Mega Man), with checks of the game's code the hack relies on:
 the sprite loop the hack's repeats (`$D245`, 48 bytes) and the start of its exit when the sprites are
-full (`$C3B3`, up to its mapper write), and the start of an enemy's frame (`$AA29` of bank 5). Over
+full (`$C3B3`, up to its mapper write), the start of an enemy's frame (`$AA29` of bank 5), the collision test `wide_touch` calls (`$C9C4`-`$CA03`)
+and the weapon's box `wide_hit_x` reads (`$C8B2`-`$C8EE`), both but the operands of their size
+tables (their addresses differ in Rockman (Japan), whose code is the same). Over
 455 ROMs of the game (dumps, translations, ROM hacks, conversions), 452 take the whole pack, Rockman
 (Japan) by the USA pack's signatures. The option "Invincible" is a component of its own (`LDA #$A2 /
-RTS` in place of the health subtraction), applied with or without the advanced mode. The BPS patch
+RTS` in place of the health subtraction), applied with or without the advanced mode; so is "Smooth scrolling" (`smooth_scroll`: the main
+loop's wait, bank 5 `$91C9`, reports the camera; its code in the zone). The BPS patch
 described here is kept to compare.
 
 ## 2. What the game does, and what changes
@@ -82,21 +89,35 @@ spawn window, `$8B` the last left of it.
 | spawn window, right (`$D8BF`, `$D95A`) | entries up to camera + 255 spawn | up to camera + 255 + M, within the section |
 | spawn window, left (`$D921`, compares `$D934`, `$D93E`; the entries passed by `$D8FC`, compares `$D906`, `$D90F`) | entries from the camera spawn going left | from camera - M, within the section |
 | spawned enemy's screen (`$D9EA`) | the spawn window's edge's screen | its entry's own (the same with the original window); it sleeps when that place is off the original screen |
-| enemy of the list (bank 5 `$9905`, `JSR $AA29`) | its frame | an enemy asleep skips its frame while off the original screen (it is still removed past the margins); on it, it wakes for good |
+| enemy of the list (bank 5 `$9905`, `JSR $AA29`) | its frame | with `margin_freeze` (off by default), an enemy that spawned in a margin is asleep: drawn (in grey with `margin_freeze_tint`, its sprites' flags bit 0 at `$5101 + 4n` / `$5401 + 4n`), its frame skipped while off the original screen (it is still removed past the margins); on it, it wakes for good. Off, it lives at once: the game keeps every object's x in the level (`$0460:$0480`) and its background tests use it, so its behaviour runs there as on the screen |
+| an enemy's distance to Mega Man (`$F63B`, the rest from `$F643`) | facing (bit 6 of `$0420`) from the 16-bit x, the distance `|dx|` in 8 bits (an enemy 300 pixels away gets 44) | the same; with the enemies in the margins, `$FF` when 256 or more |
+| collision test (`$C9BE` Mega Man's touch, `$C9C2` a weapon's, against object X; the x part `$CA04`-`$CA2C`) | object X only when its x - camera is on the screen (high byte 0, `$CA0F`), 8-bit screen x against the box `$00`-`$01` (the weapon's from slot `$2F`, `$C8B2`, or Mega Man's, `$A18B`) | the touch: the game's (flagged by `wide_touch`); a weapon's with them in the margins (`megaman_attacks_4_3` off) and the object or the weapon off the original screen: their level x in 16 bits, a hit when `|object - weapon| <= $0E + ($01 - $00) / 2` (the two half widths); both on it, the game's |
+| the main loop's wait (bank 5 `$91C9`, `JSR $C01B`; component `smooth_scroll`) | | the camera `$1B:$1A` reported at `$37F0`-`$37F3` (the pack's extension in the zone, `$57F0` in the BPS build; status `$03` last); when the camera moved as far as Mega Man did, its fraction is his (`$04A0`); then the game's call |
 | an object's sprites (`$D21F`, `$D242`) | x = 8-bit screen x + signed offset, the sprite hidden when it carries; the loop stops when OAM is full (sprites 1-63), the objects drawn in the other order every other frame (the flicker) | 16-bit x, shown within `[-M, 256 + M)`, its high byte to `$5100 + 4 n` (or `$5400 + 4 n`); the loop goes on to the extension's second page (`$5300`) when the first is full, and stops when both are |
 | energy bars' sprites (`$D41A`) | write to `$0204 + Y` | write to the page in use |
 | hiding the sprites (`$D478`) | X sprites from offset Y | the same, then the second page and every high byte, back to the first page |
 | damage (bank 5 `$A23F`) | Mega Man's health less the damage, then the knockback | with the option "Invincible", nothing: back to the main loop |
 
 `LO = max(-M, section start - camera)`, `HI = min(256 + M, section end - camera)`; M is the margin
-for the enemies, 0 for slots below `$10` (Mega Man's shots keep the original limits). Mega Man and his
-shots are drawn with the low byte of their screen x alone, as the original: a scroll to another
+for the enemies (0 with `margin_enemies` off), the same for Mega Man's weapons (slots `$02`-`$0F`)
+unless `megaman_attacks_4_3` keeps them to the original's 0, 0 for Mega Man and the boss (slots 0
+and 1). Mega Man, the boss, and the weapons kept to 4:3 are drawn with the low byte of their screen
+x alone, as the original: a scroll to another
 section puts Mega Man on the new screen before the camera, and the original draws him on the screen
 still. The game's
 collisions (`$C9BE` for Mega Man's touch, `$C9C2` for his weapons, against an object) take an
-object only when its x - camera is on the screen (high byte 0, `$CA0F`): nothing in a margin touches or is touched, which
-keeps the game's logic exactly the original's on the screen. With M = 0 every routine does exactly
+object only when its x - camera is on the screen (high byte 0, `$CA0F`): nothing in a margin touches
+Mega Man or is touched by him, which keeps the game's logic exactly the original's on the screen;
+only the weapons reaching the margins hit there, through the 16-bit test above. With M = 0 every routine does exactly
 what the code it replaces does.
+
+Mega Man standing on an object (checked 2026-12-23, after the "ghost platform" found in Mega Man
+2): the game's platform test (bank 5 `$9691`, from `$9634` / `$9664`) compares Mega Man's x with the
+platform's in 16 bits (`$0460:$0480` against `$07:$06`, the high byte of the difference 0 or `$FF`,
+else no platform), both for the objects that register as platforms each frame (`$0700`/`$0708`/`$0710`,
+bank 5 `$B1AE`, their level x) and for the Magnet Beam's (`$05C0`/`$05D0`, made from Mega Man's level
+x); nothing there aliases across the margins, so no hook. The pick-ups and the other objects Mega Man
+touches go through the touch test (`$C9BE`), which takes an object only on the original screen.
 
 Margin: `M = min($5002, 248)` (248: the widest the extension's 8-bit registers carry; sprites show
 that far with `$5007` bit 1).
@@ -120,7 +141,12 @@ slowdown"), then does the replaced instructions).
 Variables (extension RAM): `WV_M $5200`, the live range `WV_LO $5201`/`$5202` and `WV_HI
 $5203`/`$5204` (signed 16-bit), the object's screen x `WV_S $5205`/`$5206`, scratch `WV_T0 $5207`,
 `WV_T1 $5208`, `WV_PAGE $5209` (bit 7: the second page is in use), `WV_X $520A`, `WV_DORMANT $5220
-+ slot` (the list entry of an enemy asleep, `$FF` awake: a slot another object took since is awake).
++ slot` (the list entry of an enemy asleep, `$FF` awake: a slot another object took since is awake),
+`WV_MOBJ $5240` (the enemies' margin), `WV_MWEAP $5241` (the weapons'), `WV_FREEZE_ON $5242`,
+`WV_TINT_ON $5243`, `WV_TINT $5244` (the flags of the object being drawn), `WV_TOUCH $5245`,
+`WV_CAM_PREV $5246`, `WV_PX_PREV $5247`, `WV_SAVE_Y $5248`, `WV_D $5249`/`$524A`, `WV_TINTED $524B`
+(sprites were flagged grey: `wide_clear_oam` then clears the flags too, which it skips otherwise). The pack's are at
+`$3000` + the same offsets (the zone).
 
 ## 4. Hooks
 
@@ -143,7 +169,11 @@ the fixed bank (`$C000-$FFFF`), written into both its copies (7 and 15).
 | `$D93E`, `$D90F` | `CMP $1A` | `CMP $04` |
 | `$D8FC` | `LDA $8B / CLC / ADC #$01` | `JSR wide_pass_left` |
 | `$D9EA` | `LDA $05 / STA $0460,X` | `JSR wide_spawned` |
-| bank 5 `$A23F` | `SEC / LDA $6A / SBC $0C` | `JSR wide_hurt` |
+| `$C9BE` | `LDA #$02 / BNE $C9C4` (Mega Man's touch's entry) | `JMP wide_touch` |
+| `$CA04` | `SEC / LDA $0480,X / SBC $1A / STA $0C / LDA $0460,X / SBC $1B / BNE $CA2B` (and the 8-bit tests after, which `wide_hit_x` repeats) | `JMP wide_hit_x` |
+| `$F643` (Europe `$F649`) | `SEC / LDA $0480 / SBC $0480,X / TAY / LDA $0460 / SBC $0460,X` (and the rest of `$F63B`, which `wide_facing` repeats) | `JMP wide_facing` |
+| bank 5 `$91C9` (component `smooth_scroll`) | `JSR $C01B` (the main loop's wait) | `JSR wide_smooth` |
+| bank 5 `$A23F` | `SEC / LDA $6A / SBC $0C` | `JSR wide_hurt` (the pack: `LDA #$A2 / RTS`, component `invincible`) |
 
 ## 5. Options
 
@@ -152,11 +182,16 @@ Zaxnes writes their bits at `$500A` every frame, the hack reads them there (`WID
 
 | Bit | Key | Label | Default | Effect |
 |---|---|---|---|---|
+| 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off, `MOBJ = 0`: enemies spawn, live and are removed at the original edges (the background of the margins stays; the weapons then keep the original limits too). Added 2026-12-23: before, always on |
 | 1 | `invincible` | Invincible | off | a testing aid: Mega Man takes no damage and no knockback (pits and spikes still kill) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own (with or without the widescreen): the camera reported at the main loop's wait (bank 5 `$91C9`, section 2) |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** (the common default) | on: an enemy that spawns in a margin sleeps until it reaches the original screen (the hack's behaviour until 2026-12-23) |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **on** (the common default) | the sleeping enemies' sprites flagged (bit 0 at `$5101 + 4n`, `$5401 + 4n` on the second page): Zaxnes draws them grey |
+| 7 | `megaman_attacks_4_3` | Mega Man's attacks limited to 4:3 / Attaques de Mega Man limitées au 4:3 | **on** (the common default) | off: his weapons live within the margins and hit the enemies there (section 2); on, they keep the original limits |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `CATALOGUE`); the ROM does
-not depend on them being set.
+not depend on them being set (all 0 is the hack without enemies in the margins, 64 lines).
 
 ## 6. Building
 
@@ -174,8 +209,22 @@ fixed bank's copy is SourceCopy from the player's ROM, the hooks and the code Ta
 ## 7. Limits
 
 * No sprite in the vertical margins: the extension carries a high byte for x only.
-* Only the enemies (slots `$10` up) live in the margins; Mega Man's shots keep the original screen.
-* An enemy asleep in a margin hangs where its entry puts it until the original screen reaches it.
+* Only the enemies (slots `$10` up) and Mega Man's weapons (slots `$02`-`$0F`, unless kept to 4:3)
+  live in the margins; Mega Man and the boss keep the original screen.
+* With `margin_freeze`, an enemy asleep in a margin hangs where its entry puts it until the original
+  screen reaches it.
+* An enemy of the list's own code that tests its 8-bit screen x stays at the original's limits: the
+  platform-like enemy of bank 5 `$B921` sets its flags `$0420` to `$20` outside `[16, 248)` of the
+  screen (only on the original screen does it act as the game made it).
+* With the enemies awake in the margins (the default) more of them run: on a 3000-frame run of Bomb
+  Man's stage (holding right, firing, 128-pixel margin) the frame counter `$23` stood still 19
+  frames even with "No slowdown" (none with them asleep, none on Ice Man's stage); at 64 lines the
+  game runs late often on both stages (600 to 900 frames of 3000, as the original ROM does there
+  with its own enemies: 540 on Ice Man's stage, 131 on Bomb Man's).
+* Weapons flying on into the margins live longer: the buster's three shots are in use longer, so
+  Mega Man fires a little less often while they are out.
+* With the weapons in the margins they are drawn with their 16-bit x: while the game scrolls to
+  another section, one still alive shows where it is in the level (the margins are empty then).
 * The objects the game makes outside the stage list (what the enemies fire, the bosses) keep the
   game's own limits where their own code removes them.
 * The overclock removes lag frames, so a replay of the original's inputs frame for frame may drift
@@ -205,8 +254,18 @@ fixed bank's copy is SourceCopy from the player's ROM, the hooks and the code Ta
 ;  * every object's sprites get the high byte of their 16-bit x, and the sprites that no longer
 ;    fit in the console's 64 go on to the extension's second page instead of flickering;
 ;  * an object outside the original screen touches nothing: the game's collisions compare the
-;    screen x of both, and only on the original screen (its own test);
-;  * Mega Man and his shots (slots $00-$0F) keep the original limits.
+;    screen x of both, and only on the original screen (its own test); Mega Man's weapons (slots
+;    $02-$0F) are the exception: they live within the margins and hit the enemies there (their
+;    hit test in 16 bits when either is off the original screen), unless the option
+;    megaman_attacks_4_3 keeps them to the original screen; Mega Man's touch never;
+;  * Mega Man (slot 0) and the boss (slot 1) keep the original limits;
+;  * the options: margin_enemies (off: the enemies spawn, live and go at the original edges, the
+;    background of the margins stays), margin_freeze (off by default: an enemy that spawns in a
+;    margin lives there at once; on, it sleeps as above), margin_freeze_tint (the sleeping
+;    enemies drawn in grey);
+;  * an enemy's distance to Mega Man ($F63B) is $FF when 256 pixels or more (the game's 8-bit
+;    distance would alias across the margins);
+;  * the camera is reported to Zaxnes at the main loop's wait (the component smooth_scroll).
 ;
 ; With a margin of 0 every routine does exactly what the code it replaces does.
 ;
@@ -239,8 +298,15 @@ WIDE_SPRHI      = EXT + $100    ; + 4 n: high byte of the x of sprite n, for the
 EXTRA_OAM       = EXT + $300    ; the second sprite page, OAM format
 EXTRA_SPRHI     = EXT + $400    ; + 4 n: high byte of the x of its sprite n
 
+OPT_ENEMIES     = $01           ; enemies in the margins (off: the original's edges)
 OPT_INVINCIBLE  = $02           ; a testing aid: Mega Man takes no damage
 OPT_NO_SLOWDOWN = $04           ; nearly a frame more of CPU time: the game never runs late
+OPT_SMOOTH      = $08           ; the camera reported (the component smooth_scroll)
+OPT_FREEZE      = $20           ; enemies that spawn in a margin sleep there
+OPT_TINT        = $40           ; the sleeping enemies in grey
+OPT_ATTACKS_4_3 = $80           ; Mega Man's weapons kept to the original screen
+REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling (+1 x, +2 x high,
+                                ; +3 its fraction; the status $03 last)
 
 MAX_MARGIN      = 248           ; the most the extension shows sprites in
 OVERCLOCK_LINES = 64            ; pays for the hack's work and the enemies of the margins
@@ -260,6 +326,18 @@ WV_T1           = EXT + $208
 WV_PAGE         = EXT + $209    ; bit 7: the sprites being placed go to the second page
 WV_X            = EXT + $20A    ; X, kept
 WV_DORMANT      = EXT + $220    ; + slot: the list entry ($6B + slot) of an enemy asleep, $FF awake
+WV_MOBJ         = EXT + $240    ; the margin enemies spawn and live in: WV_M, 0 with the option off
+WV_MWEAP        = EXT + $241    ; the margin Mega Man's weapons live in (0: kept to 4:3)
+WV_FREEZE_ON    = EXT + $242    ; non-zero: enemies that spawn in a margin sleep (option)
+WV_TINT_ON      = EXT + $243    ; non-zero: the sleeping enemies in grey (option)
+WV_TINT         = EXT + $244    ; the flags of the sprites of the object being drawn
+WV_TOUCH        = EXT + $245    ; non-zero: the collision test at hand is Mega Man's touch
+WV_CAM_PREV     = EXT + $246    ; the smooth scrolling: the camera x and Mega Man's last frame
+WV_PX_PREV      = EXT + $247
+WV_SAVE_Y       = EXT + $248    ; Y kept
+WV_DL           = EXT + $249    ; a weapon's hit test: the distance across, 16-bit
+WV_DH           = EXT + $24A
+WV_TINTED       = EXT + $24B    ; non-zero: sprites were flagged grey since the pages were cleared
 
 ; The game.
 OAM             = $0200
@@ -267,8 +345,13 @@ CAM_LO          = $1A           ; the camera's x: pixel and screen
 CAM_HI          = $1B
 SECTION_FIRST   = $27           ; the first and last screens of the section being played
 SECTION_LAST    = $28
+OBJ_TYPE        = $0400         ; + slot: an object's type ($FF an enemy of the stage list)
+OBJ_FLAGS       = $0420         ; + slot: its flags (bit 6: facing right)
 OBJ_SCREEN      = $0460         ; + slot: an object's x, screen and pixel
 OBJ_X           = $0480
+OBJ_X_FRAC      = $04A0         ; + slot: its x fraction
+WEAPON_SLOT     = $2F           ; the object loop's slot (the weapon of a hit test)
+FIRST_WEAPON    = $02           ; Mega Man's weapons: slots $02-$0F (slot 1 the boss)
 OBJ_Y           = $0600         ; $F8: the slot is free
 LIST_ENTRY      = $6B           ; + slot: the stage list's entry an enemy came from ($FF none)
 SPAWN_LIST      = $06           ; pointer to the stage list's entry at hand
@@ -280,6 +363,8 @@ DAMAGE          = $0C
 ENEMY_ROUTINE   = $AA29         ; bank 5: an enemy of the stage list's whole frame
 NEXT_OBJECT     = $998A         ; bank 5: the object loop's next slot
 LOOP_FULL       = $C3B3         ; the sprite loop's exit when OAM is full (maps bank 5 back)
+HIT_TEST        = $C9C4         ; the collision test against object X, A the flags bit wanted
+FRAME_WAIT      = $C01B         ; the frame's wait (the main loop's call, bank 5 $91C9)
 
 .segment "CODE"
 .ifdef PACK
@@ -309,6 +394,28 @@ wide_settings:
 @margin:
     STA     WV_M
     STA     WIDE_REQ
+    LDA     WIDE_OPTIONS                ; enemies in the margins, or at the original edges
+    AND     #OPT_ENEMIES
+    BEQ     @objects
+    LDA     WV_M
+@objects:
+    STA     WV_MOBJ
+    BEQ     @weapons                    ; Mega Man's weapons in the margins, unless kept to 4:3
+    LDA     WIDE_OPTIONS
+    AND     #OPT_ATTACKS_4_3
+    BEQ     @reach
+    LDA     #$00
+    BEQ     @weapons
+@reach:
+    LDA     WV_MOBJ
+@weapons:
+    STA     WV_MWEAP
+    LDA     WIDE_OPTIONS                ; enemies asleep in the margins, in grey
+    AND     #OPT_FREEZE
+    STA     WV_FREEZE_ON
+    LDA     WIDE_OPTIONS
+    AND     #OPT_TINT
+    STA     WV_TINT_ON
     LDA     #$00
     STA     WIDE_LEFT
     STA     WIDE_RIGHT
@@ -344,10 +451,14 @@ wide_screen_x:
 
 ; The screen x range objects of slot X may live in, into WV_LO/WV_HI:
 ;   LO = max(-M, section start - camera), HI = min(256 + M, section end - camera),
-; M being 0 for Mega Man's own slots. The original's range is [0, 256).
+; M being WV_MOBJ for the enemies, WV_MWEAP for Mega Man's weapons, 0 for Mega Man and the boss.
+; The original's range is [0, 256).
 wide_bounds:
-    LDA     WV_M
+    LDA     WV_MOBJ
     CPX     #FIRST_ENEMY
+    BCS     @margin
+    LDA     WV_MWEAP
+    CPX     #FIRST_WEAPON
     BCS     @margin
     LDA     #$00
 @margin:
@@ -454,6 +565,8 @@ wide_spawned:
     JSR     wide_screen_x
     LDA     WV_SH
     BEQ     @awake
+    LDA     WV_FREEZE_ON                ; asleep only with the option (else awake at once)
+    BEQ     @awake
     LDA     LIST_ENTRY,x                ; asleep: its entry number
     JMP     @set
 @awake:
@@ -466,6 +579,8 @@ wide_spawned:
 ; enemy asleep skips its frame while off the original screen (it is still removed past the
 ; margins); on it, it wakes up.
 wide_think:
+    LDA     WV_FREEZE_ON                ; the option off: every enemy awake
+    BEQ     @wake
     LDA     WV_DORMANT,x
     CMP     #$FF
     BEQ     @run
@@ -498,7 +613,7 @@ wide_spawn_right:
     STA     $05
     CLC
     LDA     $04
-    ADC     WV_M
+    ADC     WV_MOBJ
     STA     $04
     LDA     $05
     ADC     #$00
@@ -518,7 +633,7 @@ wide_spawn_right:
 wide_spawn_left:
     SEC
     LDA     CAM_LO
-    SBC     WV_M
+    SBC     WV_MOBJ
     STA     $04
     LDA     CAM_HI
     SBC     #$00
@@ -587,23 +702,61 @@ wide_clear_oam:
     INX
     INX
     BNE     @both
+    LDA     WV_TINTED                   ; the sprites' flags (bit 0: grey), when some were set
+    BEQ     @flags
+    LDA     #$00
+    STA     WV_TINTED
+@tinted:
+    STA     WIDE_SPRHI + 1,x
+    STA     EXTRA_SPRHI + 1,x
+    INX
+    INX
+    INX
+    INX
+    BNE     @tinted
+@flags:
     STX     WV_PAGE
     LDY     WV_T0
     RTS
 
 ; An object's screen x ($D21F, in place of LDY #2 / SEC / LDA $0480,X / SBC $1A / STA $0F): kept
-; in 16 bits for an enemy's sprites. Mega Man and his shots keep the original's low byte alone (a
-; scroll to another section puts Mega Man on the new screen before the camera, and the original
-; draws him on the screen still).
+; in 16 bits for an enemy's sprites, and for Mega Man's weapons while they reach the margins.
+; Mega Man and the boss keep the original's low byte alone (a scroll to another section puts Mega
+; Man on the new screen before the camera, and the original draws him on the screen still); so do
+; the weapons kept to 4:3. WV_TINT: the sprites' flags (1, grey: an enemy asleep, with the option).
 wide_draw_origin:
+    LDY     #$00                        ; a sleeping enemy in grey (option): its sprites' flags
+    CPX     #FIRST_ENEMY
+    BCC     @tint
+    LDA     WV_TINT_ON
+    BEQ     @tint
+    LDA     WV_FREEZE_ON
+    BEQ     @tint
+    LDA     OBJ_TYPE,x
+    CMP     #$FF
+    BNE     @tint
+    LDA     WV_DORMANT,x
+    CMP     #$FF
+    BEQ     @tint
+    CMP     LIST_ENTRY,x
+    BNE     @tint
+    LDY     #$01
+    STY     WV_TINTED
+@tint:
+    STY     WV_TINT
     JSR     wide_screen_x
     LDA     WV_SL
     STA     $0F
     CPX     #FIRST_ENEMY
-    BCS     @enemy
+    BCS     @wide
+    LDA     WV_MWEAP                    ; Mega Man's weapons too while they reach the margins
+    BEQ     @low
+    CPX     #FIRST_WEAPON
+    BCS     @wide
+@low:
     LDA     #$00
     STA     WV_SH
-@enemy:
+@wide:
     LDY     #$02
     RTS
 
@@ -684,7 +837,10 @@ l_right:
     LDA     #$01
     STA     high,x
 l_show:
-    LDY     $0D
+    LDA     WV_TINT                     ; its flags (cleared with the page)
+    BEQ     :+
+    STA     high+1,x
+:   LDY     $0D
     TXA
     CLC
     ADC     #$04
@@ -782,6 +938,194 @@ wide_hurt:
     SBC     DAMAGE
     RTS
 
+; ---------------------------------------------------------------------------- ;
+; Mega Man's weapons in the margins. The game's collision test ($C9C2 for a weapon against
+; object X, $C9BE for Mega Man's touch, then $C9C4 the same code) takes an object only when its
+; x - camera is on the screen (high byte 0), and compares 8-bit screen x: the box $00-$01 of the
+; weapon (slot $2F, $C8B2) or of Mega Man, the half width $0E of object X.
+
+; Mega Man's touch ($C9BE, in place of LDA #$02 / BNE $C9C4): the game's test, the touch flagged
+; for wide_hit_x (the game's test always); flags as the game's left them.
+wide_touch:
+    LDA     #$01
+    STA     WV_TOUCH
+    LDA     #$02
+    JSR     HIT_TEST
+    PHP
+    LDA     #$00
+    STA     WV_TOUCH
+    PLP
+    RTS
+
+; The test across ($CA04 to $CA2C, in place of SEC / LDA $0480,X / SBC $1A / STA $0C / LDA
+; $0460,X / SBC $1B / BNE and the 8-bit tests after them): carry set when object X is hit. The
+; touch, or the weapons kept to 4:3, or both on the original screen: the game's test. Otherwise the
+; weapon's and the object's level x in 16 bits: hit when |object - weapon| <= the object's half
+; width $0E + the weapon's ($01 - $00 halved). X and Y kept, $0C the object's screen x (low byte),
+; as the game's.
+wide_hit_x:
+    SEC
+    LDA     OBJ_X,x
+    SBC     CAM_LO
+    STA     $0C
+    LDA     OBJ_SCREEN,x
+    SBC     CAM_HI
+    STA     WV_T1                       ; the object's screen, relative
+    LDA     WV_TOUCH
+    BNE     @game
+    LDA     WV_MWEAP
+    BEQ     @game
+    LDA     WV_T1
+    BNE     @wide
+    STY     WV_SAVE_Y                   ; the weapon's screen, relative
+    LDY     WEAPON_SLOT
+    SEC
+    LDA     OBJ_X,y
+    SBC     CAM_LO
+    LDA     OBJ_SCREEN,y
+    SBC     CAM_HI
+    LDY     WV_SAVE_Y
+    CMP     #$00
+    BNE     @wide
+@game:
+    LDA     WV_T1                       ; the game's test
+    BNE     @miss
+    LDA     $0C
+    SEC
+    SBC     $0E
+    BCC     @miss
+    CMP     $01
+    BEQ     @hit
+    BCS     @miss
+    CLC
+    LDA     $0C
+    ADC     $0E
+    CMP     $00
+    BCC     @miss
+@hit:
+    SEC
+    RTS
+@miss:
+    CLC
+    RTS
+@wide:
+    STY     WV_SAVE_Y
+    LDY     WEAPON_SLOT
+    SEC                                 ; d = object - weapon, 16-bit
+    LDA     OBJ_X,x
+    SBC     OBJ_X,y
+    STA     WV_DL
+    LDA     OBJ_SCREEN,x
+    SBC     OBJ_SCREEN,y
+    STA     WV_DH
+    BPL     @positive
+    SEC                                 ; |d|
+    LDA     #$00
+    SBC     WV_DL
+    STA     WV_DL
+    LDA     #$00
+    SBC     WV_DH
+    STA     WV_DH
+@positive:
+    LDY     WV_SAVE_Y
+    SEC                                 ; reach = $0E + ($01 - $00) / 2, 9-bit
+    LDA     $01
+    SBC     $00
+    LSR     A
+    CLC
+    ADC     $0E
+    STA     WV_T0
+    LDA     #$00
+    ROL     A
+    STA     WV_T1
+    SEC                                 ; reach - |d| >= 0: hit
+    LDA     WV_T0
+    SBC     WV_DL
+    LDA     WV_T1
+    SBC     WV_DH
+    BCC     @miss
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; An enemy's distance to Mega Man ($F643, in place of the rest of $F63B: facing bit 6 of $0420,X
+; set when Mega Man is right of it, A = |dx| in 8 bits, Y = dx's low byte). With the enemies in
+; the margins, a distance of 256 or more is $FF (the game's 8-bit result aliases there: an enemy
+; 300 pixels away would act as if 44 away). Otherwise the game's, flags included.
+wide_facing:
+    SEC
+    LDA     OBJ_X
+    SBC     OBJ_X,x
+    TAY
+    LDA     OBJ_SCREEN
+    SBC     OBJ_SCREEN,x
+    BCC     @left
+    STA     WV_T0                       ; Mega Man right of it (or level)
+    LDA     OBJ_FLAGS,x
+    ORA     #$40
+    STA     OBJ_FLAGS,x
+    LDA     WV_T0
+    BEQ     @near_right
+    LDA     WV_MOBJ
+    BEQ     @near_right
+    LDA     #$FF
+    RTS
+@near_right:
+    TYA
+    RTS
+@left:
+    CMP     #$FF
+    BEQ     @near_left
+    LDA     WV_MOBJ
+    BEQ     @near_left
+    LDA     #$FF
+    RTS
+@near_left:
+    CLC
+    TYA
+    EOR     #$FF
+    ADC     #$01
+    RTS
+
+; ---------------------------------------------------------------------------- ;
+; Smooth scrolling (the component smooth_scroll, option bit 3; applied with or without the
+; widescreen): the main loop's wait (bank 5 $91C9, in place of JSR $C01B, the frame's work done)
+; reports the camera $1B:$1A to Zaxnes; when the camera moved as far as Mega Man did, its fraction
+; is his ($04A0). A only.
+wide_smooth:
+.ifndef PACK
+    LDA     WIDE_OPTIONS                ; the BPS build: the option (the pack applies the hook
+    AND     #OPT_SMOOTH                 ; only while it is on)
+    BEQ     @done
+.endif
+    LDA     CAM_LO
+    STA     REPORT + 1
+    LDA     CAM_HI
+    STA     REPORT + 2
+    LDA     CAM_LO                      ; the camera's move this frame
+    SEC
+    SBC     WV_CAM_PREV
+    BEQ     @still
+    STA     WV_T1
+    LDA     OBJ_X                       ; Mega Man's
+    SEC
+    SBC     WV_PX_PREV
+    CMP     WV_T1
+    BNE     @still
+    LDA     OBJ_X_FRAC
+    JMP     @fraction
+@still:
+    LDA     #$00
+@fraction:
+    STA     REPORT + 3
+    LDA     #$03
+    STA     REPORT
+    LDA     CAM_LO
+    STA     WV_CAM_PREV
+    LDA     OBJ_X
+    STA     WV_PX_PREV
+@done:
+    JMP     FRAME_WAIT
+
 wide_end:
 .ifdef PACK
 .assert wide_end <= $3000, error, "widescreen code past the zone's code half"
@@ -821,7 +1165,8 @@ margins), with checks of the game's code the hack relies on (CHECKS). From the E
 pack (-D EUROPE, its fixed bank's hooks 6 bytes further), PAL; with --ntsc the same pack for the
 ROMs of that code whose header says NTSC.
 The invincibility hook is a component of its own, "invincible" (`LDA #$A2 / RTS`, back from the
-collision routine), applied by Zaxnes while that option is on, with or without the widescreen.
+collision routine), applied by Zaxnes while that option is on, with or without the widescreen; so
+is "smooth_scroll" (the main loop's wait, bank 5 $91C9: the camera reported, its code in the zone).
 """
 
 import os
@@ -890,6 +1235,13 @@ def hooks(sym):
     put(7, 0xD906, 'c5 1b', bytes([0xC5, 0x05]))
     put(7, 0xD90F, 'c5 1a', bytes([0xC5, 0x04]))
     put(7, 0xD9EA, 'a5 05 9d 60 04', jsr(sym['wide_spawned']))
+    # Mega Man's weapons in the margins: his touch flagged, the test across in 16 bits.
+    put(7, 0xC9BE, 'a9 02 d0 02', jmp(sym['wide_touch']))
+    put(7, 0xCA04, '38 bd 80 04 e5 1a 85 0c bd 60 04 e5 1b d0 18', jmp(sym['wide_hit_x']))
+    # An enemy's distance to Mega Man: $FF past 255 pixels.
+    put(7, 0xF643, '38 ad 80 04 fd 80 04 a8 ad 60 04 fd 60 04', jmp(sym['wide_facing']))
+    # The main loop's wait: the camera reported (smooth scrolling, a component of its own).
+    put(5, 0x91C9, '20 1b c0', jsr(sym['wide_smooth']))
     # Invincibility: damage.
     put(5, 0xA23F, '38 a5 6a e5 0c', jsr(sym['wide_hurt']))
     return out
@@ -934,6 +1286,9 @@ def assemble(defines=()):
 # The hook of the option "Invincible": a component of the pack of its own.
 INVINCIBLE_HOOK = (0x05, 0xa23f)
 
+# The hook of the option "Smooth scrolling": a component of its own too.
+SMOOTH_HOOK = (5, 0x91C9)
+
 
 # The NMI's hook: the BPS build's only (the pack makes its settings from wide_clear_oam).
 NMI_HOOK = (FIXED, 0xD4B7)
@@ -942,16 +1297,20 @@ NMI_HOOK = (FIXED, 0xD4B7)
 # but the invincibility's are the "core" (the sprites).
 ENEMIES = {(5, 0x9946), (5, 0xBE76), (5, 0x9905), (FIXED, 0xD8BF), (FIXED, 0xD95A),
            (FIXED, 0xD921), (FIXED, 0xD934), (FIXED, 0xD93E), (FIXED, 0xD8FC), (FIXED, 0xD906),
-           (FIXED, 0xD90F), (FIXED, 0xD9EA)}
+           (FIXED, 0xD90F), (FIXED, 0xD9EA), (FIXED, 0xC9BE), (FIXED, 0xCA04), (FIXED, 0xF643)}
 
 # The game's code the hack's code relies on, by group: (bank, address, length), checked by Zaxnes
 # to be the reference ROM's bytes. Core: the sprite loop the hack's own repeats (its tables at
 # $833A-$863A of bank 5 and its steps), and the start of the exit taken when the sprites are full
 # (bank 5 mapped back: up to the mapper write, which a conversion makes its own). Enemies: the
-# start of an enemy's frame (wide_think jumps to it).
+# start of an enemy's frame (wide_think jumps to it), the collision test wide_touch calls (from
+# $C9C4 to the hook at $CA04) and the weapon's box wide_hit_x reads ($C8B2-$C8EE: $00-$01, $0E,
+# slot $2F), both but the operands of their size tables (the table addresses differ in Rockman
+# (Japan), which takes this pack by its signatures: its code is the same).
 CHECKS = {
     'core': [(FIXED, 0xD245, 48), (FIXED, 0xC3B3, 6)],
-    'enemies': [(5, 0xAA29, 9)],
+    'enemies': [(5, 0xAA29, 9), (FIXED, 0xC9C4, 0x19), (FIXED, 0xC9F0, 0x14),
+                (FIXED, 0xC8B2, 0x0F), (FIXED, 0xC8C8, 0x27)],
 }
 
 
@@ -986,16 +1345,24 @@ def pack(data, out, crc=SOURCE_CRC, ntsc=False):
             groups[group].check(*place(bank, address), length)
     aid = pack.component('invincible').group('invincible', label='Invincible',
                                              label_fr='Invincible')
+    smooth = pack.component('smooth_scroll').group('smooth_scroll',
+                                                   label='Smooth scrolling (from game RAM)',
+                                                   label_fr='Défilement lissé (RAM du jeu)')
     for bank, address, original, new in hooks(sym):
         if (bank, address) == NMI_HOOK:
             continue
         if (bank, address) == INVINCIBLE_HOOK:
             # LDA #$A2 / RTS: A as wide_hurt's PLA / PLA leaves it (the high byte of its return).
             aid.hook(*place(bank, address), original, bytes([0xA9, 0xA2, 0x60]))
+        elif (bank, address) == SMOOTH_HOOK:
+            smooth.hook(*place(bank, address), original, new)
         else:
             group = groups['enemies' if (bank, address) in ENEMIES else 'core']
             group.hook(*place(bank, address), original, new)
-    assert len(aid.hooks) == 1
+    assert len(aid.hooks) == 1 and len(smooth.hooks) == 1
+    # Portable savestates (zax-nes portable_state_tests.rs): a state made with or without the
+    # hack goes on the same in the other mode.
+    pack.states(to_off=True, to_on=True)
     result = pack.build(data, 8 * 0x4000)
     open(out, 'wb').write(result)
     print(f'{out}: {len(result)} bytes ({used} of code, {len(core.hooks)} hooks), '
