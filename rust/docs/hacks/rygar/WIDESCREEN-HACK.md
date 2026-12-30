@@ -21,7 +21,7 @@ Every option of the list is here, for the USA builds, Europe (PAL) and Japan (se
 | Source data (iNES header excluded) | CRC-32 `B3783F2A` |
 | Pack | `rygar-widescreen.zxpk` (format 2, NTSC, UNROM) |
 | Other builds | *Rygar (USA) (Rev 1)* `37C474D5` (the USA pack), *Rygar (Europe)* `8F197B0A` (`rygar-europe-widescreen.zxpk`, PAL), *Argos no Senshi (Japan)* `E1B260DA` (`rygar-japan-widescreen.zxpk`) |
-| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank and in banks 3, 5 and 6, and the word of task 4 in the tasks' table; nothing in the game's free space |
+| Changes | new code in the zone fantome (`$2000`-`$3FFF`, 8 KiB, no zone data; the extension's registers and RAM at `$5000`-`$57FF`, which the UNROM board leaves unused), hooks in the fixed bank and in banks 3, 5 and 6, and the word of task 4 in the tasks' table; nothing in the game's free space |
 
 ## 2. The game
 
@@ -68,12 +68,12 @@ Every option of the list is here, for the USA builds, Europe (PAL) and Japan (se
 
 | Option | Key | Bit | Default | What it does in Rygar |
 |---|---|---|---|---|
-| Enemies in the margins | `margin_enemies` | 0 | on | objects kept, moving and drawn in the margins up to 88 pixels |
+| Enemies in the margins | `margin_enemies` | 0 | on | objects kept, drawn and active in the margins up to 88 pixels (their routine run as on the screen, their terrain from the decoder) |
 | Enemies asleep in the margins | `margin_freeze` | 5 | on | an entry made ahead waits until it reaches the place the game makes it at |
 | Asleep enemies in grey | `margin_freeze_tint` | 6 | on | their sprites greyed |
 | Asleep enemies take no slot | `margin_freeze_slotless` | 10 | on | a sleeper is a picture in hack RAM, made again by the game's spawn where it wakes |
 | Attacks limited to 4:3 | `rygar_attacks_4_3` | 7 | on | the Diskarmor drawn back at the screen's edges as by the game, never touching the margins' objects; off: it reaches into the margins |
-| Enemy generators pushed to the widescreen edge | `margin_edge_spawns` | 8 | on | the timed generator's enemy made at the wide edge (the burrowing crawler and its ball keep the game's edge, A5) |
+| Enemy generators pushed to the widescreen edge | `margin_edge_spawns` | 8 | on | the timed generator's enemy made at the game's edge, then pushed out: along the ground for a walker, to the wide edge for a flyer (A5) |
 | Extra room for the margins' enemies | `margin_reserve` | 9 | on | the margins' objects not counted in the area's limit, three slots left to the game |
 | No slowdown | `no_slowdown` | 2 | on | overclock 255, every task and enemy run each frame |
 | Smooth scrolling (from game RAM) | `smooth_scroll` | 3 | off | the camera reported after the tasks |
@@ -101,21 +101,38 @@ margins show the area map's neighbouring cells, which the game never scrolls to.
   a band stays never kept).
 - `wide_spr_start`, `wide_obj_vis`, `wide_spr_x` (bank 3): a kept object off the screen, on the
   screen's height, is drawn too; each sprite's x on 16 bits, its high byte in `WIDE_SPRHI`, kept
-  per sprite page (`$5007` bit 5). Two left out (owner's movies mv1-mv3 of 2026-12-30):
-  - one its routine hides: the burrowing crawler (kind 2) clears its shown bit each frame while
-    under the ground (bank 5 `$BE64`, Japan `$BB5D`, hooked by `wide_hidden`, the slot's mark
-    cleared by `wide_keep` before it), and was drawn in the margins under the ground;
-  - the timed enemy (kind 4) awake: it lives only shown (bank 5 `$BCF0` removes it when not
-    shown past its first state); the game makes it at x 304, removes it there at once, and the
-    widened band kept it: drawn, it rose and vanished in the right margin.
-  The game's logic is the previous pack's (CPU RAM equal on every frame of the three movies, the
-  sprite page aside). Tried and dropped the same evening: the band an object is shown in
-  (`$B201`/`$B222`) widened as the kept one, so that the margins' objects would be shown. Their
-  shown logic reads the 8-bit x (x 304 is x 48, left of Rygar) and tests the terrain at the wrong
-  place: the crawlers went away from Rygar, sank into the wall or fell (none of 11 reached him,
-  4 of 8 before), the timed enemy ran to the wide edge (owner's movie mv3).
+  per sprite page (`$5007` bit 5). Two left out of the margins when not shown (owner's movies
+  mv1-mv3 of 2026-12-30): one its routine hides (the burrowing crawler, kind 2, clears its shown
+  bit each frame while under the ground: bank 5 `$BE64`, Japan `$BB5D`, hooked by `wide_hidden`),
+  and the timed enemy (kind 4), which lives only shown (bank 5 `$BCF0`).
+- Active in the margins (`margin_side`, `margin_run`, from the enemies' loop `$AF7A`). The game
+  runs an object's whole logic only while it is shown, inside a band of its own (bank 5
+  `$B201`/`$B222`: x below 232 for the walkers), and on an 8-bit x: its walls, floors and ground
+  (`$9273`, `$90CF`), the crawler's rush at Rygar (`$BE64`), the ball's life (`$BCF0`), their
+  direction tests. An awake object of the objects' margin (x page 1 within OM of an edge, or on
+  the screen from 232 to 255, the strip right of the shown band where an object coming in from
+  the right margin would hide or vanish; on the screen's height; linked to no other slot) has its
+  routine run with the world moved by D: the object and Rygar on by D, the camera back by D (12
+  bits, its screen nibble kept), so that the game sees it on the screen where it is in the world.
+  D puts the middle of Rygar and the object at 128 (their low bytes then compare as the 9-bit
+  places do, below 256 apart), the object kept in the shown band [0, 231]. Its terrain: the
+  collision rings `$038A`/`$040E` (33 columns of 8 pixels, slot = column mod 33, `$C55D`; 4 bytes
+  a column, a bit per 8-pixel row) hold the screen's columns only (bank 6 `$9235`, called by the
+  strip routine through `$C531`); for 8 columns around the object (its column -2 to +5) past the
+  screen's 33 and within the area's 16 screens, the slots are filled from the decoder's terrain
+  port (`$500D`-`$5017`: `wide_decode/rygar.rs` runs the strip routine for that column and reads
+  the slot it sets), the screen's bytes put back after the run. Everything is moved back after
+  it (Rygar always: bit 7 of his flags is not his life), and the objects the run made. Each run
+  adds 12 lines to the frame's overclock (`MRUN_LINES`). At margin 0 nothing runs: CPU RAM equal
+  to the original game's on every frame of a 2400-frame play (walking right, B and A pressed
+  through the first area). Checked (owner's movies mv5/mv6 replayed, they diverge once the
+  margins' enemies act): crawlers made at -88 come out of the ground in the left margin and run
+  along it at Rygar (reached him), balls made in the margins roll on the ground at him (a picture
+  of frame 440 of mv6: the ball in the left margin on the ground), Rygar's x never jumps.
 - `wide_touch`, `wide_weapon` (bank 5 `$AD98`, `$AD0A`): an object past the original's band is
-  left out of the touches (its low byte would match a place on the screen).
+  left out of the touches (its low byte would match a place on the screen); with an objects'
+  margin, any object off the screen (x page 1), now active there: the touch compares the low bytes
+  (`$05BE` its test, not the shown bit), an object at 256 + x would touch Rygar at x.
 - The list read ahead: task 4's word in the tasks' table points to `wide_spawn_task`, which runs
   the game's task, then the list's entries (`$9696`) of every column passed up to OM / 16 cells
   past the game's (a new area, a turn or a jump starts again from the game's column). An entry
@@ -168,9 +185,9 @@ drawn in the left margin.
 
 ### Edge spawns (A5)
 
-Task 8's enemy is made at -OM or 256 + OM in a side view (`$AB7E`), its band moved by as much (it
-keeps the game's 32 pixels of slack), never past the area's scroll ends; the game's limit `$31`
-caps it. The ends come from the camera's own limits: the player's move (bank 5 `$A46B`-`$A4BE`)
+Task 8's enemy is pushed out from the game's edge in a side view (`$AB7E`, `$AB97`; below), never
+past the area's scroll ends nor OM (the wide band keeps the game's 32 pixels of slack past it); the
+game's limit `$31` caps it. The ends come from the camera's own limits: the player's move (bank 5 `$A46B`-`$A4BE`)
 stops the camera at a screen marked in the area's table of its row (bank 5 `$A5EF` by the area, 4
 bytes a row: the y stops, then the x stops, a bit per screen), so the camera stays within
 [L x 256, (E - 1) x 256], L the last marked screen at or left of its own, E the first marked past
@@ -180,18 +197,19 @@ at `$0400` in area `$12`; a marked screen is a locked room the camera pans into 
 task's bank selected again from `$12` (the extension's PRG window shows the pack's code, not the
 ROM). Checked with a test build forcing E: the right spawns made at the game's 256.
 
-Two kinds keep the game's edge (spawn ids 0-14 by `SPAWN_KIND` `$D088`): the burrowing crawler
-(kind 2) and the ball (kind 4). Under the ground the crawler crawls slowly while not shown and
-speeds at Rygar once shown (bank 5 `$BE64` keeps the band's verdict in `$00`, its `BVS` after);
-the ball lives only shown (`$BCF0`) and is made 48 pixels inside the left edge, on the screen.
-Their band shown in is the game's, so at the wide edge neither was ever shown: the left crawlers
-fell behind Rygar and left the band, the balls were made in the margins and vanished. Owner's
-movies of 2026-12-30, the same play: without the widescreen (mv4) 7 crawlers and the balls
-reached Rygar; with it (mv5) none of the 9 crawlers made at -88 and no ball. Replayed with the
-game's edge for them: the crawlers made at 0 and 256 reach Rygar, a ball made at 48 is shown 291
-frames and rolls at him. At margin 0 CPU RAM equal to the previous pack's on every frame of a
-2400-frame run. Making them live at the wide edge would need their shown logic in 16 bits (the
-crawler's speed-up, the ball's life, their terrain and direction tests read the 8-bit x).
+The enemy is made at the game's edge (x 0 or 256; the ball, kind 4, 48 pixels inside it), then
+pushed out (`gen_push`, after `$CD46` in `wide_gen_spawn`), at most the room to the area's end and
+OM, when the option, an objects' margin and the reserve allow it (as Castlevania III's zombies,
+`cv3wide`). A walker (ground found in the rings or the terrain port under it, within 5 rows of its
+middle, at its column) goes out 8 pixels at a time as long as the column there has that ground and
+its two rows above free: it stays on the platform it is made on. A flyer (no ground under it: it
+never reads the terrain) goes the whole room. Its group (its links) moved as much. Before
+(2026-12-30), the crawler and the ball kept the game's edge and the others were made at the wide
+edge: the margins' enemies were not active, so the crawlers made at -88 fell behind and the balls
+vanished (owner's movies mv4/mv5).
+Checked (mv5/mv6 replayed): crawlers made at -88 and 336/344, balls at -48, -60, 304 (from the game's
+48 and 304); the crawlers made at -88 reach Rygar; the generator's flyers (kind `$0A`, y 48) at the
+wide edge as before.
 
 ### Reserve (A6)
 
@@ -221,11 +239,13 @@ without the pass but the stack.
 
 ### Terrain (D31)
 
-The objects never read the terrain: the only terrain tests are the player's (slot 0, absolute
-addresses: bank 5 `$A00C`-`$A5EE`, the strip routine's results on the game's stack `$0100`; task 6,
-bank 6 `$9875`, through `$C805` and `$C8DC`). Searched: every indexed read of `$0100` and of the
-strip's buffer `$0378` in banks 5 and 7 is the strip routine (`$C1D4`-`$C7xx`) or the player's code.
-Nothing to give the margins' objects.
+Wrong until 2026-12-30: the objects do read the terrain, through bank 5 `$9273` (their box from the
+tables `$95E4`-`$962A` by kind) and `$90CF`, shown only, from the collision rings `$038A`/`$040E`
+(16 reads in bank 5 `$93A7`-`$95A0`), which bank 6 `$9235` fills for the screen's columns as the
+strip routine draws them (bank 6 `$92EB`/`$92F6` and `$9409`/`$9416`; the same rings in the Europe
+and Japan builds). The margins' objects get theirs through the terrain port (A2). Checked: the
+port's 8 bytes equal the rings for every column on the screen, every 15 frames of a 2400-frame
+play (USA: 4320 columns; Europe and Japan: 2520 each over 1500 frames).
 
 ### Aids
 
@@ -317,10 +337,11 @@ and no line is asked: the parity above.
 ```asm
 ; Rygar (USA) widescreen hack: the code the patched places call.
 ;
-; Assembled for $2000: the zone fantome, which Zaxnes shows to instruction fetches only from
-; power-on, the extension unlocked; the game's data reads there still reach the PPU, so the code
-; reads no data of its own (immediates and the extension's RAM). Its registers and RAM are at
-; $3000-$3FFF. Talks to the Zaxnes widescreen extension (rust/docs/WIDESCREEN-EXTENSION.md).
+; Assembled for $2000: the zone fantome (8 KiB, $2000-$3FFF, no zone data), which Zaxnes shows
+; to instruction fetches only from power-on, the extension unlocked; the game's data reads there
+; still reach the PPU, so the code reads no data of its own (immediates and the extension's RAM).
+; Its registers and RAM are at $5000-$57FF (the UNROM board leaves $5000-$5FFF unused). Talks to
+; the Zaxnes widescreen extension (rust/docs/WIDESCREEN-EXTENSION.md).
 ;
 ; The margins are the decoder's (rust/crates/zax-nes/src/wide_decode/rygar.rs): the game's own
 ; strip routine ($C1D4) run in a sandbox for each margin column.
@@ -330,7 +351,7 @@ and no line is asked: the parity above.
 ; adding its cost to $13, those past $68 left for the next frame), the sound, the sprites (bank 3
 ; $8000). The reset ends in JMP $C08F to itself: the idle loop.
 
-EXT             = $3000
+EXT             = $5000
 WIDE_HOST       = EXT + $002    ; R: the margin the host offers
 WIDE_REQ        = EXT + $003    ; W: margin asked for
 WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
@@ -493,7 +514,7 @@ wide_spr_start:
     STA      WIDE_PAGE
     LDA      WIDE_OPTIONS           ; without no_slowdown (its own 255): the lines that pay for
     AND      #OPT_NO_SLOWDOWN       ; the hack's work, measured so that the game lags as the
-    BNE      :+++                   ; original (Zaxnes ends them at the idle loop)
+    BNE      @after                 ; original (Zaxnes ends them at the idle loop)
     LDA      #HACK_LINES_0
     LDY      WV_OM
     BEQ      :+
@@ -501,9 +522,23 @@ wide_spr_start:
 :   LDY      WV_BIG                 ; a sleeper's picture taken this frame
     BEQ      :+
     LDA      #HACK_LINES_PIC
-:   STA      WIDE_OVERCLOCK
-:   LDA      #$00
+:   LDY      WV_MRUNS               ; the routines run in a margin (margin_run)
+    BEQ      @set
+@more:
+    CLC
+    ADC      #MRUN_LINES
+    BCS      @full
+    DEY
+    BNE      @more
+    BEQ      @set
+@full:
+    LDA      #$FF
+@set:
+    STA      WIDE_OVERCLOCK
+@after:
+    LDA      #$00
     STA      WV_BIG
+    STA      WV_MRUNS
     LDA      #$1C
     STA      $08
     RTS
@@ -665,7 +700,12 @@ TOUCH_NEXT      = $ADFD
 WEAPON_NEXT     = $AD43
 OBJ_KIND2       = $04A4
 wide_touch:
-    JSR      past_band
+    LDA      WV_OM                  ; with an objects' margin, no object off the screen (x page 1):
+    BEQ      :+                     ; the touch compares the low bytes (an object active in a
+    LDA      OBJ_FLAGS + 2,Y        ; margin, 256 + x, would touch Rygar at x)
+    LSR      A
+    BCS      :++
+:   JSR      past_band
     BCS      :+
     LDX      OBJ_KIND2,Y
     RTS
@@ -1077,7 +1117,10 @@ wide_ai:
     LDA      #$00
     STA      WV_SLEEP,X
 @run:
+    JSR      margin_side
+    BNE      :+
     JMP      OBJ_RUN
+:   JMP      margin_run
 
 ; The high byte of slot X's x into WV_X (0 on the screen, 1 right, $FF left).
 screen_x:
@@ -1093,6 +1136,420 @@ screen_x:
     LDA      #$FF
 :   STA      WV_X
 :   RTS
+
+; ---------------------------------------------------------------------------------------------
+; Enemies active in the margins. The game runs an object's whole logic (its walls, floors and
+; ground: bank 5 $9273, $90CF; the crawler's rush at Rygar, $BE64; the timed enemy's life, $BCF0)
+; only while it is shown, that is on the screen (the shown band, bank 5 $B201/$B222), and on an
+; 8-bit x with the screen's terrain. An awake object of the objects' margin (x page 1, within OM
+; of an edge, y on the screen's height, linked to no other) has its routine run with the world
+; moved by 128 pixels: the camera 128 farther its way, the object and Rygar 128 back (their x
+; on 9 bits), so that the game sees it on the screen, where it is in the world; its terrain read
+; from the collision rings ($038A, $040E: 33 columns of 8 pixels, the screen's, bank 6 $9235)
+; filled for its columns past the screen from the decoder's terrain port ($500D-$5017: the game's
+; own strip routine run for that column), the screen's bytes put back after. The objects it
+; makes come back with it.
+
+MRUN_LINES      = 12            ; the overclock per routine run in a margin
+TER_LO          = EXT + $00D    ; the terrain port: a world column of 8 pixels (low, high: asks)
+TER_HI          = EXT + $00E
+TER_OK          = EXT + $00F    ; 1: known
+TER_DATA        = EXT + $010    ; its $038A bytes, then its $040E bytes
+RING_A          = $038A
+RING_B          = $040E
+WV_SIDE         = EXT + $780    ; the margin of the run: 1 right, $FF left
+WV_C15          = EXT + $781    ; the camera kept
+WV_C17          = EXT + $782
+WV_MSLOT        = EXT + $785    ; the object run
+WV_NSV          = EXT + $786    ; the ring's slots replaced
+WV_K            = EXT + $787    ; scratch
+WV_CL           = EXT + $788    ; a world column
+WV_CH           = EXT + $789
+WV_CCL          = EXT + $78A    ; the camera's column
+WV_CCH          = EXT + $78B
+WV_MRUNS        = EXT + $78C    ; the routines run in a margin this frame
+WV_T            = EXT + $78D
+WV_SVIX         = EXT + $790    ; per slot replaced: its offset in the rings, its 8 bytes
+WV_SV           = EXT + $798
+WV_PRE          = EXT + $7D8    ; the flags before the run (16)
+WV_DL           = EXT + $783    ; the move D of the run (signed)
+WV_DH           = EXT + $784
+WV_AL           = EXT + $78E    ; a 9-bit x (signed)
+WV_AH           = EXT + $78F
+
+; A = the margin slot X's object is active in (1 right, $FF left), 0 when the game's (Z set).
+margin_side:
+    LDA      WV_OM
+    BEQ      @no
+    LDA      OBJ_FLAGS,X
+    AND      #$03
+    BEQ      @screen                ; on the screen: its strip right of the shown band
+    CMP      #$01
+    BNE      @no                    ; above or below the screen
+@page:
+    LDA      OBJ_LINK,X
+    BNE      @no                    ; linked to another slot
+    LDY      #$0F
+:   TXA
+    CMP      OBJ_LINK,Y
+    BEQ      @no                    ; another slot linked to it
+    DEY
+    BPL      :-
+    LDA      OBJ_FLAGS,X
+    LSR      A
+    BCC      @right                 ; on the screen (232-255)
+    LDA      OBJ_X,X
+    BMI      @left
+    CMP      WV_OM                  ; right: 256 + x below 256 + OM
+    BCS      @no
+@right:
+    LDA      #$01
+    BNE      @set
+@left:
+    CLC                             ; left: x - 256 from -OM on
+    ADC      WV_OM
+    BCC      @no
+    LDA      #$FF
+@set:
+    STA      WV_SIDE
+    RTS
+@screen:
+    LDA      OBJ_X,X                ; x 232-255: on the screen, out of the shown band (bank 5
+    CMP      #232                   ; $B201/$B222: x / 2 below $74 for the walkers), where a
+    BCS      @page                  ; walker coming in from a margin would hide, a ball vanish
+@no:
+    LDA      #$00
+    RTS
+
+margin_run:
+    STX      WV_MSLOT
+    LDA      CAMERA_X_SCREEN
+    STA      WV_C15
+    LDA      CAMERA_X
+    STA      WV_C17
+    JSR      margin_fill
+    LDY      #$0F
+:   LDA      OBJ_FLAGS,Y
+    STA      WV_PRE,Y
+    DEY
+    BPL      :-
+    LDX      #$00                   ; the move D: the middle of Rygar and the object at 128 (the
+    JSR      get9                   ; game's tests compare their low bytes), the object kept in
+    LDA      WV_AL                  ; the shown band, [0, 231]
+    STA      WV_DL
+    LDA      WV_AH
+    STA      WV_DH
+    LDX      WV_MSLOT
+    JSR      get9
+    LDA      WV_AL                  ; D = 128 - (object + Rygar) / 2
+    CLC
+    ADC      WV_DL
+    STA      WV_DL
+    LDA      WV_AH
+    ADC      WV_DH
+    CMP      #$80
+    ROR      A
+    ROR      WV_DL
+    STA      WV_DH
+    LDA      #$80
+    SEC
+    SBC      WV_DL
+    STA      WV_DL
+    LDA      #$00
+    SBC      WV_DH
+    STA      WV_DH
+    LDA      WV_AL                  ; the object then: below 0, at 0; past 231, at 231
+    CLC
+    ADC      WV_DL
+    LDA      WV_AH
+    ADC      WV_DH
+    BEQ      @inside
+    BPL      @past
+    LDA      #$00                   ; D = 0 - object
+    SEC
+    SBC      WV_AL
+    STA      WV_DL
+    LDA      #$00
+    SBC      WV_AH
+    STA      WV_DH
+    JMP      @move
+@inside:
+    LDA      WV_AL
+    CLC
+    ADC      WV_DL
+    CMP      #232
+    BCC      @move
+@past:
+    LDA      #231                   ; D = 231 - object
+    SEC
+    SBC      WV_AL
+    STA      WV_DL
+    LDA      #$00
+    SBC      WV_AH
+    STA      WV_DH
+@move:
+    JSR      add_delta              ; the object and Rygar on by D, the camera back by D
+    LDX      #$00
+    JSR      add_delta
+    LDA      CAMERA_X
+    SEC
+    SBC      WV_DL
+    STA      CAMERA_X
+    LDA      CAMERA_X_SCREEN
+    AND      #$F0
+    STA      WV_T
+    LDA      CAMERA_X_SCREEN
+    SBC      WV_DH
+    AND      #$0F
+    ORA      WV_T
+    STA      CAMERA_X_SCREEN
+    INC      WV_MRUNS
+    LDX      WV_MSLOT
+    JSR      OBJ_RUN
+    LDA      WV_C15
+    STA      CAMERA_X_SCREEN
+    LDA      WV_C17
+    STA      CAMERA_X
+    JSR      margin_unfill
+    LDX      #$00                   ; Rygar (his flags' bit 7 is not his life), the object,
+    BEQ      @back                  ; the objects it made: back
+@slot:
+    LDA      OBJ_FLAGS,X
+    BPL      @next
+    CPX      WV_MSLOT
+    BEQ      @back
+    CPX      #$02
+    BCC      @next
+    LDA      WV_PRE,X
+    BMI      @next
+@back:
+    JSR      sub_delta
+@next:
+    INX
+    CPX      #$10
+    BNE      @slot
+    LDX      WV_MSLOT
+    RTS
+
+; Slot X's x on 9 bits (its flags' bit 0: right of the screen below $80, left from it) into
+; WV_AL / WV_AH (signed), and back.
+get9:
+    JSR      screen_x
+    LDA      OBJ_X,X
+    STA      WV_AL
+    LDA      WV_X
+    STA      WV_AH
+    RTS
+put9:
+    LDA      WV_AL
+    STA      OBJ_X,X
+    LDA      WV_AH
+    BEQ      :+
+    LDA      #$01
+:   STA      WV_N
+    LDA      OBJ_FLAGS,X
+    AND      #$FE
+    ORA      WV_N
+    STA      OBJ_FLAGS,X
+    RTS
+
+; Slot X's x on 9 bits plus D, minus D.
+add_delta:
+    JSR      get9
+    LDA      WV_AL
+    CLC
+    ADC      WV_DL
+    STA      WV_AL
+    LDA      WV_AH
+    ADC      WV_DH
+    STA      WV_AH
+    JMP      put9
+sub_delta:
+    JSR      get9
+    LDA      WV_AL
+    SEC
+    SBC      WV_DL
+    STA      WV_AL
+    LDA      WV_AH
+    SBC      WV_DH
+    STA      WV_AH
+    JMP      put9
+
+; The rings filled for 8 columns around slot X's object (its column - 2 to + 5), those past the
+; screen's 33 (the camera's column on) and in the area's 16 screens, from the terrain port;
+; the bytes replaced kept for margin_unfill.
+margin_fill:
+    LDA      #$00
+    STA      WV_NSV
+    LDA      CAMERA_X_SCREEN        ; the camera on 12 bits, its column
+    AND      #$0F
+    STA      WV_CH
+    STA      WV_CCH
+    LDA      CAMERA_X
+    STA      WV_CL
+    LSR      WV_CCH
+    ROR      A
+    LSR      WV_CCH
+    ROR      A
+    LSR      WV_CCH
+    ROR      A
+    STA      WV_CCL
+    JSR      screen_x               ; the object in the world: the camera + its x on 9 bits
+    LDA      WV_CL
+    CLC
+    ADC      OBJ_X,X
+    STA      WV_CL
+    LDA      WV_CH
+    ADC      WV_X
+    STA      WV_CH
+    LDY      #$03                   ; its column (signed)
+:   LDA      WV_CH
+    CMP      #$80
+    ROR      WV_CH
+    ROR      WV_CL
+    DEY
+    BNE      :-
+    LDA      WV_CL
+    SEC
+    SBC      #$02
+    STA      WV_CL
+    LDA      WV_CH
+    SBC      #$00
+    STA      WV_CH
+    LDA      #$08
+    STA      WV_K
+@col:
+    LDA      WV_CH
+    BMI      @skip                  ; left of the area
+    CMP      #$02
+    BCS      @skip                  ; past its 16 screens
+    LDA      WV_CL
+    SEC
+    SBC      WV_CCL
+    STA      WV_T
+    LDA      WV_CH
+    SBC      WV_CCH
+    BNE      @port
+    LDA      WV_T
+    CMP      #33
+    BCC      @skip                  ; the screen's: the ring holds it
+@port:
+    LDA      WV_CL
+    STA      TER_LO
+    LDA      WV_CH
+    STA      TER_HI
+    LDA      TER_OK
+    BEQ      @skip
+    LDA      WV_CL                  ; its slot: the column mod 33 ($C55D)
+    STA      WV_T
+    LDY      WV_CH
+@mod:
+    CPY      #$00
+    BNE      @sub
+    LDA      WV_T
+    CMP      #33
+    BCC      @have
+@sub:
+    LDA      WV_T
+    SEC
+    SBC      #33
+    STA      WV_T
+    BCS      @mod
+    DEY
+    JMP      @mod
+@have:
+    JSR      margin_put
+@skip:
+    INC      WV_CL
+    BNE      :+
+    INC      WV_CH
+:   DEC      WV_K
+    BNE      @col
+    RTS
+
+; Ring slot A (a column mod 33) given the port's bytes, its own kept.
+margin_put:
+    ASL      A
+    ASL      A
+    TAY
+    LDX      WV_NSV
+    TYA
+    STA      WV_SVIX,X
+    TXA
+    ASL      A
+    ASL      A
+    ASL      A
+    TAX
+    LDA      RING_A + 0,Y
+    STA      WV_SV + 0,X
+    LDA      TER_DATA + 0
+    STA      RING_A + 0,Y
+    LDA      RING_A + 1,Y
+    STA      WV_SV + 1,X
+    LDA      TER_DATA + 1
+    STA      RING_A + 1,Y
+    LDA      RING_A + 2,Y
+    STA      WV_SV + 2,X
+    LDA      TER_DATA + 2
+    STA      RING_A + 2,Y
+    LDA      RING_A + 3,Y
+    STA      WV_SV + 3,X
+    LDA      TER_DATA + 3
+    STA      RING_A + 3,Y
+    LDA      RING_B + 0,Y
+    STA      WV_SV + 4,X
+    LDA      TER_DATA + 4
+    STA      RING_B + 0,Y
+    LDA      RING_B + 1,Y
+    STA      WV_SV + 5,X
+    LDA      TER_DATA + 5
+    STA      RING_B + 1,Y
+    LDA      RING_B + 2,Y
+    STA      WV_SV + 6,X
+    LDA      TER_DATA + 6
+    STA      RING_B + 2,Y
+    LDA      RING_B + 3,Y
+    STA      WV_SV + 7,X
+    LDA      TER_DATA + 7
+    STA      RING_B + 3,Y
+    INC      WV_NSV
+    LDX      WV_MSLOT
+    RTS
+
+; The rings' bytes margin_fill replaced, put back.
+margin_unfill:
+    LDX      WV_NSV
+    BEQ      @done
+@n:
+    DEX
+    STX      WV_T
+    LDY      WV_SVIX,X
+    TXA
+    ASL      A
+    ASL      A
+    ASL      A
+    TAX
+    LDA      WV_SV + 0,X
+    STA      RING_A + 0,Y
+    LDA      WV_SV + 1,X
+    STA      RING_A + 1,Y
+    LDA      WV_SV + 2,X
+    STA      RING_A + 2,Y
+    LDA      WV_SV + 3,X
+    STA      RING_A + 3,Y
+    LDA      WV_SV + 4,X
+    STA      RING_B + 0,Y
+    LDA      WV_SV + 5,X
+    STA      RING_B + 1,Y
+    LDA      WV_SV + 6,X
+    STA      RING_B + 2,Y
+    LDA      WV_SV + 7,X
+    STA      RING_B + 3,Y
+    LDX      WV_T
+    BNE      @n
+@done:
+    LDX      WV_MSLOT
+    RTS
 
 ; ---------------------------------------------------------------------------------------------
 ; An asleep object's picture. A sleeper's routine never ran: its frame ($0562) is the slot's
@@ -1976,7 +2433,9 @@ record_of_entry:
 OPT_EDGE        = $01           ; bit 8 (the options' second byte): margin_edge_spawns
 
 ; The generator's edge (bank 6 $AB7E, in place of LDA #$00 / BCS / LDA #$80 / STA $00,X; the
-; carry the random edge, X the axis: 1 across in a side view).
+; carry the random edge, X the axis: 1 across in a side view). The game's edge always (x 0 or
+; 256; the ball, kind 4, is made 48 pixels inside it): the enemy is pushed out once made
+; (gen_push), noted here when the option, an objects' margin and the reserve allow it.
 wide_edge:
     LDA      #$00
     BCS      :+
@@ -1984,47 +2443,304 @@ wide_edge:
 :   CPX      #$01
     BNE      @store
     PHA
+    LDA      #$00
+    STA      WV_PUSH
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_EDGE
     BEQ      @game
-    TYA                             ; the burrowing crawler (kind 2) and the ball it curls into
-    PHA                             ; (kind 4) keep the game's edge: under the ground the crawler
-    LDY      $08                    ; only speeds at Rygar once shown (bank 5 $BE64, the band's
-    LDA      SPAWN_KIND,Y           ; verdict), and the ball lives only shown ($BCF0), made 48
-    TAY                             ; pixels inside the left edge; at the wide edge neither is
-    PLA                             ; ever shown (its shown band is the game's): the crawlers fell
-    CPY      #$02                   ; behind and the balls vanished (owner's movies mv4/mv5 of
-    BEQ      @game2                 ; 2026-12-30: 7 crawlers and the balls at Rygar without the
-    CPY      #$04                   ; widescreen, none of 9 left ones and no ball with it)
-    BEQ      @game2
-    TAY
+    LDA      WV_OM
+    BEQ      @game
+    TYA
+    PHA
     LDA      $08                    ; the reserve: at the screen's edge when short (the spawn id,
     JSR      reserve_full           ; $AB8F)
+    PLA
+    TAY
     LDX      #$01
     BCS      @game
-    JSR      area_bounds            ; the room to the area's ends, at most OM, in WV_LO / WV_HI
     PLA
-    BNE      @right                 ; $80: the right edge
-    LDA      WV_LO                  ; left: x / 2 = 256 - room / 2
-    LSR      A
-    STA      WV_N
-    LDA      #$00
-    SEC
-    SBC      WV_N
-    JMP      @store
-@right:
-    LDA      WV_HI                  ; right: x / 2 = 128 + room / 2
-    LSR      A
-    CLC
-    ADC      #$80
-    JMP      @store
-@game2:
-    TAY                             ; Y given back
+    PHA
+    ORA      #$01                   ; $01 the left edge, $81 the right one
+    STA      WV_PUSH
 @game:
     PLA
 @store:
     STA      $00,X
     RTS
+
+; The generator's enemy pushed out (wide_gen_spawn, its group's head in $03), from the game's edge
+; towards the wide view's, at most the room to the area's end (area_bounds, at most OM). A walker
+; (ground found under it within 5 rows of its middle, at its column) goes 8 pixels at a time as
+; long as the column there has that ground and its two rows above free (as Castlevania III's
+; zombies, cv3wide ZOMBIE_PUSH); a flyer (no ground under it: it never reads the terrain) goes the
+; whole room. Its group moved as much.
+gen_push:
+    JSR      area_bounds
+    LDA      WV_LO
+    BIT      WV_PUSH
+    BPL      :+
+    LDA      WV_HI
+:   LSR      A
+    LSR      A
+    LSR      A
+    BNE      :+
+    JMP      @done                  ; no room
+:   STA      WV_STEPS
+    LDX      $03
+    JSR      head_column            ; its middle's column in WV_CL / WV_CH
+    LDA      OBJ_Y,X                ; the row of its middle, then 5 rows down for the ground
+    CLC
+    ADC      #$08
+    JSR      row_of
+    STA      WV_ROW
+    LDA      #$05
+    STA      WV_K2
+@ground:
+    JSR      cell_at
+    BNE      @walker
+    JSR      row_next
+    DEC      WV_K2
+    BNE      @ground
+    LDA      WV_STEPS               ; a flyer: the whole room
+    STA      WV_K2
+    JMP      @move
+@walker:
+    LDA      WV_ROW
+    STA      WV_G
+    LDA      #$00
+    STA      WV_K2
+@step:
+    BIT      WV_PUSH                ; the next column out
+    BMI      :+
+    LDA      WV_CL
+    SEC
+    SBC      #$01
+    STA      WV_CL
+    LDA      WV_CH
+    SBC      #$00
+    STA      WV_CH
+    JMP      :++
+:   INC      WV_CL
+    BNE      :+
+    INC      WV_CH
+:   LDA      WV_G
+    STA      WV_ROW
+    JSR      cell_at
+    BEQ      @move                  ; no ground: it stops
+    JSR      row_prev
+    JSR      cell_at
+    BNE      @move                  ; a wall
+    JSR      row_prev
+    JSR      cell_at
+    BNE      @move
+    INC      WV_K2
+    LDA      WV_K2
+    CMP      WV_STEPS
+    BNE      @step
+@move:
+    LDA      WV_K2                  ; 8 pixels a step
+    BEQ      @done
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_DELTA
+    LDX      $03
+@obj:
+    JSR      push_x
+    LDA      OBJ_LINK,X
+    TAX
+    BNE      @obj
+@done:
+    RTS
+
+; Slot X's x on 9 bits moved WV_DELTA out (WV_PUSH: left or right).
+push_x:
+    JSR      screen_x               ; WV_X: 0, 1 or $FF
+    LDA      OBJ_X,X
+    BIT      WV_PUSH
+    BMI      @right
+    SEC
+    SBC      WV_DELTA
+    STA      OBJ_X,X
+    LDA      WV_X
+    SBC      #$00
+    JMP      @page
+@right:
+    CLC
+    ADC      WV_DELTA
+    STA      OBJ_X,X
+    LDA      WV_X
+    ADC      #$00
+@page:
+    BEQ      :+                     ; 0: on the screen; otherwise page 1
+    LDA      #$01
+:   STA      WV_N
+    LDA      OBJ_FLAGS,X
+    AND      #$FE
+    ORA      WV_N
+    STA      OBJ_FLAGS,X
+    RTS
+
+; The column of slot X's middle (x + 8) in the area, in WV_CL / WV_CH (signed).
+head_column:
+    JSR      screen_x
+    LDA      CAMERA_X_SCREEN
+    AND      #$0F
+    STA      WV_CH
+    LDA      OBJ_X,X
+    CLC
+    ADC      #$08
+    STA      WV_CL
+    LDA      WV_X
+    ADC      #$00
+    STA      WV_N
+    LDA      WV_CL
+    CLC
+    ADC      CAMERA_X
+    STA      WV_CL
+    LDA      WV_CH
+    ADC      WV_N
+    STA      WV_CH
+    LDY      #$03
+:   LDA      WV_CH
+    CMP      #$80
+    ROR      WV_CH
+    ROR      WV_CL
+    DEY
+    BNE      :-
+    RTS
+
+; The terrain row (0-29) of screen y A: the camera's y in its screen of 240 lines plus A.
+row_of:
+    CLC
+    ADC      CAMERA_Y
+    BCS      :+
+    CMP      #$F0
+    BCC      :++
+:   SBC      #$F0
+:   LSR      A
+    LSR      A
+    LSR      A
+    RTS
+
+row_next:
+    INC      WV_ROW
+    LDA      WV_ROW
+    CMP      #30
+    BCC      :+
+    LDA      #$00
+    STA      WV_ROW
+:   RTS
+
+row_prev:
+    DEC      WV_ROW
+    BPL      :+
+    LDA      #29
+    STA      WV_ROW
+:   RTS
+
+; The terrain of row WV_ROW at column WV_CL / WV_CH: the rings' bits there (the screen's 33
+; columns) or the port's (past them), Z set when free. Off the area's 16 screens, or unknown: free.
+cell_at:
+    LDA      WV_CH
+    BMI      :+
+    CMP      #$02
+    BCC      :++
+:   LDA      #$00
+    RTS
+:
+    LDA      WV_ROW                 ; the row's bit (the game's $C555: 1 << (row & 7)) and byte
+    AND      #$07
+    TAY
+    LDA      #$01
+    CPY      #$00
+    BEQ      :++
+:   ASL      A
+    DEY
+    BNE      :-
+:   STA      WV_MASK
+    LDA      WV_ROW
+    LSR      A
+    LSR      A
+    LSR      A
+    AND      #$03
+    STA      WV_BYTE
+    JSR      camera_column
+    LDA      WV_CL
+    SEC
+    SBC      WV_CCL
+    STA      WV_T
+    LDA      WV_CH
+    SBC      WV_CCH
+    BNE      @port
+    LDA      WV_T
+    CMP      #33
+    BCS      @port
+    LDA      WV_CL                  ; the ring: slot column mod 33
+    STA      WV_T
+    LDY      WV_CH
+@mod:
+    CPY      #$00
+    BNE      @sub
+    LDA      WV_T
+    CMP      #33
+    BCC      @have
+@sub:
+    LDA      WV_T
+    SEC
+    SBC      #33
+    STA      WV_T
+    BCS      @mod
+    DEY
+    JMP      @mod
+@have:
+    ASL      A
+    ASL      A
+    ORA      WV_BYTE
+    TAY
+    LDA      RING_A,Y
+    ORA      RING_B,Y
+    AND      WV_MASK
+    RTS
+@port:
+    LDA      WV_CL
+    STA      TER_LO
+    LDA      WV_CH
+    STA      TER_HI
+    LDA      TER_OK
+    BEQ      @free
+    LDY      WV_BYTE
+    LDA      TER_DATA,Y
+    ORA      TER_DATA + 4,Y
+    AND      WV_MASK
+    RTS
+@free:
+    LDA      #$00
+    RTS
+
+; The camera's column of 8 pixels in WV_CCL / WV_CCH.
+camera_column:
+    LDA      CAMERA_X_SCREEN
+    AND      #$0F
+    STA      WV_CCH
+    LDA      CAMERA_X
+    LSR      WV_CCH
+    ROR      A
+    LSR      WV_CCH
+    ROR      A
+    LSR      WV_CCH
+    ROR      A
+    STA      WV_CCL
+    RTS
+
+WV_PUSH         = EXT + $7E8    ; the generator's push: 0 none, $01 left, $81 right
+WV_STEPS        = EXT + $7E9    ; the room in steps of 8 pixels
+WV_K2           = EXT + $7EA    ; the steps taken
+WV_G            = EXT + $7EB    ; the ground's row
+WV_ROW          = EXT + $7EC    ; the row tested
+WV_DELTA        = EXT + $7ED    ; the push in pixels
+WV_MASK         = EXT + $7EE    ; the row's bit and byte in a ring slot
+WV_BYTE         = EXT + $7EF
 
 ; The area's ends across. The camera stops at a screen of the area's map marked in the table of
 ; its row (bank 5 $A5EF by the area, 4 bytes a row of screens down: the y stops, then the x
@@ -2163,6 +2879,9 @@ wide_gen_spawn:
     LDA      OBJ_LINK,Y
     TAY
     BNE      :-
+    LDA      WV_PUSH                ; pushed out from the game's edge
+    BEQ      :+
+    JSR      gen_push
 :   LDA      #$00
     JSR      new_slots
     PLP
@@ -2535,8 +3254,8 @@ the last one fixed at $C000, no CHR-ROM). A hook's place is written here as a 16
 CPU address, or a CPU address of the fixed bank ($C000-$FFFF, bank 7). Each hook carries the
 game's bytes it replaces, checked by Zaxnes before it applies them, with checks of the game's
 code the hack relies on. src/wide.s is assembled (ca65 + ld65, run through WSL when not on the
-PATH) for $2000: the zone fantome, which Zaxnes shows to instruction fetches from power-on, the
-extension unlocked, its registers and RAM at $3000-$3FFF. Nothing goes in the game's free space
+PATH) for $2000: the zone fantome (8 KiB, no zone data), which Zaxnes shows to instruction
+fetches from power-on, the extension unlocked, its registers and RAM at $5000-$57FF. Nothing goes in the game's free space
 and the ROM keeps its size. The margins are the decoder's (Zaxnes, wide_decode/rygar.rs: the
 game's own strip routine run in a sandbox), so no hook touches the strip routine ($C1D4).
 """
@@ -2675,7 +3394,7 @@ import zlib
 
 
 PACK_START = 0x2000
-PACK_SIZE = 0x1000
+PACK_SIZE = 0x2000
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOP = 0xEA
 
