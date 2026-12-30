@@ -139,7 +139,10 @@ the bridge blown up in the right margin dug a hole under the players (the owner'
 `wide_ntflip`): its tiles go to its own place in the ring of 512 pixels, where the decoder shows
 them (a column the nametables hold for its place).
 
-**The weapon boxes and the first level's bridge sleep in a margin whatever the options**, their
+**The weapon boxes, the turrets and the first level's bridge sleep in a margin whatever the
+options**: the rotating guns (type 4) and the red turrets (type 7) as the boxes (a rotating gun
+made in the right margin opened there and took itself off at its low byte's 23, never on the
+screen: the owner's movie mv9; asleep, it wakes at x 254 and opens at 239 as the game's). Their
 first frame not run either (`DORM` 2; the other asleep enemies run theirs, their set up). Both
 decide from their 8-bit x, which in the right margin is a screen's x. The bridge (type `$12` of
 the first level, bank 0 `$8C5C`) blows up once a player is within 24 pixels of it (`$ECF5`,
@@ -1056,6 +1059,10 @@ wide_make:
     LDA     ENEMY_TYPE,x
     CMP     #$02
     BEQ     @deep
+    CMP     #$04                        ; the rotating guns and the red turrets, set in the
+    BEQ     @deep                       ; background as the boxes are: the gun opened in the
+    CMP     #$07                        ; margin and took itself off at its low byte's 23 there
+    BEQ     @deep                       ; (the owner's movie mv9)
     CMP     #$12
     BNE     @rts
     LDA     LEVEL
