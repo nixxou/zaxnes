@@ -129,7 +129,15 @@ margin 0 it is the original game.
   made at the game's column only.
 - Parity: margin 0, every option off, after 2900 frames of 1-1 played: RAM and PRG-RAM the same as
   without the pack. Margin 0 with the margins' options on and `no_slowdown` off: one stack byte (a
-  hook's return address). With `no_slowdown` on, the timing changes (the aid).
+  hook's return address). With `no_slowdown` on, the timing changes (the aid). Frame by frame
+  (judge round 4, up to frame 2500), one byte more differs on a single frame: at frame 1662, while
+  the level loads from the map, `$0396` reads 08 with the pack and 06 without, a byte of the PPU
+  update buffer (`$0380-$039F`) caught while it is filled, the hooks' few cycles moving the frame
+  boundary within that loop; equal again from frame 1663, no object, player, level, score or timer
+  byte touched.
+- Hit test, a case left (judge round 4, not reproduced): the far test takes the object's x minus
+  the scroll of now, the game's value the sprite's x of the last drawing; a projectile going right
+  that first touches an object on a frame the camera went left (a skid) could hit one frame late.
 - Invincible: running into 1-1's first Goomba, without: Mario dies (back to the map, lives 4 to
   3); with: on in the level (camera 276).
 - Hammers (the suit poked at frame 1860, thrown in 1-1): margin 0, every option off, RAM and
