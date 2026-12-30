@@ -69,6 +69,7 @@ here, and why, is in section 3, "Not here, for this game".
 | `$9A64`, `$968E` (`JSR $A2C0`) | the sends | `wide_spawn`: the game's sends run as they are; then the send they tried matched with its record, and the shadow stepped ahead |
 | `$ADB3` (`LDX #$09` / `STX $A8`) | the enemies' update | `wide_greserve`: the records first (asleep: placed; awake: run in the lent slot), then the game's two instructions |
 | `$AEF1` (`LDA $036C,X` / `CMP #$08`; its `BCS` kept) | the common end's removal below 8 | `wide_gtail`: an enemy leaving the left edge made a record; over a record's run nothing removed |
+| `$B253` (`LDA $036C,X` / `CMP #$04`; its `BCC` kept) | the flyers' end's removal below 4 (handlers `$B106`, `$B1EE`, `$B2B8`, `$B4E1`, `$B518`, `$B566`) | `wide_gtail2`: the same below 4 |
 | `$8B8D` (`LDA $19` / `CMP #$04`) | the objects' draw's end | `wide_gdraw`: the records drawn on the second sprite page, then the game's two instructions |
 | `$C6C4` (`LDA #$F0` / `STA $036C,X` / `RTS`) | the boss phase's fighter's x | `wide_gedge` (`margin_edge_spawns`): the fighter made a record at the wide edge |
 
@@ -88,8 +89,10 @@ here, and why, is in section 3, "Not here, for this game".
   stands still while it runs, so the hack's own work takes none of the game's frame time and the
   game keeps its own lag frames. Each site gives back the cycles of the game's code it replaces,
   less its own: `$80A1`, `$9A64`, `$968E` and `$80B0` a `JSR` for a `JSR` (the game's routine
-  then run from the zone in its own time); `$AEF1` 6 for 6; `$ADB3`, `$8B8D` and `$96A5` a debt of
-  1 (5 cycles, the site's `JSR` 6); `$C6C4` a charge of 10 (13, the site's `JMP` 3). The game's
+  then run from the zone in its own time); `$ADB3`, `$8B8D` and `$96A5` a debt of 3 (5 cycles, the
+  site's `JSR` 6 and the NOP after it 2); `$AEF1` and `$B253` a debt of 4 on the path that runs their
+  two NOPs (12 cycles for 8), none on the other (9 for 9); `$C6C4` a charge of 10 (13, the site's
+  `JMP` 3). The game's
   code the hack runs for its records (the sends on the lent slot, the handlers) runs with the hold
   kept through it (`$501F` bit 0): the original never runs it. The first hook to run after a state
   made without the pack makes the zone timeless and starts the hack's RAM again (`HOLD_IN`,
@@ -119,15 +122,17 @@ stands for), never in the game's slots.
 - *Awake* (`margin_freeze` off): the record runs its own handler in the margin; when it reaches the
   screen (x 240 or less) it takes a free game slot (its fields given) and the game's own send of
   it, when it comes, is undone (the slot freed as `$AEF8` frees it); without a free slot it waits
-  at the screen's edge. A record made while the shadow catches up sleeps until the game makes it
-  (its time is past).
-- *The left margin*: an enemy whose x falls below 8 (`$AEF1`) goes to a free record (awake), the
+  at the screen's edge. A record made while the shadow catches up (its lead short of `OM`, after a
+  death's restart) would in the game's time have been made (`OM` - lead) x 2 frames ago at the wide
+  edge: those frames are run at once (held), its x then its x in the shadow's frame plus `OM`.
+- *The left margin*: an enemy whose x falls below 8 (`$AEF1`) or, a flyer, below 4 (`$B253`) goes to
+  a free record (awake), the
   game's removal then freeing its slot; it goes on by its own handler until `OM` + 16 pixels past
-  the edge, and takes a free slot again if it comes back past x 8. Records full: the game removes
+  the edge, and takes a free slot again if it comes back past x 8 and the game keeps another free. Records full: the game removes
   it as it does.
 - *A record's run* (`wide_greserve`): its fields put in the lent slot (the slot's own kept and put
-  back), its x seen as its handler expects (240 at most in the right margin: past it a handler
-  takes itself for gone right; 0 in the left one), the enemies' fire blocked (`$5D`) and, left of
+  back), its x seen as its handler expects (8 to 240: past them a handler takes itself for
+  gone, `$AEF1` below 8, `$B253` below 4 or past `$F3`), the enemies' fire blocked (`$5D`) and, left of
   the screen, the player's x set far right; its move (the x after less the x seen) added to its
   16-bit x; the game's scratch `$98`-`$9B` kept over it. It is dropped when its handler ends it, or
   past `OM` + 16 (left) or `OM` + 32 (right).
@@ -165,8 +170,14 @@ Not here, for this game:
   enemies cannot be hit nor touch the ship there.
 - **`margin_reserve` and `margin_freeze_slotless`** (A6): the records are the reserve, out of the
   game's slots by design (a slot cannot hold a margin's x): the margins' enemies never take a game
-  slot, asleep or awake, and the screen's enemies always find the slots they found in the original.
-  What the two options guard is always so; there is nothing to turn off.
+  slot while they are in a margin, asleep or awake; a record that reaches the screen takes one only
+  while the game keeps another free for its own sends (`slot_spare`). What the two options guard
+  is always so; there is nothing to turn off.
+- **Enemies sent from behind read ahead into the left margin**: the game places them at x 16 of
+  the screen when the camera reaches their entry (`$A3CE`: they then fly in from the left); before
+  that moment the place they are sent at is on the 4:3 screen, not in the left margin, and nothing
+  of them exists in the stage to show earlier. They appear as in the original; once they leave the
+  screen's left edge again they go on in the left margin like the others.
 - **The stage's own generator** (`$1B` = `$82`, `$C413`): its objects come at fixed places of the
   screen (the volcanoes' mouths), not at its edge; nothing to push to the wide edge.
 
@@ -174,7 +185,7 @@ Not here, for this game:
 
 | Bit | Key | Label | Default | What it does |
 |---|---|---|---|---|
-| 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the margins' enemies: the list read ahead, the left margin's enemies (`$9A64`, `$968E`, `$ADB3`, `$AEF1`, `$8B8D`) |
+| 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the margins' enemies: the list read ahead, the left margin's enemies (`$9A64`, `$968E`, `$ADB3`, `$AEF1`, `$B253`, `$8B8D`) |
 | 1 | `invincible` | Invincible / Invincible | off | each killing touch goes on as when the shield takes it, the shield kept |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera of the last NMI reported at the NMI's last step (`$80B0`) |
@@ -193,20 +204,25 @@ All in Zaxnes' headless probe (`probes/zz_new.rs` of the engine) and harness, M 
   start, fire, moves up and down, lag frames included, against the ROM without the pack): the RAM
   (stack included) equal byte for byte at frames 1000 to 6000, at a margin of 0 and of 120.
 - **Margin 0, the enemies' options on** (`margin_enemies`, freeze, tint, edge, smooth; no
-  `no_slowdown`): the RAM equal but for 2 or 3 bytes of the stack below its pointer (`$01ED`,
-  `$01F5`-`$01F6`: the hooks' own pushes and where a lag frame's nested NMI found the CPU; never
-  read), the lag frames the same.
-- **M = 120, the default options without `no_slowdown`**: the RAM equal but for 5 to 8 bytes of the
-  stack below its pointer, at frames 1000 to 6000: the game's sends, slots, lag frames and state the
-  original's with the margins' enemies asleep and those of the left margin running. The owner's
-  movie (1221 frames, the margins' enemies on): the RAM equal at every frame but the scratch byte
-  `$9A`, since kept.
+  `no_slowdown`): the RAM equal but for 3 to 6 bytes of the stack below its pointer (`$01ED`-`$01F6`:
+  the hooks' own pushes and where a lag frame's nested NMI found the CPU; never read), the lag
+  frames the same.
+- **M = 120, the default options without `no_slowdown`**: the RAM equal but for 7 to 12 bytes of the
+  stack below its pointer (all in `$01C0`-`$01FF`), at frames 1000 to 6000: the game's sends,
+  slots, lag frames and state the original's with the margins' enemies asleep and those of the left
+  margin running. The scratch byte `$9A` may end a frame with another value (8 frames of 6000 in a
+  harness run), overwritten by the game before it reads it.
+- **Freeze off** (`margin_freeze` off): the game differs from the original by design (awake enemies
+  in the margins take slots at the edge and their sends are undone); over 9000 frames no more sends
+  lost to full slots than the original's.
 - **The records**: the formations read ahead shown in the right margin at their spawn places
   (members a few pixels apart: the game sends them at the same x one after the other), greyed
   (the flags at `$3401 + 4n` read 1), dropped as the game makes them at x 240; enemies that draw
   only from their second frame (the handler `$88`) given their picture. Awake (`margin_freeze`
   off): the formations fly in the margin, spaced as the original's, and take slots at the edge.
-  The left margin: the turrets and flyers leaving the screen go on there.
+  The left margin: the turrets and flyers leaving the screen go on there (stage 1 from the owner's
+  movie start, 3000 frames, defaults and invincible: left margin records on 943 of 1500 samples,
+  the first at frame 518 with the flyers' section).
 - **Edge spawns**: the stage 1 end forced (the camera at `$0DE0`, `$39` = 1, invincible): the boss
   phase of stage 2's start sends its flying heads from the wide edge, two or three at once, which
   fly into the screen (their handler's own move, 2 pixels a frame).
@@ -217,7 +233,9 @@ All in Zaxnes' headless probe (`probes/zz_new.rs` of the engine) and harness, M 
   enemies in the left one.
 
 Not checked: a full playthrough of every stage with each option; the European and Japanese builds
-beyond stage 1; the parity runs of the European and Japanese builds.
+beyond stage 1; the parity runs of the European and Japanese builds. Known: with `margin_freeze`
+off, a state saved with the pack and loaded without it keeps the enemies that took a slot early,
+and the game then sends them again (the hack's record of those sends is not in the state).
 
 ### A. `src/wide.s`
 
@@ -382,7 +400,7 @@ R_ASLEEP        = 1
 R_AWAKE         = 2
 EDGE_MAX        = 3             ; edge spawns at a time
 SEEN_RIGHT      = $F0           ; a right margin record's x, as its handler sees it
-SEEN_LEFT       = $00           ; a left margin record's
+SEEN_LEFT       = $08           ; a left margin record's (the handlers' removals: below 8)
 
 ; The machine runs n cycles now (the game's code a hook stands in for took that many more).
 .macro CHARGE n
@@ -684,6 +702,25 @@ slot_free:
     CLC
     RTS
 :   SEC
+    RTS
+
+; A free game slot in X with another free besides (carry set), or not (carry clear): a record
+; takes a slot only when the game keeps one for its own sends.
+slot_spare:
+    JSR      slot_free
+    BCC      :+++
+    STX      WV_T1
+    DEX
+    BMI      :++
+:   LDA      STATE,X
+    BEQ      :+++
+    DEX
+    BPL      :-
+:   LDX      WV_T1
+    CLC
+:   RTS
+:   LDX      WV_T1
+    SEC
     RTS
 
 ; The game's removal of slot X ($AEF8): its handler and the first fields cleared.
@@ -1092,26 +1129,48 @@ shadow_record:
     BCS      :+
     RTS
 :   STY      WV_ENTRY
+    LDA      WV_SC + 1              ; the lead: the shadow's camera less the game's (under 256)
+    SEC
+    SBC      WV_GC + 1
+    STA      WV_T0
     LDX      #$00
 :   LDA      $00,X
     STA      WV_ZP,X
     INX
     BNE      :-
+    LDA      #$01                   ; nothing removed by the handlers' ends: the runs decide
+    STA      WV_LENDING
     LDA      #$04                   ; up to 4 frames: some handlers draw from their second
     STA      WV_ITER2
-:   LDA      #LENT
-    STA      SLOT
-    LDA      #$01
-    STA      FIRE_BLOCK
-    LDX      #LENT
-    JSR      ENEMY_UPDATE
+:   JSR      shadow_run
     LDA      STATE + LENT
     BEQ      :+
     LDA      $012C + LENT
     BNE      :+
     DEC      WV_ITER2
     BNE      :-
-:   LDX      #$00
+:   LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BNE      @ran
+    ; Awake, made while the shadow caught up (its lead short of M: after a jump of the camera):
+    ; in the game's time it would have been made (M - lead) x 2 frames ago, at the wide edge,
+    ; and run since: those frames run now.
+    LDA      WV_OM
+    SEC
+    SBC      WV_T0
+    BEQ      @ran
+    BCC      @ran
+    ASL      A
+    STA      WV_ITER2
+:   LDA      STATE + LENT
+    BEQ      @ran
+    JSR      shadow_run
+    DEC      WV_ITER2
+    BNE      :-
+@ran:
+    LDA      #$00
+    STA      WV_LENDING
+    LDX      #$00
 :   LDA      WV_ZP,X
     STA      $00,X
     INX
@@ -1132,45 +1191,78 @@ shadow_record:
     LDA      #$00
     ADC      WV_SC + 2
     STA      R_ANH,Y
-    ; Its x now: its x in the shadow's frame plus the lead (the shadow's camera less the game's).
-    LDA      WV_SC + 1
-    SEC
-    SBC      WV_GC + 1
-    STA      WV_T0                  ; the lead (under 256)
-    LDA      REC + RN * F_X,Y
+    LDA      WIDE_OPTIONS
+    AND      #OPT_FREEZE
+    BEQ      :+
+    LDA      #R_ASLEEP              ; asleep: placed from its place in the stage
+    STA      R_USED,Y
+    RTS
+    ; Awake: its x now, its x in the shadow's frame plus M (the lead, plus the frames run to
+    ; catch up: half a pixel each).
+:   LDA      REC + RN * F_X,Y
     CLC
-    ADC      WV_T0
+    ADC      WV_OM
     STA      REC + RN * F_X,Y
     LDA      #$00
     ADC      #$00
     STA      R_HI,Y
-    LDA      WIDE_OPTIONS
-    AND      #OPT_FREEZE
-    BEQ      :+
-    LDA      #R_ASLEEP
-    STA      R_USED,Y
-    RTS
-    ; Awake, but made while the shadow caught up (its lead short of M, after a jump of the
-    ; camera): its time is past, so it sleeps until the game makes it.
-:   LDA      WV_T0
-    CMP      WV_OM
-    LDA      #R_ASLEEP
-    BCC      :+
     LDA      #R_AWAKE
-:   STA      R_USED,Y
+    STA      R_USED,Y
 @none:
     RTS
 
+; One frame of the lent slot's enemy (the shadow's record), its fire blocked.
+shadow_run:
+    LDA      #LENT
+    STA      SLOT
+    LDA      #$01
+    STA      FIRE_BLOCK
+    LDX      #LENT
+    JMP      ENEMY_UPDATE
 ; ---------------------------------------------------------------------------------------------
-; The common end's removal ($AEF1, in place of LDA $036C,X / CMP #$08, the same cycles; its BCS
-; to the end follows, carry set kept). No objects' margin: the game's. Else an enemy below 8 goes
-; to a free record (awake, its x on the screen's page) and the game's removal then frees its slot;
-; over a record's run nothing is removed (the run decides); no free record: the game's removal.
+; The common end's removal ($AEF1, in place of LDA $036C,X / CMP #$08 / BCS; the hook a JSR, the
+; game's BCS to the end, then two NOPs: 6 + 2 + 4 = 12 cycles on the removal's path for the
+; original's 8 (a debt of 4), 6 + 3 for 9 on the other). No objects' margin: the game's. Else an
+; enemy below 8 goes to a free record (awake, its x on the screen's page) and the game's removal
+; then frees its slot; over a record's run nothing is removed (the run decides); no free record:
+; the game's removal.
 wide_gtail:
     HOLD_IN
     LDA      ENEMY_X,X
     CMP      #$08
+    BCS      @rts                   ; kept: the BCS taken, the site's 9 cycles the original's
+    JSR      tail_take
     BCS      @rts
+    DEBT     4
+    LDA      ENEMY_X,X
+    CMP      #$08                   ; carry clear, the game's flags
+@rts:
+    RTS
+
+; The flyers' end's removal ($B253, in place of LDA $036C,X / CMP #$04 / BCC: x below 4, past
+; $F3 or out of the playfield's height, JMP $AEF8; the hook a JSR, the game's BCC, two NOPs: 9 for
+; 9 on the removal's path, 12 for 8 on the other, a debt of 4). The same as wide_gtail below 4.
+wide_gtail2:
+    HOLD_IN
+    LDA      ENEMY_X,X
+    CMP      #$04
+    BCC      :+
+    DEBT     4                      ; on: the BCC not taken, its NOPs run
+    RTS
+:   JSR      tail_take
+    BCC      :+
+    DEBT     4                      ; kept over a record's run: on, A its x
+    LDA      ENEMY_X,X
+    SEC
+    RTS
+:   LDA      ENEMY_X,X
+    CMP      #$04                   ; carry clear: removed
+    RTS
+
+; The enemy X leaving the screen's left edge: carry set when kept (over a record's run), else
+; carry clear (removed by the game), made a record first when there is an objects' margin and a
+; free record. Keeps X and Y.
+tail_take:
     LDA      WV_LENDING
     BNE      @kept
     LDA      WV_OM
@@ -1188,17 +1280,14 @@ wide_gtail:
 @full:
     LDY      WV_SAVEY
 @removed:
-    LDA      ENEMY_X,X
-    CMP      #$08                   ; carry clear, the game's flags
-@rts:
+    CLC
     RTS
 @kept:
     SEC
     RTS
-
 ; ---------------------------------------------------------------------------------------------
-; The enemies' update ($ADB3, in place of LDX #$09 / STX $A8, 5 cycles, the site's JSR 6: a debt
-; of 1): the records first, then the game's two instructions. An asleep record takes its x from
+; The enemies' update ($ADB3, in place of LDX #$09 / STX $A8, 5 cycles, the site's JSR 6 and its NOP 2: a debt
+; of 3): the records first, then the game's two instructions. An asleep record takes its x from
 ; its place in the stage and the camera, and is dropped some pixels past where the game makes it
 ; (the game's send missed). An awake one runs its own handler in the lent slot (its own fields
 ; kept and put back), its x seen as the handler expects it (240 in the right margin, 0 in the left
@@ -1208,7 +1297,7 @@ wide_gtail:
 ; a right one waits at the screen's edge.
 wide_greserve:
     HOLD_IN
-    DEBT     1
+    DEBT     3
     LDA      WV_OM
     BNE      :+
     JMP      @game
@@ -1248,8 +1337,10 @@ wide_greserve:
     STA      WV_XHI
     BMI      :++
     BNE      :+
-    LDA      WV_XLO                 ; on the screen's page: its x, at most 240 (past it a
-    CMP      #SEEN_RIGHT + 1        ; handler takes itself for gone right)
+    LDA      WV_XLO                 ; on the screen's page: its x, 8 to 240 (past them a handler
+    CMP      #SEEN_LEFT             ; takes itself for gone: $AEF1 below 8, $B253 below 4 or
+    BCC      :++                    ; past $F3)
+    CMP      #SEEN_RIGHT + 1
     BCC      @seen
 :   LDA      #SEEN_RIGHT
     BNE      @set
@@ -1346,8 +1437,8 @@ wide_greserve:
     BCC      @keep                  ; still at the left edge
     CMP      #$F1
     BCS      @keep                  ; still at the right edge
-    ; On the screen: to a free slot.
-    JSR      slot_free
+    ; On the screen: to a free slot, one more kept free for the game's own sends.
+    JSR      slot_spare
     BCS      @back
     LDA      WV_XLO                 ; none: a right one waits at the edge
     CMP      #$80
@@ -1391,15 +1482,15 @@ wide_greserve:
     RTS
 
 ; ---------------------------------------------------------------------------------------------
-; The objects' draw's end ($8B8D, in place of LDA $19 / CMP #$04, 5 cycles, the site's JSR 6: a
-; debt of 1): the records drawn on the second sprite page, each sprite as the game's builder
+; The objects' draw's end ($8B8D, in place of LDA $19 / CMP #$04, 5 cycles, the site's JSR 6 and its NOP 2:
+; a debt of 3): the records drawn on the second sprite page, each sprite as the game's builder
 ; ($8AAC) places it (the picture's sprites from the ROM's tables: y, tile, attributes with the
 ; object's, x offset signed) at the record's 16-bit x, its high byte and the grey flag (asleep,
 ; margin_freeze_tint); a sprite out of the wide view left out; the page's rest hidden. Then the
 ; game's two instructions.
 wide_gdraw:
     HOLD_IN
-    DEBT     1
+    DEBT     3
     STX      WV_SAVEX
     STY      WV_SAVEY
     LDA      $A0
@@ -1605,12 +1696,12 @@ wide_smooth:
     JMP      NMI_END
 
 ; Level select (the component level_select): the gameplay state's test of the next stage ($96A5,
-; in place of LDA #$10 / AND $1B, 5 cycles, the site's JSR 6: a debt of 1). Select while flying
+; in place of LDA #$10 / AND $1B, 5 cycles, the site's JSR 6 and its NOP 2: a debt of 3). Select while flying
 ; ($1B = $8x) sets $1B bit 4, as the stage's end after its boss does ($9926: $1B = $90): the next
 ; stage, its start ($96CF).
 wide_select:
     HOLD_IN
-    DEBT     1
+    DEBT     3
     LDA      PRESSED
     AND      #$20
     BEQ      @game
@@ -1665,7 +1756,8 @@ HOOKS = [
 ]
 # The enemies in the margins (margin_enemies, a component of its own): the sends' calls (JSR
 # $A2C0, in flight and while the ship dies), the enemies' update's start (LDX #$09; STX $A8), the
-# handlers' common end's removal below 8 (LDA $036C,X; CMP #$08; its BCS kept), the objects'
+# handlers' common end's removal below 8 (LDA $036C,X; CMP #$08; its BCS kept), the flyers'
+# end's removal below 4 (LDA $036C,X; CMP #$04; its BCC kept), the objects'
 # draw's end (LDA $19; CMP #$04).
 MARGIN = [
     (0x9A64, lambda p, s: jsr(p(0xA2C0)), lambda p, s: jsr(s['wide_spawn'])),
@@ -1673,6 +1765,8 @@ MARGIN = [
     (0xADB3, 'a2 09 86 a8', lambda p, s: jsr(s['wide_greserve'])),
     (0xAEF1, 'bd 6c 03 c9 08 b0 11',
      lambda p, s: jsr(s['wide_gtail']) + branch(0xB0, p(0xAEF4), p(0xAF09))),
+    (0xB253, 'bd 6c 03 c9 04 90 0f',
+     lambda p, s: jsr(s['wide_gtail2']) + branch(0x90, p(0xB256), p(0xB269))),
     (0x8B8D, 'a5 19 c9 04', lambda p, s: jsr(s['wide_gdraw'])),
 ]
 # Spawns at the edge (margin_edge_spawns): the boss phase's generator's x (LDA #$F0; STA
@@ -1716,14 +1810,14 @@ BUILDS = {
         0xA2C0: 0xA2BA, 0xA4BE: 0xA4B8, 0xADB3: 0xADAD, 0xADB7: 0xADB1, 0xADE5: 0xADDF,
         0xAEF1: 0xAEEB, 0xAEF8: 0xAEF2, 0xC1BF: 0xC1B9, 0xC1D6: 0xC1D0, 0xC24B: 0xC245,
         0xC250: 0xC24A, 0xC290: 0xC28A, 0xC295: 0xC28F, 0xC2C1: 0xC2BB, 0xC2C4: 0xC2BE,
-        0xC686: 0xC680, 0xC6C4: 0xC6BE, 0xED02: 0xECFC}, (0x8D91, 0x8E91)),
+        0xC686: 0xC680, 0xC6C4: 0xC6BE, 0xED02: 0xECFC, 0xB253: 0xB24D}, (0x8D91, 0x8E91)),
     JAPAN_CRC: ('Gradius (Japan)', 'ntsc', {
         0x80A1: 0x80A1, 0x80B0: 0x80B0, 0x8641: 0x864A, 0x8AAC: 0x8AD2, 0x8B8D: 0x8BB3,
         0x968E: 0x9651, 0x96A5: 0x9668, 0x96A9: 0x966C, 0x96CF: 0x9692, 0x9A64: 0x9A27,
         0xA2C0: 0xA283, 0xA4BE: 0xA481, 0xADB3: 0xAD76, 0xADB7: 0xAD7A, 0xADE5: 0xADA8,
         0xAEF1: 0xAEB4, 0xAEF8: 0xAEBB, 0xC1BF: 0xC182, 0xC1D6: 0xC199, 0xC24B: 0xC20E,
         0xC250: 0xC213, 0xC290: 0xC253, 0xC295: 0xC258, 0xC2C1: 0xC284, 0xC2C4: 0xC287,
-        0xC686: 0xC649, 0xC6C4: 0xC687, 0xED02: 0xED30}, (0x8D61, 0x8E61)),
+        0xC686: 0xC649, 0xC6C4: 0xC687, 0xED02: 0xED30, 0xB253: 0xB216}, (0x8D61, 0x8E61)),
 }
 
 

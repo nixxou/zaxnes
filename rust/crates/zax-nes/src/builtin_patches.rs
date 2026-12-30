@@ -568,8 +568,8 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
-    // A testing aid: Select puts the camera at the stage's end, its boss counted as beaten;
-    // the game's end of the stage follows, then the next one.
+    // A testing aid: Select while flying sets $1B bit 4 ($96A5), as the stage's end after its
+    // boss does: the game goes on to the next stage.
     HackOption {
         key: "level_select",
         label: "Level select (Select: next stage)",
