@@ -73,7 +73,7 @@ Every option of the list is here, for the USA builds, Europe (PAL) and Japan (se
 | Asleep enemies in grey | `margin_freeze_tint` | 6 | on | their sprites greyed |
 | Asleep enemies take no slot | `margin_freeze_slotless` | 10 | on | a sleeper is a picture in hack RAM, made again by the game's spawn where it wakes |
 | Attacks limited to 4:3 | `rygar_attacks_4_3` | 7 | on | the Diskarmor drawn back at the screen's edges as by the game, never touching the margins' objects; off: it reaches into the margins |
-| Enemy generators pushed to the widescreen edge | `margin_edge_spawns` | 8 | on | the timed generator's enemy made at the wide edge |
+| Enemy generators pushed to the widescreen edge | `margin_edge_spawns` | 8 | on | the timed generator's enemy made at the wide edge (the burrowing crawler and its ball keep the game's edge, A5) |
 | Extra room for the margins' enemies | `margin_reserve` | 9 | on | the margins' objects not counted in the area's limit, three slots left to the game |
 | No slowdown | `no_slowdown` | 2 | on | overclock 255, every task and enemy run each frame |
 | Smooth scrolling (from game RAM) | `smooth_scroll` | 3 | off | the camera reported after the tasks |
@@ -179,6 +179,19 @@ at `$0400` in area `$12`; a marked screen is a locked room the camera pans into 
 `$10` from `$0C00` to `$0D00`). The table is read with bank 5 selected by the game's `$C0EC`, the
 task's bank selected again from `$12` (the extension's PRG window shows the pack's code, not the
 ROM). Checked with a test build forcing E: the right spawns made at the game's 256.
+
+Two kinds keep the game's edge (spawn ids 0-14 by `SPAWN_KIND` `$D088`): the burrowing crawler
+(kind 2) and the ball (kind 4). Under the ground the crawler crawls slowly while not shown and
+speeds at Rygar once shown (bank 5 `$BE64` keeps the band's verdict in `$00`, its `BVS` after);
+the ball lives only shown (`$BCF0`) and is made 48 pixels inside the left edge, on the screen.
+Their band shown in is the game's, so at the wide edge neither was ever shown: the left crawlers
+fell behind Rygar and left the band, the balls were made in the margins and vanished. Owner's
+movies of 2026-12-30, the same play: without the widescreen (mv4) 7 crawlers and the balls
+reached Rygar; with it (mv5) none of the 9 crawlers made at -88 and no ball. Replayed with the
+game's edge for them: the crawlers made at 0 and 256 reach Rygar, a ball made at 48 is shown 291
+frames and rolls at him. At margin 0 CPU RAM equal to the previous pack's on every frame of a
+2400-frame run. Making them live at the wide edge would need their shown logic in 16 bits (the
+crawler's speed-up, the ball's life, their terrain and direction tests read the 8-bit x).
 
 ### Reserve (A6)
 
@@ -1974,6 +1987,17 @@ wide_edge:
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_EDGE
     BEQ      @game
+    TYA                             ; the burrowing crawler (kind 2) and the ball it curls into
+    PHA                             ; (kind 4) keep the game's edge: under the ground the crawler
+    LDY      $08                    ; only speeds at Rygar once shown (bank 5 $BE64, the band's
+    LDA      SPAWN_KIND,Y           ; verdict), and the ball lives only shown ($BCF0), made 48
+    TAY                             ; pixels inside the left edge; at the wide edge neither is
+    PLA                             ; ever shown (its shown band is the game's): the crawlers fell
+    CPY      #$02                   ; behind and the balls vanished (owner's movies mv4/mv5 of
+    BEQ      @game2                 ; 2026-12-30: 7 crawlers and the balls at Rygar without the
+    CPY      #$04                   ; widescreen, none of 9 left ones and no ball with it)
+    BEQ      @game2
+    TAY
     LDA      $08                    ; the reserve: at the screen's edge when short (the spawn id,
     JSR      reserve_full           ; $AB8F)
     LDX      #$01
@@ -1994,6 +2018,8 @@ wide_edge:
     CLC
     ADC      #$80
     JMP      @store
+@game2:
+    TAY                             ; Y given back
 @game:
     PLA
 @store:
