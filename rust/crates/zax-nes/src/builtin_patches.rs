@@ -529,9 +529,9 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
 pub const GRADIUS_USA: &str = "Gradius (USA) widescreen";
 
 const GRADIUS_USA_OPTIONS: &[HackOption] = &[
-    // The enemies leaving the screen's left edge kept (a reserve of 8 out of the game's slots,
-    // each run by its own handler) until M + 16 pixels out and drawn in the left margin; off,
-    // removed at the edge as in the game.
+    // The enemies live in the margins, records of the hack out of the game's 10 slots: the stage's
+    // list read M pixels ahead (each enemy shown where the game will make it), the enemies leaving
+    // the left edge going on there until M + 16 pixels out; off, only the screen's enemies.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -572,6 +572,33 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
         label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
         default: false,
+    },
+    // The enemies read ahead asleep: scrolled with the stage, not run, dropped when the game makes
+    // them at the screen's edge; off, they run their own handlers in the margin and take a game
+    // slot when they reach the screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The enemies asleep in the margins drawn in grey ($3401 + 4n bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // The boss phase's fighters ($C686) sent from the wide view's right edge, three at a time
+    // at most (read at $501D); off, from the screen's edge.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Boss fighters from the wide edge",
+        label_fr: "Chasseurs du boss depuis le bord large",
+        bit: 8,
+        default: true,
     },
 ];
 
