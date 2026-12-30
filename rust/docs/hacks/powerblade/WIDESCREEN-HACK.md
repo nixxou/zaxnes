@@ -197,7 +197,8 @@ from the ROM's bytes with a 6502 disassembler, at the addresses this document gi
 - **Nova's blades** (`nova_attacks_4_3`, on). On: the game's own code, a blade removed as soon
   as it passes the screen's edge and hitting only an enemy on the screen. Off (with an objects'
   margin): a blade keeps a high byte of its x in hack RAM (`$DD20` made, `$DFA7` its move, `$DF16`
-  its step), flies on to OM + 64 past the edge (within the collision map's ring), is drawn in the
+  its step), flies on to OM + 64 past the edge (the walls from the collision map's ring, past it
+  from the decoder's terrain port), is drawn in the
   margin (its bit 7 of `$0413` set there, so that the game's build leaves it out), finds the walls
   on its page of the map (`$DD60`: `$08`), homes in on Nova from there (`$DF54`: far, on its side)
   and hits an enemy in the same margin (bank 0 `$8C4D`, `wide_bhit`: the enemy's page as the
@@ -211,17 +212,22 @@ from the ROM's bytes with a 6502 disassembler, at the addresses this document gi
   `$5023`, `g_jsr`: a `$501E` write runs those cycles, a DMC fetch stealing its cycles there as
   on the game's). An RTS's last read is the RTS's own: a game routine's RTS back into the zone is
   the game's six cycles, the zone's RTS out of it none. An interrupt whose entry starts in the
-  zone (it came during a charge or at the end of the game's JMP there) runs its entry as the
-  game's time (`CpuBus::interrupt_entry`); a zone instruction's end is a boundary where it is
-  taken, so a charge per instruction takes it at the end of the game's instruction it came in
-  (a store's reads and write run with I set: no boundary inside one). A DMC fetch asked for on a
-  charge's last cycle halts the zone's next fetch, which takes no game time: one cycle of its halt
-  lost. So the charges are queued and run at once at the hook's exit (`GO`, `g_flush`: one
-  boundary for the hook) unless an interrupt may come in their time: the NMI's and the IRQ's entry
-  vectors (`wide_nmiv`, `wide_irqv`, `margin_enemies`) take each entry's time from the machine's
-  clock and the frame's cycles from the last two (a 2C02's or a 2C07's frame, within 12 cycles);
-  within 48 cycles of the next entry, or with the last two not a frame apart, each instruction is
-  charged at once. A state made without the pack leaves the zone's timeless bit off: every hook's
+  zone runs its entry as the game's time. Each charge is one game instruction with its read and
+  write pattern, as Zaxnes' extension asks (lot WAG-CORE2): `$501E n` an instruction all reads,
+  `$5024 n` the reads of one that goes on then `$5023 1` its write, a JSR `$5024 3`,
+  `$5024 $82`, `$501E 1`, and `$501E 0` after a patch's JMP or JSR that is itself the game's
+  whole instruction. The core then takes an interrupt at the original's boundary, on the cycle
+  its poll sees it, and a DMC fetch halts the original's cycle. Each hook's first replaced
+  instruction is at least as long as its patch (the hooks at `$E90D`, `$D1A3`, `$B77C`,
+  `$DF17` start one instruction after a 2-cycle one, the free-slot search is hooked at its
+  `JMP $C653`, `$C0AC`, the projectile's test at the game's `JSR $BD5C`, `$BD3C`); two cannot
+  be: the object loop's `INX` (`$8274`, after a step that is not the game's last or the
+  game's own skips, `$825F`, `$826F`: the step's end and an empty slot charge it alone instead)
+  and the blade's wall test (`LDA #0` at `$DD60`, a branch target): an interrupt the console
+  takes after that 2-cycle instruction is taken after the next. The object loop's `BNE` is the
+  game's own (a taken branch polls early on the console; a charge cannot). No queue, no
+  foresight of the interrupts.
+  A state made without the pack leaves the zone's timeless bit off: every hook's
   first instruction (`hold_in`) sets it and owes the 32 cycles that ran before it (41 from a
   gate). The game's code thus meets the PPU and the APU on the
   original's cycle: the pads' read (`$F4AD`, which reads twice and keeps the last byte on a DMC
@@ -234,13 +240,13 @@ from the ROM's bytes with a 6502 disassembler, at the addresses this document gi
   cycle count (`$5021`) and owed back to the game (a `$5020` debt: the machine held as long once
   the zone is left): the object loop's camera move (`$824B`, `wide_shift`) and step (`$8271`,
   `wide_ai`, with the loop's 12 cycles and the call's 6), the making of a margin's entry
-  (`wide_window` to `wide_spawned`, and the 36 cycles around), the slots the records and the
-  reserve clear (`clear_slot_timed`); each list entry the
-  margins read past the original's read owes its 98 cycles (73 for one left of the original's
-  first column). The overclock stays 0: the margins cost the game no time, and nothing is paid for
+  (from `wide_window` to the next entry, `$E8EC`), the slots the records and the reserve clear
+  (`clear_slot_timed`), the list's entries the original does not read (left of its column, past
+  its stop), and each parked object's pass and touch tests (brief item 27, section 5). The overclock stays 0: the margins cost the game no time, and nothing is paid for
   work the hack does not do (the lag is the original's, section 5).
-- **The core's zone registers.** The pack uses three registers of the zone (`$5021`-`$5022` the
-  machine's cycle count, `$5023` the write cycles' charge), and the core counts an interrupt's
+- **The core's zone registers.** The pack uses the zone's registers `$501E` (an instruction's
+  reads), `$5024` (the reads of one that goes on to a write), `$5023` (that write's charge),
+  `$5020` (a debt) and `$5021`-`$5022` (the machine's cycle count), and the core counts an interrupt's
   entry taken in the zone as the game's time: one build, no vectors of its own.
 - **The zone's pages.** The code is 4 KiB shown at once (widescreen MMC5: the resident 2 KiB and
   a 2 KiB page, `$500B`); the slotless records and the reserve's take-back run from page 1
@@ -314,23 +320,18 @@ original is `PATCH=0 OPTS=0`.
   all 12 points (USA and Europe).
 - **Margin 0, the widescreen's options on** (`OPTS=0x6E1`: `margin_enemies`, `margin_freeze`, its
   tint, `nova_attacks_4_3`, `margin_reserve`, `margin_freeze_slotless`), 6000 frames:
-  - the PPU's line and dot at the NMI's entry (`$F35A`), at the pads' read (`$F4AD`) and at the
-    main loop's first pass (`$F1FF`), every frame (`tcmp.ps1`): the original's at every point
-    but frames 2809-2810 and 2858-2909 (USA), where a DMC fetch asked for on a charge's last
-    cycle halted the zone's next fetch (one cycle of the halt lost: the core's held zone fetch,
-    `halted_zone_read_cycle`; not the pack's to fix); the original's again from frame 2910.
-    Europe (at `$F363`, `$F4B6`, `$F1FF`): the same from frame 1847 (a DMC fetch on a charge's
-    last cycle too), 672 lines of 17970. The per-instruction trace (`pctrace.ps1`,
-    `pcdiff3.py`) found this round, before the charges per instruction: an IRQ taken between a
-    store's reads and its write (frame 1809), `wide_aim` charging the game's own STA `$05` (3
-    cycles too many at each aim), `wide_fail` not charging the game's LDX `$02` at `$E993`;
-  - the RAM every 500 frames (USA): the original's at every point but the stack's bytes below its
-    pointer (`$01E3`-`$01F7`: the hooks' return addresses and the stack's leftovers); Europe the
-    same, and the main loop's number `$22` at frame 2000. `$22` is read as random by the enemies' steps (bank 10 `$94E2`,
-    `$95FD`, `$99A8`, `$9E58`; bank 11 `$A0A9`, `$A330`, `$A379`, `$A53F`/`$A54A`, `$AA39`/`$AA54`,
-    `$ABB3`): before the game's time was kept (judge round 1), the hooks' cycles moved the pads'
-    read against its DMC fetch (frame 1893: `$4A` 01 for 81) and the main loop's passes, and the
-    game left the original's course from frame 2000.
+  - the RAM every 500 frames, USA and Europe (at the 2C07's timing, `REGION=pal`): the
+    original's at every point, the main loop's number `$22` included, but the stack's bytes below
+    its pointer (the hooks' return addresses and the stack's leftovers). `$22` is read as random
+    by the enemies' steps (bank 10 `$94E2`, `$95FD`, `$99A8`, `$9E58`; bank 11 `$A0A9`, `$A330`,
+    `$A379`, `$A53F`/`$A54A`, `$AA39`/`$AA54`, `$ABB3`), so this is the game's course kept. An
+    earlier round lost one cycle of a DMC halt on a charge's last cycle (USA frame 2019, Europe
+    1871) and the frames after it moved: the core's held zone fetch, fixed by core lot 2 (each
+    game instruction charged with its own reads and write); the judge's runs of 2026-12-30 found
+    the RAM equal at every point after it.
+- **Europe at the PAL console's timing** (the probe's region set to the 2C07, 33247.5 cycles a
+  frame): every option off, the RAM every 500 frames over 6000 frames, 0 bytes differ at all 12
+  points; `0x6E1` at margin 0, the stack's bytes below its pointer only.
 - **Lag** (`$1B`, counted only by the frames that are not lag; `margin_enemies` on, margin 128,
   `no_slowdown` off), frame by frame against the original (`lagscan.ps1`): `OPTS=0x6C1`
   (`margin_freeze` off, the margins' enemies awake and shooting) in sector 0, 6000 frames and 4000
@@ -345,27 +346,51 @@ original is `PATCH=0 OPTS=0`.
   | Build | N | Options | Margin | Original | Pack | Frames that differ |
   |---|---|---|---|---|---|---|
   | USA | 16 | `0x6E1` | 0 | 2171 | 2171 | none |
-  | USA | 12 | `0x6E1` | 0 | 155 | 155 | none |
+  | USA | 12 | `0x6E1` | 0 | 155 | 155 | 4 moved (5067-5982; measured before core lot 2's DMC fix, not run again) |
   | USA | 16 | `0x6E1` | 128 | 2171 | 2171 | none |
   | USA | 16 | `0x001` (awake, in slots) | 128 | 2171 | 2171 | none |
+  | USA | 16 | `0x021` (asleep, in slots) | 128 | 2171 | 2171 | none |
   | Europe | 16 | `0x6E1` | 0 | 2174 | 2174 | none |
   | Europe | 16 | `0x6E1` | 248 | 2174 | 2174 | none |
 
-  The sector, row and Nova's life are the original's throughout but with `0x001` at 128 (life
-  from frame 2169: the margins' awake enemies fight).
+  (After this round's parking and list measures.) The sector, row and Nova's life are the
+  original's throughout but with `0x001` at 128 (life from frame 2174: the margins' awake enemies
+  fight).
 - **A state made without the pack** (`statecmp.ps1`, brief item 26): saved with `PATCH=0` at
   frame 1800, then 1200 frames with the pack: `OPTS` 0 and 8 (smooth scrolling) the original's
   at every frame; `0x6E1` the original's but at the first NMI (its entry seen 32 cycles late, the
   cycles run before `hold_in` set the bit, owed in that frame) and from frame 226 (an IRQ
   asserted on a charge's last cycle, taken at once: the core's, brief item 25).
-- **Slot loops with margin objects in slots** (brief item 27, `pccount.py`, a CDL-style count of
-  every game instruction run, margin 128, `0x001`, frames 1790-1800): the game's loops over the
-  slots that a margin object makes the pack run longer than the original, by instructions
-  (bank 0 or bank 10/11 by place): `$C4F5`-`$C50B` +332, `$8C3B`-`$8C8B` +216 (the blades'
-  hits), `$8894`-`$88C5` and `$886F`-`$888A` +246 (the touch tests), `$E315`-`$E32B` +132,
-  `$C63E`-`$C642` +127 (the free slot's search), `$E792`-`$E7CC` +75: about 100 instructions a
-  frame not given back. Not hooked yet: with margin_freeze or slotless on (`0x6E1`) the margin's
-  objects are asleep records or sleep in slots; with them off their loops cost the game time.
+- **Slot loops with the margins' objects in slots** (brief item 27; `leak.ps1`, `pccount2.py`,
+  `byx.py`: from a state made without the pack at frame 1800 of the run, margin 128, frames
+  75-125, while a list's enemy made by the margin (slot `$10`) and its shots live; every game
+  instruction counted, those inside the measured brackets left out). Found first: the leaks were
+  not the loops alone but objects the pack did not count as the margins': a margin enemy's shot
+  that crossed onto the screen's page, and the game's shot the pack kept past `[$10, $F0)`; both
+  are now the margins' for good (`WV_MADE` 2). Then **parking**: an object the original does not
+  have leaves its slot between its own passes (its 29 fields and the pack's tables to hack RAM,
+  the slot left as the game's clear leaves one, all 0), so that the sprites' build, the list's
+  slot loop (`$E310`), the free slot's searches (`$C653`, the list's `$E937`, which then give the
+  original's slot), the touch and blade loop (bank 0 `$8844`) meet the original's empty slot at
+  its cycles. It comes back for its pass in the object loop (`$8246` .. `$8274`, measured and
+  owed whole) and for its touch and blade tests (`$8844`, measured and owed); a slot the game took
+  meanwhile moves it to a free slot, or drops it (none free, or the game made its list entry
+  itself). The list's read is measured exactly too (brackets that nest; the next entry at
+  `$E8EC` ends an entry's measure): an entry the original skips at its column test, the read past
+  the original's stop (its stop's 13 cycles charged where the original stops), a margin's making
+  (the original's skip charged). The constants owed before (98, 73, 13, 20) are gone.
+  Game instructions the pack runs more outside the brackets, margin 128, 51 frames:
+
+  | Options | Before | Now |
+  |---|---|---|
+  | `0x001` (awake, in slots) | `$EEDC` +1083, `$E315` +468, `$C4F5` +330, `$BD31` +329, `$C63E` +314, ... | `$8C34` +10, the rest 0 or 1 |
+  | `0x021` (asleep, in slots) | | none above 1 |
+  | `0x6E1` | | none above 2 |
+
+  Left: the main loop's passes (`$F1FF`, the time a frame leaves) are the original's at every
+  frame with `0x6E1` but a few frames with up to 7 passes more (an interrupt's handler run inside
+  a measured bracket is owed back with it); with `0x021` up to one pass fewer; with `0x001` about
+  4 passes (some 60 cycles) fewer a frame while the awake enemy and its shots live (not found).
 - **The whole margin** (`track.ps1`, `objtrack.py`: every object's kind, x, flags and the pack's
   page each frame): at margin 248 (`OPTS=0x6C1`, sector 0, 4000 frames) objects on all five pages
   (-2: 38 object-frames, -1: 170, 0: 6071, 1: 473, 2: 79), x on the screen from -312 to 648; the
@@ -393,6 +418,20 @@ original is `PATCH=0 OPTS=0`.
 - **The margins' children** (`kids.ps1`, slots 4-12, margin 128, 4000 frames): with
   `margin_freeze` off two children made in the right margin (kind `$31`, 28 and 68 pixels past
   the edge, on their parent's page); with it on, none (the game's rule).
+- **The lists not sorted by column** (judge, 2026-12-30): sector 2 row 3's list (bank 7 `$AF75`)
+  has entry 8 (kind `$1D`) at column 46 after entry 7 at 47, and entry 10 (kind `$36`) at 53
+  after entry 9 at 56. The original's read stops at the first entry past the screen (`$E919`),
+  so it never reaches them; the pack's read went on into the margin and, at the game's own edge,
+  made them as the game's objects (frames 1993 and 2105, and at margin 248 entry 8 seven times).
+  Now an entry read past the original's stop is never made at the game's edge (`wide_window`:
+  `WV_RB`); in the margins the read already ends at the first entry past the wide view, so they
+  are not made there either. After it: the list's births of sectors 0-6 at margin 128 (defaults
+  `0x6F3`) and sector 2 at 248, against the original: the same entries, none more, none missing.
+- **The band past page 1** (judge, 2026-12-30): `beyond_band` took page 1 with x `$C0` and more,
+  and page -1 below `$40`, for the original's band (the game's test is symmetric on its own page
+  only): at margins past 128 such objects kept a game slot at a frame's end. Now page 1 from `$40`
+  and page -1 below `$C0` are past it. Sector 2 at margin 248 (`0x6D1`, 2400 frames): no object
+  past the original's band in a game slot at a frame's end.
 - **No entry lost** (REVIEW 2): the list's births (slot, entry `$0498`, kind, x, page) logged at
   margin 0 and margin 128 (invincible on both sides so the runs stay the same), three sectors:
   entries 1-11 all made at margin 128 in the first (and a twelfth further on), 1-4 in the second,
@@ -412,21 +451,43 @@ original is `PATCH=0 OPTS=0`.
 - **Unit tests**: `cargo test -p zax-nes --lib` and `--test portable_state_tests` pass; the
   extension's tests of the zone's time (`wide.rs`).
 
-Not checked: the deadly tiles' path with invincible (three 6000-frame runs with invincible, the
-life's writes traced: a pit's at `$D51A`, no deadly tile, `$D752`, reached; invincible leaves
-that path the game's: it kills); the blades' hits on a margin's enemy and the shooter of `$B749`
-firing from a margin seen in a run (a test build, `CHK`, counted both at margin 128, `0x6C1`, in
-three sectors over 6000 frames: none came; the code paths are the game's compares with the page
-counted); the boss rooms' graphics (the room was entered by setting `$4C`, its tiles not loaded:
-its logic and lag only).
+- **Placed by pokes** (from the state made without the pack at frame 1800, margin 128; the
+  scripts `shoot.ps1`, `blade3.ps1`, the probe's `POKE`), each against the original:
+  - **the shooter of `$B749`** (kind `$42`, slot 9, its firing state 3, its timer 1 short of
+    the shot): on the screen at x `$C0` the original fires (`$B754`, `JSR $B8B7`: four kind
+    `$49` objects, two shots that fly left and right and two that end in 12 frames); in the
+    right margin (page 1, x `$20`) the original does not (`$B757`: its 8-bit range), the pack
+    with `0x001` fires there by the same `$B754`, its four objects made on its page (the
+    margin's, `WV_MADE` 2, parked), the shots flying out at the original's speeds (one crossing
+    onto the screen's page at frame 18, its page made 0 by `wide_pmove`, as a shot of the
+    screen's), the two others ending at frame 15; with `0x021` (asleep in the margin) it does
+    not fire, the original's course. This found a fault, fixed: only the first of a step's
+    children took the margin's page (`wide_slot` cleared it), the three others were made on
+    the screen's page at the margin's x;
+  - **a blade on a margin's enemy**: Nova at x `$E8`, the shooter (life 3) in the right margin
+    at page 1 x 8, a blade thrown right: with `nova_attacks_4_3` off the blade's x goes on 16
+    bits into the margin (`WV_BHI` 1, `$0413` bit 7 set for the build) and hits it every 8
+    frames as the original's blade hits it on the screen (life 3, 2, 1, 0, then kind 2, its
+    explosion, at frame 52); with it on, the blade is removed at the screen's edge (the
+    original's `$DFA7`) and the enemy keeps its life;
+  - **a deadly tile with invincible on**: the collision map (`$0680`-`$06FF`, 2 bits a cell,
+    3 = deadly) set to deadly at frame 5: the original, the pack with `0x001` and with `0x003`
+    (invincible) all kill Nova at frame 6 by `$D724` (life `$04AB` 0, the game's state `$4C`
+    `$0A`, then `$0B`), the same bytes at every frame read: invincible leaves that path the
+    game's, as its label says.
+
+Seen, not fixed: at margin 128 an asleep enemy's grey sprite may show one pixel at screen x 255,
+inside the 4:3 view, where the original draws nothing yet (the judge's frame 2900).
+
+Not checked: the boss rooms' graphics (the room was entered by setting `$4C`, its tiles not
+loaded: its logic and lag only; BOSSPIC).
 
 The interrupts and the hooks' charges. With every option off the game runs alone (parity exact).
 With `margin_enemies` on, each of the game's instructions a hook stands in for is charged on its
-own after its work, queued to the hook's exit away from the interrupts, at once near them: an
-interrupt is taken at the end of the instruction it came in. Left, the core's: an interrupt
-asserted on an instruction's last cycle is taken at once (the console takes it one instruction
-later), and a DMC fetch asked for on a charge's last cycle loses one cycle of its halt at the
-zone's next fetch.
+own with its read and write cycles (core lot 2): an interrupt is taken at the original's boundary
+and a DMC fetch on the original's cycle. Left: an interrupt the console takes after the object
+loop's `INX` on the two paths that reach it by the game's own jumps, or after the blade wall
+test's `LDA #0`, is taken one instruction later.
 
 ## 6. Other builds
 
@@ -440,7 +501,11 @@ zone's next fetch.
   then the PlayChoice's 8 KiB INST-ROM and its PROM) and the GoodNES overdump (`0693EF87`, 128
   bytes past the CHR-ROM): Zaxnes takes a game's CRC over its PRG-ROM and CHR-ROM only
   (`data_crc`), `5CF536F4` for both: the USA's pack and decoder, no entry of their own.
-- **Power Blazer (Japan)**: a different game on another board (mapper 33): not done yet.
+- **Power Blazer (Japan)**: not done yet. It is the game Power Blade was remade from, on
+  another board (mapper 33, 128 KiB of PRG-ROM against the USA's 256 KiB on MMC3): of the USA
+  pack's 77 hook and check places, 76 are not at the USA's offsets, and most of their bytes are
+  found nowhere in it (the judge's scan with `probes/buildscan.py`): it needs a port of its own,
+  with its own disassembly. The game is therefore not complete for A12.
 - Translations and hacks of the GoodNES set: not done yet.
 
 ## 7. Appendices: the sources
@@ -476,6 +541,7 @@ WIDE_CHARGE     = EXT + $01E    ; W: the machine runs that many cycles now (the 
 WIDE_HOLD       = EXT + $01F    ; W: bit 0, the machine held through the game's code too
 WIDE_DEBT       = EXT + $020    ; W: cycles the machine stays held once the zone is left
 WIDE_WCHARGE    = EXT + $023    ; W: as WIDE_CHARGE, write cycles (no DMA starts on them)
+WIDE_GOON       = EXT + $024    ; W: cycles of a game instruction that goes on (bit 7: writes)
 WIDE_CLOCK      = EXT + $021    ; R: the machine's cycle count, low (latches the high byte)
 WIDE_CLOCK_HI   = EXT + $022    ; R: its high byte
 TERR_LO         = EXT + $00D    ; W: the terrain port's world column (16 pixels), low
@@ -547,7 +613,8 @@ WV_C1           = EXT + $287
 WV_SA           = EXT + $288    ; the registers a step returned
 WV_SX           = EXT + $289
 WV_SY2          = EXT + $28A
-WV_MADE         = EXT + $2E0    ; per slot (19): made by a margin, not yet on the screen's page
+WV_MADE         = EXT + $2E0    ; per slot (19): 1 made by a margin, not yet on the screen's page;
+                                ; 2 a margin enemy's child
 WV_EA           = EXT + $28D    ; the game's A at a hook's entry
 WV_T0           = EXT + $28B    ; a clock mark (low, high)
 WV_T1           = EXT + $28C
@@ -561,9 +628,11 @@ WV_FL           = EXT + $2FA    ; scratch of the page's flip
 WV_PG           = EXT + $300    ; per slot (19): the page of its x, 0 the screen's, 1 / 2 right,
                                 ; $FF / $FE left (its x on 16 bits: page x 256 + x)
 
-; The time of the game code the pack runs for objects the original does not have now, measured
-; with the machine's cycle count and owed back ($5020). XEND n: n more cycles of the game's,
-; outside the bracket, owed too. Both keep X and Y; XEND clobbers A.
+; The game code the pack runs for objects the original does not have now runs with the machine
+; held through it ($501F bit 0: no PPU, APU, DMC or interrupt time, the original's time untouched;
+; a DMC fetch the original takes in its own code is not taken in the pack's extra code, and an
+; interrupt comes at the original's instruction). XEND n: n more cycles of the game's, run
+; outside the bracket, owed back ($5020). Both keep X and Y; XEND clobbers A.
 .macro XBEGIN
     JSR      clock_mark
 .endmacro
@@ -598,6 +667,7 @@ BAND_KEEP       = $BDCC         ; bank 11: an object kept (its flags from its x)
 REMOVE          = $C025         ; the object removed (JMP $D1A1)
 CLEAR_GO        = $D1A6         ; the slot's clear, after its type's
 FLIP2_GO        = $A254         ; bank 11: after a kind's own flip of its page
+PMOVE_CALL      = $BD5C         ; bank 11: a projectile's move by its speed
 PMOVE_OUT       = $BD8E         ; bank 11: a projectile removed (JMP $C025)
 RANGE_SHOOT     = $B754         ; bank 11: the shots made (JSR $B8B7)
 RANGE_NO        = $B757         ; bank 11: none
@@ -664,11 +734,10 @@ SPR_HIDDEN      = $F4           ; the game's y of a sprite not shown
 ; zone's charge, $501E and $5023; a DMC fetch steals its cycles there as on the game's), so that
 ; the game's code meets the PPU and the APU on the cycle it does without the pack: the pads' read
 ; and its DMC fetch, the IRQ's split, the NMI's entry from the main loop and the number $22 that
-; loop stirs. Each exit to the game's code runs the charges queued (GO, g_flush).
+; loop stirs.
 ; An RTS's last read is the RTS's own (Zaxnes' read_return_address): a game routine's RTS back
 ; into the zone is the game's six cycles, the zone's RTS out of it none.
 .macro GO addr
-    JSR      g_flush
     JMP      addr
 .endmacro
 
@@ -696,47 +765,35 @@ wide_boot:
 ; ---------------------------------------------------------------------------------------------
 ; One instruction of the game's at a time (a hook does each instruction's work, then calls its
 ; charge): JSR g_rN, N read cycles; JSR g_sN, a store of N cycles (N - 1 reads, then its write);
-; JSR g_jsr, a JSR's six (3 reads, its 2 pushes, a read). Each keeps A, X, Y and the flags; a zone
-; JSR and RTS take no game time.
-;
-; Interrupts and the DMC. The line stands still in the zone, and a zone instruction's end is a
-; boundary where the CPU takes an interrupt asserted during the charges before it: charged one
-; instruction of the game's at a time, an interrupt is taken at the end of the game's instruction
-; it came in, as on the console. But a DMC fetch asked for on a charge's last cycle halts the
-; zone's next fetch, which takes no game time: one cycle of the halt lost at each charge's end.
-; So the charges are queued (WV_PEND) and run at once at the hook's exit (g_flush, before any of
-; the game's code), one boundary for the whole hook, unless an interrupt may come in their time:
-; the IRQ's split and the NMI come once a frame, a frame of cycles apart (a 2C02's or a 2C07's
-; frame, whichever the console runs, +-12: the instruction an entry waits for, a DMC fetch), and
-; their entry vectors (margin_enemies) take each one's time from the machine's clock, and the
-; frame's cycles from the last two. Within G_GUARD cycles of the next one, or when the last two
-; were not a frame apart (another mode, one
-; missing: WV_IOK, WV_NOK 0), each instruction is charged at once, its write apart ($5023, the
-; store's reads and write with I set: no boundary inside it). (Left: an interrupt asserted on an
-; instruction's last cycle, which the console takes only after the next one, the pack at once.)
-G_NTSC          = 29780         ; a frame of the 2C02: 262 lines, 3 dots a cycle (one less every other)
-G_PAL           = 33247         ; of the 2C07: 312 lines of 341 dots, 3.2 dots a cycle
-G_JITTER        = 12            ; an entry waits for the instruction it came in, a DMC fetch
-G_GUARD         = 48            ; the entry's clock 8 to 15 cycles after the line's assertion
-G_BASE          = EXT + $300    ; (the entries' records indexed from here)
-WV_PEND         = EXT + $330    ; the cycles queued
-WV_GN           = EXT + $331    ; the instruction's cycles
-WV_GE           = EXT + $332    ; the queue's end in the machine's clock (low, high)
-WV_GEH          = EXT + $333
-WV_IT0          = EXT + $334    ; the last IRQ's entry: the clock (low, high), 1 when a frame
-WV_IOK          = EXT + $336    ; after the one before, that frame's cycles (low, high)
-WV_NT0          = EXT + $339    ; the last NMI's entry, the same
-WV_NOK          = EXT + $33B
-WV_GT0          = EXT + $340    ; scratch
-WV_GT1          = EXT + $341
-WV_GD           = EXT + $342
-WV_VX           = EXT + $343    ; the entries' scratch (an entry may come inside a charge's code)
-WV_VE           = EXT + $344
-WV_VEH          = EXT + $345
-WV_VT           = EXT + $346
-WV_VD           = EXT + $347
-WV_VS           = EXT + $348
+; JSR g_jsr, a JSR's six (3 reads, its 2 pushes, a read); JSR g_r0 after a hook's JSR that is the
+; game's JSR. Each keeps A, X, Y and the flags; a zone JSR and RTS take no game time. The core
+; takes an interrupt in the zone only at the end of a charge that ends a game instruction, polled
+; on its second-to-last game cycle, and a DMC fetch halts the charge's cycles as the game's
+; (WIDESCREEN-EXTENSION.md, lot WAG-CORE2): the original's boundaries and cycles.
 WV_HD           = EXT + $349    ; hold_in's debt
+WV_PARK         = EXT + $350    ; per slot (19): its object parked (in PK_*)
+WV_INPARK       = EXT + $363    ; a parked object's pass in the loop
+WV_WASPK        = EXT + $370    ; per slot: parked, back for the drawing
+WV_XD           = EXT + $383    ; the brackets open (they nest)
+WV_EB           = EXT + $384    ; the list's entry measured (until the next entry)
+WV_RB           = EXT + $385    ; the list read on past the original's stop
+WV_PKX          = EXT + $386    ; parking's scratch
+WV_PKM          = EXT + $387
+WV_PKN          = EXT + $388
+WV_XN           = EXT + $389    ; the inner brackets' cycles owed when the outermost ends
+WV_TOPKN        = EXT + $3A3    ; an object of the margins made since the last park_pend
+WV_PKS          = EXT + $3A4    ; park_pend's X, Y
+WV_RMV          = EXT + $3A6    ; wide_pmove: the original removes this projectile now
+WV_CY           = EXT + $3A7    ; wide_pmove: the speed's carry
+WV_KEEPX        = EXT + $3A8    ; a projectile parked for the game's removal (wide_clr keeps it)
+WV_EA2          = EXT + $3A9    ; ai_tail's A
+WV_NJ           = EXT + $3AA    ; wide_next entered by the patch's JMP
+PK_BASE         = EXT + $400    ; the parked objects' fields: $0400 + 19 k + slot, at + $3000
+PK_PG           = EXT + $640    ; and the pack's tables of them, per slot
+PK_SLEEP        = EXT + $660
+PK_STYPE        = EXT + $680
+PK_INIT         = EXT + $6A0
+PK_MADE         = EXT + $6C0
 
 ; A hook's entry: the zone's timeless bit ($5007 bit 6) set when it is not yet (a state made
 ; without the pack: the reset and wide_nmi that set it have not run), the cycles that ran unheld
@@ -766,6 +823,12 @@ hold_go:
     RTS
 
 
+; The game's instructions a hook stands in for, charged one by one as the extension's rule asks
+; (WIDESCREEN-EXTENSION.md, lot WAG-CORE2): an interrupt is then taken at the original's
+; boundary, on the original's cycle, and a DMC fetch steals the original's cycle. g_rN: an
+; instruction (or its rest) all of whose cycles are reads ($501E N); g_sN: one that ends in its
+; write, N cycles in all ($5024 N-1, then $5023 1); g_jsr: a JSR (3 reads, 2 writes, 1 read).
+; Keep A, X, Y and the flags.
 g_r7:
     PHP
     PHA
@@ -801,15 +864,6 @@ g_r1:
     PHA
     LDA      #1
 g_r:
-    STA      WV_GN
-    JSR      g_near
-    BCS      :+
-    JSR      g_queue
-    PLA
-    PLP
-    RTS
-:   JSR      g_flush0
-    LDA      WV_GN
     STA      WIDE_CHARGE
     PLA
     PLP
@@ -817,231 +871,48 @@ g_r:
 g_s5:
     PHP
     PHA
-    LDA      #5
+    LDA      #4
     BNE      g_s
 g_s4:
     PHP
     PHA
-    LDA      #4
+    LDA      #3
     BNE      g_s
 g_s3:
     PHP
     PHA
-    LDA      #3
+    LDA      #2
     BNE      g_s
 g_s2:
     PHP
     PHA
-    LDA      #2
-g_s:
-    STA      WV_GN
-    JSR      g_near
-    BCS      :+
-    JSR      g_queue
-    PLA
-    PLP
-    RTS
-:   JSR      g_flush0
-    SEI
-    LDX      WV_GN                  ; (X kept below)
-    DEX
-    STX      WIDE_CHARGE
     LDA      #1
-    STA      WIDE_WCHARGE
-    LDX      WV_GT0
+g_s:
+    STA      WIDE_GOON              ; its reads (the instruction goes on)
+    LDA      #1
+    STA      WIDE_WCHARGE           ; its write, the instruction's end
     PLA
     PLP
     RTS
 g_jsr:
     PHP
     PHA
-    LDA      #6
-    STA      WV_GN
-    JSR      g_near
-    BCS      :+
-    JSR      g_queue
-    PLA
-    PLP
-    RTS
-:   JSR      g_flush0
-    SEI
     LDA      #3
-    STA      WIDE_CHARGE
-    LDA      #2
-    STA      WIDE_WCHARGE
+    STA      WIDE_GOON
+    LDA      #$82
+    STA      WIDE_GOON
     LDA      #1
     STA      WIDE_CHARGE
     PLA
     PLP
     RTS
-
-; WV_GN more cycles queued.
-g_queue:
-    LDA      WV_PEND
-    CLC
-    ADC      WV_GN
-    STA      WV_PEND
-    RTS
-
-; The queue run now (before the game's code). Keeps A, X, Y and the flags.
-g_flush:
+; A hook entered by a JSR in place of the game's JSR (its six cycles the game's): the game's
+; boundary after it, where the console takes an interrupt that came in it.
+g_r0:
     PHP
     PHA
-    JSR      g_flush0
-    PLA
-    PLP
-    RTS
-g_flush0:
-    LDA      WV_PEND
-    BEQ      :+
-    STA      WIDE_CHARGE
-    LDA      #$00
-    STA      WV_PEND
-:   RTS
-
-; C set when the queue and WV_GN more cycles may meet an interrupt: the next IRQ or NMI due within
-; G_GUARD cycles of their end, or not foreseen. Keeps X (in WV_GT0 for g_s) and Y.
-g_near:
-    STX      WV_GT0
-    LDA      WV_PEND                ; too long a queue: run it
-    CMP      #200
-    BCS      @yes
-    LDA      WV_IOK
-    BEQ      @yes
-    LDA      WV_NOK
-    BEQ      @yes
-    LDA      WV_PEND                ; the queue's end in the clock
-    CLC
-    ADC      WV_GN
-    CLC
-    ADC      WIDE_CLOCK
-    STA      WV_GE
-    LDA      WIDE_CLOCK_HI
-    ADC      #$00
-    STA      WV_GEH
-    LDX      #WV_IT0 - G_BASE          ; the IRQ's
-    JSR      g_due
-    BCS      @yes
-    LDX      #WV_NT0 - G_BASE          ; the NMI's
-    JSR      g_due
-    BCS      @yes
-    LDX      WV_GT0
-    CLC
-    RTS
-@yes:
-    LDX      WV_GT0
-    SEC
-    RTS
-
-; C set when the queue's end (WV_GE) is the last entry's frame (at G_BASE + X + 3) less
-; G_GUARD or more past that entry (G_BASE + X: its clock, its OK at + 2); G_GUARD past the frame,
-; the entry is missing: its OK cleared.
-g_due:
-    LDA      WV_GE                  ; the time since the entry
-    SEC
-    SBC      G_BASE,X
-    STA      WV_GT1
-    LDA      WV_GEH
-    SBC      G_BASE + 1,X
-    STA      WV_GD
-    LDA      WV_GT1                 ; less the frame
-    SEC
-    SBC      G_BASE + 3,X
-    STA      WV_GT1
-    LDA      WV_GD
-    SBC      G_BASE + 4,X
-    STA      WV_GD
-    LDA      WV_GT1                 ; -G_GUARD or more (the frame +- G_GUARD): near
-    CLC
-    ADC      #G_GUARD
-    LDA      WV_GD
-    ADC      #$00
-    BNE      @no                    ; (below -G_GUARD, or a time wrapped past 64 Ki: far)
-    LDA      WV_GT1
-    CLC
-    ADC      #G_GUARD
-    CMP      #G_GUARD * 2
-    BCC      @yes
-    LDA      #$00                   ; past the frame + G_GUARD: missing
-    STA      G_BASE + 2,X
-@yes:
-    SEC
-    RTS
-@no:
-    LDA      WV_GD                  ; past the frame by 256 or more: missing too
-    BMI      :+
-    LDA      #$00
-    STA      G_BASE + 2,X
-    SEC
-    RTS
-:   CLC
-    RTS
-
-; The interrupts' entries (margin_enemies' vectors, $FFFA and $FFFE): each one's time from the
-; clock, a frame since the last one or not; the queue run first (a hook's queue meeting an
-; interrupt not foreseen). No game time: the entry is the game's, then the game's handler, its
-; registers and flags as they came.
-.macro GVEC t0, handler
-    JSR      hold_in
-    STX      WV_VX
-    PHP
-    PHA
-    JSR      g_flush0
-    LDX      #t0 - G_BASE
-    JSR      g_entry
-    PLA
-    LDX      WV_VX
-    PLP
-    JMP      handler
-.endmacro
-wide_nmiv:      GVEC WV_NT0, NMI_GAME
-wide_irqv:      GVEC WV_IT0, IRQ_GAME
-g_entry:
-    LDA      WIDE_CLOCK             ; the time since the last entry
-    STA      WV_VE
-    SEC
-    SBC      G_BASE,X
-    STA      WV_VT
-    LDA      WIDE_CLOCK_HI
-    STA      WV_VEH
-    SBC      G_BASE + 1,X
-    STA      WV_VD
-    LDA      WV_VE
-    STA      G_BASE,X
-    LDA      WV_VEH
-    STA      G_BASE + 1,X
-    LDA      WV_VT                  ; a frame of the 2C02's, or of the 2C07's (+- G_JITTER)?
-    SEC
-    SBC      #<(G_NTSC - G_JITTER)
-    STA      WV_VS
-    LDA      WV_VD
-    SBC      #>(G_NTSC - G_JITTER)
-    BNE      :+
-    LDA      WV_VS
-    CMP      #G_JITTER * 2 + 1
-    BCC      @frame
-:   LDA      WV_VT
-    SEC
-    SBC      #<(G_PAL - G_JITTER)
-    STA      WV_VS
-    LDA      WV_VD
-    SBC      #>(G_PAL - G_JITTER)
-    BNE      @other
-    LDA      WV_VS
-    CMP      #G_JITTER * 2 + 1
-    BCS      @other
-@frame:
-    LDA      WV_VT                  ; this frame's cycles, for the next
-    STA      G_BASE + 3,X
-    LDA      WV_VD
-    STA      G_BASE + 4,X
-    LDA      #$01
-    STA      G_BASE + 2,X
-    RTS
-@other:
-    LDA      #$00
-    STA      G_BASE + 2,X
-    RTS
+    LDA      #0
+    BEQ      g_r
 
 ; ---------------------------------------------------------------------------------------------
 ; The zone's page 1 ($500B bits 0-5, the code at $2800-$2FFF): the slotless records and the
@@ -1078,25 +949,155 @@ call_margins:
     LDA      #ZONE_P0
     STA      ZONE_REG
     RTS
+call_eskip:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      e_skip
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+call_emake:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      e_make
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+call_frame:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      g_frame
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+call_terr:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      terr_far
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+call_level:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      level_body
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+call_flip:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      flip_page
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+call_bafter:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      blade_after
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+call_wwide:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      win_wide
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+call_pkget:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      pk_get
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+call_pkout:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      pk_out
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+call_pmfar:
+    PHA
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    PLA
+    JSR      pm_far
+    PHA
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+    PLA
+    RTS
+; The objects of the margins made since (a list's making, a margin enemy's children) parked
+; (park_pend). Clobbers A; keeps X and Y.
+call_pkpend:
+    LDA      WV_TOPKN
+    BEQ      :+
+    LDA      #ZONE_P1
+    STA      ZONE_REG
+    JSR      park_pend
+    LDA      #ZONE_P0
+    STA      ZONE_REG
+:   RTS
 
-; C set when object X is one the original does not have now: made by a margin and not yet on the
-; screen's page (where the game makes it), or kept past the game's own band (on the other page, x
-; in [$40, $C0)). Keeps X and Y.
+; C set when object X is one the original does not have now: a margin enemy's child (WV_MADE 2,
+; wherever it goes: the original never makes it), a list's entry made by a margin (WV_MADE 1,
+; on any page until the original makes that entry, brief item 33), or kept past the game's own
+; band (on the other page, x in [$40, $C0)). Keeps X and Y.
 is_extra:
     LDA      WV_OM
     BEQ      @no
-    LDA      OBJ_FLAGS,X
-    LSR      A
-    BCC      @screen
-    LDA      WV_MADE,X
-    BNE      @yes
+    LDA      WV_MADE,X              ; a margin's child (2), or a list's entry a margin made (1):
+    BNE      @yes                   ; the hack's on any page, the screen's too, until the
+    LDA      OBJ_FLAGS,X            ; original makes that entry in its own slot (then dropped,
+    LSR      A                      ; pk_get): its state the original's from its making
+    BCC      @no
     JMP      beyond_band
 @yes:
     SEC
     RTS
-@screen:
-    LDA      #$00
-    STA      WV_MADE,X
 @no:
     CLC
     RTS
@@ -1121,29 +1122,40 @@ owe_time:
 
 ; The time since WV_T0:WV_T1 plus A, owed back.
 owe_since:
-    JSR      g_flush                ; the charges queued first
+    PHA
+    LDA      WV_XD                  ; brackets nest: the outermost ends the hold, an inner
+    BEQ      @none                  ; one adds its A to what is owed then
+    DEC      WV_XD
+    BEQ      @last
+    PLA
     CLC
-    ADC      WIDE_CLOCK
+    ADC      WV_XN
+    STA      WV_XN
+    RTS
+@none:
+    PLA
+    RTS
+@last:
+    LDA      #$00                   ; the game's own code runs on the machine again
+    STA      WIDE_HOLD
+    PLA
+    CLC
+    ADC      WV_XN
     STA      WV_C0
-    LDA      WIDE_CLOCK_HI
+    LDA      #$00
     ADC      #$00
-    STA      WV_C1
-    LDA      WV_C0
-    SEC
-    SBC      WV_T0
-    STA      WV_C0
-    LDA      WV_C1
-    SBC      WV_T1
     STA      WV_C1
     JMP      owe_time
 
-; The clock in WV_T0:WV_T1.
+; A bracket opened: the machine held (the outermost).
 clock_mark:
-    JSR      g_flush                ; the charges queued first
-    LDA      WIDE_CLOCK
-    STA      WV_T0
-    LDA      WIDE_CLOCK_HI
-    STA      WV_T1
+    LDA      WV_XD
+    BNE      :+
+    LDA      #$00
+    STA      WV_XN
+    LDA      #$01                   ; the machine held through the game's code ($501F bit 0):
+    STA      WIDE_HOLD              ; no PPU, APU or DMC time, no interrupt, in the bracket
+:   INC      WV_XD
     RTS
 
 ; A owed back to the game.
@@ -1195,6 +1207,8 @@ player_less_x16:
 ; OM_MAX, by 8), the CPU time, the sprites' high bytes kept per page; then the game's read.
 wide_nmi:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
+    JSR      call_frame             ; (page 1: the brackets closed)
     PHP                             ; the pads' read gets the game's A and flags
     PHA
     LDA      #$20 | LAYOUT_TIMED    ; (a state made without the pack: from here on)
@@ -1242,6 +1256,7 @@ wide_nmi:
 ; the entries from the column of the camera less OM on.
 wide_col:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     STA      WV_A
     LDA      WV_OM
     BEQ      @game
@@ -1251,7 +1266,7 @@ wide_col:
     STA      WV_LO
     LDA      CAMERA_X_HIGH
     SBC      #$00
-    BCC      @take                  ; below 0: every column
+    BCC      @wtake                 ; below 0: every column
     LSR      A
     ROR      WV_LO
     LSR      A
@@ -1263,6 +1278,13 @@ wide_col:
     LDA      WV_A
     CMP      WV_LO
     BCC      @skip
+@wtake:
+    LDA      WV_A                   ; left of the original's column: the original skips it
+    CMP      CAMERA_COLUMN
+    BCS      @take
+    JSR      call_eskip             ; (page 1: its 13 cycles, the entry's bracket opened)
+    LDA      WV_A
+    GO       COL_TAKE
 @take:
     JSR      g_r2                      ; CMP zp 3, BCC 2: 5 reads, the JMP's 3 and 2
     LDA      WV_A
@@ -1284,7 +1306,7 @@ wide_window:
     JSR      hold_in
     SEC
     SBC      CAMERA_X
-    JSR      g_r2                   ; SBC zp
+    JSR      g_r0                   ; SBC zp: the patch's JMP (the SEC the game's, at $E90C)
     STA      $01
     JSR      g_s3                   ; STA zp
     LDA      $00
@@ -1305,6 +1327,9 @@ wide_window:
     BPL      @stop
     JMP      @skip
 :   JSR      g_r3                   ; BEQ taken
+    LDA      WV_RB                  ; past the original's stop (an earlier entry past the 4:3
+    BEQ      @screen                ; screen, the lists not sorted by column): the original never
+    JMP      @far_skip              ; reaches this one, it is not made at the game's edge
 @screen:
     LDA      SCROLL                 ; the game's: on the screen, at the edge the camera goes to
     JSR      g_r3                   ; LDA zp
@@ -1345,101 +1370,71 @@ wide_window:
     JSR      call_take_back         ; the reserve: a slot for the game's own entry
 :   GO       SPAWN_SLOT
 @stop:
-    JSR      g_r2                   ; BMI not taken: to $E919
+    LDA      WV_RB                  ; past the original's stop: the read ends here
+    BEQ      :+
+    JMP      read_end
+:   JSR      g_r2                   ; BMI not taken: to $E919
     GO       SPAWN_STOP
 @skip:
     JSR      g_r3                   ; BMI taken: to $E995
     GO       SPAWN_SKIP
 @wide:
-    LDA      WV_HI
-    BMI      @left
-    CMP      #$01                   ; right: past 256 + OM the read ends
-    BNE      @stop
-    LDA      $01
-    CMP      WV_OM
-    BCS      @stop
-    LDA      #98                    ; an entry the original ends its read before: its 98 cycles
-    JSR      owe_a
-    LDA      SPAWN_ALL              ; a start: every entry of the margin
-    BNE      @margin
-    LDA      SCROLL
-    BPL      @skip
-    LDA      WV_OM                  ; going right: [256 + OM - 4, 256 + OM)
-    SEC
-    SBC      #$04
-    CMP      $01
-    BEQ      @margin
-    BCC      @margin
-    BCS      @skip
-@left:
-    CMP      #$FF
-    BNE      @skip
-    LDA      #$00                   ; left: from -OM on
-    SEC
-    SBC      WV_OM
-    STA      WV_LO
-    LDA      $01
-    CMP      WV_LO
-    BCC      @skip
-    LDA      #73                    ; an entry the original takes as left of its column: 73 more
-    JSR      owe_a
-    LDA      SPAWN_ALL
-    BNE      @margin
-    LDA      SCROLL
-    BMI      @skip
-    LDA      WV_LO                  ; going left: [-OM, -OM + 4)
-    CLC
-    ADC      #$04
-    STA      WV_LO
-    LDA      $01
-    CMP      WV_LO
-    BCS      @skip
-@margin:
-    INY                             ; the kinds the game makes once ($E9B1: $38, $0F) are left
-    LDA      (LIST),Y               ; to its own edge
-    DEY
-    CMP      #$38
-    BEQ      @far_skip
-    CMP      #$0F
-    BEQ      @far_skip
-    JSR      is_record              ; a slotless sleeper's entry: its picture is there
-    BEQ      @far_skip
-    JSR      margin_room            ; the reserve: room for a margin's spawn?
-    BCC      @far_skip
+    JSR      call_wwide             ; (page 1)
+    CMP      #1
+    BEQ      @skip
+    BCC      @stop
+    CMP      #3
+    BNE      @far_skip
     LDA      #$01
     STA      WV_MSP
-    LDA      #13                    ; the entry's 13 cycles charged above, given back as before
-    JSR      owe_a
-    XBEGIN                          ; the making's time, given back at wide_spawned (or wide_fail)
+    JSR      call_emake             ; (page 1: the original's skip charged, the making measured)
     GO       SPAWN_SLOT
 @far_skip:
     JSR      g_r3                   ; BMI taken
     GO       SPAWN_SKIP
 
-; Carry set when a margin's spawn may take a list slot: with margin_reserve, RES_KEEP of the
-; list's slots stay free for the game's own. Keeps X and Y.
-margin_room:
-    LDA      WIDE_OPTIONS_HI
-    AND      #OPT_HI_RESERVE
-    BEQ      @yes
-    TXA
-    PHA
+; The list's next entry (fixed bank $E8EC, in place of LDA ($6B),Y / CMP #$FF, its BEQ kept): the
+; last entry's bracket closed (an entry the original skipped, a margin's making); the list's end
+; past the original's stop ends the read here.
+wide_ent:
+    JSR      hold_in
+    JSR      call_pkpend            ; the entry the margins made
+    LDA      WV_EB
+    BEQ      :+
     LDA      #$00
-    STA      WV_FREE
-    LDX      #LIST_FIRST
-:   LDA      OBJ_TYPE,X
+    STA      WV_EB
+    XEND     0
+    LDA      WV_XD                  ; the bracket's end: the hook's JMP (the LDA (zp),Y's first
+    BNE      :+                     ; three cycles) ran held in it, the original's
+    JSR      g_r3
+:   TYA                             ; LDA (zp),Y 5 (6 across a page), CMP # 2: the JMP 3
+    CLC
+    ADC      LIST
+    BCC      :+
+    JSR      g_r1
+:   LDA      (LIST),Y
+    JSR      g_r2
+    CMP      #$FF
+    JSR      g_r2
     BNE      :+
-    INC      WV_FREE
-:   INX
-    CPX      #LIST_END
-    BNE      :--
-    PLA
-    TAX
-    LDA      WV_FREE
-    CMP      #RES_KEEP + 1
-    RTS
-@yes:
-    SEC
+    LDA      WV_RB
+    BNE      read_end
+    LDA      #$FF
+    CMP      #$FF                   ; (Z set: the game's BEQ to its end)
+:   GO       $E8F0
+; The read ended past the original's stop: its $E919 (LDA #0 / STA $88 / RTS) done here, the time
+; since the original's stop owed (the original's own charged there).
+read_end:
+    LDA      WV_EB
+    BEQ      :+
+    LDA      #$00
+    STA      WV_EB
+    XEND     0
+:   LDA      #$00
+    STA      SPAWN_ALL
+    STA      WV_RB
+    XEND     0
+    LDA      #$00
     RTS
 
 ; The entry made in slot X ($E977, in place of LDA $01 / STA $04E4,X / LDA $88 / BNE / LDA #$80 /
@@ -1447,6 +1442,7 @@ margin_room:
 ; a margin's spawn on the other page (bit 0 too), asleep with margin_freeze.
 wide_spawned:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     LDA      $01                    ; (the JMP is the LDA zp)
     STA      OBJ_X,X
     JSR      g_s5                   ; STA abs,X
@@ -1469,13 +1465,13 @@ wide_spawned:
 :   JSR      g_r3                   ; BNE taken (a start)
     GO       SPAWN_DONE
 @margin:
-    XEND     20                     ; the making since wide_window, and 20 cycles after
     LDA      #$00
     STA      WV_MSP
     LDA      WV_HI                  ; its page: 1 right, $FF left
     STA      WV_PG,X
     LDA      #$01
     STA      WV_MADE,X
+    STA      WV_TOPKN
     LDA      #$81
     STA      OBJ_FLAGS,X
     LDA      WIDE_OPTIONS
@@ -1492,11 +1488,11 @@ wide_spawned:
 ; hook's JMP is the game's JMP; the game's LDX $02 at $E993 is charged.
 wide_fail:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     LDA      WV_MSP
     BEQ      :+
     LDA      #$00
     STA      WV_MSP
-    XEND     0
 :   LDX      $02                    ; the game's LDX zp at $E993 (the JMP is the game's JMP)
     JSR      g_r3
     GO       SPAWN_SKIP
@@ -1504,10 +1500,18 @@ wide_fail:
 ; A slot cleared (the game's $D1A1, in place of LDA #$00 / STA $0400,X): its page the screen's.
 wide_clr:
     JSR      hold_in
-    LDA      #$00                   ; LDA # 2, STA abs,X 4 + its write: the JMP 3 and 3, 1
+    LDA      #$00                   ; (at $D1A3, the LDA # the game's) STA abs,X: the JMP 3, 1, 1
     STA      WV_PG,X
-    STA      OBJ_TYPE,X
-    JSR      g_s4                   ; (its STA's last 3 reads and its write)
+    STA      WV_MADE,X
+    CPX      WV_KEEPX               ; a projectile just parked (wide_pmove): kept parked
+    BNE      :+
+    LDA      #$FF
+    STA      WV_KEEPX
+    LDA      #$00
+    BEQ      :++
+:   STA      WV_PARK,X              ; (a stage's clear: no object of a margin kept)
+:   STA      OBJ_TYPE,X
+    JSR      g_s2                   ; (its STA's last read and its write)
     GO       CLEAR_GO
 
 ; ---------------------------------------------------------------------------------------------
@@ -1563,7 +1567,7 @@ wide_flip:
     JSR      g_r4                   ; LDA abs,X
     JSR      g_r2                   ; AND #
 @go:
-    JSR      flip_page
+    JSR      call_flip
     JSR      g_s5                   ; STA abs,X
     GO       BAND_KEEP
 
@@ -1573,43 +1577,13 @@ wide_flip2:
     JSR      hold_in
     JSR      g_r1                   ; LDA abs,X: its last read
     JSR      g_r2                   ; EOR #
-    JSR      flip_page
+    JSR      call_flip
     JSR      g_s5                   ; STA abs,X
     GO       FLIP2_GO
 
-; Object X's page moved by its x's wrap, its game bit set from it.
-flip_page:
-    LDA      WV_OM
-    BNE      :+
-    STA      WV_PG,X                ; no objects' margin: the game's flip
-    LDA      OBJ_FLAGS,X
-    EOR      #$01
-    STA      OBJ_FLAGS,X
-    RTS
-:   JSR      get_h
-    STA      WV_FL
-    LDA      OBJ_X,X
-    BMI      :+
-    LDA      WV_FL
-    CLC
-    ADC      #$01
-    JMP      :++
-:   LDA      WV_FL
-    SEC
-    SBC      #$01
-:   STA      WV_PG,X
-    BEQ      :+
-    LDA      OBJ_FLAGS,X
-    ORA      #$01
-    STA      OBJ_FLAGS,X
-    RTS
-:   LDA      OBJ_FLAGS,X
-    AND      #$FE
-    STA      OBJ_FLAGS,X
-    RTS
 
-; C set when object X is past the original's band (64 pixels past an edge): on the other page with
-; x in [$40, $C0), or two pages off. Keeps X and Y.
+; C set when object X is past the original's band (64 pixels past an edge): on page 1 with x at
+; $40 or more (256 + 64 on), on page -1 with x below $C0 (-64 off), or two pages off. Keeps X and Y.
 beyond_band:
     JSR      get_h
     BEQ      @no
@@ -1617,12 +1591,14 @@ beyond_band:
     BEQ      @one
     CMP      #$FF
     BNE      @yes
-@one:
-    LDA      OBJ_X,X
-    CMP      #$40
-    BCC      @no
+    LDA      OBJ_X,X                ; page -1: [-64, 0) within
     CMP      #$C0
     BCS      @no
+    BCC      @yes
+@one:
+    LDA      OBJ_X,X                ; page 1: [256, 320) within
+    CMP      #$40
+    BCC      @no
 @yes:
     SEC
     RTS
@@ -1703,88 +1679,13 @@ is_far:
     CLC
     RTS
 
-; The terrain at the screen x WV_TXHI:WV_TXLO and the y in Y, as $EEDC gives it: A and $0C its
-; value ($EF4D: 0, 1, 2, $80 by its class), Y its class, C the value's bit 0, $0D the y. Keeps X.
-terr_far:
-    STY      WV_TY
-    LDA      CAMERA_X               ; its world x: the camera's plus x
-    CLC
-    ADC      WV_TXLO
-    STA      WV_LO
-    LDA      CAMERA_X_HIGH
-    ADC      WV_TXHI
-    STA      WV_HI
-    BMI      @none                  ; left of the world
-    LSR      A                      ; its 16-pixel column
-    LSR      A
-    LSR      A
-    LSR      A
-    STA      WV_B
-    LDA      WV_HI
-    ASL      A
-    ASL      A
-    ASL      A
-    ASL      A
-    STA      WV_A
-    LDA      WV_LO
-    LSR      A
-    LSR      A
-    LSR      A
-    LSR      A
-    ORA      WV_A
-    STA      TERR_LO
-    LDA      WV_B
-    STA      TERR_HI                ; asked: answered at once
-    LDA      WV_TY                  ; the map's row, as the game's ((y + $E0) / 16)
-    CLC
-    ADC      #$E0
-    LSR      A
-    LSR      A
-    LSR      A
-    LSR      A
-    CMP      #12
-    BCS      @none
-    TAY
-    LDA      TERR_KNOWN
-    BEQ      @none
-    LDA      TERR_ROWS,Y
-    AND      #$03
-    JMP      @class
-@none:
-    LDA      #$00
-@class:
-.ifdef TDBG
-    INC      EXT + $3F0             ; (test build: the far queries, the last column, row, class)
-    PHA
-    LDA      WV_LO
-    STA      EXT + $3F1
-    LDA      WV_HI
-    STA      EXT + $3F5
-    LDA      WV_TY
-    STA      EXT + $3F2
-    PLA
-    STA      EXT + $3F3
-    PHA
-    LDA      TERR_KNOWN
-    STA      EXT + $3F4
-    PLA
-.endif
-    TAY
-    LDA      TERR_VALUES,Y
-    STA      $0C
-    LDA      WV_TY
-    STA      $0D
-    LDA      $0C
-    LSR      A
-    LDA      $0C
-    RTS
-
 ; An object's terrain (bank 11 $BF1A, the end of $BEE8, in place of JMP $C07C: A and $10 the x
 ; on the screen, the object's x plus the offset, $08 its page bit flipped when that wrapped, Y the
 ; y): the game's reader within the ring (the JMP for the JMP: no charge). The x on 16 bits: the
 ; object's page, one up when the offset wrapped x below the object's, one down above it.
 wide_oterr:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     PHA
     LDA      WV_OM
     BEQ      @game
@@ -1808,7 +1709,8 @@ wide_oterr:
     JSR      is_far
     BCC      @game
     PLA
-    JMP      terr_far
+    JSR      call_terr
+    RTS
 @game:
     PLA
     JMP      OTERR_GO
@@ -1817,6 +1719,7 @@ wide_oterr:
 ; sector's terrain (nova_attacks_4_3 off).
 wide_bterr:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     PHA
     JSR      blades_wide
     BCC      @game
@@ -1829,7 +1732,8 @@ wide_bterr:
     BCS      :+
     LDA      WV_TXLO
     JMP      TERRAIN
-:   JMP      terr_far
+:   JSR      call_terr
+    RTS
 @game:
     PLA
     JMP      TERRAIN
@@ -1839,10 +1743,13 @@ wide_bterr:
 ; BCS $BDCC / JMP $C025): an object on the other page is removed from 64 pixels past the
 ; screen's edges, x in [$40, $C0); with OM, from 64 + OM past them, its page the pack's.
 ; The game's paths (its branches to $BDCC cross a page: 4 cycles), all reads: kept on the right
-; 10 cycles, on the left 14, removed 15 (charged as the original's x gives them: an object it
-; would remove and the pack keeps is past its band, its time owed with its step).
+; 10 cycles, on the left 14, removed 15 (charged as the original's x gives them). An object the
+; original removes and the pack keeps is parked there and the game's removal runs on its empty
+; slot: the original's step from then on, the object back for its pass from the next frame.
 wide_band:
     JSR      hold_in
+    LDA      #$00
+    STA      WV_RMV
     LDA      OBJ_X,X                ; (a charge per instruction of the game's: an interrupt
     CMP      #$40                   ; that comes in one is taken at its end, as on the console)
     BCS      :+
@@ -1864,11 +1771,19 @@ wide_band:
     JSR      g_r2
     JSR      g_r2                      ; BCS not taken
     JSR      g_r3                      ; JMP $C025
+    INC      WV_RMV                    ; (the original removes it)
 @test:
     JSR      x16_of
     JSR      in_band
     BCC      @remove
-    GO       BAND_KEEP
+    LDA      WV_RMV                 ; kept where the original removes it (the game's own until
+    BEQ      :+                     ; now): parked, and the game's removal run on its empty slot
+    LDA      WV_INPARK              ; at the original's cycles (wide_clr leaves it parked)
+    BNE      :+
+    JSR      call_pkout
+    STX      WV_KEEPX
+    GO       REMOVE
+:   GO       BAND_KEEP
 @remove:
     LDA      #$00
     STA      WV_PG,X
@@ -1887,6 +1802,7 @@ wide_band:
 ; margins cost the game no time; the margin's child page (WV_CPAGE) is cleared around it.
 wide_ai:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     PHP                             ; the step gets the game's A and flags
     STA      WV_EA
     LDA      #$00
@@ -1907,18 +1823,18 @@ wide_ai:
     STA      WV_INIT,X
     JMP      @run
 @sleep:
-    JSR      is_extra               ; the loop's call costs the original nothing for it
+    JSR      is_extra_np            ; the loop's call costs the original nothing for it
     BCC      :+
     LDA      #18                    ; the JSR and the loop's work for a slot in use
     STA      WIDE_DEBT
 :   LDA      WV_EA
     PLP
-    RTS
+    JMP      ai_tail
 @wake:
     LDA      #$00
     STA      WV_SLEEP,X
 @run:
-    JSR      is_extra
+    JSR      is_extra_np
     BCS      @extra
     LDA      WV_EA
     PLP
@@ -1929,7 +1845,7 @@ wide_ai:
     STA      WV_CPAGE
     PLA
     PLP
-    RTS
+    JMP      ai_tail
 @extra:
     XBEGIN                          ; the step's time
     LDA      WV_EA
@@ -1946,15 +1862,23 @@ wide_ai:
     LDX      WV_SX
     LDA      WV_SA
     PLP
-    RTS
+; The step's end: the loop's INX at $8274 is the game's next instruction, done here so that it is
+; charged alone (the patch's JMP at $8274 would hold the INX and the CPX's first read as one).
+ai_tail:
+    STA      WV_EA2
+    PLA                             ; (the patch's JSR's return, $8274)
+    PLA
+    LDA      WV_EA2
+    JMP      wn_nojmp
 
 ; The object loop's move of slot X with the camera and its band (bank 10 $824B, in place of
 ; JSR $BD91): for an object the original does not have now, its time given back.
 wide_shift:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     PHP
     STA      WV_EA
-    JSR      is_extra
+    JSR      is_extra_np
     BCS      @extra
     LDA      WV_EA
     PLP
@@ -1977,6 +1901,111 @@ wide_shift:
 
 
 ; ---------------------------------------------------------------------------------------------
+; Parking (brief item 27). An object the original does not have now (is_extra) leaves its slot to
+; the game between its own passes: at the end of its pass in the object loop (bank 10 $8274) its
+; 29 fields ($0400 + 19 k) and the pack's tables of it go to hack RAM, its slot cleared as the
+; game's clear leaves it ($D1A1: all 0), so that every loop of the game over the slots (the
+; sprites' build, the list's slots, the free slot's search, the touch and blade tests) meets the
+; original's empty slot at the original's cycles. At its slot's turn in the loop ($8246) it comes
+; back for its pass, the original's empty slot charged, and its whole pass measured and owed
+; (WV_INPARK: the step's and the move's own brackets left to it); its touch and blade tests at the
+; touch loop (bank 0 $8844) run for it too, measured and owed. A slot the game took meanwhile (its
+; own spawn, a child): the object moves to a free slot, or is dropped if none is free or the game
+; made its list entry itself.
+is_extra_np:
+    LDA      WV_INPARK
+    BEQ      :+
+    CLC
+    RTS
+:   JMP      is_extra
+
+; The loop's slot test (bank 10 $8246, in place of LDA $0400,X, its BEQ kept).
+wide_loop:
+    JSR      hold_in
+    LDA      WV_PARK,X
+    BEQ      @live
+    JSR      call_pkget             ; C clear: the object back in its slot
+    BCS      @live
+    JSR      g_r1                   ; the original's empty slot: LDA abs,X, BEQ taken to $8274
+    JSR      g_r3
+    LDA      #$01
+    STA      WV_INPARK
+    XBEGIN
+    LDA      OBJ_TYPE,X             ; (not 0)
+    JMP      $8249
+@live:
+    LDA      OBJ_TYPE,X
+    JSR      g_r1
+    BNE      :+
+    JSR      g_r3                   ; BEQ taken: the empty slot's INX next, here
+    JMP      wn_nojmp
+:   GO       $8249
+
+; The loop's next slot (bank 10 $8274, in place of INX / CPX #$13 / BNE $8246): a parked
+; object's pass owed; an object the original does not have parked.
+wide_next:
+    JSR      hold_in
+    LDA      #$01                   ; entered by the patch's JMP (INX, the CPX's first read)
+    BNE      wn_go
+wn_nojmp:                           ; from the step's end or an empty slot: the INX not run yet
+    LDA      #$00
+wn_go:
+    STA      WV_NJ
+    LDA      WV_INPARK
+    BEQ      :+
+    LDA      #$00
+    STA      WV_INPARK
+    XEND     0
+    LDA      WV_NJ
+    BEQ      :+
+    JSR      g_r3                   ; the hook's JMP (INX, the CPX's first read): run held
+:   JSR      call_pkpend            ; its children of the margins
+    LDA      OBJ_TYPE,X
+    BEQ      :+
+    JSR      is_extra
+    BCC      :+
+    JSR      call_pkout
+:   INX                             ; INX 2, CPX # 2, BNE $8246, each charged alone
+    CPX      #$13
+    PHP
+    LDA      WV_NJ
+    BEQ      :+
+    JSR      g_r1                   ; CPX #'s last read (the JMP: the INX and its first)
+    JMP      :++
+:   JSR      g_r2                   ; INX
+    JSR      g_r2                   ; CPX #
+:   PLP
+    GO       $8277                  ; the game's own BNE (a taken branch's early poll the
+                                    ; console's: a charge cannot give it)
+
+; The touch loop's call for slot X (bank 0 $8844, in place of JSR $8851, the next JSR $8C1D the
+; game's): the game's touch test of the slot as it is; a parked object's touch and blade tests
+; then, measured and owed.
+wide_tb:
+    JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
+    JSR      $8851
+    PHP
+    PHA
+    LDA      WV_PARK,X
+    BEQ      @done
+    JSR      call_pkget
+    BCS      @done
+    XBEGIN
+    JSR      $8851
+    JSR      $8C1D
+    XEND     0
+    LDA      OBJ_TYPE,X
+    BEQ      @done
+    JSR      is_extra
+    BCC      @done
+    JSR      call_pkout
+@done:
+    PLA
+    PLP
+    RTS
+
+; ---------------------------------------------------------------------------------------------
 ; The game's own sleep off the screen (D27). An enemy's step tests its flags ($0413) before it
 ; makes a shot or a child, runs a timer, or turns at the screen's edge: off the screen or on the
 ; other page it does none of these. With margin_freeze off, an awake enemy in the margins does them
@@ -1986,7 +2015,6 @@ wide_shift:
 gate:
     JSR      hold_in2               ; (a gate is entered by the stub's JSR)
     JSR      g_r1                      ; LDA abs,X 4: the JMP 3 and 1
-    JSR      g_flush
     LDA      OBJ_FLAGS,X
     BEQ      @done
     AND      #$7E
@@ -2094,118 +2122,83 @@ wide_range:
 ; [$10 - OM, $F0 + OM) of the wide view.
 wide_pmove:
     JSR      hold_in
+    PLA                             ; (the patch's JSR in place of the game's JSR $BD5C at $BD3C:
+    PLA                             ; its return dropped, the game's move called from here)
+    JSR      g_r0
+    JSR      PMOVE_CALL
     PHP
     STA      WV_SA
     LDA      WV_OM
     BNE      @wide
     LDA      WV_SA
     PLP
-    CMP      #$F0                   ; the game's (the JMP: its CMP and the BCS's first read)
+    CMP      #$F0                   ; the game's
+    JSR      g_r2
     BCS      @out5
-    JSR      g_r1                   ; BCS not taken
+    JSR      g_r2                   ; BCS not taken
     CMP      #$10
     JSR      g_r2
     BCC      @out9
     JSR      g_r2                   ; BCC not taken
     JSR      g_r6                   ; RTS
-    JSR      g_flush
     RTS
 @out5:
-    JSR      g_r2                   ; BCS taken
+    JSR      g_r3                   ; BCS taken
     GO       PMOVE_OUT
 @out9:
     JSR      g_r3                   ; BCC taken
     GO       PMOVE_OUT
 @wide:
+    LDA      #$00
+    STA      WV_RMV
     LDA      WV_SA                  ; the game's tests of its 8-bit x, charged
     CMP      #$F0
+    JSR      g_r2
     BCS      :+
-    JSR      g_r1
+    JSR      g_r2
     JSR      g_r2
     CMP      #$10
     BCC      :++
     JSR      g_r2
     JSR      g_r6
-    JMP      :+++
-:   JSR      g_r2
+    JMP      :++++
+:   JSR      g_r3
     JMP      :++
 :   JSR      g_r3
-:   JSR      get_h
-    STA      WV_FL
-    PLP
-    LDA      $0530,X                ; the speed's sign: up with a carry, down without one
-    BMI      @down
-    BCC      @page
-    INC      WV_FL
-    BNE      @page
-    BEQ      @page
-@down:
-    BCS      @page
-    DEC      WV_FL
-@page:
-    LDA      WV_FL
-    STA      WV_PG,X
-    BEQ      @screen
-    LDA      OBJ_FLAGS,X
-    ORA      #$01
-    STA      OBJ_FLAGS,X
-    JMP      @range
-@screen:
-    LDA      OBJ_FLAGS,X
-    AND      #$FE
-    STA      OBJ_FLAGS,X
-    LDA      OBJ_X,X                ; on the screen: bit 7 as $BDCC
-    CMP      #$F8
-    BCS      :+
-    CMP      #$08
-    BCC      :+
-    LDA      OBJ_FLAGS,X
-    AND      #$7F
-    STA      OBJ_FLAGS,X
-    JMP      @range
-:   LDA      OBJ_FLAGS,X
-    ORA      #$80
-    STA      OBJ_FLAGS,X
-@range:
-    LDA      OBJ_X,X                ; x + OM >= $10
-    CLC
-    ADC      WV_OM
-    STA      WV_LO
-    LDA      WV_FL
-    ADC      #$00
-    BMI      @gone
-    BNE      :+
-    LDA      WV_LO
-    CMP      #$10
-    BCC      @gone
-:   LDA      OBJ_X,X                ; x - OM < $F0
-    SEC
-    SBC      WV_OM
-    STA      WV_LO
-    LDA      WV_FL
-    SBC      #$00
-    BMI      @keep
-    BNE      @gone
-    LDA      WV_LO
-    CMP      #$F0
-    BCS      @gone
-@keep:
-    LDA      OBJ_X,X
-    JSR      g_flush
-    RTS
+:   LDA      #$02                   ; the original removes it here: kept, it is the margins'
+    STA      WV_MADE,X
+    STA      WV_RMV
+:   PLP                             ; the speed's carry, for its page (pm_far, page 1)
+    LDA      #$00
+    ROL      A
+    STA      WV_CY
+    JSR      call_pmfar
+    BCS      @keep
 @gone:
     LDA      #$00
     STA      WV_PG,X
     GO       PMOVE_OUT
+@keep:
+    LDA      WV_RMV                 ; the original removes it now (the game's own until now):
+    BEQ      :+                     ; parked, and the game's removal run on its empty slot at the
+    LDA      WV_INPARK              ; original's cycles (wide_clr leaves it parked)
+    BNE      :+
+    JSR      call_pkout
+    STX      WV_KEEPX
+    GO       PMOVE_OUT
+:   LDA      OBJ_X,X
+    RTS
 
 ; The free slot for a child (fixed bank $C653, in place of LDX #$04 / LDA $0400,X, the search of
 ; slots 4-12): the game's search, its time charged as the game's (13 cycles a slot looked at, 15
 ; for the one found, its CLC and RTS 8, less the JMP's 3: 13 n + 14; none free: 123); the slot
-; found takes the child's page (WV_CPAGE, then cleared).
+; found takes the child's page (WV_CPAGE, kept for the step's other children).
 wide_slot:
     JSR      hold_in
-    LDA      #$03                   ; (an instruction at a time: the JMP is the LDX # and the
-    STA      WV_LO                  ; first LDA's first read)
+    JSR      g_r0                   ; (at $C0AC: the patch's JMP is the game's JMP $C653)
+    JSR      g_r2                   ; LDX #
+    LDA      #$04
+    STA      WV_LO
     LDX      #$04
 @loop:
     LDA      WV_LO                  ; LDA abs,X
@@ -2229,7 +2222,6 @@ wide_slot:
     LDA      OBJ_TYPE + $0C         ; the game's last slot looked at, its compare's flags
     CPX      #$0D
     SEC
-    JSR      g_flush
     RTS
 @found:
     JSR      g_r3                   ; BEQ taken
@@ -2243,12 +2235,10 @@ wide_slot:
     STA      OBJ_FLAGS,X
     LDA      WV_CPG                 ; its parent's page
     STA      WV_PG,X
-    LDA      #$01                   ; a margin's child: the original has none
-    STA      WV_MADE,X
-    LDA      #$00
-    STA      WV_CPAGE
-:   CLC
-    JSR      g_flush
+    LDA      #$02                   ; a margin's child: the original never has it
+    STA      WV_TOPKN
+    STA      WV_MADE,X              ; (WV_CPAGE kept: every child of the step is the margin's,
+:   CLC                             ; a shooter's four; wide_ai clears it after the step)
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -2272,23 +2262,6 @@ WV_RROW         = EXT + $2C9
 WV_RI           = EXT + $2CA    ; the record looked at
 SECTOR          = $2A
 ROW             = $2B
-
-; Z set when list entry X has a record. Keeps X and Y.
-is_record:
-    TXA
-    STY      WV_Y
-    LDY      #SL_SIZE - 1
-:   CMP      WV_RID,Y
-    BEQ      @yes
-    DEY
-    BPL      :-
-    LDY      WV_Y
-    LDA      #$01
-    RTS
-@yes:
-    LDY      WV_Y
-    LDA      #$00
-    RTS
 
 ; ---------------------------------------------------------------------------------------------
 ; The objects' distances to the player. The game takes an object's x less the player's on 8 bits
@@ -2354,7 +2327,6 @@ wide_aim:
     LDA      $03                    ; across is the longer: 255
     STA      $04
     LDA      $02
-    JSR      g_flush
     RTS
 
 ; The side (bank 10 $808A, in place of LDA $04E4,X / CMP $04E4): C set when object X is right of
@@ -2374,10 +2346,8 @@ wide_side:
     ASL      A                      ; C: $FF (left) sets it
     BCS      :+
     SEC
-    JSR      g_flush
     RTS
 :   CLC
-    JSR      g_flush
     RTS
 
 ; The distance across (fixed bank $C613, in place of LDA $04E4,X / SEC / SBC $04E4): A the
@@ -2400,7 +2370,6 @@ wide_absdx:
     LDA      WV_XHI
     ASL      A
     LDA      #$FF
-    JSR      g_flush
     RTS
 
 ; A jump's speed toward the player (bank 11 $B77A, in place of LDY #$00 / LDA $04E4 / SEC /
@@ -2410,9 +2379,9 @@ wide_dvel:
     JSR      hold_in
     JSR      far_x16                ; the game's 18 cycles (19 with the DEY), its STY's write
     BCS      :++                    ; last
-    LDY      #$00                   ; (the JMP: the LDY # and the LDA's first read)
+    LDY      #$00                   ; (the game's LDY #, at $B77A; the JMP: the LDA's three reads)
     LDA      OBJ_X
-    JSR      g_r3                   ; LDA abs
+    JSR      g_r1                   ; LDA abs
     SEC
     JSR      g_r2
     SBC      OBJ_X,X
@@ -2428,7 +2397,7 @@ wide_dvel:
     STY      $00
     JSR      g_s3
     GO       DVEL_DONE
-:   JSR      g_r3                   ; the game's path with BCS taken
+:   JSR      g_r1                   ; the game's path with BCS taken
     JSR      g_r2
     JSR      g_r4
     JSR      g_r3
@@ -2568,7 +2537,6 @@ wide_bmove:
     BNE      @out
     JSR      g_r2                   ; BNE not taken
     JSR      g_r6                   ; RTS
-    JSR      g_flush
     RTS
 @out:
     JSR      g_r3                   ; BNE taken: to $DFB3
@@ -2583,9 +2551,8 @@ wide_bmove:
     LDA      WV_B
     ADC      WV_BHI,X
     STA      WV_BHI,X
-    JSR      blade_after
+    JSR      call_bafter
     BCS      @out2
-    JSR      g_flush
     RTS
 @out2:
     GO       BLADE_OUT
@@ -2598,9 +2565,9 @@ wide_bstep:
     JSR      blades_wide
     BCS      :+
     LDA      WV_A
-    CLC                             ; (the JMP: the CLC and the ADC's first read)
+    CLC                             ; (the game's CLC at $DF16; the JMP: the ADC's three reads)
     ADC      OBJ_X,X
-    JSR      g_r3                   ; ADC abs,X
+    JSR      g_r1                   ; ADC abs,X
     STA      OBJ_X,X
     JSR      g_s5                   ; STA abs,X
     TYA
@@ -2610,7 +2577,6 @@ wide_bstep:
     BNE      @out
     JSR      g_r2                   ; BNE not taken
     JSR      g_r6                   ; RTS
-    JSR      g_flush
     RTS
 @out:
     JSR      g_r3                   ; BNE taken: to $DF08
@@ -2625,9 +2591,8 @@ wide_bstep:
     TYA
     ADC      WV_BHI,X
     STA      WV_BHI,X
-    JSR      blade_after
+    JSR      call_bafter
     BCS      @out2
-    JSR      g_flush
     RTS
 @out2:
     GO       BLADE_OUT2
@@ -2643,7 +2608,7 @@ bg_move:
 bg_step:
     LDA      WV_BHI,X
     BNE      bg_done
-    JSR      g_r3
+    JSR      g_r1
 bg_rest:
     JSR      g_s5
     JSR      g_r2
@@ -2652,43 +2617,6 @@ bg_done:
     LDA      WV_BHI,X
     STA      WV_HI
     RTS
-blade_after:
-    LDA      WV_HI
-    BNE      @band
-    LDA      WV_BHI,X               ; the original's high byte: not 0, it removes the blade
-    BEQ      :+
-    JSR      g_r3
-    JMP      @band
-:   JSR      g_r2
-    JSR      g_r6
-@band:
-    JMP      blade_band
-
-; Blade X past its move: kept within OM + 64 of the screen's edges (C clear; bit 7 of its $0413
-; set in a margin, clear on the screen), or out (C set).
-blade_band:
-    LDA      WV_BHI,X
-    BEQ      @screen
-    STA      WV_XHI
-    LDA      OBJ_X,X
-    STA      WV_XLO
-    JSR      in_band
-    BCC      @out
-    LDA      OBJ_FLAGS,X
-    ORA      #$80
-    STA      OBJ_FLAGS,X
-    CLC
-    RTS
-@screen:
-    LDA      OBJ_FLAGS,X
-    AND      #$7F
-    STA      OBJ_FLAGS,X
-    CLC
-    RTS
-@out:
-    SEC
-    RTS
-
 ; The page of a blade's wall test ($DD60, in place of LDA #$00 / STA $08): the other page in a
 ; margin.
 wide_bpage:
@@ -2782,15 +2710,20 @@ wide_bhit:
 ; out another each frame.
 wide_spr:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     JSR      SPRITE_BUILD
     PHP                             ; the registers the build leaves, the game's after it
-    STA      WV_SA
-    STX      WV_SX
-    STY      WV_SY2
+    PHA
+    TXA
+    PHA
+    TYA
+    PHA
     JSR      call_margins
-    LDY      WV_SY2
-    LDX      WV_SX
-    LDA      WV_SA
+    PLA
+    TAY
+    PLA
+    TAX
+    PLA
     PLP
     RTS
 
@@ -2801,6 +2734,7 @@ wide_spr:
 ; more of CPU time (overclock 255), the margin asked for; then the game's call.
 wide_clock:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     PHP
     PHA
     LDA      #$FF
@@ -2817,6 +2751,7 @@ wide_clock:
 ; camera moves by whole pixels ($EA9D, $EAF4): across, no fraction.
 wide_smooth:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     PHP
     PHA
     LDA      MODE
@@ -2827,10 +2762,7 @@ wide_smooth:
     LDA      CAMERA_X_HIGH
     STA      REPORT + 2
     LDA      #$01                   ; x
-    STA      REPORT
-    PLA
-    PLP
-    JMP      FRAME_END
+    .byte    $2C                    ; (BIT abs: the LDA #0 skipped)
 :   LDA      #$00
     STA      REPORT
     PLA
@@ -2844,23 +2776,9 @@ wide_smooth:
 ; test of Start.
 wide_level:
     JSR      hold_in
+    JSR      g_r0                   ; (the patch's JMP or JSR: the game's whole instruction)
     JSR      g_r2                      ; LDA zp 3, AND # 2
-    LDA      PAD_HELD
-    AND      #PAD_SELECT
-    STA      WV_A
-    BEQ      @keep                  ; not held
-    CMP      WV_SELECT              ; held at the last frame too
-    BEQ      @keep
-    INC      CURSOR
-    LDA      CURSOR
-    CMP      #$07
-    BCC      :+
-    LDA      #$00
-    STA      CURSOR
-:   JSR      CURSOR_MOVE
-@keep:
-    LDA      WV_A
-    STA      WV_SELECT
+    JSR      call_level             ; (page 1)
     LDA      PAD_PRESSED
     AND      #PAD_START
     GO       LEVEL_DONE
@@ -3057,6 +2975,10 @@ take_back:
 
 ; (Moved to page 1: the margins' sprites, called through call_margins.)
 spr_margins:
+    JSR      pk_all_in
+    JSR      spr_margins0
+    JMP      pk_all_out
+spr_margins0:
     LDA      #$02
     STA      WIDE_PAGE
     JSR      slotless_capture
@@ -3096,7 +3018,10 @@ draw_object:
     BNE      @out
     LDA      OBJ_FLAGS,X
     AND      #$81
+    BNE      :+
+    LDA      WV_WASPK,X             ; a parked one on the screen: the game's build left it out
     BEQ      @out
+:
     LDY      OBJ_SPRITE,X
     BEQ      @out
     JMP      @go
@@ -3281,6 +3206,607 @@ free_entry:
     SEC
     RTS
 
+; Carry set when a margin's spawn may take a list slot: with margin_reserve, RES_KEEP of the
+; list's slots stay free for the game's own. Keeps X and Y.
+margin_room:
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_HI_RESERVE
+    BEQ      @yes
+    TXA
+    PHA
+    LDA      #$00
+    STA      WV_FREE
+    LDX      #LIST_FIRST
+:   LDA      OBJ_TYPE,X
+    BNE      :+
+    INC      WV_FREE
+:   INX
+    CPX      #LIST_END
+    BNE      :--
+    PLA
+    TAX
+    LDA      WV_FREE
+    CMP      #RES_KEEP + 1
+    RTS
+@yes:
+    SEC
+    RTS
+
+; Z set when list entry X has a record. Keeps X and Y.
+is_record:
+    TXA
+    STY      WV_Y
+    LDY      #SL_SIZE - 1
+:   CMP      WV_RID,Y
+    BEQ      @yes
+    DEY
+    BPL      :-
+    LDY      WV_Y
+    LDA      #$01
+    RTS
+@yes:
+    LDY      WV_Y
+    LDA      #$00
+    RTS
+
+; The window's margins (page 1, from wide_window through call_wwide): an entry past the
+; screen, within the objects' margin. A: 0 the read ends (the game's BMI not taken), 1 the entry
+; left (BMI taken), 2 left in the margin, 3 made in the margin. Keeps X and Y.
+win_wide:
+    LDA      WV_HI
+    BMI      @left
+    CMP      #$01                   ; right: past 256 + OM the read ends
+    BNE      @stop
+    LDA      $01
+    CMP      WV_OM
+    BCS      @stop
+    JSR      rb_open                ; the original ends its read at this entry: measured on
+    LDA      SPAWN_ALL              ; a start: every entry of the margin
+    BNE      @margin
+    LDA      SCROLL
+    BPL      @skip
+    LDA      WV_OM                  ; going right: [256 + OM - 4, 256 + OM)
+    SEC
+    SBC      #$04
+    CMP      $01
+    BEQ      @margin
+    BCC      @margin
+    BCS      @skip
+@left:
+    CMP      #$FF
+    BNE      @skip
+    LDA      #$00                   ; left: from -OM on
+    SEC
+    SBC      WV_OM
+    STA      WV_LO
+    LDA      $01
+    CMP      WV_LO
+    BCC      @skip
+    LDA      SPAWN_ALL
+    BNE      @margin
+    LDA      SCROLL
+    BMI      @skip
+    LDA      WV_LO                  ; going left: [-OM, -OM + 4)
+    CLC
+    ADC      #$04
+    STA      WV_LO
+    LDA      $01
+    CMP      WV_LO
+    BCS      @skip
+@margin:
+    INY                             ; the kinds the game makes once ($E9B1: $38, $0F) are left
+    LDA      (LIST),Y               ; to its own edge
+    DEY
+    CMP      #$38
+    BEQ      @far_skip
+    CMP      #$0F
+    BEQ      @far_skip
+    JSR      is_record              ; a slotless sleeper's entry: its picture is there
+    BEQ      @far_skip
+    JSR      margin_room            ; the reserve: room for a margin's spawn?
+    BCC      @far_skip
+    LDA      #3                     ; made in the margin
+    RTS
+@far_skip:
+    LDA      #2
+    RTS
+@stop:
+    LDA      #0
+    RTS
+@skip:
+    LDA      #1
+    RTS
+
+
+; Parking's routines (page 1). The fields in three runs of 19-byte steps, by X: $0400 (13 of
+; them), $04F7 (13), $05EE (3); parked at + $3000 (PK_BASE).
+.macro SEG_OUT base, n
+    LDX      WV_PKX
+    LDY      #n
+:   LDA      base,X
+    STA      base + PK_BASE - $0400,X
+    LDA      #$00
+    STA      base,X
+    TXA
+    CLC
+    ADC      #19
+    TAX
+    DEY
+    BNE      :-
+.endmacro
+.macro SEG_IN base, n
+    LDX      WV_PKX
+    LDY      #n
+:   LDA      base + PK_BASE - $0400,X
+    STA      base,X
+    TXA
+    CLC
+    ADC      #19
+    TAX
+    DEY
+    BNE      :-
+.endmacro
+.macro SEG_MV base, n
+    LDX      WV_PKX
+    LDY      WV_PKM
+    LDA      #n
+    STA      WV_PKN
+:   LDA      base + PK_BASE - $0400,X
+    STA      base + PK_BASE - $0400,Y
+    TXA
+    CLC
+    ADC      #19
+    TAX
+    TYA
+    CLC
+    ADC      #19
+    TAY
+    DEC      WV_PKN
+    BNE      :-
+.endmacro
+
+; Object X parked (its slot cleared). Keeps X.
+pk_out:
+    STX      WV_PKX
+    SEG_OUT  $0400, 13
+    SEG_OUT  $04F7, 13
+    SEG_OUT  $05EE, 3
+    LDX      WV_PKX
+    LDA      WV_PG,X
+    STA      PK_PG,X
+    LDA      WV_SLEEP,X
+    STA      PK_SLEEP,X
+    LDA      WV_STYPE,X
+    STA      PK_STYPE,X
+    LDA      WV_INIT,X
+    STA      PK_INIT,X
+    LDA      WV_MADE,X
+    STA      PK_MADE,X
+    LDA      #$01
+    STA      WV_PARK,X
+    RTS
+
+; The objects made for the margins since the last call (a list's entry made in a margin, a margin
+; enemy's children), their fields now the game's, parked: every object in a slot the original
+; does not have, so that its loops (the touch and blade tests, the list's slots, the sprites'
+; build) meet its empty slot until their pass. (The list's next entry, $E8EC, follows every
+; making, its end too.) Keeps X and Y.
+park_pend:
+    STX      WV_PKS
+    STY      WV_PKS + 1
+    LDA      #$00
+    STA      WV_TOPKN
+    LDX      #$12
+@loop:
+    LDA      WV_PARK,X
+    BNE      @next
+    LDA      OBJ_TYPE,X
+    BEQ      @next
+    JSR      is_extra
+    BCC      @next
+    JSR      pk_out
+@next:
+    DEX
+    BPL      @loop
+    LDY      WV_PKS + 1
+    LDX      WV_PKS
+    RTS
+
+; Parked object X back (C clear), or moved to a free slot or dropped, slot X the game's (C set).
+; Keeps X.
+pk_get:
+    STX      WV_PKX
+    LDA      PK_MADE,X              ; a list's object whose entry the game made itself: dropped
+    CMP      #$01
+    BNE      @nodup
+    LDY      #LIST_FIRST
+:   LDA      OBJ_TYPE,Y
+    BEQ      :+
+    LDA      OBJ_ENTRY,Y
+    CMP      PK_BASE + $98,X
+    BNE      :+
+    JMP      @drop
+:   INY
+    CPY      #LIST_END
+    BNE      :--
+@nodup:
+    LDA      OBJ_TYPE,X
+    BNE      @taken
+    SEG_IN   $0400, 13
+    SEG_IN   $04F7, 13
+    SEG_IN   $05EE, 3
+    LDX      WV_PKX
+    LDA      PK_PG,X
+    STA      WV_PG,X
+    LDA      PK_SLEEP,X
+    STA      WV_SLEEP,X
+    LDA      PK_STYPE,X
+    STA      WV_STYPE,X
+    LDA      PK_INIT,X
+    STA      WV_INIT,X
+    LDA      PK_MADE,X
+    STA      WV_MADE,X
+    LDA      #$00
+    STA      WV_PARK,X
+    CLC
+    RTS
+@taken:
+    LDY      #LIST_FIRST            ; a free slot: a list's object among the list's slots
+    LDA      PK_MADE,X
+    CMP      #$01
+    BEQ      :+
+    LDY      #$04
+:   LDA      OBJ_TYPE,Y
+    ORA      WV_PARK,Y
+    BEQ      @move
+    INY
+    CPY      #LIST_END
+    BNE      :-
+@drop:
+    LDA      #$00
+    STA      WV_PARK,X
+    SEC
+    RTS
+@move:
+    STY      WV_PKM
+    SEG_MV   $0400, 13
+    SEG_MV   $04F7, 13
+    SEG_MV   $05EE, 3
+    LDX      WV_PKX
+    LDY      WV_PKM
+    LDA      PK_PG,X
+    STA      PK_PG,Y
+    LDA      PK_SLEEP,X
+    STA      PK_SLEEP,Y
+    LDA      PK_STYPE,X
+    STA      PK_STYPE,Y
+    LDA      PK_INIT,X
+    STA      PK_INIT,Y
+    LDA      PK_MADE,X
+    STA      PK_MADE,Y
+    LDA      #$01
+    STA      WV_PARK,Y
+    LDA      #$00
+    STA      WV_PARK,X
+    SEC
+    RTS
+
+; Every parked object back for the drawing (WV_WASPK set), and after it the ones the original
+; does not have parked again.
+pk_all_in:
+    LDX      #$04
+@next:
+    LDA      #$00
+    STA      WV_WASPK,X
+    LDA      WV_PARK,X
+    BEQ      :+
+    JSR      pk_get
+    BCS      :+
+    LDA      #$01
+    STA      WV_WASPK,X
+:   INX
+    CPX      #LIST_END
+    BNE      @next
+    RTS
+pk_all_out:
+    LDX      #$04
+@next:
+    LDA      OBJ_TYPE,X
+    BEQ      :+
+    JSR      is_extra
+    BCC      :+
+    JSR      pk_out
+:   INX
+    CPX      #LIST_END
+    BNE      @next
+    RTS
+; The terrain at the screen x WV_TXHI:WV_TXLO and the y in Y, as $EEDC gives it: A and $0C its
+; value ($EF4D: 0, 1, 2, $80 by its class), Y its class, C the value's bit 0, $0D the y. Keeps X.
+terr_far:
+    STY      WV_TY
+    LDA      CAMERA_X               ; its world x: the camera's plus x
+    CLC
+    ADC      WV_TXLO
+    STA      WV_LO
+    LDA      CAMERA_X_HIGH
+    ADC      WV_TXHI
+    STA      WV_HI
+    BMI      @none                  ; left of the world
+    LSR      A                      ; its 16-pixel column
+    LSR      A
+    LSR      A
+    LSR      A
+    STA      WV_B
+    LDA      WV_HI
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_A
+    LDA      WV_LO
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    ORA      WV_A
+    STA      TERR_LO
+    LDA      WV_B
+    STA      TERR_HI                ; asked: answered at once
+    LDA      WV_TY                  ; the map's row, as the game's ((y + $E0) / 16)
+    CLC
+    ADC      #$E0
+    LSR      A
+    LSR      A
+    LSR      A
+    LSR      A
+    CMP      #12
+    BCS      @none
+    TAY
+    LDA      TERR_KNOWN
+    BEQ      @none
+    LDA      TERR_ROWS,Y
+    AND      #$03
+    JMP      @class
+@none:
+    LDA      #$00
+@class:
+.ifdef TDBG
+    INC      EXT + $3F0             ; (test build: the far queries, the last column, row, class)
+    PHA
+    LDA      WV_LO
+    STA      EXT + $3F1
+    LDA      WV_HI
+    STA      EXT + $3F5
+    LDA      WV_TY
+    STA      EXT + $3F2
+    PLA
+    STA      EXT + $3F3
+    PHA
+    LDA      TERR_KNOWN
+    STA      EXT + $3F4
+    PLA
+.endif
+    TAY
+    LDA      TERR_VALUES,Y
+    STA      $0C
+    LDA      WV_TY
+    STA      $0D
+    LDA      $0C
+    LSR      A
+    LDA      $0C
+    RTS
+
+; The level select's Select (page 1, from wide_level).
+level_body:
+    LDA      PAD_HELD
+    AND      #PAD_SELECT
+    STA      WV_A
+    BEQ      @keep                  ; not held
+    CMP      WV_SELECT              ; held at the last frame too
+    BEQ      @keep
+    INC      CURSOR
+    LDA      CURSOR
+    CMP      #$07
+    BCC      :+
+    LDA      #$00
+    STA      CURSOR
+:   JSR      CURSOR_MOVE
+@keep:
+    LDA      WV_A
+    STA      WV_SELECT
+    RTS
+
+
+; The list's brackets (page 1). e_skip: an entry the original skips at its column test (BCC taken
+; 3, then $E8E7: INY x 4, INX), its time charged, the pack's work on it measured until the next
+; entry ($E8EC). e_make: a margin's making of an entry the original skips here (BMI taken 3,
+; $E995: INY x 4, INX, JMP 3) or does not read (already in a bracket). rb_open: the original's stop
+; (BMI not taken 2, LDA # 2, STA zp 3, RTS 6) charged, the rest of the read measured until its end
+; (read_end). g_frame: a frame's start, no bracket open (a state made mid-read, a reset).
+e_skip:
+    JSR      g_r3
+    JSR      g_r2
+    JSR      g_r2
+    JSR      g_r2
+    JSR      g_r2
+    JSR      g_r2
+    JMP      e_open
+e_make:
+    LDA      WV_EB
+    ORA      WV_RB
+    BNE      e_open
+    JSR      g_r3
+    JSR      g_r2
+    JSR      g_r2
+    JSR      g_r2
+    JSR      g_r2
+    JSR      g_r2
+    JSR      g_r3
+e_open:
+    LDA      WV_EB
+    BNE      :+
+    LDA      #$01
+    STA      WV_EB
+    XBEGIN
+:   RTS
+rb_open:
+    LDA      WV_RB
+    BNE      :+
+    JSR      g_r2
+    JSR      g_r2
+    JSR      g_s3
+    JSR      g_r6
+    LDA      #$01
+    STA      WV_RB
+    XBEGIN
+:   RTS
+; A projectile's page and range in the margins (wide_pmove's far part; the speed's carry in
+; WV_CY): C set when kept.
+pm_far:
+    JSR      get_h
+    STA      WV_FL
+    LDA      WV_CY
+    LSR      A
+    LDA      $0530,X                ; the speed's sign: up with a carry, down without one
+    BMI      pmf_down
+    BCC      pmf_page
+    INC      WV_FL
+    BNE      pmf_page
+    BEQ      pmf_page
+pmf_down:
+    BCS      pmf_page
+    DEC      WV_FL
+pmf_page:
+    LDA      WV_FL
+    STA      WV_PG,X
+    BEQ      pmf_screen
+    LDA      OBJ_FLAGS,X
+    ORA      #$01
+    STA      OBJ_FLAGS,X
+    JMP      pmf_range
+pmf_screen:
+    LDA      OBJ_FLAGS,X
+    AND      #$FE
+    STA      OBJ_FLAGS,X
+    LDA      OBJ_X,X                ; on the screen: bit 7 as $BDCC
+    CMP      #$F8
+    BCS      :+
+    CMP      #$08
+    BCC      :+
+    LDA      OBJ_FLAGS,X
+    AND      #$7F
+    STA      OBJ_FLAGS,X
+    JMP      pmf_range
+:   LDA      OBJ_FLAGS,X
+    ORA      #$80
+    STA      OBJ_FLAGS,X
+pmf_range:
+    LDA      OBJ_X,X                ; x + OM >= $10
+    CLC
+    ADC      WV_OM
+    STA      WV_LO
+    LDA      WV_FL
+    ADC      #$00
+    BMI      pmf_gone
+    BNE      :+
+    LDA      WV_LO
+    CMP      #$10
+    BCC      pmf_gone
+:   LDA      OBJ_X,X                ; x - OM < $F0
+    SEC
+    SBC      WV_OM
+    STA      WV_LO
+    LDA      WV_FL
+    SBC      #$00
+    BMI      pmf_keep
+    BNE      pmf_gone
+    LDA      WV_LO
+    CMP      #$F0
+    BCS      pmf_gone
+pmf_keep:
+    SEC
+    RTS
+pmf_gone:
+    CLC
+    RTS
+
+g_frame:
+    LDA      #$00
+    STA      WIDE_HOLD
+    STA      WV_XD
+    STA      WV_EB
+    STA      WV_RB
+    RTS
+
+; (Moved to page 1: the page's flip, a blade's end of move.)
+; Object X's page moved by its x's wrap, its game bit set from it.
+flip_page:
+    LDA      WV_OM
+    BNE      :+
+    STA      WV_PG,X                ; no objects' margin: the game's flip
+    LDA      OBJ_FLAGS,X
+    EOR      #$01
+    STA      OBJ_FLAGS,X
+    RTS
+:   JSR      get_h
+    STA      WV_FL
+    LDA      OBJ_X,X
+    BMI      :+
+    LDA      WV_FL
+    CLC
+    ADC      #$01
+    JMP      :++
+:   LDA      WV_FL
+    SEC
+    SBC      #$01
+:   STA      WV_PG,X
+    BEQ      :+
+    LDA      OBJ_FLAGS,X
+    ORA      #$01
+    STA      OBJ_FLAGS,X
+    RTS
+:   LDA      OBJ_FLAGS,X
+    AND      #$FE
+    STA      OBJ_FLAGS,X
+    RTS
+
+blade_after:
+    LDA      WV_HI
+    BNE      @band
+    LDA      WV_BHI,X               ; the original's high byte: not 0, it removes the blade
+    BEQ      :+
+    JSR      g_r3
+    JMP      @band
+:   JSR      g_r2
+    JSR      g_r6
+@band:
+    JMP      blade_band
+
+; Blade X past its move: kept within OM + 64 of the screen's edges (C clear; bit 7 of its $0413
+; set in a margin, clear on the screen), or out (C set).
+blade_band:
+    LDA      WV_BHI,X
+    BEQ      @screen
+    STA      WV_XHI
+    LDA      OBJ_X,X
+    STA      WV_XLO
+    JSR      in_band
+    BCC      @out
+    LDA      OBJ_FLAGS,X
+    ORA      #$80
+    STA      OBJ_FLAGS,X
+    CLC
+    RTS
+@screen:
+    LDA      OBJ_FLAGS,X
+    AND      #$7F
+    STA      OBJ_FLAGS,X
+    CLC
+    RTS
+@out:
+    SEC
+    RTS
+
 page1_end:
 ```
 
@@ -3335,7 +3861,10 @@ HOOKS = [
     # / STA $01 / LDA $00 / SBC $69 / BEQ / BMI), the entry made (LDA $01 / STA $04E4,X / LDA $88
     # / BNE / LDA #$80 / STA $0413,X).
     (0xE8F2, 'c5 6d 90 f1', lambda s: jmp(s['wide_col'])),
-    (0xE90C, '38 e5 6a 85 01 a5 00 e5 69 f0 07 30 7c', lambda s: jmp(s['wide_window'])),
+    # The list's next entry (LDA ($6B),Y / CMP #$FF): the last entry's measure ended, the list's
+    # end past the original's stop.
+    (0xE8EC, 'b1 6b c9', lambda s: jmp(s['wide_ent'])),
+    (0xE90D, 'e5 6a 85 01 a5 00 e5 69 f0 07 30 7c', lambda s: jmp(s['wide_window'])),
     (0xE977, 'a5 01 9d e4 04 a5 88 d0 05 a9 80 9d 13 04', lambda s: jmp(s['wide_spawned'])),
     # The removal band of the objects on the other page (bank 11: LDA $04E4,X / CMP #$40 / BCC /
     # CMP #$C0 / BCS / JMP $C025).
@@ -3347,7 +3876,7 @@ HOOKS = [
     ((11, 0xBDB6), 'bd 13 04 29 01 d0 07 bd 13 04 09 01 d0 05 bd 13 04 29 fe 9d 13 04',
      lambda s: jmp(s['wide_flip'])),
     ((11, 0xA24C), 'bd 13 04 49 01 9d 13 04', lambda s: jmp(s['wide_flip2'])),
-    (0xD1A1, 'a9 00 9d 00 04', lambda s: jmp(s['wide_clr'])),
+    (0xD1A3, '9d 00 04', lambda s: jmp(s['wide_clr'])),
     (0xE94E, '4c 93 e9', lambda s: jmp(s['wide_fail'])),
     (0xE95A, '4c 93 e9', lambda s: jmp(s['wide_fail'])),
     # The terrain past the map's ring (D31): an object's (bank 11 $BF1A, the end of $BEE8: JMP
@@ -3359,14 +3888,19 @@ HOOKS = [
     ((11, 0xB749), 'bd e4 04 c9 10 90 07 c9 f0 b0 03', lambda s: jmp(s['wide_range'])),
     # A projectile's move (bank 11 $BD3F, after its x moved by its speed: CMP #$F0 / BCS / CMP #$10
     # / BCC / RTS): its page on wraps, removed past the wide view's [$10, $F0).
-    ((11, 0xBD3F), 'c9 f0 b0 4b c9 10 90 47 60', lambda s: jmp(s['wide_pmove'])),
+    ((11, 0xBD3C), '20 5c bd c9 f0 b0 4b c9 10 90 47 60', lambda s: jsr(s['wide_pmove'])),
     # Asleep enemies (margin_freeze, its bit read by the code): the object loop's step (bank 10,
     # JSR $827A).
     ((10, 0x8271), '20 7a 82', lambda s: jsr(s['wide_ai'])),
     ((10, 0x824B), '20 91 bd', lambda s: jsr(s['wide_shift'])),
+    # Parking (brief item 27): the object loop's slot test (LDA $0400,X) and its next slot (INX /
+    # CPX #$13), the touch loop's call for a slot (bank 0, JSR $8851).
+    ((10, 0x8246), 'bd 00 04', lambda s: jmp(s['wide_loop'])),
+    ((10, 0x8274), 'e8 e0 13', lambda s: jmp(s['wide_next'])),
+    ((0, 0x8844), '20 51 88', lambda s: jsr(s['wide_tb'])),
     # The game's own sleep off the screen (D27): its tests of an enemy's flags before a shot, a
     # child, a timer or a turn; and the free slot a child takes, put on its parent's page.
-    (0xC653, 'a2 04 bd 00 04', lambda s: jmp(s['wide_slot'])),
+    (0xC0AC, '4c 53 c6', lambda s: jmp(s['wide_slot'])),
     ((10, 0x820D), 'bd 13 04', lambda s: jmp(s['wide_gate_820d'])),
     ((10, 0x85D4), 'bd 13 04', lambda s: jmp(s['wide_gate_85d4'])),
     ((10, 0x8722), 'bd 13 04', lambda s: jmp(s['wide_gate_8722'])),
@@ -3393,7 +3927,7 @@ HOOKS = [
     ((10, 0x801E), 'bd e4 04 85 04 bd be 04', lambda s: jmp(s['wide_aim'])),
     ((10, 0x808A), 'bd e4 04 cd e4 04', lambda s: jmp(s['wide_side'])),
     (0xC613, 'bd e4 04 38 ed e4 04', lambda s: jmp(s['wide_absdx'])),
-    ((11, 0xB77A), 'a0 00 ad e4 04 38 fd e4 04 b0 01 88 84 00', lambda s: jmp(s['wide_dvel'])),
+    ((11, 0xB77C), 'ad e4 04 38 fd e4 04 b0 01 88 84 00', lambda s: jmp(s['wide_dvel'])),
     ((11, 0xBC22), 'ad e4 04 bc e4 04 20 4c bc', lambda s: jmp(s['wide_dvel4'])),
     ((11, 0xBA0E), 'ad e4 04 18 7d c8 05 85 12 bd e4 04 38 e5 12 85 12',
      lambda s: jmp(s['wide_dtarget'])),
@@ -3403,7 +3937,7 @@ HOOKS = [
     # SEC / SBC $04E4,X) and the enemy's test of the blades' hit (bank 0, LDA $0413,X).
     (0xDD20, '9d e4 04', lambda s: jmp(s['wide_bspawn'])),
     (0xDFA7, '7d e4 04 9d e4 04 98 69 00 d0 01 60', lambda s: jmp(s['wide_bmove'])),
-    (0xDF16, '18 7d e4 04 9d e4 04 98 69 00 d0 e6 60', lambda s: jmp(s['wide_bstep'])),
+    (0xDF17, '7d e4 04 9d e4 04 98 69 00 d0 e6 60', lambda s: jmp(s['wide_bstep'])),
     (0xDD60, 'a9 00 85 08', lambda s: jmp(s['wide_bpage'])),
     (0xDF54, 'ad e4 04 38 fd e4 04', lambda s: jmp(s['wide_bdx'])),
     ((0, 0x8C4D), 'bd 13 04', lambda s: jmp(s['wide_bhit'])),
@@ -3556,7 +4090,7 @@ def pack(data, out):
     resident = {name for name, at in sym.items() if at < 0x2800}
     for name in ('far_x16', 'x16_of', 'get_h', 'in_band', 'clear_slot_timed',
                  'beyond_band', 'call_capture', 'wide_clr', 'owe_since',
-                 'owe_time', 'clock_mark', 'call_margins', 'g_flush'):
+                 'owe_time', 'clock_mark', 'call_margins', 'is_extra', 'owe_a'):
         assert name in resident or name not in sym, f'{name} is not resident'
     page1 = 0x2000 + ((sym['page1_end'] - 0x2800 + 0xFF) & ~0xFF)
     used = page1
@@ -3598,12 +4132,6 @@ def pack(data, out):
         for place, original, new in HOOKS:
             if bank8k(place)[1] not in drop:
                 hook(margin, place, original, new)
-        # The interrupts' vectors: each entry's time taken from the clock (the charges' foresight
-        # of the IRQ's split and the NMI), then the game's handler.
-        for place, name in ((0xFFFA, 'wide_nmiv'), (0xFFFE, 'wide_irqv')):
-            at = offset_of(place)
-            hook(margin, place, data[at:at + 2].hex(),
-                 lambda s, n=name: bytes([s[n] & 0xFF, s[n] >> 8]))
     for component, label, label_fr, places in AIDS:
         group = result.component(component).group(component, label=label, label_fr=label_fr)
         for place, original, new in places:

@@ -54,3 +54,13 @@ Power Blade widescreen pack, branch feat/wag-powerblade (packs: wag-powerblade, 
   - Drawing code moved to the zone's page 1 (`call_margins`) for room.
   - Results: see the doc's section 5 and the agent's report.
 - Doc: docs/hacks/powerblade/WIDESCREEN-HACK.md.
+
+- Judge round (2026-12-30, main session): an entry read past the original's stop (the lists are
+  not sorted by column) is no longer made at the game's edge (sector 2 entries 8 and 10 were made
+  by the pack only); `beyond_band` takes page 1 from x `$40` and page -1 below `$C0` (objects past
+  the original's band kept slots at margins past 128). Births of sectors 0-6 at 128 and sector 2
+  at 248 the original's; no object past the band in a slot at margin 248. The DMC case of round 3
+  is gone with core lot 2: `0x6E1` at margin 0, the RAM equal every 500 frames over 6000 (USA and
+  Europe PAL), `$22` included. The doc regenerated (the charge queue and foresight text removed),
+  the packs and docs of the pack repo in step. Open: Power Blazer (Japan) needs its own port
+  (mapper 33, 76 of 77 places moved): the game is not complete for A12; one grey pixel at x 255.
