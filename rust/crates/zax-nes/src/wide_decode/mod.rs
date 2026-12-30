@@ -18,6 +18,7 @@ mod batman;
 mod bioniccommando;
 mod buckyohare;
 mod adventureisland2;
+mod powerblade;
 mod gremlins2;
 mod superdodgeball;
 mod battleofolympus;
@@ -424,6 +425,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
         bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
+        powerblade::SOURCE_CRC | powerblade::SOURCE_CRC_EUROPE => Some(&powerblade::PowerBlade),
         gremlins2::SOURCE_CRC
         | gremlins2::SOURCE_CRC_EUROPE
         | gremlins2::SOURCE_CRC_EUROPE_BETA

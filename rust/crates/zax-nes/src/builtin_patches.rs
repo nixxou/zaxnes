@@ -606,6 +606,105 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
     },
 ];
 
+/// Name of the Power Blade (USA) widescreen patch.
+pub const POWERBLADE_USA: &str = "Power Blade (USA) widescreen";
+/// Name of the Power Blade (Europe) widescreen patch.
+pub const POWERBLADE_EUROPE: &str = "Power Blade (Europe) widescreen";
+
+const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
+    // The sector's list makes its enemies at the wide view's edges and they live, move and are
+    // drawn in the whole margin (their page kept by the pack, -2 to 2; past the game's collision
+    // map the sector's terrain from ROM through the decoder's terrain port), their distances to
+    // Nova on 16 bits, their shots and children on their own page with
+    // margin_freeze off; the game code run for them owed back to the game's time (no lag of their
+    // own): the pack's `margin_enemies` component.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An entry the margins make ahead runs its first step (its picture), then waits until it is on
+    // the screen's page, where the game makes it.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (made ahead, woken at the screen's edge)",
+        label_fr: "Ennemis endormis dans les marges (faits en avance, r\u{e9}veill\u{e9}s au bord de l'\u{e9}cran)",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies (and their pictures) drawn in grey.
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // On: Nova's blades removed at the screen's edge, as the original. Off: they fly into the
+    // margins (to 64 pixels past the objects' margin), find the walls and hit the enemies there.
+    HackOption {
+        key: "nova_attacks_4_3",
+        label: "Nova's blades limited to 4:3",
+        label_fr: "Lames de Nova limit\u{e9}es au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // A margin's spawn leaves two of the list's six slots free and waits when it cannot; when the
+    // game's own edge finds them full, it takes back a slot the margins hold.
+    HackOption {
+        key: "margin_reserve",
+        label: "Room kept for the screen's enemies (the margins leave two slots free)",
+        label_fr: "Place gard\u{e9}e pour les ennemis de l'\u{e9}cran (les marges laissent deux emplacements libres)",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back: a picture drawn by the game's metasprites until the
+    // game's own edge makes it.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until the screen's edge)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au bord de l'\u{e9}cran)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($69:$6A) reported at the NMI's last call, in play.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // An enemy's touch or shot costs no life, the time's end no longer kills and the power suit is
+    // not worn down; the pits and the deadly tiles still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (no time out; pits and spikes still kill)",
+        label_fr: "Invincible (pas de fin du temps ; les trous et les pics tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Select on the sector map moves the cursor to the next of the seven places, the gate too;
+    // Start begins that sector the game's way.
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select on the sector map: next sector, the gate too)",
+        label_fr: "Choix du niveau (Select sur la carte des secteurs : secteur suivant, la porte aussi)",
+        bit: 4,
+        default: false,
+    },
+];
+
 /// Name of the Legend of Kage, The (USA) widescreen patch.
 pub const LEGEND_OF_KAGE_USA: &str = "The Legend of Kage (USA) widescreen";
 
@@ -1277,7 +1376,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 286] = [
+const CATALOGUE: [BuiltinPatch; 288] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6940,6 +7039,47 @@ const CATALOGUE: [BuiltinPatch; 286] = [
         boot_zone: true,
         zone_data: true,
         idle_loop: Some((0x82F8, 0x82FA)),
+    },
+    BuiltinPatch {
+        name: POWERBLADE_USA,
+        game: "Power Blade",
+        rom_name: "Power Blade (USA)",
+        source_crc: 0x5CF5_36F4,
+        // A hack pack (`powerbladewide`, `tools/build.py --pack`): the code in the zone fantome, the
+        // hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/powerblade.rs`: the sector's screens from the game's screen data). The game
+        // runs in its NMI; the reset ends in its main loop at $F1FF (INC $22 / LDA $22 / ADC $1B /
+        // STA $22 / JMP $F1FF), which only stirs $22 between two NMIs: the overclock ends there.
+        bps: &[],
+        pack_file: "powerblade-widescreen.zxpk",
+        options: POWERBLADE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF1FF, 0xF209)),
+    },
+    BuiltinPatch {
+        name: POWERBLADE_EUROPE,
+        game: "Power Blade",
+        rom_name: "Power Blade (Europe)",
+        source_crc: 0xD0DF_525E,
+        // The European build (PAL): the USA's code at every place the hack uses but in the NMI,
+        // rewritten from $F245 on (its places 9 bytes on): its own PAL pack of the same sources
+        // (`powerbladewide`, `tools/build.py`, `EUROPE_PLACES`, `-D EUROPE`); the decoder's tables
+        // are the USA's. The main loop at $F1FF, as the USA's.
+        bps: &[],
+        pack_file: "powerblade-europe-widescreen.zxpk",
+        options: POWERBLADE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF1FF, 0xF209)),
     },
     BuiltinPatch {
         name: CLASHATDEMONHEAD_USA,
