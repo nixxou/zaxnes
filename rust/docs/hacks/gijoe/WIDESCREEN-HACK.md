@@ -105,11 +105,13 @@ fan translations and trainers get the same pack (section 5).
     margin, takes a slot as on the screen (the game's request at `$C143`, the original's path), and
     an object of the 4:3 screen that takes it back hides the margins' sprites built with it for
     that frame. An object the original does not have (its turn held, below) changes no slot: the
-    slots `$07C4`-`$07CF` are kept through the hold and put back at its end, and it is drawn only
-    with a set already loaded (another frame, not drawn). The extension's second sprite page is
-    drawn with the game's CHR banks of the moment, 8x8 only: margin graphics of their own would
-    need a CHR bank per sprite of the second page (for example a 1 KiB bank number in the flags
-    byte `$5401 + 4n`, fetched by the core for that sprite alone), which the core does not have.
+    slots `$07C4`-`$07CF` are kept through the hold and put back at its end. With its set already
+    in a slot it is drawn with that slot's tiles; otherwise (`wide_graphics_x`) it is drawn from
+    its set's own CHR bank: a set is the 1 KiB bank the game puts in a slot's MMC3 register (R3-R5
+    take `$07C4`-`$07C6` raw, `$82DF` and `$EFF3`), so the object's sprites take slot 0's tiles
+    (`$3B` = `$40`, its slot counted apart, `OWN_SLOT`) and their second-page entries carry the
+    extension's own-bank flag (`$5401 + 4n` bit 1) and that bank (`$5402 + 4n`): the core reads
+    their patterns from it, whatever banks the game shows, the game's slots untouched.
   An object in a margin acts as the original's off the screen: it does not collide (the game's
   test), and the game's soldiers that sleep off the screen (`$E7BE`) sleep there too.
 - **Asleep enemies** (`margin_freeze`, tint `margin_freeze_tint`). An entry of the lists made in a
@@ -357,21 +359,12 @@ pack may lose sync after many busy frames.
   stage 1-1's margins are the USA's (French, Indonesian and `t3` looked at). The mapper 238 pirate
   (`contra_fighter_unl`) is refused.
 - Open points:
-  - Held objects drawn without their graphics: an object the original does not have changes no
-    graphics slot (above), so its turn draws only when its set is already in one of the game's
-    slots. Over the six scripts at margin 128 (7E1, play frames 4200-6600), a held object was not
-    drawn on 16 to 23% of the frames (393 to 544 frames of 2401, 1.0 to 1.5 objects per such
-    frame, runs up to 210 frames): a margin enemy missing for seconds, not a flicker. The cure is
-    a core feature: a CHR bank per sprite of the second page. Proposed: a flag in the sprite's
-    flags byte (`$5401 + 4n`, bit 1: own bank) and a table of one 1 KiB CHR bank number per
-    second-page sprite (for example `$5500 + n`); the core fetches that sprite's pattern bytes
-    from that bank (an 8x16 sprite's two tiles from the same aligned 1 KiB, as on the console's
-    banks), whatever the game's banks are. The pack then writes the bank its set maps to (the
-    game's own map, `MAP_BANK`) and leaves the game's slots alone. Pack-side, nothing exact fits:
-    drawing with the last set loaded for the kind shows wrong tiles when another kind took the
-    slot; taking a slot the original leaves unused this frame changes the game's slot state
-    (its next request then takes another path, the leak this hold closed); the mapper (MMC3, CHR
-    ROM) has no spare bank to copy a kind's tiles into.
+  - Held objects drawn from their own CHR bank (above, core lot WAG-CORECHR): before it, a held
+    object whose set was not loaded was not drawn on 16 to 23% of the frames at margin 128 (six
+    scripts, 7E1, play frames 4200-6600, runs up to 210 frames). Checked since on the script
+    `t40` (6600 frames from power-on, 7E1, margin 128, every 10th frame): own-bank sprites on 53 of
+    the 240 sampled play frames of 4200-6600 (the frames the objects were missing before), drawn
+    with whole pictures in the margins.
   - A player's shot the scroll correction (`$B475`) takes past the 4:3 edge with attacks out of
     4:3 is kept in the margin; the original wraps its low byte, and removes it at its next edge
     test when that byte is below 8 (marked then, as the others). When the wrapped byte is 8 or
@@ -412,6 +405,9 @@ WIDE_LAYOUT     = EXT + $007    ; bit 2: the second sprite page, bits 6-7: the h
 WIDE_CHARGE     = EXT + $01E    ; W: in the hold, the machine runs that many CPU cycles now
 WIDE_HOLD       = EXT + $01F    ; W: bit 0, the hold kept through the game's code (dropped at a frame's start)
 WIDE_DEBT       = EXT + $020    ; W: in the hold, cycles the machine stays held once the zone is left
+WIDE_WCHARGE    = EXT + $023    ; W: in the hold, write cycles of a game instruction, ending it
+WIDE_GOES       = EXT + $024    ; W: in the hold, cycles of a game instruction that goes on
+                                ; (bit 7: writes), no interrupt at their end (lot WAG-CORE2)
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
 PAGE2           = EXT + $300    ; the second sprite page (64 sprites, OAM format)
@@ -474,7 +470,10 @@ WV_DRAWN        = EXT + $270    ; per slot: a picture was drawn since it was mad
 BUF             = EXT + $500    ; the margins' sprites of the frame being built (64 x 4)
 BUF_HI          = EXT + $600    ; their x's high bytes
 BUF_FLAGS       = EXT + $640    ; their flags (bit 0: grey)
-BUF_SLOT        = EXT + $680    ; their graphics slot ($80 of $C143)
+BUF_SLOT        = EXT + $680    ; their graphics slot ($80 of $C143; OWN_SLOT: their own bank)
+BUF_BANK        = EXT + $B00    ; their own CHR bank (1 KiB), with OWN_SLOT
+WV_OWNSET       = EXT + $B40    ; the held object's set, not loaded: its own bank
+OWN_SLOT        = 6             ; past the game's six ($C143)
 WV_SV0          = EXT + $6E9    ; scan_margins: the game's span kept (4 bytes), X and Y
 WV_SV1          = EXT + $6EA
 WV_SV2          = EXT + $6EB
@@ -508,7 +507,6 @@ WV_RB8          = EXT + $724    ; the game's random state ($B8, $B9) kept throug
 WV_RB9          = EXT + $725
 WV_IZN          = EXT + $726    ; the page an NMI or IRQ broke into
 WV_IZI          = EXT + $727
-WV_NODRAW       = EXT + $728    ; the held turn's set is not loaded: not drawn
 WV_HX           = EXT + $729
 WV_GS           = EXT + $740    ; the graphics slots kept through a hold (12)
 WV_SMARK        = EXT + $750    ; per enemy shot: made by the hack's held work
@@ -526,8 +524,6 @@ WV_PZ           = EXT + $9B1    ; the game's $00/$01 kept (2 bytes)
 WV_PY           = EXT + $9B3    ; pshot_kept: Y kept
 WV_PEDGE        = EXT + $9B4    ; the edge test's site: 0 $B48C, 1 $B27C
 WV_PX           = EXT + $9B5    ; the shot's X through the stack's read
-WV_NDASK        = EXT + $9B8    ; NDCOUNT builds: the held turns' graphics requests (16 bits)
-WV_NDCNT        = EXT + $9BA    ; and those not drawn, the set not loaded (16 bits)
 WV_ZP           = EXT + $A00    ; the game's scratch kept through a hold ($10-$3F, $F0-$F8, $74)
 WV_SHELD        = EXT + $72A    ; the shot loop's entry is held
 MARK_AHEAD      = 1             ; a list's entry made before the game's read-ahead reached it
@@ -538,6 +534,18 @@ WIDE_ZONE       = EXT + $00B
 ZONE_PAGE0      = $C0
 ZONE_PAGE1      = $C1
 ZONE_PAGE2      = $C2
+ZONE_PAGE3      = $C3
+
+; The write patterns of CYC (lot WAG-CORE2, WIDESCREEN-EXTENSION.md): $80 + writes * $10 + reads.
+W_ZP            = $92           ; STA zp, PHA, PHP: 2 reads, 1 write
+W_ABS           = $93           ; STA abs, STA zp,X: 3 reads, 1 write
+W_ABSX          = $94           ; STA abs,X / abs,Y: 4 reads, 1 write
+W_INCA          = $A4           ; INC abs: 4 reads, 2 writes
+W_INCAX         = $A5           ; INC abs,X: 5 reads, 2 writes
+W_JSR           = $FF           ; JSR
+W_BR            = $83           ; a branch taken in its page (3 reads): the 6502 does not poll
+                                ; on its last cycle, so no interrupt at its end ($5024 3); the
+                                ; next charge's end takes it
 
 ; CYC c1, c2, ...: the game's instructions' cycles given back one instruction at a time (a charge
 ; each, $501E), so that an interrupt asserted in one is taken at that instruction's end, as on the
@@ -546,8 +554,24 @@ ZONE_PAGE2      = $C2
 ; the flags kept; ignored in the hold.
 .macro CYC1 c
 .ifnblank c
-.if (c) > 0
-    LDA      #(c)
+.if (c) = W_JSR
+    LDA      #3                     ; JSR: 3 reads, 2 writes, 1 read
+    STA      WIDE_GOES
+    LDA      #$82
+    STA      WIDE_GOES
+    LDA      #1
+    STA      WIDE_CHARGE
+.elseif (c) >= $80
+.if ((c) & $0F) > 0
+    LDA      #((c) & $0F)           ; an instruction ending in writes: its reads, then its writes
+    STA      WIDE_GOES
+.endif
+.if ((c) >> 4) & 7
+    LDA      #(((c) >> 4) & 7)
+    STA      WIDE_WCHARGE
+.endif
+.else
+    LDA      #(c)                   ; 0: an instruction that ended under the site's JMP
     STA      WIDE_CHARGE
 .endif
 .endif
@@ -834,6 +858,11 @@ to_p2:
     PHA
     LDA      #ZONE_PAGE2
     BNE      to_page
+to_p3:
+    PHP
+    PHA
+    LDA      #ZONE_PAGE3
+    BNE      to_page
 to_p1:
     PHP
     PHA
@@ -848,6 +877,11 @@ to_page:
 ; or page 0's: A, X, Y and the flags passed both ways.
 .macro P1_CALL target
     JSR      to_p1
+    JSR      target
+    JMP      to_p0
+.endmacro
+.macro P3_CALL0 target
+    JSR      to_p3
     JSR      target
     JMP      to_p0
 .endmacro
@@ -918,7 +952,7 @@ p2_pshot_settle:
 p2_pshot_kept:
     P2_CALL0 pshot_kept_x
 wide_step:
-    P2_CALL0 wide_step_x
+    P3_CALL0 wide_step_x
 p2_settle:                          ; from page 0
     P2_CALL0 shadow_settle_x
 p1_sleep_cost:
@@ -940,6 +974,9 @@ wide_test:
     JSR      wide_test_x
     JMP      to_p1
 wide_copy:
+    JSR      p1_copy
+    JMP      $C526                  ; the game's call after STA $65 (its JSR charged)
+p1_copy:
     P1_CALL  wide_copy_x
 wide_edge:
     P1_CALL  wide_edge_x
@@ -1068,22 +1105,27 @@ shot_set_hi:
     STA      WV_BGHI
     RTS
 
-; The table's allocator ($DD0B, in place of BNE $DD0F / CLC / RTS): a free shot found, its high
+; The table's allocator ($DD06, in place of LDA $05C0,X / CMP #$FF / BNE $DD0F / CLC / RTS, each
+; turn of its loop): a free shot found, its high
 ; byte 0 (the player's shots start on the screen).
 wide_shot_alloc:
     JSR      hold_in
+    CYC      1, 2                   ; the LDA's rest (the site's JMP its 3), CMP #$FF
+    LDA      $05C0,X
+    CMP      #$FF
     BEQ      @free
     LDA      WV_PMARK,X             ; one the original removed: free there, moved out of the way
     BEQ      @next
     JSR      p2_pshot_out
 @free:
-    CYC      1, 6
+    CYC      2, 2, 6                ; BNE, CLC, RTS
     LDA      #$00
     STA      SHOT_HI,X
     STA      WV_PMARK,X
     CLC
     RTS
 @next:
+    CYC      W_BR                      ; BNE taken
     JMP      $DD0F
 
 ; The loop's start of a shot (bank $0D $AF8B, in place of LDA #$00 / STA $21 / STA $23).
@@ -1442,96 +1484,19 @@ wide_ahead:
 ; centre is past [-40 - OM, 297 + OM); without, the game's own test.
 wide_band:
     JSR      hold_in
-    ADJ      3 - 5                  ; the game's LDA $47 and LSR, the site's JMP
-    LDA      WV_OM
-    BNE      :+
-    LDA      $47
+    JSR      p3_band
+    CMP      #$01
+    BEQ      @y
+    BCS      @remove
+    LDA      $47                    ; without OM: the game's own band
     LSR      A
     JMP      BAND_GAME
-:   LDA      $47
-    LSR      A
-    STA      $10
-    LDA      $46
-    LSR      A
-    STA      $11
-    CLC
-    LDA      $20
-    ADC      $10
-    STA      $24
-    LDA      $21
-    ADC      #$00
-    STA      $25
-    CLC
-    LDA      $22
-    ADC      $11
-    STA      $26
-    LDA      $23
-    ADC      #$00
-    STA      $27
-    CYC      3, 3, 2, 3, 2, 3, 3, 3, 3, 2, 3, 2 ; the game's from STA $10
-    CYC      3, 3, 3, 3, 2, 3, 3    ; to LDA $25
-    LDA      $25                    ; the game's test across ($E78F-$E7A0), as the original
-    BEQ      @in0                   ; runs it, path by path
-    BMI      @neg
-    CYC      2, 3, 3, 2             ; BEQ, BPL taken, LDA $24, CMP #$29
-    LDA      $24
-    CMP      #$29
-    BCS      :+
-    CYC      2                      ; BCS: kept
+@y:
     JMP      BAND_Y
-:   CYC      3                      ; BCS taken: the original removes it
-    JMP      @orig_out
-@neg:
-    CYC      2, 2, 3, 2             ; BEQ, BPL, LDA $24, CMP #$D8
-    LDA      $24
-    CMP      #$D8
-    BCC      :+
-    CYC      2, 3                   ; BCC, BCS taken: kept
-    JMP      BAND_Y
-:   CYC      3                      ; BCC taken: the original removes it
-    JMP      @orig_out
-@in0:
-    CYC      3                      ; BEQ taken
-    JMP      BAND_Y
-; The original removes it ($E7B5). The wide band too: the game's removal. Kept in a margin of OM:
-; the original's removal charged (LDA, STA, SEC, RTS), the object from now on extra (WV_MARK), the
-; rest of its turn held.
-@orig_out:
-    LDA      $25
-    BMI      @left
-    LDA      WV_OM                  ; right: kept below 297 + OM
-    CLC
-    ADC      #$29
-    STA      WV_LO
-    LDA      #$01
-    ADC      #$00
-    STA      WV_HI
-    LDA      $24
-    CMP      WV_LO
-    LDA      $25
-    SBC      WV_HI
-    BCC      @kept
+@remove:
     JMP      BAND_REMOVE
-@left:
-    LDA      #$D8                   ; left: kept from -40 - OM on
-    SEC
-    SBC      WV_OM
-    STA      WV_LO
-    LDA      #$FF
-    SBC      #$00
-    STA      WV_HI
-    LDA      $24
-    CMP      WV_LO
-    LDA      $25
-    SBC      WV_HI
-    BCS      @kept
-    JMP      BAND_REMOVE
-@kept:
-    CYC      2, 5, 2, 6
-    LDA      #MARK_EXTRA
-    STA      WV_MARK,X
-    HOLD_ON
-    JMP      BAND_Y
+p3_band:
+    P3_CALL0 band_x
 
 ; ---------------------------------------------------------------------------------------------
 ; The sprites. The sprite build ($C61A, its common part from $C634) reads a picture's rows: a
@@ -1548,13 +1513,13 @@ wide_sx:
     ADC      $10
     STA      WV_SXHI
     BEQ      @zero
-    CYC      3, 2, 3, 2, 3
+    CYC      0, 3, 2, 3, 2, W_ZP    ; LDA $21 under the JMP, ADC, BEQ, LDA, ORA, STA
     LDA      $F7
     ORA      #$80
     STA      $F7
     RTS
 @zero:
-    CYC      3, 4
+    CYC      0, 3, 4
     RTS
 
 ; A sprite's store ($C754, in place of BIT $F7 / BVS $C776 / BMI $C776): on the screen, on to the
@@ -1563,7 +1528,7 @@ wide_sx:
 wide_store:
     BIT      $F7
     BVC      :+
-    CYC      0, 3                   ; BIT and BVS taken
+    CYC      0, W_BR                   ; BIT and BVS taken
     JMP      @out
 :   BMI      @margin
     PHA
@@ -1577,7 +1542,7 @@ wide_store:
     STA      WV_LO
     JMP      @put
 @margin:
-    CYC      0, 2, 3
+    CYC      0, 2, W_BR             ; BIT, BVS, BMI taken
     STA      WV_LO
     LDA      WV_OM
     BEQ      @out
@@ -1619,6 +1584,8 @@ wide_store:
     STA      BUF_HI,Y
     LDA      WV_TINT
     STA      BUF_FLAGS,Y
+    LDA      WV_OWNSET              ; its own bank (read with OWN_SLOT only)
+    STA      BUF_BANK,Y
     LDA      $80                    ; the graphics slot it uses ($C143), counted for the margins
     STA      BUF_SLOT,Y
     CMP      #$03
@@ -1662,6 +1629,8 @@ wide_entry:
     BCS      :+
     LDY      #$00
     SEC
+    LDA      ($1C),Y                ; the game's, the hook in their place (charged)
+    SBC      $CB
     RTS
 :   PLA                             ; the hook's return dropped: on to the list's next entry
     PLA
@@ -1760,7 +1729,7 @@ wide_kind_find:
     JSR      hold_in
     LDA      WV_MARK,Y
     BEQ      :+
-    CYC      1, 3, 3                ; LDA, CMP $53, BNE taken
+    CYC      1, 3, W_BR                ; LDA, CMP $53, BNE taken
     JMP      $A0D4
 :   CYC      1
     LDA      $0400,Y
@@ -1778,7 +1747,7 @@ wide_draw_all:
     JSR      hold_in
     LDA      WV_MARK,X
     BEQ      :+
-    CYC      1, 3                   ; LDA, BMI taken
+    CYC      1, W_BR                   ; LDA, BMI taken
     JMP      $97C3
 :   CYC      1
     LDA      $0400,X
@@ -1915,7 +1884,6 @@ wide_next:
     STA      $070B
     LDA      #$00
     STA      WV_THELD
-    STA      WV_NODRAW
     HOLD_OFF
     CYC      4                      ; the site's JMP and the trampoline's charge, held with the turn
     JMP      :++
@@ -1932,14 +1900,6 @@ wide_next:
 wide_draw_rec:
     CPX      WV_CUR
     BNE      :+
-    LDA      WV_NODRAW              ; its set not loaded: the picture left (the hook's return and
-    BEQ      @rec                   ; the X the picture pushed dropped, back to its caller)
-    PLA
-    PLA
-    PLA
-    TAX
-    RTS
-@rec:
     LDA      $10
     STA      WV_FRAME,X
     LDA      $3A
@@ -1950,6 +1910,7 @@ wide_draw_rec:
     STA      WV_DRAWN,X
 :   LDA      #$00
     STA      $74
+    LDA      $3B                    ; the game's, the hook in its place
     RTS
 
 ; Object X drawn asleep: its last picture (or its first), greyed with margin_freeze_tint.
@@ -2230,7 +2191,7 @@ wide_box:
     JSR      hold_in
     LDA      $25
     BNE      :+
-    CYC      0, 3
+    CYC      0, W_BR                ; LDA under the JMP, BEQ taken
     JMP      $E1D2
 :   CMP      #$FF
     BNE      @far
@@ -2238,13 +2199,13 @@ wide_box:
     CLC
     ADC      $F4
     BCC      @short
-    CYC      2, 2, 2                ; the game's LDA, BEQ, CMP and BNE
+    CYC      0, 2, 2, 2             ; the game's LDA (under the JMP), BEQ, CMP and BNE
     JMP      $E1C4                  ; the game's clip of a box reaching the screen
 @far:
-    CYC      2, 2, 3, 6             ; the game's LDA, BEQ, CMP, BNE taken and RTS
+    CYC      0, 2, 2, W_BR, 6       ; the game's LDA, BEQ, CMP, BNE taken and RTS
     JMP      @off
 @short:
-    CYC      2, 2, 2, 3, 2, 3, 2, 6 ; the game's LDA to BCS and RTS
+    CYC      0, 2, 2, 2, 3, 2, 3, 2, 6 ; the game's LDA to BCS and RTS
 @off:
     JSR      shots_wide
     BNE      @shots
@@ -2663,9 +2624,9 @@ dup_x:
     STA      WV_HO
     LDY      #$0F
 @loop:
-    CPY      #$0F                   ; LDA $0400,Y (the first one's cycle under the JMP with LDY)
+    CPY      #$0F                   ; LDA $0400,Y (the first one's 3 cycles under the JMP)
     BNE      :+
-    CYC      3
+    CYC      1
     JMP      @test
 :   CYC      4
 @test:
@@ -2684,18 +2645,18 @@ dup_x:
     BPL      @free
     STY      WV_HO                  ; the made-ahead copy (the original has a free slot there)
 @free:
-    CYC      3                      ; BMI taken
+    CYC      W_BR                      ; BMI taken
     JMP      @next
 @game:
     LDA      $4D
     CMP      $0410,Y
     BEQ      @dup
-    CYC      2, 3, 4, 3             ; BMI, LDA, CMP, BNE taken
+    CYC      2, 3, 4, W_BR             ; BMI, LDA, CMP, BNE taken
 @next:
     CYC      2                      ; DEY
     DEY
     BMI      :+
-    CYC      3                      ; BPL taken
+    CYC      W_BR                      ; BPL taken
     JMP      @loop
 :   CYC      2                      ; BPL
     LDA      WV_HO                  ; a made-ahead copy: the game makes its entry as the original
@@ -2717,7 +2678,7 @@ de0b_cost:
 @loop:
     CPX      #$0F
     BNE      :+
-    CYC      3, 2
+    CYC      1, 2
     JMP      @test
 :   CYC      4, 2
 @test:
@@ -2729,12 +2690,12 @@ de0b_cost:
     CYC      2, 2                   ; BEQ, DEX
     DEX
     BMI      :+
-    CYC      3                      ; BPL taken
+    CYC      W_BR                      ; BPL taken
     JMP      @loop
 :   CYC      2
     RTS
 @free:
-    CYC      3                      ; BEQ taken
+    CYC      W_BR                      ; BEQ taken
     RTS
 
 ; The slot search (wide_alloc). The game's own (no hold): the original's slot, the objects it does
@@ -2852,27 +2813,18 @@ handover_x:
 wide_graphics_x:
     STA      WV_T
     LDA      WV_THELD               ; a held turn (an object the original does not have): the game's
-    BEQ      @screen                ; slots untouched (the hold's end puts them back), so only a set
-    LDA      WV_T                   ; already loaded; another is not drawn (WV_NODRAW)
-.ifdef NDCOUNT
-    INC      WV_NDASK
-    BNE      :+
-    INC      WV_NDASK + 1
-:
-.endif
+    BEQ      @screen                ; slots untouched (the hold's end puts them back): a set already
+    LDA      WV_T                   ; loaded is used; another is drawn from its own CHR bank
     LDY      #$05
 :   CMP      GRAPHICS,Y
     BEQ      :+
     DEY
     BPL      :-
-    LDA      #$01
-    STA      WV_NODRAW
-.ifdef NDCOUNT
-    INC      WV_NDCNT
-    BNE      @nd
-    INC      WV_NDCNT + 1
-@nd:
-.endif
+    STA      WV_OWNSET              ; not loaded: the set is the 1 KiB CHR bank the game would
+    LDA      #OWN_SLOT              ; put in its slot (R3-R5 = $07C4-$07C6, $EFF3), so the
+    STA      $80                    ; object's sprites take slot 0's tiles ($3B = $40) and the
+    LDA      #$40                   ; second page reads them from that bank (flags bit 1)
+    STA      $3B
     RTS
 :   JMP      gc_gfx_ask
 @screen:
@@ -3234,8 +3186,16 @@ wide_copy_x:
     STA      PAGE2 + 3,Y
     LDA      BUF_HI,X
     STA      PAGE2_HI,Y
+    LDA      BUF_BANK,X             ; an own bank's number (used with flags bit 1)
+    STA      PAGE2_HI + 2,Y
+    LDA      #$00
+    STA      PAGE2_HI + 3,Y
+    LDA      BUF_SLOT,X
+    CMP      #OWN_SLOT
     LDA      BUF_FLAGS,X
-    STA      PAGE2_HI + 1,Y
+    BCC      :+
+    ORA      #$02                   ; drawn from its own CHR bank
+:   STA      PAGE2_HI + 1,Y
     INY
     INY
     INY
@@ -3619,7 +3579,7 @@ salloc_x:
 @loop:
     CPY      #$0F
     BNE      :+
-    CYC      3
+    CYC      1
     JMP      @test
 :   CYC      4
 @test:
@@ -3630,13 +3590,13 @@ salloc_x:
     CYC      2, 2                   ; BMI, DEY
     DEY
     BMI      :+
-    CYC      3                      ; BPL taken
+    CYC      W_BR                      ; BPL taken
     JMP      @loop
 :   CYC      2
     SEC
     RTS
 @free:
-    CYC      3                      ; BMI taken
+    CYC      W_BR                      ; BMI taken
     LDA      $0520,Y
     BMI      @ok
     STY      WV_T2                  ; a marked shot there: to the lowest free entry
@@ -3675,7 +3635,7 @@ sturn_x:
     BEQ      @game
     LDA      WV_SMARK,X
     BEQ      @game
-    CYC      1, 2, 3
+    CYC      1, 2, W_BR             ; LDA, CMP, BEQ taken
     LDA      #$01
     STA      WV_SHELD
     HOLD_ON
@@ -3732,7 +3692,7 @@ sleep_cost_x:
     BNE      :+
     CPX      #<($A4BF - 1)
     BNE      :+
-    CYC      2, 7, 6, 3, 4, 2, 4, 5, 2, 5, 6
+    CYC      2, W_INCAX, W_INCA, 3, W_ABS, 2, W_ABS, W_ABSX, 2, W_ABSX, 6
     LDA      WV_HLV                 ; an object the original has (not held work): the path's
     BNE      :+                     ; writes to slot 0's bytes made as the original's ($0420,
     INC      $0420                  ; $04F0, $0500); its own ($0420,X, $0460,X, $0480,X: back
@@ -3764,10 +3724,10 @@ pshot_kept_x:
     STA      WV_PMARK,X
     LDA      WV_PEDGE
     BNE      @short
-    CYC      2, 5, 4, 4, 6
+    CYC      2, W_ABSX, 4, 4, 6
     JMP      @pz
 @short:
-    CYC      2, 5, 6
+    CYC      2, W_ABSX, 6
 @pz:
     LDA      $00
     STA      WV_PZ
@@ -3871,22 +3831,129 @@ pshot_settle_x:
 :   PLA
     RTS
 
-; The next sprite of the row ($C776, in place of the game's step there): 8 more (or less when
-; mirrored), the game's flag toggled at a carry as it does, the high byte followed. The game's
-; step and its JMP at $C79B take 24 cycles, 31 with the flag toggled; the hook's JMP 3.
+
+p2_end:
+
+.segment "PAGE3"
+; ---------------------------------------------------------------------------------------------
+; Page 3 ($2800-$2FFF while its calls run, from page 0 only: P3_CALL0): code that calls only
+; the resident part.
+
+band_x:
+    CYC      0, 2                   ; the game's LDA $47 (under the site's JMP) and LSR
+    LDA      WV_OM
+    BNE      :+
+    LDA      #$00
+    RTS
+:   LDA      $47
+    LSR      A
+    STA      $10
+    LDA      $46
+    LSR      A
+    STA      $11
+    CLC
+    LDA      $20
+    ADC      $10
+    STA      $24
+    LDA      $21
+    ADC      #$00
+    STA      $25
+    CLC
+    LDA      $22
+    ADC      $11
+    STA      $26
+    LDA      $23
+    ADC      #$00
+    STA      $27
+    CYC      W_ZP, 3, 2, W_ZP, 2, 3, 3, W_ZP, 3, 2, W_ZP, 2 ; the game's from STA $10
+    CYC      3, 3, W_ZP, 3, 2, W_ZP, 3 ; to LDA $25
+    LDA      $25                    ; the game's test across ($E78F-$E7A0), as the original
+    BEQ      @in0                   ; runs it, path by path
+    BMI      @neg
+    CYC      2, W_BR, 3, 2             ; BEQ, BPL taken, LDA $24, CMP #$29
+    LDA      $24
+    CMP      #$29
+    BCS      :+
+    CYC      2                      ; BCS: kept
+    JMP      @ret_y
+:   CYC      W_BR                      ; BCS taken: the original removes it
+    JMP      @orig_out
+@neg:
+    CYC      2, 2, 3, 2             ; BEQ, BPL, LDA $24, CMP #$D8
+    LDA      $24
+    CMP      #$D8
+    BCC      :+
+    CYC      2, W_BR                   ; BCC, BCS taken: kept
+    JMP      @ret_y
+:   CYC      W_BR                      ; BCC taken: the original removes it
+    JMP      @orig_out
+@in0:
+    CYC      W_BR                      ; BEQ taken
+    JMP      @ret_y
+; The original removes it ($E7B5). The wide band too: the game's removal. Kept in a margin of OM:
+; the original's removal charged (LDA, STA, SEC, RTS), the object from now on extra (WV_MARK), the
+; rest of its turn held.
+@orig_out:
+    LDA      $25
+    BMI      @left
+    LDA      WV_OM                  ; right: kept below 297 + OM
+    CLC
+    ADC      #$29
+    STA      WV_LO
+    LDA      #$01
+    ADC      #$00
+    STA      WV_HI
+    LDA      $24
+    CMP      WV_LO
+    LDA      $25
+    SBC      WV_HI
+    BCC      @kept
+    JMP      @ret_remove
+@left:
+    LDA      #$D8                   ; left: kept from -40 - OM on
+    SEC
+    SBC      WV_OM
+    STA      WV_LO
+    LDA      #$FF
+    SBC      #$00
+    STA      WV_HI
+    LDA      $24
+    CMP      WV_LO
+    LDA      $25
+    SBC      WV_HI
+    BCS      @kept
+    JMP      @ret_remove
+@kept:
+    CYC      2, W_ABSX, 2, 6
+    LDA      #MARK_EXTRA
+    STA      WV_MARK,X
+    HOLD_ON
+    JMP      @ret_y
+@ret_y:
+    LDA      #$01
+    RTS
+@ret_remove:
+    LDA      #$02
+    RTS
+
+; The next sprite of the row ($C778, in place of the game's step after its LDA #$08): 8 more (or
+; less when mirrored), the game's flag toggled at a carry as it does, the high byte followed. The
+; game's step from BIT $3A and its JMP at $C79B: the hook's JMP stands for the BIT.
 wide_step_x:
     LDA      #$08
     BIT      $3A
-    BPL      @left
+    BMI      :+
+    JMP      @left
+:
     CLC
     ADC      $F1
     STA      $F1
     BCC      @rdone
     INC      WV_SXHI
-    CYC      2, 2, 2, 3, 3, 2, 3, 2, 3, 3, 3 ; BIT, BPL, CLC, ADC, STA, BCC, LDA, EOR, STA, JMP, JMP
+    CYC      0, 2, 2, 3, W_ZP, 2, 3, 2, W_ZP, 3, 3 ; BIT under the JMP, BPL, CLC, ADC, STA, BCC, LDA, EOR, STA, JMP, JMP
     JMP      @flip
 @rdone:
-    CYC      2, 2, 2, 3, 3, 3, 3, 3 ; BIT, BPL, CLC, ADC, STA, BCC taken, JMP, JMP
+    CYC      0, 2, 2, 3, W_ZP, W_BR, 3, 3 ; BIT, BPL, CLC, ADC, STA, BCC taken, JMP, JMP
     RTS
 @left:
     EOR      #$FF
@@ -3895,18 +3962,18 @@ wide_step_x:
     STA      $F1
     BCS      @ldone
     DEC      WV_SXHI
-    CYC      2, 3, 2, 2, 3, 3, 2, 3, 2, 3, 3 ; BIT, BPL taken, EOR, SEC, ADC, STA, BCS, LDA, EOR, STA, JMP
+    CYC      0, W_BR, 2, 2, 3, W_ZP, 2, 3, 2, W_ZP, 3 ; BIT, BPL taken, EOR, SEC, ADC, STA, BCS, LDA, EOR, STA, JMP
 @flip:
     LDA      $F7
     EOR      #$80
     STA      $F7
     RTS
 @ldone:
-    CYC      2, 3, 2, 2, 3, 3, 3, 3 ; BIT, BPL taken, EOR, SEC, ADC, STA, BCS taken, JMP
+    CYC      0, W_BR, 2, 2, 3, W_ZP, W_BR, 3 ; BIT, BPL taken, EOR, SEC, ADC, STA, BCS taken, JMP
     RTS
 
 
-p2_end:
+p3_end:
 ```
 
 ### B. `tools/build.py`
@@ -3954,33 +4021,33 @@ HOOKS = [
 # read their bits in its code.
 ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges', [
     # The play loop's pause and end: the second sprite page hidden.
-    ((0x0C, 0x8089), 'a9 a2 20 0f c1', lambda s: jsr(s['wide_pause'])),
-    ((0x0C, 0x80F4), 'a9 00 8d c1 07', lambda s: jsr(s['wide_leave'])),
+    ((0x0C, 0x808B), '20 0f c1', lambda s: jsr(s['wide_pause'])),
+    ((0x0C, 0x80F6), '8d c1 07', lambda s: jsr(s['wide_leave'])),
     # The enemies in the margins (margin_enemies, its bit read by the code; 0 or no margin: the
     # game's results): the lists' read-ahead (its spans across, up and down, at a start, and its
     # frame start), the removal band, the sprite build's x, step and store, the page copy.
     (0xEB5B, '20 22 ec', lambda s: jsr(s['wide_span_across'])),
     (0xEBCC, '20 22 ec', lambda s: jsr(s['wide_span_down'])),
     (0xEC1F, '8d 50 07', lambda s: jsr(s['wide_span_start'])),
-    (0xEAE6, 'a0 07 a9 0b 20 e3 c0', lambda s: jsr(s['wide_ahead'])),
+    (0xEAEA, '20 e3 c0', lambda s: jsr(s['wide_ahead'])),
     (0xE769, 'a5 47 4a', lambda s: jmp(s['wide_band'])),
     (0xC6F8, 'a5 21 65 10 f0 06 a5 f7 09 80 85 f7',
      lambda s: jsr(s['wide_sx']) + jmp(0xC704)),
-    (0xC776, 'a9 08 24 3a 10 10 18 65 f1 85 f1 90 06 a5 f7 49 80 85 f7 4c 9b c7 49 ff 38 65 f1'
+    (0xC778, '24 3a 10 10 18 65 f1 85 f1 90 06 a5 f7 49 80 85 f7 4c 9b c7 49 ff 38 65 f1'
              ' 85 f1 b0 06 a5 f7 49 80 85 f7',
      lambda s: jsr(s['wide_step']) + jmp(0xC704)),
     (0xC754, '24 f7 70 1e 30 1c', lambda s: jsr(s['wide_store'])),
-    ((0x0C, 0x832D), 'a9 03 85 65', lambda s: jsr(s['wide_copy'])),
+    ((0x0C, 0x832F), '85 65 20 26 c5', lambda s: jsr(s['wide_copy'])),
     # Asleep enemies (margin_freeze and its tint, their bits read by the code): the lists' entry
     # and its spawn routine, a slot made, the object loop's handler call and next slot, the
     # picture's draw, the game's test of the screen.
-    (0xECD8, 'a0 00 38', lambda s: jsr(s['wide_entry'])),
+    (0xECDB, 'b1 1c e5 cb', lambda s: jsr(s['wide_entry'])),
     (0xED52, '20 b1 c4', lambda s: jsr(s['wide_list_spawn'])),
     (0xDE1B, '9d 00 04', lambda s: jsr(s['wide_slot'])),
     # The spawns' duplicate test and slot search, their cycles the original's (the objects it
     # does not have counted free), the made-ahead objects handed over.
-    (0xDDB3, 'a0 0f b9', lambda s: jmp(s['wide_dup'])),
-    (0xDE0B, 'a2 0f bd', lambda s: jmp(s['wide_alloc'])),
+    (0xDDB5, 'b9 00 04', lambda s: jmp(s['wide_dup'])),
+    (0xDE0D, 'bd 00 04', lambda s: jmp(s['wide_alloc'])),
     # The game's other loops over the object slots: the objects the original does not have are
     # its empty slots there (a kind's search and removal of its kind, bank $08; the draw of
     # every object, bank $0A).
@@ -3989,14 +4056,14 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     ((0x0A, 0x9792), 'bd 00 04', lambda s: jmp(s['wide_draw_all'])),
     # The enemy shots of objects the original does not have: marked when made, the table's search
     # and its loop's entries as the original's (free there).
-    (0xDD14, 'a0 0f b9', lambda s: jmp(s['wide_salloc'])),
+    (0xDD16, 'b9 20 05', lambda s: jmp(s['wide_salloc'])),
     (0xDD72, '99 20 05', lambda s: jsr(s['wide_smade'])),
     ((0x0D, 0xB5CD), 'bd 20 05 c9 ff', lambda s: jmp(s['wide_sturn'])),
     ((0x0D, 0xB61E), 'ca 30 03', lambda s: jmp(s['wide_snext'])),
     (0xE983, 'bd 00 04 c9 fe', lambda s: jsr(s['wide_turn'])),
     (0xE9E3, '20 b1 c4', lambda s: jsr(s['wide_handler'])),
     (0xE9E9, 'e8 e0 10', lambda s: jsr(s['wide_next'])),
-    (0xC636, 'a9 00 85 74', lambda s: jsr(s['wide_draw_rec'])),
+    (0xC638, '85 74 a5 3b', lambda s: jsr(s['wide_draw_rec'])),
     (0xE7BE, 'bd 70 04', lambda s: jmp(s['wide_onscreen'])),
     # The reserve and slotless sleepers (margin_reserve, margin_freeze_slotless, their bits read
     # by the code): the lists' entry (above, wide_entry), the records run at the read-ahead's
@@ -4004,18 +4071,18 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     (0xE9F1, 'ad 0b 07', lambda s: jsr(s['wide_pictures'])),
     # Edge spawns (margin_edge_spawns, its bit read by the code): the kind $39 fliers' first frame
     # at the right edge (bank 7).
-    ((0x07, 0xAA71), 'a9 00 9d 50 04 a9 01 9d 70 04', lambda s: jsr(s['wide_edge']) + jmp(0xAA7B)),
+    ((0x07, 0xAA73), '9d 50 04 a9 01 9d 70 04', lambda s: jsr(s['wide_edge']) + jmp(0xAA7B)),
     # The sprites' graphics slots (with the enemies in the margins): an object's request, the
     # frame start's test of a slot and the counts' reset.
     (0xE9CB, '20 43 c1', lambda s: jsr(s['wide_graphics'])),
-    ((0x0C, 0x83CB), 'a9 00 8d ca 07', lambda s: jsr(s['wide_use_reset'])),
+    ((0x0C, 0x83CD), '8d ca 07', lambda s: jsr(s['wide_use_reset'])),
     # The player's attacks in the margins (player_attacks_4_3 off, its bit read by the code; on:
     # the game's results): the shots' allocator, the loop's start and next shot, the scroll's
     # correction, the edge's tests, the moves, the bouncing shot's step (bank $0D); the
     # background test's world place, map and breakable blocks, the single sprite's x, the
     # box's clip before the hit test.
-    (0xDD0B, 'd0 02 18 60', lambda s: jmp(s['wide_shot_alloc'])),
-    ((0x0D, 0xAF8B), 'a9 00 85 21 85 23', lambda s: jsr(s['wide_shot_hi'])),
+    (0xDD06, 'bd c0 05 c9 ff d0 02 18 60', lambda s: jmp(s['wide_shot_alloc'])),
+    ((0x0D, 0xAF8D), '85 21 85 23', lambda s: jsr(s['wide_shot_hi'])),
     ((0x0D, 0xAFFB), 'ca 30 03 4c 84 af', lambda s: jmp(s['wide_shot_next'])),
     ((0x0D, 0xB475), 'bd ce 05 18 65 c4 9d ce 05', lambda s: jsr(s['wide_shot_scroll'])),
     ((0x0D, 0xB48C), 'a5 20 c9 08', lambda s: jsr(s['wide_shot_edge'])),
@@ -4023,7 +4090,7 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     ((0x0D, 0xB524), 'c9 08 b0 03 4c 46 b5', lambda s: jmp(s['wide_shot_move'])),
     ((0x0D, 0xB58D), '9d ce 05', lambda s: jsr(s['wide_shot_move2'])),
     ((0x0D, 0xB59B), '9d ce 05', lambda s: jsr(s['wide_shot_x8'])),
-    ((0x0D, 0xB25C), '18 65 20 85 20', lambda s: jsr(s['wide_shot_nudge'])),
+    ((0x0D, 0xB25D), '65 20 85 20', lambda s: jsr(s['wide_shot_nudge'])),
     (0xD17C, 'a5 cc 69 00', lambda s: jsr(s['wide_bg_hi'])),
     (0xD1B8, '20 e3 d7', lambda s: jsr(s['wide_bg_map'])),
     (0xD1DC, '20 c3 d6', lambda s: jsr(s['wide_bg_ring'])),
@@ -4191,9 +4258,12 @@ def write_tramps():
         back = shape[4] | (shape[5] << 8) if len(shape) >= 6 and shape[3] == 0x4C else \
             address + len(bytes.fromhex(original))
         lines = [f'tj_{key}:', '    JSR      hold_in']  # AGENT-BRIEF item 26
-        # The game's instructions there, one charge each (an interrupt then taken at the end of
-        # the instruction it came in, as on the console), the JMP's 3 cycles standing for the
-        # first one's start; a place charging its own paths (3) charges nothing here.
+        # The game's instructions there, one charge set each with its read/write pattern (lot
+        # WAG-CORE2: $5024 for the reads of an instruction that goes on, $5023 for its writes,
+        # $501E for reads that end it), the JMP's 3 cycles standing for the first one's start; a
+        # place charging its own paths (3) charges nothing here. A first instruction shorter than
+        # the JMP leaves the rest owed (a debt), the place's interrupt boundary inside the JMP.
+        opl = cycles.ops(original)
         if isinstance(d, list):
             each = list(d)
         elif d == 3:
@@ -4201,16 +4271,19 @@ def write_tramps():
         else:
             each = cycles.straight(original)
             assert sum(each) == d, (key, each, d)
-        chunks, owe = [], 3
-        for c in each:
-            c -= owe
-            owe = max(0, -c)
-            if c > 0:
-                chunks.append(c)
-        if chunks or (owe and each):
+        regs, owe = [], 3
+        for k, c in enumerate(each):
+            skip = min(owe, c)
+            owe -= skip
+            if c - skip > 0 or (k == 0 and skip == c and owe == 0):
+                regs += [r for r in cycles.charges(opl[k], c, skip) if r[1] or k == 0]
+        # a first instruction ended under the JMP: $501E 0 marks its boundary (WIDESCREEN-EXTENSION.md)
+        regs = [r for k, r in enumerate(regs) if r[1] or (k == 0 and r[0] == '1E')]
+        if regs or (owe and each):
             lines += ['    PHP', '    PHA']
-            for c in chunks:
-                lines += [f'    LDA      #{c}', '    STA      WIDE_CHARGE']
+            for reg, v in regs:
+                target = {'1E': 'WIDE_CHARGE', '24': 'WIDE_GOES', '23': 'WIDE_WCHARGE'}[reg]
+                lines += [f'    LDA      #${v:02X}', f'    STA      {target}']
             if owe and each:
                 lines += [f'    LDA      #{owe}', '    STA      WIDE_DEBT']
             lines += ['    PLA', '    PLP']
@@ -4244,9 +4317,11 @@ def assemble(defines=()):
         '         GAP: start = $0000, size = $1000, fill = yes, fillval = $FF, file = %O;\n'
         '         PAGE1: start = $2800, size = $0800, fill = yes, fillval = $FF, file = %O;\n'
         '         GAP2: start = $0000, size = $1000, fill = yes, fillval = $FF, file = %O;\n'
-        '         PAGE2: start = $2800, size = $0800, fill = yes, fillval = $FF, file = %O; }\n'
+        '         PAGE2: start = $2800, size = $0800, fill = yes, fillval = $FF, file = %O;\n'
+        '         GAP3: start = $0000, size = $1000, fill = yes, fillval = $FF, file = %O;\n'
+        '         PAGE3: start = $2800, size = $0800, fill = yes, fillval = $FF, file = %O; }\n'
         'SEGMENTS { CODE: load = CODE, type = ro; PAGE1: load = PAGE1, type = ro; '
-        'PAGE2: load = PAGE2, type = ro; }\n')
+        'PAGE2: load = PAGE2, type = ro; PAGE3: load = PAGE3, type = ro; }\n')
     obj = os.path.join(build, 'wide.o')
     binary = os.path.join(build, 'wide.bin')
     labels = os.path.join(build, 'wide.labels')
@@ -4277,7 +4352,9 @@ def pack(data, out):
     assert page1 <= 0x800, f'page 1 takes {page1} bytes'
     page2 = sym['p2_end'] - 0x2800
     assert page2 <= 0x800, f'page 2 takes {page2} bytes'
-    used = 0x3800 + ((page2 + 0xFF) & ~0xFF)
+    page3 = sym['p3_end'] - 0x2800
+    assert page3 <= 0x800, f'page 3 takes {page3} bytes'
+    used = 0x5000 + ((page3 + 0xFF) & ~0xFF)
     name, region, moved = BUILD
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
@@ -4308,7 +4385,7 @@ def pack(data, out):
     result.states(to_off=True, to_on=True)
     built = result.build(data, PRG_BANKS * 0x4000)
     open(out, 'wb').write(built)
-    print(f'{out}: {len(built)} bytes (page 0 to {sym["wide_end"]:04X}, page 1 {page1}, page 2 {page2}, resident to '
+    print(f'{out}: {len(built)} bytes (page 0 to {sym["wide_end"]:04X}, page 1 {page1}, page 2 {page2}, page 3 {page3}, resident to '
           f'{sym["resident_end"]:04X}, {len(core.hooks)} hooks), '
           f'pack CRC {zlib.crc32(built):08X}')
 
