@@ -45,6 +45,12 @@ choice of a team-mate).
   whose `+$05` has bit 7 and a nonzero low part, not out, is frozen when he is 160 pixels or
   more from the screen's centre (the camera plus 128): `+$1F` bit 6 set, his update skipped
   (`$C062`: `JMP $C15F`), no draw record. The ball is never frozen.
+- **The game's flicker.** Two rules keep a line within the PPU's 8 sprites, on alternate frames
+  of the game's: the CPU team's active player (`$8D`) gets the hidden flag (bit 5 of `+$2E`,
+  `$C12E`-`$C149`, states 0 and 4 of `$C5`, odd `$069E`) and no sort entry (`$E34A`); on even
+  frames bank 5 `$8125` takes a back player (`$8173` by `$8A` and his facing: slots 2 or 8) out of
+  the sort list (`$8200`) when four records or more are within 32 lines of his (`$81A2`, the list
+  being the players the game does not freeze). The original blinks those two players this way.
 - **The sprites.** Each updated player's draw record (7 bytes at `$0618` + 7 n, pointers at
   `$E3A2`) and an entry of the sort list by y (`$067C`) are made by `$E32D`. The build (bank 5
   `$8040`) sorts them, then draws each record (`$821E`, the meta-sprite `$8348`, the single
@@ -89,21 +95,33 @@ choice of a team-mate).
   (`$5007` bit 5), the objects' margin OM (the host's margin; 0 with `margin_enemies` off, outside
   a match, `$C5` bit 7, and once the match is over, `$78` bit 2: then the page's high bytes are
   cleared, so that the World Cup's screens, whose sprites the sprite build does not make, show
-  none in the margins), the asleep marks' stamp, and without
-  `no_slowdown` the overclock lines that pay for the hack (8 with an objects' margin, 0
+  none in the margins), the second sprite page shown once the copy of the build has filled it,
+  the asleep and margin marks' stamp, and without
+  `no_slowdown` the overclock lines that pay for the hack (32 with an objects' margin, 0
   without; Zaxnes ends them at the idle loop `$F1A2`).
 - **Players in the margins** (`margin_enemies`): the game's freeze moved out by OM. The
   off-screen test's frozen path (`$E463`, `wide_cull`): a player 160 + OM or more from the
   centre stays frozen and undrawn as the game's; between 160 and 160 + OM he is in a margin:
-  awake, his update run (`margin_freeze` off), or asleep (on, below). The sprite build: its entry
+  awake, his update run (`margin_freeze` off), or asleep (on, below); either way he is marked
+  (`WV_WIDE`) as a margin's player for the flicker below. The sprite build: its entry
   (bank 5 `$8000`, `JMP $8040`) goes, with an objects' margin, to the hack's copy of the build
   (`src/build5_usa.inc`, `src/build5_japan.inc`, made from each ROM by `tools/copy_build.py`),
-  the game's code as it is but for its draw loop and the two hides past the screen's edge: a
-  sprite in a margin of OM is drawn there, its high byte in `WIDE_SPRHI` (`wide_margin`), and the
-  page's high bytes are cleared as the copy starts. The draw loop (`wide_draw`) makes two passes
-  of the sorted list: first the records near the screen (x from the camera within [-24, 280)),
-  then the margins' into the sprites left, so that the margins never take the page's 64 sprites
-  from a player on the screen. Outside the match's NMI (`$0100` not `$C0`) the game's build runs.
+  the game's code as it is but for its flicker call, its draw loop and the two hides past the
+  screen's edge. The margins' sprites go on the extension's **second sprite page** (`$5300`, 64
+  sprites, their high bytes at `$5400 + 4n`, `$5007` bit 2), so the console's page holds exactly
+  the original's sprites. The draw loop (`wide_draw`) makes two passes of the sorted list: first
+  the records near the screen (x from the camera within [-24, 280)) with the game's code on the
+  console's page, a sprite the game hides there hidden as the game's and, when it is in a margin,
+  written on the second page instead (`wide_margin`, `wide_margin_tint`); then the margins'
+  records with a second copy of the draw code (`b6_`, its page `SPR2`, its index `WV_IDX2`,
+  `wide_margin2`, `wide_margin_tint2`) on the second page. Before the build the second page's high
+  bytes and flags of the last build are cleared, after it the sprites it no longer uses hidden,
+  and the page is shown from then on (`WV_P2ON`, written into `$5007` by `wide_nmi`; off with the
+  margins). The game's flicker (`$80A1`, `wide_flicker`): the sort list is put in two parts, the
+  records the original has first (their order kept) then the margins' players (`WV_WIDE`), and
+  the game's `$8125` run on the first part only: its count and its choice are the original's, so
+  the margins' players, whose sprites take no place on the screen's lines, never make it blink
+  more nor blink themselves. Outside the match's NMI (`$0100` not `$C0`) the game's build runs.
   The players act, collide and are hit in world coordinates as the
   game does: nothing compares a player's screen position.
 - **Asleep players** (`margin_freeze`, `margin_freeze_tint`): the game's own freeze kept past the
@@ -198,9 +216,40 @@ Runs with the local probe (`probes/`), USA build unless said.
   at 1600, so none is asked without an objects' margin.
 - **The overclock with the margins** (`no_slowdown` off, margin 128): the logic's counter at
   1200 is the original's (`4A`) with 4 lines, `4B` with 8, `49` with 0; past it the margins'
-  players change the match. 8 are asked, the copy of the build doing more with them.
+  players change the match. 8 were asked before the second sprite page; since it (the copy draws
+  every margin record, clears and hides the second page, splits the list) 32: on the same inputs
+  (harness, from power-on into a match, frames 600-1200) the phases done per NMI are 449 of 600
+  with 32 lines, against 442 for the earlier pack with 8 and 379 for this one with 8.
+- **The owner's movie of 2026-12-30** (`Super Dodge Ball (USA).mv1`, margin 128, options
+  `margin_enemies`, `no_slowdown`, `smooth_scroll`; notes at frames 68, 72, 76: "a player
+  blinks, and others too"). Cause found: with the margins the console's page of 64 sprites was
+  full on every frame (the margins' records drawn into the sprites left, `$0617` wrapping), so the
+  last records of the list were cut: the lower left margin's player shown as a head only, the
+  others shown or not as the screen's players took more or fewer sprites; and the margins'
+  players, in the sort list, added to the count of the game's flicker (`$81A2`). Fixed by the
+  second sprite page and `wide_flicker` (section 3). Checked with the movie and `zax-harness`
+  (`--trace-ram`, `--png-nes`): the console's page uses 49 to 57 sprites as the original's
+  (it was 64 on every frame), the four left margin's players whole and steady on frames 64-76;
+  the two players that still blink (slot 5, the CPU team's active player `$8D`, and the back
+  player slot 8 at the right edge) blink on alternate frames of the game's as in the original
+  replayed without the pack (the game's own flicker, section 2). Default options at margin 128
+  (frames 900-907 of a run from power-on): the earlier pack showed two of the left margin's
+  players missing and one cut, this one all of them. The Japanese builds run into a match with
+  the margins' players drawn.
+- **Parity after the fix** (harness, 3000 frames from power-on into a match, the same inputs):
+  every option off at margins 0 and 128, and the default options at margin 0, the RAM equal on
+  every frame to the earlier pack's (the fix only runs with an objects' margin). Against the
+  harness's run without any pack both packs, the earlier one too, part at frame 474 (`$0106`,
+  scratch bytes, then the match): not from this fix; the probe's comparison above is the
+  reference. With `smooth_scroll` on at margin 0 one scratch byte (`$01`) differs on one frame,
+  the hack's code having moved (a branch's page crossing).
 - **Builds:** each run into a match with its pack (`PACKDBG`: the 30 checks and hooks found):
   USA, USA Virtual Console, Japan, Japan Virtual Console.
+
+Not done here: the game's own flicker (the two rules of section 2) stays as the original's;
+taking it out (the active player's hidden flag at `$C145`, the removal at `$816F`) would be an
+option of its own, which needs an entry in the catalogue (`builtin_patches.rs`); with the PPU's
+8-sprite line limit kept it would make sprites drop out instead of blinking.
 
 Not checked at run time: the wrap of a knocked player (the shots of kinds 8 and 11 were not
 reached by the probe's inputs); read from the code only.
@@ -254,6 +303,8 @@ WIDE_LAYOUT     = EXT + $007    ; bit 5: the sprites' high bytes kept per sprite
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
 WIDE_PAGE       = EXT + $00C    ; W: the sprite page built (its high bytes cleared)
 WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n, its flags at +4n+1
+SPR2            = EXT + $300    ; with WIDE_LAYOUT bit 2: the second page of 64 sprites (OAM format)
+SPR2HI          = EXT + $400    ; its sprite n's high byte of x at +4n, its flags at +4n+1
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies (the players in the margins)
@@ -267,7 +318,7 @@ MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
 .endif
 OM_MAX          = 248           ; the objects' margin: the players' x is 16-bit everywhere
 .ifndef HACK_LINES
-HACK_LINES      = 8             ; the scanlines the margins' players take (section 5 of the doc)
+HACK_LINES      = 32            ; the scanlines the margins' players take (section 5 of the doc)
 .endif
 .ifndef HACK_LINES_0
 HACK_LINES_0    = 0             ; without the objects' margin (section 5 of the doc)
@@ -286,7 +337,14 @@ WV_CUR          = EXT + $207    ; the asleep marks of this sprite build
 WV_CNT          = EXT + $208    ; the copy's draw loop: its records, its pass, those left
 WV_PASS         = EXT + $209
 WV_LEFT         = EXT + $20A
+WV_IDX2         = EXT + $20B    ; the second page: its index (the game's $0617 there), the end
+WV_END2         = EXT + $20C    ; of the last build's sprites in it (0: all 64), its WIDE_LAYOUT
+WV_P2ON         = EXT + $20D    ; bit (4 once it was built, 0 without the margins)
 WV_ASLEEP       = EXT + $210    ; per slot (12): the stamp of the build that draws him asleep
+WV_WIDE         = EXT + $220    ; per slot (12): the stamp of the build he is in a margin for
+WV_LIST         = EXT + $230    ; the sort list's copy (26 bytes) while wide_flicker reorders it
+WV_N            = EXT + $24C    ; wide_flicker: the list's records, the original's
+WV_K            = EXT + $24D
 
 ; The game.
 RESET_GO        = $FF61         ; the reset after the MMC1's reset
@@ -349,7 +407,8 @@ objects_margin:
 ; STA $0106: the game's release of its wait, done here last), so never on an NMI that cuts a
 ; phase running late. On the NMI that ends the third phase (the sprite build next), once a frame
 ; of the game's: the high bytes kept per sprite page (a lag frame shows the page with the ones it
-; was built with; the copy of the build clears its page's as it starts), the objects' margin of
+; was built with; the copy of the build clears its page's as it starts), the second sprite page
+; shown with the margins once the copy of the build has filled it, the objects' margin of
 ; the frame (0 outside a match, $C5 bit 7, and once it is over, $78 bit 2: the page's high bytes
 ; then cleared, as no sprite build may come before the World Cup's screens), the asleep marks'
 ; stamp moved on, and without no_slowdown (its own 255) the lines that pay for the hack's work
@@ -377,23 +436,34 @@ wide_nmi:
 :   LDA      #$00                   ; outside a match or the match over: none
     TAX                             ; (the NMI keeps X)
     BNE      @set
-    LDA      WV_MO                  ; the margins just gone: the last build's high bytes cleared
-    BEQ      @set
+    LDA      WV_MO                  ; the margins just gone: the last build's high bytes cleared,
+    BEQ      @set                   ; the second page no longer shown
     LDA      #SPRITE_PAGE
     STA      WIDE_PAGE
+    STX      WV_P2ON
 @set:
     STX      WV_MO
     TXA
     BEQ      @clock
+    LDA      WV_P2ON                ; the second page shown once the copy of the build filled it
+    ORA      #$20
+    STA      WIDE_LAYOUT
     LDY      #$0B                   ; the marks of earlier builds put out of the stamp's way
 @marks:
-    LDA      WV_ASLEEP,Y
-    CMP      WV_CUR
-    BEQ      :+
     LDA      WV_CUR
     SEC
     SBC      #$01
+    STA      WV_LO
+    LDA      WV_ASLEEP,Y
+    CMP      WV_CUR
+    BEQ      :+
+    LDA      WV_LO
     STA      WV_ASLEEP,Y
+:   LDA      WV_WIDE,Y
+    CMP      WV_CUR
+    BEQ      :+
+    LDA      WV_LO
+    STA      WV_WIDE,Y
 :   DEY
     BPL      @marks
 @clock:
@@ -445,6 +515,9 @@ wide_cull:
     LDA      WV_HI
     SBC      WV_THI
     BCS      @frozen
+    LDY      SLOT                   ; in a margin: left out of the game's flicker
+    LDA      WV_STAMP
+    STA      WV_WIDE,Y
     LDA      WIDE_OPTIONS
     AND      #OPT_FREEZE
     BNE      @asleep
@@ -574,10 +647,10 @@ asleep_record:
     RTS
 
 ; A sprite the game hides, past the screen's edge: $05:$04 is its x on the screen plus 4,
-; $07:$06 its y. In a margin of OM it is drawn there (carry clear: its high byte set, the game's
-; visible path then stores $04 - 4), else hidden as the game's (carry set). X is its place in
-; the page.
-wide_margin:
+; $07:$06 its y. In a margin of OM it is drawn there (carry clear: A its high byte, 0 for the
+; 252-255 the game hid, Z set then; the game's visible path then stores $04 - 4), else hidden
+; (carry set).
+margin_test:
     LDA      $06                    ; y: the game's
     CMP      #$04
     BCC      @hide
@@ -600,8 +673,9 @@ wide_margin:
     CMP      WV_LO
     BEQ      :+
     BCS      @hide
-:   LDA      #$FF
-    BNE      @high
+:   CLC
+    LDA      #$FF
+    RTS
 @right:
     LDA      WV_LO                  ; right: x - 256 + 8 <= OM
     CLC
@@ -610,43 +684,228 @@ wide_margin:
     CMP      WV_MO
     BEQ      :+
     BCS      @hide
-:   LDA      #$01
-@high:
-    STA      WIDE_SPRHI,X
+:   CLC
+    LDA      #$01
+    RTS
 @shown:
     CLC
+    LDA      #$00
     RTS
 @hide:
+    SEC
+    RTS
+
+; The console's page ($0200, X its place there), the records near the screen: a sprite the game
+; hides there is hidden there as the game's, so that the page holds the original's sprites only,
+; and when it is in a margin it is drawn on the second page instead (its next place WV_IDX2, its
+; high byte in SPR2HI). The single sprites (the copy's $8342: tile $02, attributes $03).
+wide_margin:
+    JSR      margin_test
+    BCS      margin_hide
+    STA      WV_HI
+    LDY      WV_IDX2
+    BEQ      margin_hide            ; the second page full
+    LDA      $02
+    STA      SPR2 + 1,Y
+    LDA      $03
+    STA      SPR2 + 2,Y
+    LDA      #$00
+    STA      WV_TLO                 ; no tint
+margin_move:
+    LDA      $06                    ; y as the game's ($8319)
+    CLC
+    ADC      #$04
+    EOR      #$FF
+    SEC
+    SBC      #$10
+    STA      SPR2,Y
+    LDA      WV_LO                  ; x as the game's, $04 - 4
+    STA      SPR2 + 3,Y
+    LDA      WV_HI
+    STA      SPR2HI,Y
+    LDA      WV_TLO
+    STA      SPR2HI + 1,Y
+    TYA
+    CLC
+    ADC      #$04
+    STA      WV_IDX2
+margin_hide:
     LDA      #$F8                   ; the game's
     STA      $0200,X
     SEC
     RTS
 
-; An object's sprite in a margin (the copy's $849A): drawn there, an asleep player's grey.
+; An object's sprite (the copy's $849A: its tile and attributes already at $0201,X/$0202,X): the
+; same, an asleep player's grey.
 wide_margin_tint:
-    JSR      wide_margin
+    JSR      margin_test
+    BCS      margin_hide
+    STA      WV_HI
+    JSR      asleep_tint
+    LDA      #$00
+    ROL      A
+    STA      WV_TLO
+    LDY      WV_IDX2
+    BEQ      margin_hide
+    LDA      $0201,X
+    STA      SPR2 + 1,Y
+    LDA      $0202,X
+    STA      SPR2 + 2,Y
+    JMP      margin_move
+
+; The second page (the margins' records, X their place in it): drawn in a margin, its high byte
+; in SPR2HI (the high bytes and flags cleared before the build, see wide_build_gate), else hidden
+; as the game's.
+wide_margin2:
+    JSR      margin_test
+    BCS      @hide
+    BEQ      :+
+    STA      SPR2HI,X
+:   CLC
+    RTS
+@hide:
+    LDA      #$F8
+    STA      SPR2,X
+    SEC
+    RTS
+
+; An object's sprite of a margin's record (the copy's $849A on the second page): drawn there, an
+; asleep player's grey.
+wide_margin_tint2:
+    JSR      wide_margin2
     BCS      @out
-    LDA      WIDE_OPTIONS
-    AND      #OPT_TINT
-    BEQ      @ok
-    LDY      WV_SLOT
-    CPY      #$0C
-    BCS      @ok
-    LDA      WV_ASLEEP,Y
-    CMP      WV_CUR
-    BNE      @ok
+    JSR      asleep_tint
+    BCC      @out
     LDA      #$01
-    STA      WIDE_SPRHI + 1,X
-@ok:
+    STA      SPR2HI + 1,X
     CLC
 @out:
     RTS
 
+; Carry set when the record drawn (WV_SLOT) is an asleep player to tint (margin_freeze_tint).
+asleep_tint:
+    LDA      WIDE_OPTIONS
+    AND      #OPT_TINT
+    BEQ      @no
+    LDY      WV_SLOT
+    CPY      #$0C
+    BCS      @no
+    LDA      WV_ASLEEP,Y
+    CMP      WV_CUR
+    BNE      @no
+    SEC
+    RTS
+@no:
+    CLC
+    RTS
+
+; The game's flicker (the copy's $80A1, in place of JSR $8125): on alternate frames, when four
+; records or more are within 32 lines of a back player's, the game leaves that player out of the
+; sort list ($8200), so that a line holds 8 sprites at most. The original's list holds only the
+; players the game does not freeze; the margins' players (WV_WIDE, those the original froze) add
+; to its count and make it flicker more, though their sprites take no place on the screen's
+; lines. So the list is put in two parts, the original's records first (their order kept, near
+; ones all among them) then the margins', and the game's choice made on the first part alone:
+; the same choice as the original's. A record it leaves out closes up the rest.
+wide_flicker:
+    LDA      SORT_COUNT
+    STA      WV_N
+    ASL      A
+    BNE      :+
+    JMP      $8125                  ; no record
+:   TAX
+@copy:
+    DEX
+    LDA      SORT_LIST,X
+    STA      WV_LIST,X
+    TXA
+    BNE      @copy
+    LDY      #$00                   ; Y: where the next record goes
+    STY      WV_K
+    LDA      #$00                   ; the original's first, then the margins'
+    STA      WV_PASS
+@part:
+    LDX      #$00
+@each:
+    LDA      WV_LIST,X
+    STX      WV_TLO
+    TAX
+    LDA      #$00                   ; A: 1 for a margin's record
+    CPX      #$0C
+    BCS      @class
+    LDA      WV_WIDE,X
+    EOR      WV_CUR
+    BNE      @orig
+    LDA      #$01
+    BNE      @class
+@orig:
+    LDA      #$00
+@class:
+    LDX      WV_TLO
+    CMP      WV_PASS
+    BNE      @skip
+    LDA      WV_LIST,X
+    STA      SORT_LIST,Y
+    LDA      WV_LIST + 1,X
+    STA      SORT_LIST + 1,Y
+    INY
+    INY
+    LDA      WV_PASS
+    BNE      @skip
+    INC      WV_K
+@skip:
+    INX
+    INX
+    TXA
+    LSR      A
+    CMP      WV_N
+    BCC      @each
+    INC      WV_PASS
+    LDA      WV_PASS
+    CMP      #$02
+    BCC      @part
+    LDA      WV_K                   ; the game's choice on the original's records
+    STA      SORT_COUNT
+    JSR      $8125
+    LDA      SORT_COUNT
+    CMP      WV_K
+    BEQ      @all
+    ASL      A                      ; one left out: the margins' records closed up
+    TAY
+    LDA      WV_K
+    ASL      A
+    TAX
+@close:
+    TXA
+    LSR      A
+    CMP      WV_N
+    BCS      @all
+    LDA      SORT_LIST,X
+    STA      SORT_LIST,Y
+    LDA      SORT_LIST + 1,X
+    STA      SORT_LIST + 1,Y
+    INX
+    INX
+    INY
+    INY
+    BNE      @close
+@all:
+    LDA      WV_N                   ; the records: those left
+    SEC
+    SBC      WV_K
+    CLC
+    ADC      SORT_COUNT
+    STA      SORT_COUNT
+    RTS
+
 ; The copy's draw loop (its $80A6-$80B6; the game's sorted list at $067C, $067A records): two
 ; passes, first the records near the screen (x from the camera within [-24, 280): the original's
-; view and its band), then the margins' into the sprites left, so that a margin never takes the
-; page's 64 sprites from a player on the screen. Each in the list's order (its y), the record's
-; slot kept for the tint; $067A left at 0 as the game's loop leaves it.
+; view and its band) on the console's page, then the margins' on the extension's second page
+; (b6_, 63 sprites of their own), so that the margins never take the console page's sprites from
+; a player on the screen, nor run out of sprites themselves (a full page left the last records
+; out, a margin's player shown one frame and not the next as the screen's players blink). Each
+; in the list's order (its y), the record's slot kept for the tint; $067A left at 0 as the game's
+; loop leaves it.
 wide_draw:
     LDA      SORT_COUNT
     STA      WV_CNT
@@ -697,7 +956,12 @@ wide_draw:
     PHA
     LDA      SORT_LIST,X
     STA      WV_SLOT
-    JSR      b5_821E
+    LDY      WV_PASS
+    BNE      :+
+    JSR      b5_821E                ; near: the console's page
+    JMP      @drawn
+:   JSR      b6_821E                ; a margin's: the second page
+@drawn:
     PLA
     TAX
 @next:
@@ -715,8 +979,10 @@ wide_draw:
 
 ; The sprite build (bank 5 $8000, in place of JMP $8040): the game's while there is no objects'
 ; margin; with one, the copy below, the game's code of bank 5 $8040-$80B7 and $821E-$84E5 as it
-; is but for the sprites past the screen's edge ($8342, $849A), drawn in the margins, and the
-; record's slot kept for the tint. Bank 5 is mapped while it runs ($FA50); its tables are read
+; is but for the sprites past the screen's edge ($8342, $849A), drawn in the margins, the
+; record's slot kept for the tint, and the margins' records drawn on the second sprite page
+; (b6_, the same draw code on SPR2 with its own index WV_IDX2): its sprites of the last build
+; cleared first, those it no longer uses hidden after, the page shown (WIDE_LAYOUT bit 2). Bank 5 is mapped while it runs ($FA50); its tables are read
 ; there.
 wide_build_gate:
     LDA      WV_MO
@@ -727,10 +993,54 @@ wide_build_gate:
     LDA      NMI_MODE               ; not the match's NMI (the World Cup's screens):
     CMP      #$C0
     BEQ      :+
-    LDA      #$00                   ; no margins until the next match
+    LDA      #$00                   ; no margins until the next match, no second page
     STA      WV_MO
+    STA      WV_P2ON
+    LDA      #$20
+    STA      WIDE_LAYOUT
     JMP      $8040
-:   JMP      b5_8040
+:   LDX      #$04                   ; the second page: the high bytes and flags of the last
+    LDA      #$00                   ; build's sprites cleared (those past them are clear)
+@clear:
+    CPX      WV_END2
+    BEQ      @cleared
+    STA      SPR2HI,X
+    STA      SPR2HI + 1,X
+    INX
+    INX
+    INX
+    INX
+    BNE      @clear
+@cleared:
+    LDA      #$04                   ; filled from its sprite 1, as the game's page ($0617 = 4)
+    STA      WV_IDX2
+    JSR      b5_8040
+    LDX      WV_IDX2                ; the last build's sprites past this one's hidden
+    BEQ      @full
+    LDA      WV_END2
+    BEQ      @hide
+    CPX      WV_END2
+    BCS      @done
+@hide:
+    LDA      #$F8
+@hiding:
+    STA      SPR2,X
+    INX
+    INX
+    INX
+    INX
+    BEQ      @done
+    CPX      WV_END2
+    BNE      @hiding
+@done:
+    LDX      WV_IDX2
+@full:
+    STX      WV_END2
+    LDA      #$04                   ; shown from the next NMI on
+    STA      WV_P2ON
+    LDA      #$24
+    STA      WIDE_LAYOUT
+    RTS
 
 ; The copy of the game's sprite build (bank 5, the addresses of its labels), made from the build's
 ; ROM by tools/copy_build.py; changed only where marked (hack).
@@ -1146,13 +1456,20 @@ Usage: python -I tools/copy_build.py <rom.nes> <out.inc>
 
 The copy is the game's code as it is in that ROM (each target inside the copied ranges given a
 label b5_<address>; absolute operands kept absolute, a: for a zero-page address the game reads
-absolute), changed only in three places, marked (hack):
+absolute), changed only in four places, marked (hack):
+- the game's flicker ($80A1, JSR $8125) is wide_flicker: the game's own choice, made on the
+  records the original has (the margins' players left out of it);
 - the draw loop ($80A6-$80B6) is the hack's wide_draw: the records near the screen first, the
   margins' into the sprites left, each record's slot kept (WV_SLOT) for the tint;
 - a single sprite the game hides past the screen's edge ($8342) goes to wide_margin, drawn in a
   margin;
 - an object's sprite the game hides ($849A) goes to wide_margin_tint, drawn in a margin, an
   asleep player's grey.
+
+It also writes a second copy of the draw routines ($821E-$84E5, labels b6_<address>) for the
+extension's second sprite page, where the margins' records are drawn: the same code, its page
+$0200 being the page at SPR2 ($5300, OAM format, their high bytes at SPR2HI + 4n), its index $0617
+being WV_IDX2, and its two hides going to wide_margin2 and wide_margin_tint2.
 """
 
 import sys
@@ -1193,9 +1510,18 @@ def main():
     rom = open(sys.argv[1], 'rb').read()
     header = 16 if rom[:4] == b'NES\x1a' else 0
     data = rom[header + BANK * 0x4000:header + (BANK + 1) * 0x4000]
+    lines = emit(data, RANGES, 'b5_', False)
+    lines += ['', "; The second page's copy of the draw routines (the margins' records).", '']
+    lines += emit(data, [RANGES[1]], 'b6_', True)
+    out = ['; Generated by tools/copy_build.py from the ROM: the game\'s sprite build, bank 5.', '']
+    open(sys.argv[2], 'w', encoding='utf-8', newline='\n').write('\n'.join(out + lines) + '\n')
+
+
+def emit(data, ranges, prefix, page2):
+    """The copy of `ranges` with labels `prefix`<address>; `page2`: on the second page."""
 
     def inside(a):
-        return any(s <= a < e for s, e in RANGES)
+        return any(s <= a < e for s, e in ranges)
 
     def decode(pc):
         name, mode = M[data[pc - BASE]]
@@ -1207,7 +1533,7 @@ def main():
         return name, mode, ln, v
 
     targets = set(EXTRA_LABELS)
-    for s, e in RANGES:
+    for s, e in ranges:
         pc = s
         while pc < e:
             name, mode, ln, v = decode(pc)
@@ -1215,29 +1541,34 @@ def main():
                 targets.add(v)
             pc += ln
     lines = []
-    for s, e in RANGES:
+    margin, tint = ('wide_margin2', 'wide_margin_tint2') if page2 else ('wide_margin', 'wide_margin_tint')
+    for s, e in ranges:
         pc = s
         while pc < e:
             name, mode, ln, v = decode(pc)
-            lab = 'b5_%04X:' % pc if (pc in targets or pc == s) else ''
+            lab = prefix + '%04X:' % pc if (pc in targets or pc == s) else ''
 
             def ref(a):
-                return 'b5_%04X' % a if inside(a) else '$%04X' % a
+                return prefix + '%04X' % a if inside(a) else '$%04X' % a
+            if pc == 0x80A1:            # JSR $8125: the game's flicker
+                lines.append('b5_80A1:  JSR      wide_flicker     ; (hack) on the original\'s records')
+                pc += 3
+                continue
             if pc == 0x80A6:            # the draw loop, up to its RTS at $80B7
                 lines.append('b5_80A6:  JMP      wide_draw        ; (hack) the records, near ones first')
                 pc = 0x80B7
                 continue
             if pc == 0x8342:            # LDA #$F8 / STA $0200,X (then the RTS at $8347)
-                lines.append('b5_8342:  JSR      wide_margin      ; (hack) in a margin: drawn')
-                lines.append('          BCS      b5_8347')
-                lines.append('          JMP      b5_8319')
+                lines.append('%s8342:  JSR      %-16s ; (hack) in a margin: drawn' % (prefix, margin))
+                lines.append('          BCS      %s8347' % prefix)
+                lines.append('          JMP      %s8319' % prefix)
                 pc += 5
                 continue
             if pc == 0x849A:            # LDA #$F8 / STA $0200,X / BNE $84C1
-                lines.append('b5_849A:  JSR      wide_margin_tint ; (hack) in a margin: drawn, '
-                             'an asleep player grey')
-                lines.append('          BCC      b5_84A1')
-                lines.append('          JMP      b5_84C1')
+                lines.append('%s849A:  JSR      %-16s ; (hack) in a margin: drawn, '
+                             'an asleep player grey' % (prefix, tint))
+                lines.append('          BCC      %s84A1' % prefix)
+                lines.append('          JMP      %s84C1' % prefix)
                 pc += 7
                 continue
             opnd = {
@@ -1247,11 +1578,14 @@ def main():
             }.get(mode)
             if opnd is None:
                 r = ref(v) if name in ('JMP', 'JSR') else ('a:$%04X' % v if v < 0x100 else '$%04X' % v)
+                if page2 and v == 0x0617:
+                    r = 'WV_IDX2'           # (hack) the second page's index
+                elif page2 and 0x0200 <= v <= 0x0203 and mode == 'abx':
+                    r = 'SPR2 + %d' % (v - 0x0200)  # (hack) the second page
                 opnd = r + {'abs': '', 'abx': ',X', 'aby': ',Y'}[mode]
             lines.append(('%-10s%-9s%s' % (lab, name, opnd)).rstrip())
             pc += ln
-    out = ['; Generated by tools/copy_build.py from the ROM: the game\'s sprite build, bank 5.', '']
-    open(sys.argv[2], 'w', encoding='utf-8', newline='\n').write('\n'.join(out + lines) + '\n')
+    return lines
 
 
 if __name__ == '__main__':
