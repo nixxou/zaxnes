@@ -413,10 +413,39 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   zone's pairs): the same hit. Attacks on: neither. A state made without the pack (frame 3000),
   loaded with it (options `6E1`): the game's cycles equal to the original's on all 300 frames; a
   state made with the pack loaded without it: 300 frames, no hang, the same cycles.
+- **The masked left column** (the owner's movie of 2026-12-30, notes at its frames 1200, 1214,
+  1219 and 1223: the stage's corridor scrolling left, an 8-pixel stripe of wrong tiles at the
+  left edge of the centre, running down the left margin's inner side, always at the same place
+  on the screen). The game hides the leftmost 8 pixels of the background and the sprites: the
+  NMI writes `$FE` to PPUMASK (`$E2F7`-`$E2F9`), `$18` in play (bits 1 and 2 clear). Its ring is
+  32 columns of 8 pixels, so with a fine scroll the screen's column 0 and its partial column 32
+  are one nametable column: the game keeps there the column it draws next (the right side's
+  tiles), and the original hides it. Measured at frame 1214 (`$C6:$FD` = `$05BB`, fine 3,
+  screen `$C9` = 1, the `$2800` nametable): against the map read the decoder's way, the screen's
+  column 0 (nametable column 23) differs on 28 rows of 30, the columns 1 to 31 on 8 to 11 (the
+  rows of the next screen down, the camera being between two), and nametable column 23 holds
+  the tiles of world column `left + 32`. The wide picture shows those masked pixels, half of the
+  column in the centre and the rest over the margin's first pixels: that is the stripe. The
+  pack's code does not draw it and cannot remove it (any column written ahead earlier shows at
+  the other edge instead): the margin decoder must draw column 0 while the game masks it, its
+  `decodes_masked_column()` (REQUIREMENTS B3), which `gremlins2.rs` does not have yet: a change
+  in Zaxnes' core, see section 6. The pack is unchanged (rebuilt byte for byte the same,
+  `gremlins2-widescreen.zxpk` SHA-256 `BDC022AF...4407`), so margin 0 and the requirement list
+  are as checked above.
 - **Options**: invincible: invincible: hearts 6 kept over 3600 frames that take three
   without it; level select: `$F2` `$00`, `$02`, `$04` ... `$16`.
 
 ## 6. Open
+
+- **Core change needed** (the masked left column, section 5): in
+  `rust/crates/zax-nes/src/wide_decode/gremlins2.rs`, `impl MarginDecoder for Gremlins2`, add
+  `fn decodes_masked_column(&self) -> bool { true }` (the core then asks the decoder for screen
+  column 0 whenever PPUMASK bit 1 is clear, `ppu/tiles.rs` `decode_margins`; the NesHawk side
+  reads the same flag, `zax-neshawk/src/wide_decode.rs`). Advised with it: leave column 0 out of
+  `centre_matches` (count columns 1 to 31), since that column is the game's junk on every
+  scrolling frame and, on a row of under 4 compared tiles, its mismatch alone empties the row's
+  margins. Then check the movie's four frames again (no stripe) and a row of the corridor
+  scrolling right (the same column).
 
 - With margin_freeze off (`6C1`, `01`) the enemies move in the margins, and the game's spawn of an
   entry made ahead hands over the moving enemy (its place, its animation): from there the game's

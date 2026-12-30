@@ -120,6 +120,13 @@ impl MarginDecoder for DoubleDragon {
     fn decodes_masked_column(&self) -> bool {
         true
     }
+
+    /// At fine x 6 the masked column covers pixels -6 to 1; pixels 2-7, hidden too, are the
+    /// screen's column 1, coloured by the incoming column's attribute byte (16 pixels wide):
+    /// the decoder draws both (owner's movie of 2026-12-30, frame 251).
+    fn redrawn_left_columns(&self) -> i32 {
+        2
+    }
 }
 
 /// A byte of the fixed bank (`$C000`-`$FFFF`).

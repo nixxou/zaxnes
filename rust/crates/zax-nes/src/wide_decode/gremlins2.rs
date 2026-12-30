@@ -86,6 +86,11 @@ fn centre_matches(
     let (mut compared, mut matching, mut all) = (0usize, 0usize, 0usize);
     for (column, slot) in (0i32..).zip(decoded.iter()) {
         let Some((tile, palette)) = *slot else { continue };
+        if column == 0 {
+            // The masked column holds the next one to draw: never the stage's while scrolling.
+            all += 1;
+            continue;
+        }
         let address = nametable_address(row, column);
         let same = (memory.nametable)(address) == tile
             && ((memory.nametable)(attribute_address(address)) >> attribute_shift(address)) & 3 == palette;
@@ -115,6 +120,13 @@ fn attribute_shift(address: u16) -> u8 {
 }
 
 impl MarginDecoder for Gremlins2 {
+    /// The game hides the leftmost 8 pixels (the NMI copies `$FE`, `$18` in play, to PPUMASK at
+    /// `$E2F7`) and keeps under screen column 0 the column it draws next: the decoder draws it
+    /// (owner's movie of 2026-12-30, frames 1200-1223, the corridor scrolling left).
+    fn decodes_masked_column(&self) -> bool {
+        true
+    }
+
     fn decode_row(
         &self,
         memory: &DecoderMemory<'_>,

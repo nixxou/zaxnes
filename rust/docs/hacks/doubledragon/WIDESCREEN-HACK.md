@@ -268,6 +268,25 @@ and at margin 248, in the USA, Japanese, European, European VC and Japanese prot
   every part found, into mission 1 with the margins.
 - A PlayChoice-10 dump of the USA build (a GoodSet file, not in the game database) has every hook
   and check; it has no catalogue entry.
+- The owner's movie of 2026-12-30 (`Double Dragon (USA).mv1`, margin 128, mission 1 walked right,
+  its note at frame 251: a column that goes wrong while scrolling). Replayed: a band 8 pixels wide
+  at the left edge of the 4:3 picture, screen pixels 2 to 9, shows the street's tiles in the
+  colours of the column coming in at the right (frames 228, 235-236, 244, 247-251: wrong colours,
+  and twice wrong tiles). It comes on the frames the PPU's fine X scroll is 6 (the camera moves 2
+  pixels every second frame, `$FD` = `$0E`, `$16`, `$1E`, `$26`). The cause is not the pack's: with
+  the horizontal mirroring the game writes the incoming column (x + 256) into the nametable column
+  at the left edge, and its attribute byte (16 pixels a field) also colours the next column; the
+  game hides the leftmost 8 pixels (`$FE` = `$18`). The decoder draws the hidden screen column 0
+  (`decodes_masked_column`), but with a fine X of 6 that column covers pixels -6 to 1 only: pixels
+  2 to 7, hidden in the original, are screen column 1, which the wide picture still takes from the
+  PPU (and its pixels 8 and 9 show the same wrong colours in the original, a TV's overscan hiding
+  them). Measured: world x `$28`-`$2F` at frame 251 (screen pixels 2-9) against the same column at
+  frame 229 (scroll `$10`, in the clear): 713 of 1536 pixels differ, every pixel column of the 8;
+  the next column (`$30`-`$37`) 0 differ. The pack rebuilt from these sources is byte for byte the
+  one in `packs/` (pack CRC `C74C51CD`). **The fix is in Zaxnes**, the decoder
+  `rust/crates/zax-nes/src/wide_decode/doubledragon.rs`: `redrawn_left_columns()` returning 2,
+  as Crystalis' decoder does for the same fault, so that columns 0 and 1 of the decoded rows are
+  drawn from the stage's data (the right edge, scrolling right, showed no fault in the movie).
 
 Every enemy the original makes is still made: the lists' entries are made by free slots, not by
 the view. With `margin_reserve` on, an active enemy the original removes 64 pixels past the edge

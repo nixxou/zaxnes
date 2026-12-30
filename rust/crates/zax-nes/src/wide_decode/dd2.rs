@@ -49,6 +49,14 @@ const STILL_SCREEN: u8 = 0x80;
 const CENTRE_MATCHES: usize = 6;
 
 impl MarginDecoder for DoubleDragon2 {
+    fn redrawn_left_columns(&self) -> i32 {
+        // The game scrolls a plane one nametable wide and draws its columns two at a time ahead
+        // of the right edge (`sub_C1D9` tiles, `sub_C326` attributes): the nametable under the
+        // screen's columns 0-1 holds the view's 32-33, hidden by the game's left clip of 8 pixels
+        // (`$E8` = $18), and the wide picture shows them (owner's movie of 2026-12-30, frame 338).
+        2
+    }
+
     fn decode_row(
         &self,
         memory: &DecoderMemory<'_>,

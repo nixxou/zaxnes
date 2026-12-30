@@ -125,6 +125,41 @@ nametables the same after a played run).
   power-on into mission 1, the margins drawn; the decoder is the USA one for all (the same mission
   and screen tables).
 
+## 6. The left edge while scrolling (owner's movie of 2026-12-30)
+
+- **The problem.** The owner's movie (USA Rev 1, margin 128, options 13: `margin_enemies`,
+  `no_slowdown`, `smooth_scroll`; note at frame 338: "problem when scrolling on this column")
+  shows, while the camera scrolls right through mission 1 (camera x `$0006` to `$00D1`, frames
+  316-530), a band one or two tiles wide at the left edge of the centre in the colours and tiles
+  of the crates and the skyline further right: at frame 338 (camera `$16`, fine X 6) the wide
+  picture's x 122-137 (the screen's tile columns 0 and 1), at frame 360 (fine X 4) x 124-131
+  (column 0, tiles right but the colours of another attribute quarter).
+- **The cause.** Not the hack's code: the game's. It scrolls a plane one nametable wide
+  (horizontal mirroring) and draws the screen's columns two at a time ahead of the right edge
+  (`sub_C1D9` the tiles, `sub_C326` their attribute bits, which cover two columns): the
+  nametable columns of the screen's tile columns 0 and 1 then hold the columns 32 and 33 of the
+  view. The original hides it under its left 8 pixels (`ram_for_2001` `$E8` = `$18`, PPUMASK bits
+  1-2 clear), but for column 1 its 1-2 pixels past x = 8 (the same artefact, on a real console).
+  Zaxnes' wide picture shows the masked 8 pixels, composed from the nametable records, and the
+  decoder (`wide_decode/dd2.rs`) gives the margins only (columns below 0 and from 32): the
+  columns 0 and 1 stay the nametables', so the band shows between the decoded left margin and
+  the centre.
+- **The fix needed (core, not the pack).** In `rust/crates/zax-nes/src/wide_decode/dd2.rs`,
+  `impl MarginDecoder for DoubleDragon2`: `fn redrawn_left_columns(&self) -> i32 { 2 }` (as
+  `metroid.rs`; it covers the masked column too, the first centre column the decoder is asked for
+  being the larger of the masked column's and 2), so that the columns 0 and 1 of the decoded rows
+  are the decoder's, as the margins are. No pack change can do it: with a nametable plane 32
+  columns wide and 33 columns on screen, the game cannot hold both the left edge's column and
+  the right edge's; only the decoder knows the left one. The pack is unchanged (rebuilt: the same
+  bytes).
+- **How checked.** The movie replayed with the harness (margin 128, its options), the flat wide
+  pictures of frames 300, 320, 338 and 360: the decoded left margin right up to x 121 (the
+  mission's edge at x 106, camera 22) and the band exactly on the screen's columns 0-1 (frame
+  338) or 0 (frame 360), the game's `$E8` = `$18` for the whole movie (the RAM trace); the
+  decoder already gives the right tile and palette for any column of a decoded row (the margins
+  next to the band are right), so the core change above draws those columns from the same model.
+  Margin 0 and the requirements: untouched, the pack's code and hooks being the same bytes.
+
 ### A. `src/wide.s`
 
 ```asm
