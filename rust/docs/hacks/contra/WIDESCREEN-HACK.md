@@ -139,8 +139,12 @@ the bridge blown up in the right margin dug a hole under the players (the owner'
 `wide_ntflip`): its tiles go to its own place in the ring of 512 pixels, where the decoder shows
 them (a column the nametables hold for its place).
 
-**The weapon boxes, the turrets and the first level's bridge sleep in a margin whatever the
-options**: the rotating guns (type 4) and the red turrets (type 7) as the boxes (a rotating gun
+**The weapon boxes, the flying capsules, the turrets and the first level's bridge sleep in a
+margin whatever the options**, and wake at x 240, where the game's list makes them; the place
+their first step gives them is taken as it is (a capsule's first step puts it at the screen's left
+edge, x 16, behind the players: from the margin's 16-bit x that read as a move and put it at
+272, ahead of them, the owner's report; now it comes from behind as in the original, on the
+original's path frame for frame). The rotating guns (type 4) and the red turrets (type 7) as the boxes (a rotating gun
 made in the right margin opened there and took itself off at its low byte's 23, never on the
 screen: the owner's movie mv9; asleep, it wakes at x 254 and opens at 239 as the game's). Their
 first frame not run either (`DORM` 2; the other asleep enemies run theirs, their set up). Both
@@ -434,6 +438,7 @@ WV_RN           = EXT + $22B    ; the reserve's entry at hand
 WV_RSLOT        = EXT + $22C    ; the slot it runs in
 WV_RY           = EXT + $22D    ; Y kept
 WV_RMODE        = EXT + $22E    ; non-zero: the list's entries at hand may go to the reserve
+WV_WOKE         = EXT + $22F    ; non-zero: the enemy run now just woke from a deep sleep
 RS_USED         = EXT + $240    ; the reserve: 16 entries, non-zero in use
 RS_F            = EXT + $800    ; + 16 k + n: field k of entry n (the slot's 24 bytes, then PL, PH, DORM)
 KEEP            = EXT + $9C0    ; slot 15's fields while lent
@@ -765,7 +770,14 @@ wide_enemy:
     BCC     @awake
 :
     LDA     PH,x
-    BEQ     @wake
+    BNE     @asleep
+    LDA     DORM,x                      ; 2: awake at x 240, where the game's list makes it
+    CMP     #$02
+    BNE     @wake0
+    LDA     PL,x
+    CMP     #$F1
+    BCC     @wake0
+@asleep:
     SEC                                 ; asleep: moved by the scroll only
     LDA     PL,x
     SBC     SCROLL_STEP
@@ -777,8 +789,11 @@ wide_enemy:
     JSR     wide_out
     BCC     @done
     JMP     REMOVE_ENEMY
-@wake:
+@wake0:
+    LDA     #$00
     STA     DORM,x
+    LDA     #$01                        ; (its first step's place taken as it is, below)
+    STA     WV_WOKE
 @awake:
     LDA     WV_CTXE
     STA     WV_CTX
@@ -788,7 +803,14 @@ wide_enemy:
     JSR     DISPATCH
     LDA     #$00
     STA     WV_CTX
-    JSR     wide_unwrap
+    LDA     WV_WOKE                     ; just woken on the screen: its first step puts it
+    BEQ     :+                          ; there, wherever (a capsule at x 16, behind the
+    LDA     #$00                        ; players): its place taken as it is, not as a move
+    STA     WV_WOKE
+    STA     PH,x
+    LDA     ENEMY_X,x
+    STA     PL,x
+:   JSR     wide_unwrap
     LDA     ENEMY_SPRITE,x
     BEQ     @done
     LDA     PH,x                        ; outside the original screen: no touch, but by the
@@ -1059,6 +1081,9 @@ wide_make:
     LDA     ENEMY_TYPE,x
     CMP     #$02
     BEQ     @deep
+    CMP     #$03                        ; the flying capsules: their first step puts them at the
+    BEQ     @deep                       ; screen's left edge (x 16, behind the players), which a
+                                        ; 16-bit x from the margin made 272, ahead of them
     CMP     #$04                        ; the rotating guns and the red turrets, set in the
     BEQ     @deep                       ; background as the boxes are: the gun opened in the
     CMP     #$07                        ; margin and took itself off at its low byte's 23 there
