@@ -136,6 +136,15 @@ margins show the area map's neighbouring cells, which the game never scrolls to.
   one stack byte below the stack pointer (`$01F6`, the low byte of a return address of the pack's
   code, which moved). Checked too: no object routine leaves through a `PLA`/`PLA` escape (those of
   bank 5 `$99FD`, `$9B43`, `$9B8B` are in the play's task `$9900`, not reached from `$B243`).
+  Owner's movies mv9/mv10 (2026-12-31): crawlers half drawn, balls "sinking" or vanishing at the
+  screen's left side. Last frames' sprites left in the page: the build counts a sprite it leaves
+  out (bank 3 `$8126`: `DEC $2C`, no slot taken), and with the margins' objects active (shown) the
+  screen's pass leaves out all their margin sprites and the margins' pass their screen ones, so the
+  leftover slots the build hides after it (`$8040`, `$2C` of them) were too few: older sprites stayed,
+  their high bytes cleared, at their low x on the screen. With an objects' margin, `wide_spr_x` now
+  gives back the count of every sprite it leaves out (`INC $2C`). Checked: mv9 frame 626 and mv10
+  frame 217 (the stale sprites gone, the margins' objects drawn in the margins), margin 0 RAM equal
+  to the original on 2400 frames.
 - `wide_touch`, `wide_weapon` (bank 5 `$AD98`, `$AD0A`): an object past the original's band is
   left out of the touches (its low byte would match a place on the screen); with an objects'
   margin, any object off the screen (x page 1), now active there: the touch compares the low bytes
@@ -688,10 +697,14 @@ wide_spr_x:
 :   CLC
     RTS
 @hide:
-    SEC
-    RTS
-@mhide:
+    LDA      WV_OM                  ; with an objects' margin, a sprite left out takes no sprite of
+    BEQ      :+                     ; the budget ($2C, which bank 3 $8127 counts down for it too):
+    INC      SPR_LEFT               ; the leftover slots the build hides after it ($8040) would
+:   SEC                             ; miss as many and keep last frames' sprites, their high bytes
+    RTS                             ; cleared, on the screen (owner's movies mv9/mv10 of 2026-12-31:
+@mhide:                             ; half crawlers, balls at the left edge). Margin 0: the game's.
     PLA
+    INC      SPR_LEFT               ; (only with an objects' margin)
     SEC
     RTS
 @onscr:
