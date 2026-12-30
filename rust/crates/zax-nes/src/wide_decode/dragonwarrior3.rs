@@ -136,14 +136,31 @@ impl MarginDecoder for DragonWarrior3 {
             town: memory.ram(MAP_KIND) & 1 != 0,
             alefgard: memory.ram(MAP_KIND) & 2 != 0,
         };
-        let Some((x0, y)) = map.anchor(row) else {
+        let lag = i32::from(memory.ram(STEP));
+        let lag = if lag < 16 { lag } else { 0 };
+        let Some((mut x0, mut y)) = map.anchor(row, lag) else {
             return true;
         };
-        let matching = (0..32)
-            .filter(|&column| {
-                (memory.nametable)(nametable_address(*row, column)) == map.tile(x0 + column, y).0
-            })
-            .count();
+        let matches = |x0: i32, y: i32| {
+            (0..32)
+                .filter(|&column| {
+                    (memory.nametable)(nametable_address(*row, column)) == map.tile(x0 + column, y).0
+                })
+                .count()
+        };
+        let mut matching = matches(x0, y);
+        // A step moves the player's cell first (Rev 1 `$D633`), the step's lag still 0, then tests
+        // the cell ahead (`$D75C`): an event there (a guard's message, some 40 frames, owner's movie
+        // of 2026-12-30) runs with the picture still at the old cell, 16 pixels behind. The better
+        // of the two anchors (a tie keeps the game's).
+        if lag == 0 {
+            if let Some((bx, by)) = map.anchor(row, 16) {
+                let behind = matches(bx, by);
+                if behind > matching {
+                    (x0, y, matching) = (bx, by, behind);
+                }
+            }
+        }
         if matching < CENTRE_MATCHES {
             return true;
         }
@@ -234,15 +251,13 @@ impl Map<'_, '_> {
     }
 
     /// The map tile column under the row's screen column 0 and the map tile row of the row,
-    /// from the player's cell, the step's lag and the scroll.
-    fn anchor(&self, row: &BackgroundRow) -> Option<(i32, i32)> {
+    /// from the player's cell, the step's lag `lag` (pixels, `$87` below 16) and the scroll.
+    fn anchor(&self, row: &BackgroundRow, lag: i32) -> Option<(i32, i32)> {
         let (cell_x, cell_y) = if self.town {
             (self.ram(TOWN_X), self.ram(TOWN_Y))
         } else {
             (self.ram(WORLD_X), self.ram(WORLD_Y))
         };
-        let lag = i32::from(self.ram(STEP));
-        let lag = if lag < 16 { lag } else { 0 };
         let (dx, dy) = match self.ram(FACING) & 3 {
             0 => (0, -1),
             1 => (1, 0),

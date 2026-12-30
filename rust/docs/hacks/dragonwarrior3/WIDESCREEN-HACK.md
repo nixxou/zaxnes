@@ -201,6 +201,50 @@ early is as the game has it then.
   game (they are drawn from their records on the second page). Not listed.
 - **Enemies on the overworld**: there are none to draw (random fights).
 
+### 3.10 The step's test of the cell ahead (fixed after the owner's movie of Rev 1)
+
+The decoder side was made in Zaxnes on 2026-12-31 (`dragonwarrior3.rs`): with `$87` 0, each row takes the
+better of the anchors with no lag and with a lag of 16 toward `$0644` (a tie keeps no lag); frame 100
+of the movie shows no black band.
+
+A step in the field moves the player's cell first (`$30`/`$31` in a town, `$2A`/`$2B` on an
+overworld, and the record at `$0100`), then calls the test of that cell (USA `$D7B6` for a town,
+`$D7C0` for an overworld; Japan `$D74D`, `$D757`; Rev 1 `$D75C`, `$D766`), which takes the cell
+back when the way is shut. When the way is open come the step's far call (`BRK $0C $07`) and only
+then the lag `$87` = 16 that the scroll follows. While the test or the far call runs, the cell is
+one ahead of the picture with no lag. The test runs events of its own: the guard of Aliahan's gate
+(Rev 1 `$D7F4`: the map 0, `$60C6` bit 7, the cell row `$18`) shows a message of some 40 frames
+(`BRK $87 $77` at `$D806`), then the cell is taken back (`DEC $31` at `$D643`). In the owner's
+movie (Rev 1, frames 86-125) the cell was `$18`, `$87` 0, the picture still that of the cell
+`$17`: everything placed from the cell and `$87` was a whole cell off.
+
+- **The people of the margins and the smooth scrolling (fixed in the pack).** `people_pend` (the
+  people's drawing in the NMI) and `smooth_lag` (the camera report at `$C341`) take a lag of 16 in
+  the direction `$0644` while the test runs. They find it from the stack: the step routine is
+  called from the field loop (the main's `JSR` at `$01FE`-`$01FF`, the field loop's at
+  `$01FC`-`$01FD`), so the return address of its `JSR` to the test (or of the far call's `BRK`) is
+  the word at `$01FA`-`$01FB` (`step_site`, the nine addresses of each build: Rev 1 `$D586`,
+  `$D59A`, `$D5BD`, `$D5D1`, `$D607`, `$D61B`, `$D63E`, `$D652` and the `BRK` `$D5E3`; Japan
+  `$D577`... `$D643`, `$D5D4`; USA `$D5E0`... `$D6AC`, `$D63D`), read only when that word is in
+  use (the interrupted S at most `$F9`, from S in the routine: the NMI's path is 12 bytes deep, the
+  wait's 4). The two hooks are the same size as the bytes they replace in `people_draw`
+  (`LDA #$00` / `STA WV_LX`) and `wide_smooth` (`LDA $87` / `BEQ` / `CMP #$10`), and the new code
+  is after all the old: no routine of the pack moved, so the timing of the old code is unchanged
+  (its branches cross the same pages).
+- **The margins' background (needs the Zaxnes core, not done here).** The black bands of the
+  owner's notes are the decoder's (`rust/crates/zax-nes/src/wide_decode/dragonwarrior3.rs`,
+  `Map::anchor`): anchored on `$31` = `$18` with `$87` 0, its rows were one cell (16 lines) off
+  the nametable; the rows where fewer than 6 of 32 columns still matched kept empty margins (the
+  black bands, more of them as the message window covered the centre), the others showed the map
+  16 lines too high. Measured on the nametables of frame 86: anchored on the cell `$17` (a lag of
+  16 down), all 30 rows of the picture match 32 of 32. The decoder cannot see the stack pointer, so
+  the fix needed there: when `$87` is 0, count the centre's matching columns for the anchor with
+  no lag and for the anchor with a lag of 16 in the direction `$0644` (the cell one back), and use
+  the better (a tie keeps no lag), best once per frame for all the rows; it holds for the three
+  builds and the overworlds (the same step code). The pack cannot do it: the decoder reads the
+  game's RAM, and changing `$87` or `$31` during the test would change the game (`$87` has some
+  40 readers in the fixed bank).
+
 ### 3.9 Other builds (A12)
 
 | Build | Data CRC-32 | Pack |
@@ -314,6 +358,20 @@ cycle.
   town's led walk and a played overworld run) at margin 0, margin 128 options off, each aid alone:
   the same but one byte under the stack pointer in Rev 1 (the hook's return address); with the
   still people in a town, the stack and the OAM page's order (the rotation's phase, `$0079`).
+- The step's test of the cell ahead (section 3.10), Rev 1, the owner's movie (margin 128,
+  `margin_enemies`, `no_slowdown`, `smooth_scroll`) and frames after it: at frame 110 (the guard's
+  message, `$31` = `$18`, `$87` 0) a person of the left margin is drawn at line 204 as at frame 85
+  before the step, where the pack before the fix drew it at 188 (16 lines too high); frames 60, 80
+  and 85 (no test under way) the same pictures as the pack before the fix, to the byte. The
+  margins' background of those frames stays the decoder's (section 3.10, the core's fix).
+- After that fix, the three builds, 6000 frames from power-on with the inputs of
+  `probes/parity6k.ps1` (the harness `zax-harness render --trace-ram`, the CPU RAM after every
+  frame): margin 0 with every option off, the new pack against the pack before the fix: the same
+  RAM on every frame, the stack too (no routine moved); margin 128 with the defaults: USA the same
+  on every frame; Japan and Rev 1 the same until frame 974, the first frame with people drawn in a
+  town, from which the pack before the fix also differs from the game without the pack (the
+  drawing's time in the NMI, the OAM rotation's phase, section 5 above): the frames differ from
+  there in both, as they did before.
 - Not checked in play: the story's changes of the overworld (`$60B6`, `$60C5`: snow, bridge,
   shrine, water) in the margins, the decoder following `$EFDF`-`$F0D0` but no save that far;
   Alefgard walked in the margins (decoded from its table, its frame at `$F01E`).
@@ -382,6 +440,7 @@ WV_AWAKE        = EXT + $21E    ; people awake in the margins (margin_freeze off
 WV_MW           = EXT + $21F    ; 16 + 2 x the margin's cells: the wide view's width in cells
 WV_ALL          = EXT + $220    ; the person has no sprites: all its columns in the view drawn
 WV_TINT         = EXT + $221    ; 1: the people of the margins drawn grey (asleep)
+WV_SAVEX        = EXT + $222    ; the smooth scrolling: the game's X, kept
 WIDE_LAYOUT     = EXT + $007    ; W: bit 2, the second sprite page
 EXTRA_OAM       = EXT + $300    ; the second sprite page ($5007 bit 2), OAM format
 EXTRA_SPRHI     = EXT + $400    ; high byte of the x of its sprite n at $5400 + 4n
@@ -715,10 +774,12 @@ wide_smooth:
     LDA      REPORT + 5
     SBC      #$00
     STA      REPORT + 5
-    ; The step's lag, back from the cell the player is stepping to.
-    LDA      STEP_LEFT
+    ; The step's lag, back from the cell the player is stepping to (smooth_lag: $87, or a whole
+    ; cell while the step's test of the cell ahead runs; the same bytes as LDA $87 / BEQ / CMP #$10
+    ; there were, so that no routine of the pack moves).
+    JSR      smooth_lag
     BEQ      @report
-    CMP      #$10
+    NOP
     BCS      @report
     STA      WV_SX
     LDA      FACING
@@ -857,9 +918,12 @@ wide_people:
     RTS
 
 people_draw:
-    ; The scroll's lag across and down (signed) in the next frame, from the step under way.
-    LDA      #$00
-    STA      WV_LX
+    ; The scroll's lag across and down (signed) in the next frame, from the step under way: none,
+    ; or a whole cell while the step's test of the cell ahead runs (people_pend: WV_LX, and A for
+    ; WV_LY; the same bytes as LDA #$00 / STA WV_LX there were, so that no routine moves).
+    JSR      people_pend
+    NOP
+    NOP
     STA      WV_LY
     LDA      STEP_LEFT
     BEQ      @lagged
@@ -1368,6 +1432,129 @@ put_sprite:
     INC      WV_COUNT
 @skip:
     LDX      WV_R
+    RTS
+
+; The step's test of the cell ahead. A step in the field moves the player's cell first (the
+; town's $30/$31 or the overworld's $2A/$2B, and the record at $0100), then calls the test of that
+; cell (USA $D7B6 for a town, $D7C0 for an overworld; Japan $D74D, $D757; Rev 1 $D75C, $D766),
+; which takes the cell back when the way is shut; when it is open, the step's far call (BRK $0C
+; $07), and only then the lag $87 = 16 that the scroll follows. While the test or the far call
+; runs, the cell is one ahead of the picture with no lag: the test's own events (the guard of
+; Aliahan's gate, a message of some 40 frames, the cell then taken back: the owner's movie of Rev 1)
+; show for frames with the picture a whole cell behind the cell. The step routine is called from
+; the field loop (the main's JSR at $01FE-$01FF, the field loop's at $01FC-$01FD), so the return
+; address of its JSR to the test (or of the far call's BRK) is the word at $01FA-$01FB, one of the
+; nine below. step_site: C set when it is one of them; the caller has checked that the word is in
+; use (the stack below it). A only.
+.macro STEP_SITE place
+    .local next
+    LDA      $01FB
+    CMP      #>place
+    BNE      next
+    LDA      $01FA
+    CMP      #<place
+    BEQ      step_yes
+next:
+.endmacro
+step_site:
+.ifdef JAPAN
+.ifdef REV1
+    STEP_SITE $D586                 ; left, town: JSR $D75C at $D584
+    STEP_SITE $D59A                 ; left, overworld: JSR $D766 at $D598
+    STEP_SITE $D5BD                 ; up
+    STEP_SITE $D5D1
+    STEP_SITE $D607                 ; right
+    STEP_SITE $D61B
+    STEP_SITE $D63E                 ; down
+    STEP_SITE $D652
+    STEP_SITE $D5E3                 ; the step's far call, BRK $0C $07 at $D5E1
+.else
+    STEP_SITE $D577                 ; left, town: JSR $D74D at $D575
+    STEP_SITE $D58B                 ; left, overworld: JSR $D757 at $D589
+    STEP_SITE $D5AE                 ; up
+    STEP_SITE $D5C2
+    STEP_SITE $D5F8                 ; right
+    STEP_SITE $D60C
+    STEP_SITE $D62F                 ; down
+    STEP_SITE $D643
+    STEP_SITE $D5D4                 ; the step's far call, BRK at $D5D2
+.endif
+.else
+    STEP_SITE $D5E0                 ; left, town: JSR $D7B6 at $D5DE
+    STEP_SITE $D5F4                 ; left, overworld: JSR $D7C0 at $D5F2
+    STEP_SITE $D617                 ; up
+    STEP_SITE $D62B
+    STEP_SITE $D661                 ; right
+    STEP_SITE $D675
+    STEP_SITE $D698                 ; down
+    STEP_SITE $D6AC
+    STEP_SITE $D63D                 ; the step's far call, BRK at $D63B
+.endif
+    CLC
+    RTS
+step_yes:
+    SEC
+    RTS
+
+; The people's lag when no step is under way (people_draw, in the NMI): 0, or 16 in the
+; direction $0644 while the step's test runs. WV_LX set, A the value for WV_LY. Here S is the
+; interrupted one less 12 (the NMI's 3 bytes, its 3 PHA, the JSR to wide_nmi, the one to
+; wide_people, this one): $01FA is in use (the interrupted S at most $F9) when S is at most $ED.
+people_pend:
+    LDA      #$00
+    STA      WV_LX
+    LDA      STEP_LEFT
+    BNE      @none
+    TSX
+    CPX      #$EE
+    BCS      @none
+    JSR      step_site
+    BCC      @none
+    LDA      FACING
+    AND      #$03
+    BEQ      @up
+    CMP      #$02
+    BEQ      @down
+    BCC      @right
+    LDA      #$F0                   ; left: - 16 across
+    BNE      @across
+@right:
+    LDA      #$10
+@across:
+    STA      WV_LX
+    BNE      @none
+@up:
+    LDA      #$F0
+    RTS
+@down:
+    LDA      #$10
+    RTS
+@none:
+    LDA      #$00
+    RTS
+
+; The smooth scrolling's lag (wide_smooth, in the main loop): A = $87 with Z set when 0 and C set
+; when 16 or more, as LDA $87 / CMP #$10 give them; or, $87 being 0 while the step's test runs,
+; A = 16 with Z and C clear. X is the game's, kept. Here S is the one at $C341 less 4: $01FA is
+; in use (S at most $F9 at $C341) when S is at most $F5.
+smooth_lag:
+    LDA      STEP_LEFT
+    BNE      @lag
+    STX      WV_SAVEX
+    TSX
+    CPX      #$F6
+    LDX      WV_SAVEX
+    BCS      @zero
+    JSR      step_site
+    BCC      @zero
+    LDA      #$10
+    CLC
+    RTS
+@zero:
+    LDA      #$00
+    RTS
+@lag:
+    CMP      #$10
     RTS
 
 wide_end:
