@@ -373,10 +373,13 @@ pack may lose sync after many busy frames.
   stage 1-1's margins are the USA's (French, Indonesian and `t3` looked at). The mapper 238 pirate
   (`contra_fighter_unl`) is refused.
 - Open points:
-  - The asleep jet's picture (a slotless record at the end of stage 1-1, script `t40`, frames
-    6556-6580): two of its 23 sprites (tiles `$7D` and `$6F`) are placed at screen x 256 and 384
-    instead of their rows' places (351 and 343 at frame 6560); the awake jet's rows are whole.
-    The cause in the record picture's path is not found yet.
+  - Fixed: one sprite of an asleep record's picture (a soldier's leg, the jet's tiles `$7D` and
+    `$6F`) at screen x 256 or 384. The picture's draw hook (`$C636`, `wide_draw_rec`) kept the
+    picture per slot with X the slot, but a record's picture runs with X = `$FF`: its stores went
+    past the tables into the second page (`WV_FRAME + $FF` = entry 15's x, `WV_FLIP + $FF` = entry
+    19's, the values 0 and `$80`). Now a slot only (X below 16). After it, over `t40` (7E5, frames
+    4200-6600): no sprite at 384 isolated from its row (50 before), and those at 256 as many as at
+    257-260 (objects at the 4:3 edge).
   - A game's object in a margin is given a graphics slot by the game without its count (`$C143`
     counts at the draw), so an object after it may load another set there: the page copy checks
     each sprite's slot still holds the set it was built for, else draws it from that set's own
@@ -1922,6 +1925,8 @@ wide_next:
 
 ; The picture's draw ($C636, in place of LDA #$00 / STA $74): kept for the object the loop runs.
 wide_draw_rec:
+    CPX      #$10                   ; a slot only: a record's picture runs with X = $FF
+    BCS      :+                     ; (draw_picture), past these tables (the second page)
     CPX      WV_CUR
     BNE      :+
     LDA      $10
