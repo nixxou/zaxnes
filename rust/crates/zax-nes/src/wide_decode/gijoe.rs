@@ -96,28 +96,38 @@ impl MarginDecoder for GiJoe {
             let scroll_x = i32::from(memory.ram(scroll_x)) + i32::from(control & 1) * 256;
             let scroll_y = i32::from(memory.ram(scroll_y)) + i32::from((control >> 1) & 1) * 240;
             // Into the world, the nearest to the camera.
-            let left = layer_x + (plane_x - scroll_x + 256).rem_euclid(512) - 256;
+            let near = layer_x + (plane_x - scroll_x + 256).rem_euclid(512) - 256;
             let top = camera_y + (plane_y - scroll_y + 240).rem_euclid(480) - 240;
-            if left & 7 != 0 || top & 7 != 0 {
+            if near & 7 != 0 || top & 7 != 0 {
                 continue;
             }
             let ring = playfield.then_some((camera_x, camera_y));
-            let (left_column, tile_row) = (left >> 3, top >> 3);
+            let tile_row = top >> 3;
             // A column matches when its tile and its palette are the map's: the status bar's and
             // the menus' empty rows show the sky's tile 0 too, but not with its palette.
-            let matching = (0..32)
-                .filter(|&column| {
-                    map.tile(memory, left_column + column, tile_row, ring).is_some_and(
-                        |(tile, palette)| {
-                            (memory.nametable)(nametable_address(*row, column)) == tile
-                                && attribute_of(memory, *row, column) == palette
-                        },
-                    )
-                })
-                .count();
-            if matching < CENTRE_MATCHES {
+            let matching = |left_column: i32| {
+                (0..32)
+                    .filter(|&column| {
+                        map.tile(memory, left_column + column, tile_row, ring).is_some_and(
+                            |(tile, palette)| {
+                                (memory.nametable)(nametable_address(*row, column)) == tile
+                                    && attribute_of(memory, *row, column) == palette
+                            },
+                        )
+                    })
+                    .count()
+            };
+            // The nametable bit of the scroll the game keeps (`$54`) is not always the one the
+            // frame was drawn with as the camera crosses a 256-pixel boundary (the PPU's own
+            // across the row, the RAM's a frame apart): the place one screen either side is
+            // tried too, the one whose centre shows the map taken.
+            let Some(left_column) = [near, near - 256, near + 256]
+                .into_iter()
+                .map(|left| left >> 3)
+                .find(|&left_column| matching(left_column) >= CENTRE_MATCHES)
+            else {
                 continue;
-            }
+            };
             for column in &mut *columns {
                 if let Some((tile, palette)) = map.tile(memory, left_column + column, tile_row, ring)
                 {
@@ -136,9 +146,11 @@ impl MarginDecoder for GiJoe {
     /// The game writes a new column only as it comes in (scrolling right, the one past the right
     /// edge; scrolling left, the second from the left, `$CCA1`): the columns at both edges of
     /// the screen often show what an earlier screen left there, which the 4:3 picture's
-    /// overscan hides but the wide picture shows in its middle. The decoder redraws them.
+    /// overscan hides but the wide picture shows in its middle. The decoder redraws them: on the
+    /// left two, the second column showing a stale tile on the frames where the game's new
+    /// metatile column lands there (every 16 pixels of scroll).
     fn redrawn_left_columns(&self) -> i32 {
-        1
+        2
     }
 
     fn redrawn_right_columns(&self) -> i32 {
