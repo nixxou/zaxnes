@@ -22,6 +22,10 @@ pub static GRADIUS: Gradius = Gradius { history: History::new() };
 
 /// CRC-32 of the ROM's data, iNES header excluded.
 pub const SOURCE_CRC: u32 = 0x350D_835E;
+/// Gradius (Europe) and Gradius (Japan): the same RAM (the state, the stage, the camera), the code
+/// moved by a few bytes.
+pub const EUROPE_CRC: u32 = 0x51C5_1C35;
+pub const JAPAN_CRC: u32 = 0xD8EF_F0DF;
 
 const STATE: u16 = 0x0000;
 const GAMEPLAY: u8 = 5;
