@@ -13257,6 +13257,8 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         bit: 0,
         default: false,
     },
+    // A testing aid (its own component): the hurt test's `ORA Player_DebugNoHit` (bank 0 `$DBDC`)
+    // made `ORA #1`; pits still kill.
     HackOption {
         key: "invincible",
         label: "Invincible",
@@ -13264,6 +13266,7 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         bit: 1,
         default: false,
     },
+    // The overclock (`$5006` = 255) set at the frame's end (`wide_settings`): no lag frames.
     HackOption {
         key: "no_slowdown",
         label: "No slowdown",
@@ -13271,6 +13274,9 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
+    // The level's objects made and deleted as far out as the margin (the creation pass ahead at
+    // bank 5 `$B6F0`/`$B6FA`/`$B746`, the deletion limits at bank 0 `$D5D8`/`$D5E7`); 3Mix's
+    // commands `$D3-$D9` wait for the game's column.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -13278,6 +13284,7 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: true,
     },
+    // The camera reported at the frame's end (bank 62 `$9547`, its own component).
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -13285,6 +13292,8 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
+    // The enemies the pass ahead made run the game's halted action (bank 0 `$D6D5`) until the
+    // game's own window or Mario comes near.
     HackOption {
         key: "margin_freeze",
         label: "Enemies asleep in the margins",
@@ -13292,6 +13301,7 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         bit: 5,
         default: true,
     },
+    // Their sprites' grey flag (`$5101 + 4n` bit 0).
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
@@ -13299,6 +13309,8 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
+    // Off, Mario's fireballs (bank 27 `$BB0A`) and hammers (3Mix's 16-bit test, `$BACE`) fly
+    // to the wide view's edges and hit the margins' enemies (bank 27 `$BE0B`).
     HackOption {
         key: "mario_attacks_4_3",
         label: "Mario's attacks limited to 4:3",
@@ -13306,6 +13318,8 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         bit: 7,
         default: true,
     },
+    // The Spike Cheeps (bank 5 `$BB99`) and Parabeetles (`$BC04`) made at the wide view's edges;
+    // read at `$501D`.
     HackOption {
         key: "margin_edge_spawns",
         label: "Enemy generators pushed to the widescreen edge",
@@ -13313,6 +13327,7 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         bit: 8,
         default: true,
     },
+    // The pass ahead takes a slot of 0-4 only when two are free (bank 5 `$B802`); read at `$501D`.
     HackOption {
         key: "margin_reserve",
         label: "A slot kept for the game's enemies",
@@ -13320,6 +13335,8 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         bit: 9,
         default: true,
     },
+    // With margin_freeze: the asleep walkers, hoppers, Bros and Piranhas are frozen pictures in
+    // the second sprite page, given back to the game at its own column; read at `$501D`.
     HackOption {
         key: "margin_freeze_slotless",
         label: "Asleep enemies take no slot",

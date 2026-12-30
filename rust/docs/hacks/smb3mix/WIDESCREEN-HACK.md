@@ -66,20 +66,37 @@ Every hook is checked against 3Mix's bytes by the builder and by Zaxnes before i
     special objects of `$D5/$D7/$D8` have a screen x and would be put 256 pixels off; the others
     set state the game expects then);
   - **its slots 5 and 6 stay the game's**: the slot search's hook (bank 5 `$B802`) goes on at
-    3Mix's own fallback (`$B80C`) when none of slots 0-4 is free;
+    3Mix's own fallback (`$B80C`) when the game's own pass finds none of slots 0-4 free; the pass
+    ahead, refused (no slot, or the one kept), ends there as SMB3's did (`SPAWN_DONE`, the
+    routine's RTS), so that it never puts an object in slot 5 or 6 over the game's;
+  - **Mario's projectiles have a 16-bit x of 3Mix's own** (PlayerProj_X + `$05E5`, thrown at
+    bank 7 `$A37A`, moved at bank 27 `$BA9B` and `$BAEB` with the low bytes' carries): the throw
+    and the moves are the game's (SMB3's pack hooked them to keep a high byte; at 3Mix's places
+    those hooks broke the carries and the hammer was removed at a 256-pixel boundary even at
+    margin 0, the judge's round 1). The fireball is kept or removed at `$BB0A`
+    (`wide_proj_common`), the hammer, whose path skips that, at 3Mix's own 16-bit test `$BACE`
+    (`wide_proj_hammer_keep`), which also sets what its drawing and hit test read;
   - **the area's start**: at the level's left edge the pass ahead looks right (its column to the
     left is out of the level), and the game's own calls at an area's start make the next pass
     ahead take the whole band from the game's column (`wide_spawn_ahead`, `wide_swept`).
-    Without it, 1-1's first Goomba was never made ahead: the first steps right were a turn;
+    Without it, 1-1's first Goomba was never made ahead: the first steps right were a turn. An
+    area started looking left (mid-level, after a pipe) takes the whole band again at its first
+    turn right (`WV_FRESH`), the right side not swept before;
   - **the level select**: Select on the player screen (controller 1) picks the next world, 1-8,
     with the blip of a player chosen (bank 24 `$AB99`, in place of `LDA $F6 / AND #$10`); the new
     game then starts in it (`$AB80`, in place of `LDA $03C1`), both players' worlds set. The
-    story's flags are the game's.
+    story's flags are the game's. The world picked stays for the next new games until the power
+    is off (or Select brings it round to World 1).
 - **Invincible**: the hurt test's `ORA Player_DebugNoHit` made `ORA #1` (bank 0 `$DBDC`); pits
   still kill.
 
 Not here, for this game: nothing of the contract is waived. A12 has one build (the two patches
 give the same data).
+
+Known, inherited from smb3wide: at margin 128 with every option off, the game drifts by a frame
+from the original while 1-1 loads (the per-frame work of the margins in the pack's frame end costs
+time the original does not spend); SMB3 with smb3wide does the same (the judge's round 1). At
+margin 0 it is the original game.
 
 ## 4. Options and aids
 
@@ -111,6 +128,12 @@ give the same data).
   hook's return address). With `no_slowdown` on, the timing changes (the aid).
 - Invincible: running into 1-1's first Goomba, without: Mario dies (back to the map, lives 4 to
   3); with: on in the level (camera 276).
+- Hammers (the suit poked at frame 1860, thrown in 1-1): margin 0, every option off, RAM and
+  PRG-RAM the same as without the pack at frames 2032, 2120, 2300 but the stack (the hammers
+  cross the 256 boundary, `$05E5` = 1, as without it).
+- Fireballs (fire suit, thrown at camera scroll): with `mario_attacks_4_3` on, removed at the 4:3
+  edge (x 228, then gone); off, on past x 255 into the right margin, where it hits the Goomba
+  waiting there (its poof, state 4).
 - Level select: two Select presses on the player screen, the new game on World 3's map
   (World_Num 2).
 
@@ -205,11 +228,12 @@ def hooks(sym):
     put(8, 0xAEB5, 'a5 ab a4 bd', jmp(sym['wide_player_limit']), 'mario')
     put(9, 0xBC66, 'a5 ab c9 10 90 04 c9 e0 90 16', jmp(sym['wide_ascroll_edge']), 'mario')
     put(8, 0xA30F, 'a5 ab c9 f8', jsr(sym['wide_crushed']), 'mario')
-    # Mario's fireballs and hammers (SMB3 bank 7; in 3Mix the throw in bank 7, the rest bank 27).
-    put(7, 0xA37A, 'a5 90 18 69 04 9d 11 7c', jsr(sym['wide_proj_spawn']), 'mario')
-    put(27, 0xBA9B, '7d 11 7c 9d 11 7c', jsr(sym['wide_proj_hammer']), 'mario')
-    put(27, 0xBAEB, 'bd 11 7c 18 7d 15 7c 9d 11 7c', jsr(sym['wide_proj_fire']), 'mario')
+    # Mario's fireballs and hammers (SMB3 bank 7; in 3Mix bank 27). 3Mix gives them a 16-bit x of
+    # its own (PlayerProj_X + $05E5): the throw (7:A37A) and the moves (27:BA9B, 27:BAEB), which
+    # SMB3's pack hooked to keep a high byte, are the game's. The fireball kept or removed
+    # (27:BB0A, SMB3 7:A3DB); the hammer, whose path skips it, by 3Mix's 16-bit test (27:BACE).
     put(27, 0xBB0A, 'bd 11 7c 38 e5 fd 85 01 18 69 0b c9 13', jsr(sym['wide_proj_common']), 'mario')
+    put(27, 0xBACE, 'a5 0e c5 fd a5 0f e5 12', jsr(sym['wide_proj_hammer_keep']), 'mario')
     put(27, 0xBBC0, '99 02 02', jsr(sym['wide_proj_sprite']), 'mario')
     put(27, 0xBC3F, 'a5 12 69 00', jsr(sym['wide_proj_world']), 'mario')
     put(27, 0xBE0B, 'a5 0d 38 f9 ac 00', jsr(sym['wide_proj_hitx']), 'mario')
