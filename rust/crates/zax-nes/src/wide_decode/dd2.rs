@@ -10,7 +10,8 @@
 //! nametable's (`sub_C1D9`, `sub_C326` of the fixed bank).
 //!
 //! The camera is at `$D0`-`$D3` (x, then y in pixels, the screens 240 lines apart,
-//! `sub_C8FE`). The game scrolls a plane of two nametables one above the other (horizontal
+//! `sub_C8FE`; y counts up from the mission's bottom, the grid's first row of screens being the
+//! lowest, and is the view's bottom line, `sub_DEDA`). The game scrolls a plane of two nametables one above the other (horizontal
 //! mirroring), an even screen row in the lower one: the margins would repeat the screen. The
 //! decoder places each row by its nametable row against the camera's and checks itself against
 //! the centre: a row of which too few columns show the screen (the status bar, the title, the
@@ -69,10 +70,31 @@ impl MarginDecoder for DoubleDragon2 {
         };
         let camera_x = i32::from(memory.ram(CAMERA_X)) | (i32::from(memory.ram(CAMERA_X + 1)) << 8);
         let camera_y = i32::from(memory.ram(CAMERA_Y)) | (i32::from(memory.ram(CAMERA_Y + 1)) << 8);
-        // The plane's row 30 is an even screen's row 0.
-        let plane_row = i32::from(row.nametable_y()) * 30 + i32::from(row.coarse_y());
-        let expected = (camera_y + row.line) >> 3;
-        let tile_row = expected + (plane_row - expected).rem_euclid(60) - 30;
+        // The camera's y counts up from the mission's bottom: its grid's row 0 is the lowest
+        // screen row (`sub_C8FE`), and the scroll (`sub_DEDA`) divides camera y + 239, the
+        // height of the view's top line, by 240: the quotient is the screen row (even ones in
+        // the lower nametable), 239 less the rest the line in it, counted down from its top.
+        // Until 2026-12-31 the decoder took y as growing down from the grid's row 0: right on
+        // the bottom screen row only, the rows of the others empty while the camera climbed
+        // (owner's movie of 2026-12-31, the ladder of mission 1, frames 178 and 358).
+        if row.coarse_y() >= 30 {
+            return true;
+        }
+        let line = i32::from(row.coarse_y());
+        // The height of the row's line (the PPU keeps a row on the line its fine Y is 1, the
+        // row's top being one line above), and the screen row of that parity it is nearest in.
+        let height = camera_y + 239 - row.line;
+        let parity = 1 - i32::from(row.nametable_y());
+        let screen = |screen_row: i32| (screen_row * 240 + 238 - line * 8 - height).abs();
+        let nearest = (height + line * 8 - 238).div_euclid(240);
+        let screen_row = (nearest - 1..=nearest + 2)
+            .filter(|candidate| candidate.rem_euclid(2) == parity)
+            .min_by_key(|&candidate| screen(candidate))
+            .unwrap_or(nearest);
+        if screen_row < 0 {
+            return true;
+        }
+        let tile_row = screen_row * 30 + line;
         let camera_column = camera_x >> 3;
         let left = camera_column
             + (i32::from(row.coarse_x()) - camera_column + 16).rem_euclid(32)
