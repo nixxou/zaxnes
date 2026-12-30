@@ -194,7 +194,7 @@ reads them there; an aid of the pack (a component) is applied or not instead.
 | 0 | `level_select` | Level select (B on the 1P/2P menu) / Sélecteur de niveau (B sur le menu 1P/2P) | off | a testing aid: B on the title screen's menu opens the game's own debug menu (title state 7, no way in left in the game): Up and Down choose the world (a cursor at the left, world 1 at the top), Start goes to its map in the game's debug mode (no time limit, Select changes the suit, the inventory full of P-Wings) |
 | 1 | `invincible` | Invincible | off | a testing aid: the game's unused debug invincibility (`$7CFF`, which its damage routine tests) set every frame; falling and the timer still kill |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock: the game never runs late |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid, a component of the pack: once the frame's work is done, the camera of the picture coming (`$FD`, `$12`) reported at `$57F0`-`$57F3` (status `$03` last) in a level that scrolls across; when the screen moved as far as Mario, its fraction is his (`$074D`) |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid, a component of the pack: once the frame's work is done, the camera of the picture coming (`$FD`, `$12`) reported at `$57F0`-`$57F3` (status `$03` last) in a level that scrolls across; while the screen follows Mario, its fraction is his (`$074D`): from a frame both moved as far until a frame one moves alone (EXT + `$23F`), a frame neither moved keeping it. Before (2026-12-30), only a frame the screen moved had the fraction: slow, the screen moving a pixel every other frame, the picture went back a fraction of a pixel on the frames between and shook (found with 3Mix's pack, owner's movie; 1-1 run and jumps of the harness script: six such steps back, none now). The longer code moves the end of a frame a few cycles: with the option on, at margin 0, `$00`-`$01` (the game's scratch) differ on two frames of that run (1473-1474), nothing else |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the enemies created and deleted as far out as the margin; off, the game's own limits (and the options below do nothing) |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** (the common default) | an enemy the pass ahead made (in slots 0-4) only does what the game has it do while the gameplay is halted (Player_HaltGame set around its halted action: most draw themselves and stand still) until it comes into the game's own window (-32 to 272 of the screen) or within 64 pixels of Mario; then it wakes for good |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **on** (the common default) | the asleep enemies' sprites drawn in grey (`$5101 + 4n` bit 0) |
@@ -342,6 +342,7 @@ WV_D_LO         = EXT + $236    ; scratch: how far the camera moved
 WV_D_HI         = EXT + $237
 WV_CAMLAST_LO   = EXT + $238    ; the camera's x at the pass ahead last frame (16-bit)
 WV_CAMLAST_HI   = EXT + $239
+WV_LOCK         = EXT + $23F    ; the smooth scrolling: non-zero while the screen follows Mario
 WV_MP           = EXT + $230    ; the margin Mario's projectiles go to (0: the game's screen)
 WV_PDHI         = EXT + $231    ; the projectile at hand: high byte of its x on the screen + 4
 WV_OWNER        = EXT + $240    ; + sprite (66 bytes): 1 + the slot of the object that drew it
@@ -1511,8 +1512,12 @@ wide_edge_x:
 ; Smooth scrolling (the aid smooth_scroll, option bit 3, a component of its own;
 ; GraphicsBuf_Prep_And_WaitVSync, $96F3 of bank 30, in place of LDA #1 / STA VBlank_TickEn, the
 ; frame's work done): the camera of the picture coming, Horz_Scroll, reported to Zaxnes (status
-; $57F0 last) in a level that scrolls across. The game scrolls by whole pixels; when the screen
-; moved as far as Mario, its fraction is his (Player_XVelFrac, his x's).
+; $57F0 last) in a level that scrolls across. The game scrolls by whole pixels; while the screen
+; follows Mario, its fraction is his (Player_XVelFrac, his x's). The screen follows him from a
+; frame both moved as far (WV_LOCK set) until a frame one moves and not the other; a frame
+; neither moved keeps the state: slow, the screen moves a pixel every other frame, and the frames
+; between still have his fraction, which grows (without them the picture went back a fraction of
+; a pixel each other frame and shook; found with 3Mix's pack, owner's movie of 2026-12-30).
 wide_smooth:
     LDA     LEVEL_TILESET
     BEQ     @done
@@ -1525,13 +1530,23 @@ wide_smooth:
     LDA     HORZ_SCROLL                 ; the screen's move this frame
     SEC
     SBC     WV_CAM_PREV
-    BEQ     @still
     STA     WV_T0
     LDA     PLAYER_X                    ; Mario's
     SEC
     SBC     WV_PX_PREV
     CMP     WV_T0
-    BNE     @still
+    BNE     @loose
+    LDA     WV_T0
+    BEQ     @state                      ; neither moved: the state kept
+    LDA     #$01                        ; both as far: the screen follows him
+    BNE     @set
+@loose:
+    LDA     #$00
+@set:
+    STA     WV_LOCK
+@state:
+    LDA     WV_LOCK
+    BEQ     @still
     LDA     PLAYER_XVEL_FRAC
     JMP     @fraction
 @still:
