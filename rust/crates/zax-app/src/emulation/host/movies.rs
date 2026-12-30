@@ -11,7 +11,10 @@ use std::path::{Path, PathBuf};
 use zax_core_api::NesRegion;
 use zax_nes::movie::{Movie, MovieMode};
 
+use crate::emulation::annotations::Stroke;
+use crate::emulation::emulation_state::EmulationState;
 use crate::emulation::movie_explorer::{ExplorerSetup, MovieExplorer};
+use crate::emulation::movie_marks::{mark_passed, MarkPicture};
 use crate::emulation::movie_timeline::{machine_digest, MovieTimeline, WARM_FRAMES};
 use crate::input::InputAction;
 
@@ -377,6 +380,16 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .map(|target| timeline.movie_frame(target))
     }
 
+    /// The movie frames that hold marks (notes, drawings), for the bar.
+    #[must_use]
+    pub fn movie_marked_frames(&self) -> Vec<u32> {
+        self.session
+            .as_ref()
+            .and_then(GameSession::movie)
+            .map(zax_nes::movie::MovieRun::marked_frames)
+            .unwrap_or_default()
+    }
+
     /// The furthest movie frame that has a checkpoint, for the bar.
     #[must_use]
     pub fn movie_explored(&self) -> Option<u32> {
@@ -488,18 +501,23 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
         }
         let Some(note) = args.text.as_deref() else {
             self.pause();
+            // The picture of the view goes with the note: the application takes it while the
+            // prompt is open.
+            self.marks.note_prompt = true;
             self.request_ui(Command::AnnotateMovie, args);
             return;
         };
+        self.marks.note_prompt = false;
         let note = note.trim();
         if note.is_empty() {
             return;
         }
         self.complete_frame_in_flight();
-        let frame = self
-            .session
-            .as_mut()
-            .and_then(|session| session.annotate_movie(note));
+        let Some(frame_count) = self.session.as_ref().map(|s| s.core().frame_count()) else {
+            return;
+        };
+        // The strokes drawn on that frame go with the note.
+        let frame = self.attach_marks(frame_count, note);
         if let Some(frame) = frame {
             self.log(&format!("movie note at frame {frame}: {note}"));
             self.notify(&format!(
@@ -507,6 +525,214 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
                 text("Note written at frame", "Note écrite à la frame")
             ));
         }
+    }
+
+    /// Whether the application is to take a picture of the view for the movie's marks
+    /// ([`EmulationHost::set_mark_picture`]): the game paused in a movie that takes notes, strokes
+    /// drawn (none being drawn) or a note's prompt open, and no picture of them yet.
+    #[must_use]
+    pub fn wants_mark_picture(&self) -> bool {
+        if self.state != EmulationState::Paused
+            || !self.movie_takes_notes()
+            || self.annotations.drawing()
+            || (self.annotations.is_empty() && !self.marks.note_prompt)
+        {
+            return false;
+        }
+        let Some(session) = self.session.as_ref() else {
+            return false;
+        };
+        self.marks
+            .picture
+            .as_ref()
+            .is_none_or(|picture| {
+                picture.frame_count != session.core().frame_count()
+                    || picture.changes != self.annotations.changes()
+            })
+    }
+
+    /// The picture of the view the application took (a PNG; none when it could not be read:
+    /// not asked again for these strokes).
+    pub fn set_mark_picture(&mut self, png: Option<Vec<u8>>) {
+        let Some(frame_count) = self.session.as_ref().map(|s| s.core().frame_count()) else {
+            return;
+        };
+        self.marks.picture = Some(MarkPicture {
+            frame_count,
+            changes: self.annotations.changes(),
+            png: png.unwrap_or_default(),
+        });
+    }
+
+    /// Whether the pens are offered: in the editor mode, or with a game paused (owner request,
+    /// 2026-12-26).
+    #[must_use]
+    pub fn pens_offered(&self) -> bool {
+        self.annotations.enabled
+            || (self.state == EmulationState::Paused && self.session.is_some() && !self.loading)
+    }
+
+    /// Once a tick, after the commands: the player's strokes are attached to the frame they lie
+    /// on once the game leaves it (resumed, a step, a seek), with the picture taken of them;
+    /// without a movie they are wiped then, except in the editor mode, which keeps them for the
+    /// MCP server.
+    pub(super) fn attach_drawing_if_left(&mut self) {
+        if self.state != EmulationState::Paused {
+            self.marks.note_prompt = false;
+        }
+        if self.annotations.is_empty() {
+            self.marks.drawing_frame = None;
+            return;
+        }
+        if self.annotations.drawing() {
+            return;
+        }
+        let Some(frame_count) = self.session.as_ref().map(|s| s.core().frame_count()) else {
+            return;
+        };
+        let start = *self.marks.drawing_frame.get_or_insert(frame_count);
+        if self.state == EmulationState::Paused && frame_count == start {
+            return;
+        }
+        if self.movie_takes_notes() {
+            if let Some(frame) = self.attach_marks(start, "") {
+                self.log(&format!("movie drawing at frame {frame}"));
+                self.notify(&format!(
+                    "{} {frame}",
+                    text("Drawing attached to frame", "Dessin attaché à la frame")
+                ));
+            }
+        } else if !self.annotations.enabled {
+            self.annotations.clear();
+            self.marks.drawing_frame = None;
+        }
+    }
+
+    /// Attaches the player's strokes, the picture taken of them and `note` to the movie frame of
+    /// the core's frame count `frame_count`; the strokes leave the view (the movie shows them
+    /// again on that frame). Returns the movie frame.
+    fn attach_marks(&mut self, frame_count: i64, note: &str) -> Option<u32> {
+        let picture = self
+            .marks
+            .picture_for(frame_count, self.annotations.changes())
+            .map(<[u8]>::to_vec)
+            .unwrap_or_default();
+        let strokes = self.annotations.take_for_movie();
+        self.marks.drawing_frame = None;
+        self.marks.picture = None;
+        // The marks of the frame on screen are read again, the new one with them.
+        self.marks.shown_frame = None;
+        self.session
+            .as_mut()?
+            .mark_movie(frame_count, note, strokes, picture)
+    }
+
+    /// Once a tick: shows the drawings of the movie's marks on the frame on screen and says their
+    /// notes; a played movie stops (paused) on a marked frame it reaches as it plays, going back
+    /// to it when the frames of a tick passed over it.
+    pub(super) fn follow_movie_marks(&mut self) {
+        let Some(session) = self.session.as_ref() else {
+            return;
+        };
+        let Some(run) = session.movie() else {
+            if self.marks.shown_frame.take().is_some() {
+                self.annotations.set_shown(Vec::new());
+            }
+            return;
+        };
+        let frame_count = session.core().frame_count();
+        if self.marks.shown_frame == Some(frame_count) {
+            return;
+        }
+        let previous = self.marks.shown_frame.replace(frame_count);
+        let mut stop_on = None;
+        if run.mode() == MovieMode::Playing
+            && self.state == EmulationState::Running
+            && self.movie_seek_target().is_none()
+        {
+            if let (Some(from), Some(to)) =
+                (previous.and_then(|p| run.frame_at(p)), run.frame_at(frame_count))
+            {
+                stop_on = mark_passed(&run.marked_frames(), from, to).map(|mark| (mark, to));
+            }
+        }
+        let strokes: Vec<Stroke> = run
+            .marks_at(frame_count)
+            .flat_map(|mark| mark.strokes.iter().map(Stroke::from_movie))
+            .collect();
+        let notes: Vec<(u32, String, bool)> = run
+            .marks_at(frame_count)
+            .map(|mark| (mark.frame, mark.text.clone(), !mark.strokes.is_empty()))
+            .collect();
+        self.annotations.set_shown(strokes);
+        if let Some((mark, now)) = stop_on {
+            self.pause();
+            if mark != now {
+                self.seek_movie(i32::try_from(mark).unwrap_or(i32::MAX));
+            }
+        }
+        for (frame, note, drawn) in notes {
+            let message = if note.is_empty() && drawn {
+                format!("{} {frame}", text("Drawing on frame", "Dessin sur la frame"))
+            } else if note.is_empty() {
+                continue;
+            } else {
+                format!("{} {frame} : {note}", text("Note, frame", "Note, frame"))
+            };
+            self.notifications.show(
+                &message,
+                DEFAULT_SECONDS * 2.0,
+                NotificationSeverity::Normal,
+            );
+        }
+    }
+
+    /// The ROM played, for a movie's header: its file name, the CRC-32 of the file and that of
+    /// its PRG and CHR data (the file without its header), as `romFile`, `romCrc32` and
+    /// `romDataCrc32` (owner request, 2026-12-26).
+    fn rom_identity(&self) -> serde_json::Map<String, serde_json::Value> {
+        let mut fields = serde_json::Map::new();
+        let file = self
+            .current_game_id()
+            .and_then(|id| self.games.rom_path(id))
+            .and_then(|rom| {
+                Path::new(&rom)
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+            });
+        if let Some(file) = file {
+            fields.insert("romFile".to_owned(), file.into());
+        }
+        let Some(core) = self.session.as_ref().map(GameSession::core) else {
+            return fields;
+        };
+        let image = core
+            .original_image()
+            .map(<[u8]>::to_vec)
+            .or_else(|| core.cartridge().map(|c| c.rom().raw().to_vec()));
+        if let Some(image) = image {
+            let crc = zax_nes::builtin_patches::crc32(&image);
+            fields.insert("romCrc32".to_owned(), format!("{crc:08X}").into());
+            if let Ok(rom) = zax_nes::rom::RomImage::try_load(&image, "") {
+                let mut data = rom.prg_rom().to_vec();
+                data.extend_from_slice(rom.chr_rom());
+                let crc = zax_nes::builtin_patches::crc32(&data);
+                fields.insert("romDataCrc32".to_owned(), format!("{crc:08X}").into());
+            }
+        }
+        fields
+    }
+
+    /// A played movie's header completed with the ROM's identity where it has none, before its
+    /// notes are written back.
+    fn completed_header(&self, header: &str) -> String {
+        let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_str(header) else {
+            return header.to_owned();
+        };
+        for (key, value) in self.rom_identity() {
+            fields.entry(key).or_insert(value);
+        }
+        serde_json::Value::Object(fields).to_string()
     }
 
     /// Once a tick: a movie played to its end gives the game back to the player.
@@ -549,6 +775,15 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             self.finish_own_movie();
             return;
         }
+        // A drawing still on screen goes to the movie before it ends.
+        if !self.annotations.is_empty() && self.movie_takes_notes() {
+            let frame_count = self.session.as_ref().map(|s| s.core().frame_count());
+            if let Some(frame_count) = self.marks.drawing_frame.or(frame_count) {
+                self.attach_marks(frame_count, "");
+            }
+        }
+        self.annotations.set_shown(Vec::new());
+        self.marks = crate::emulation::movie_marks::MarkState::default();
         self.end_movie_timeline();
         let mode = self.movie_mode();
         let header = self.movie_header();
@@ -568,9 +803,13 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             _ => match played_file {
                 // An `.fm2` or `.fcm` is never written over: its notes go to a new Zaxnes movie.
                 Some(file) if annotated && zax_nes::movie::fceu_kind(&file).is_some() => {
+                    movie.header = self.completed_header(&movie.header);
                     self.new_movie_file()
                 }
-                Some(file) if annotated => file,
+                Some(file) if annotated => {
+                    movie.header = self.completed_header(&movie.header);
+                    file
+                }
                 _ => {
                     self.notify(&text("Movie stopped", "Film arrêté"));
                     return;
@@ -670,7 +909,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .as_ref()
             .and_then(|session| session.core().original_image())
             .and_then(zax_nes::builtin_patches::patch_for);
-        serde_json::json!({
+        let mut header = serde_json::json!({
             "game": self.current_game_title().unwrap_or_default(),
             "romSha1": self.current_rom_fingerprint().unwrap_or_default(),
             "hackName": patch.map(|patch| patch.name),
@@ -680,8 +919,11 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             "widescreenMargin": self.session.as_ref().map(|session| session.core().widescreen_margin()),
             "appVersion": env!("CARGO_PKG_VERSION"),
             "savedAtLocal": save_state_file::local_date_time(saved_at),
-        })
-        .to_string()
+        });
+        if let Some(fields) = header.as_object_mut() {
+            fields.extend(self.rom_identity());
+        }
+        header.to_string()
     }
 
     fn new_movie_file(&self) -> PathBuf {

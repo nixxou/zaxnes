@@ -160,6 +160,10 @@ pub struct NesCore {
     steady_places: Vec<(i16, i16)>,
     shown_camera: Option<i32>,
     sprite_places: Vec<(i16, i16)>,
+    /// The places of the sprites that kept their column at the last picture the camera moved
+    /// for: a sprite is taken as moving with the camera once it kept it at two such pictures in a
+    /// row ([`NesCore::find_steady_sprites`]).
+    kept_places: Vec<(i16, i16)>,
     /// The state of the real frame of a run-ahead sequence (AMD-041 REQ-LOOP-065 step 2), kept
     /// from one real frame to the next so that nothing is allocated per frame. Empty, and never
     /// touched, while run-ahead is off.
@@ -252,6 +256,7 @@ impl NesCore {
             camera_before: None,
             steady_sprites: Vec::new(),
             steady_places: Vec::new(),
+            kept_places: Vec::new(),
             shown_camera: None,
             sprite_places: Vec::new(),
             real_frame: CoreState::default(),
@@ -650,6 +655,8 @@ impl NesCore {
             Self::WIDE_STATE_VERSION
             | Self::FIDPLUS_WIDE_STATE_VERSION
             | Self::EXTENDED_WIDE_STATE_VERSION
+            | Self::WIDE_STATE_VERSION_11
+            | Self::EXTENDED_WIDE_STATE_VERSION_15
             | Self::WIDE_STATE_VERSION_9
             | Self::WIDE_STATE_VERSION_6
             | Self::WIDE_STATE_VERSION_5 => Some(true),
@@ -711,7 +718,13 @@ impl NesCore {
 
     /// Version of a block that also carries the widescreen extension registers: written only
     /// once a ROM unlocked the extension, so every other block keeps [`Self::STATE_VERSION`].
-    pub const WIDE_STATE_VERSION: i32 = 11;
+    /// Since lot WAG-CORECHR its block ends with the second sprite page as the last OAM DMA
+    /// latched it, the sprites' own CHR banks included.
+    pub const WIDE_STATE_VERSION: i32 = 16;
+
+    /// The earlier widescreen block, without the second sprite page; still read (the page
+    /// latched empty until the next OAM DMA).
+    pub const WIDE_STATE_VERSION_11: i32 = 11;
 
     /// The earlier widescreen block, without the flash chip's changed sectors; still read.
     pub const WIDE_STATE_VERSION_9: i32 = 9;
@@ -729,7 +742,10 @@ impl NesCore {
 
     /// [`Self::WIDE_STATE_VERSION`] followed by the flags and blocks of
     /// [`Self::EXTENDED_STATE_VERSION`].
-    pub const EXTENDED_WIDE_STATE_VERSION: i32 = 15;
+    pub const EXTENDED_WIDE_STATE_VERSION: i32 = 17;
+
+    /// [`Self::WIDE_STATE_VERSION_11`] followed by the same flags and blocks; still read.
+    pub const EXTENDED_WIDE_STATE_VERSION_15: i32 = 15;
 
     /// [`Self::WIDE_STATE_VERSION`] followed by the PPU's pending Fidélité+ edges.
     pub const FIDPLUS_WIDE_STATE_VERSION: i32 = 13;
@@ -746,7 +762,8 @@ impl NesCore {
     /// Bytes the widescreen extension's own block occupies at most, which the in-memory state
     /// of REQ-CORE-121 always carries: its two 64-byte tables, its 3 584-byte RAM, their length
     /// prefixes and its dozen registers.
-    const MAX_WIDE_STATE_SIZE: usize = 64 + 64 + crate::wide::RAM_SIZE + 64;
+    const MAX_WIDE_STATE_SIZE: usize =
+        64 + 64 + crate::wide::RAM_SIZE + 64 + crate::wide::EXTRA_PAGE_STATE_SIZE;
 
     /// Whether `version` is one of a block with the widescreen extension's registers.
     const fn is_wide_state_version(version: i32) -> bool {
@@ -755,6 +772,8 @@ impl NesCore {
             Self::WIDE_STATE_VERSION
                 | Self::FIDPLUS_WIDE_STATE_VERSION
                 | Self::EXTENDED_WIDE_STATE_VERSION
+                | Self::WIDE_STATE_VERSION_11
+                | Self::EXTENDED_WIDE_STATE_VERSION_15
                 | Self::WIDE_STATE_VERSION_9
                 | Self::WIDE_STATE_VERSION_7
                 | Self::WIDE_STATE_VERSION_6
@@ -1985,6 +2004,9 @@ impl NesCore {
         } else if !(self.fast_core && self.run_fast_frame(idle_loop)) {
             self.run_standard_frame(idle_loop);
         }
+        if self.bus.ppu().wide().has_own_banks() {
+            self.apply_own_banks();
+        }
         if let Some(decoder) = decoder {
             self.decode_margins(decoder);
         }
@@ -2095,6 +2117,9 @@ impl NesCore {
             return None;
         }
         self.slice = None;
+        if self.bus.ppu().wide().has_own_banks() {
+            self.apply_own_banks();
+        }
         if let Some(decoder) = frame.decoder {
             self.decode_margins(decoder);
         }
@@ -3222,25 +3247,46 @@ impl NesCore {
             .map_or(0..0, |(_, start, end)| start..end);
         let all = std::mem::take(&mut self.sprite_places);
         let steady = std::mem::take(&mut self.steady_places);
-        let reference = if moved { all } else { steady };
+        // The camera moving, the sprites that kept their column at the last picture it moved
+        // for; still, those found then stay as they are.
+        let kept_before = if moved {
+            std::mem::take(&mut self.kept_places)
+        } else {
+            Vec::new()
+        };
+        let reference = if moved { &all } else { &steady };
         self.steady_sprites.clear();
+        // The shift is horizontal: a sprite moves with the camera when it keeps its column on
+        // screen, whatever it does up and down (owner, 2026-12-19: Mario gliding with the raccoon
+        // tail in Super Mario Bros. 3 drifts down a line a frame; held to his exact place, he was
+        // taken for the playfield's and slid with it, blurred at 120 Hz).
+        let near = |places: &[(i16, i16)], place: (i16, i16)| {
+            places.iter().any(|&(x, y)| {
+                x == place.0 && (i32::from(y) - i32::from(place.1)).abs() <= STEADY_DRIFT_LINES
+            })
+        };
         for record in self.bus.ppu().tile_records() {
             if record.background {
                 continue;
             }
             let place = (record.x, record.y);
             self.sprite_places.push(place);
-            // The shift is horizontal: a sprite moves with the camera when it keeps its column
-            // on screen, whatever it does up and down (owner, 2026-12-19: Mario gliding with the
-            // raccoon tail in Super Mario Bros. 3 drifts down a line a frame; held to his exact
-            // place, he was taken for the playfield's and slid with it, blurred at 120 Hz).
-            let keeps_column = reference.iter().any(|&(x, y)| {
-                x == place.0 && (i32::from(y) - i32::from(place.1)).abs() <= STEADY_DRIFT_LINES
-            });
-            if band.contains(&i32::from(record.y)) && keeps_column {
-                self.steady_sprites.push(record.index);
-                self.steady_places.push(place);
+            if !band.contains(&i32::from(record.y)) || !near(reference, place) {
+                continue;
             }
+            if moved {
+                // Kept at one picture is not enough: a townsperson walking half a pixel a frame
+                // while the camera moves one keeps their column every other picture, and taken
+                // for the camera's one picture in two, they shook against the playfield sliding
+                // under them (owner's movie, Castlevania II, 2026-12-29). Kept at the last
+                // picture the camera moved for as well, or already moving with it: the camera's.
+                self.kept_places.push(place);
+                if !near(&kept_before, place) && !near(&steady, place) {
+                    continue;
+                }
+            }
+            self.steady_sprites.push(record.index);
+            self.steady_places.push(place);
         }
     }
 
@@ -3292,6 +3338,16 @@ impl NesCore {
             nametable_written: &|_| 0,
         };
         ppu.find_playfield_end(decoder, &memory, Some(cartridge));
+    }
+
+    /// Lot WAG-CORECHR: the frame is over; its second-page sprites with their own CHR bank get
+    /// that bank's patterns (`Ppu2C02::apply_own_banks`), before a margin decoder reads the
+    /// records.
+    #[cold]
+    #[inline(never)]
+    fn apply_own_banks(&mut self) {
+        let (_, ppu, cartridge) = self.bus.decoder_parts();
+        ppu.apply_own_banks(cartridge);
     }
 
     #[inline(never)]
@@ -3435,7 +3491,6 @@ impl NesCore {
         };
         // A widescreen option's component belongs to the widescreen: it stays off while the
         // pack's widescreen does not run, whatever its bit says. Aids apply either way.
-        const WIDESCREEN_BITS: u16 = 1 | (0x3F << 5);
         let running = self.builtin_patch == Some(patch.name);
         let mut turned_off = false;
         let mut margin_objects_off = false;
@@ -3444,7 +3499,7 @@ impl NesCore {
                 continue;
             };
             let mask = 1 << (option.bit & 15);
-            let on = self.host_options & mask != 0 && (running || WIDESCREEN_BITS & mask == 0);
+            let on = self.host_options & mask != 0 && (running || !option.is_widescreen());
             if on != (self.aids_on & mask != 0) {
                 component.apply(cartridge.rom_mut().prg_rom_mut(), on);
                 self.aids_on ^= mask;
@@ -4130,7 +4185,7 @@ impl NesCore {
         self.bus
             .ppu_mut()
             .wide_mut()
-            .load_state(&mut reader, true, true)?;
+            .load_state(&mut reader, true, true, true)?;
         self.bus.ppu_mut().load_edge_state(&mut reader)?;
         let flags = reader.read_u8()?;
         if flags & 1 != 0 {
@@ -4206,6 +4261,7 @@ impl NesCore {
                 reader,
                 version != Self::WIDE_STATE_VERSION_5,
                 version >= Self::WIDE_STATE_VERSION_7,
+                version == Self::WIDE_STATE_VERSION || version == Self::EXTENDED_WIDE_STATE_VERSION,
             )?;
         } else {
             wide.reset();
@@ -4216,7 +4272,9 @@ impl NesCore {
             self.bus.ppu_mut().load_edge_state(reader)?;
         }
         if version == Self::EXTENDED_STATE_VERSION
-            || (version == Self::EXTENDED_WIDE_STATE_VERSION && wide_read)
+            || ((version == Self::EXTENDED_WIDE_STATE_VERSION
+                || version == Self::EXTENDED_WIDE_STATE_VERSION_15)
+                && wide_read)
         {
             let flags = reader.read_u8()?;
             if flags & 1 != 0 {

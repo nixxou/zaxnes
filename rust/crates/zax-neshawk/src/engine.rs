@@ -1051,7 +1051,10 @@ impl Engine for NesHawkEngine {
                 .b
                 .wide
                 .get_or_insert_with(crate::wide::WideHooks::new);
-            wide.ext.load_state(&mut reader, true, true)?;
+            // A block written before lot WAG-CORECHR has no second page: the page latched
+            // empty until the next OAM DMA.
+            let with_page = len >= zax_nes::wide::WideExtension::state_size();
+            wide.ext.load_state(&mut reader, true, true, with_page)?;
             wide_len = 4 + len;
         }
 

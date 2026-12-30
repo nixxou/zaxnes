@@ -1338,7 +1338,8 @@ impl NesBus {
                     oam_steps += pairs * 2;
                     if oam_steps == 0x200 {
                         self.dma &= !DMA_OAM;
-                        self.ppu.wide_mut().latch_sprites(self.dma_oam_page);
+                        self.ppu
+                            .latch_wide_sprites(self.dma_oam_page, self.cartridge.as_ref());
                     }
                     continue;
                 }
@@ -1387,7 +1388,8 @@ impl NesBus {
                 oam_steps += 1;
                 if oam_steps == oam_length * 2 {
                     self.dma &= !DMA_OAM;
-                    self.ppu.wide_mut().latch_sprites(self.dma_oam_page);
+                    self.ppu
+                        .latch_wide_sprites(self.dma_oam_page, self.cartridge.as_ref());
                 }
             } else {
                 // A cycle no unit can use: the DMC's dummy read, or an alignment before a get.
