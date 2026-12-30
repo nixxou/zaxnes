@@ -92,6 +92,7 @@ mod superc;
 mod tecmosuperbowl;
 mod vice;
 mod willow;
+mod wizardsandwarriors;
 mod zelda1;
 mod zelda2;
 mod rcproam;
@@ -556,6 +557,13 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         tecmosuperbowl::SOURCE_CRC | tecmosuperbowl::SOURCE_CRC_JAPAN => {
             Some(&tecmosuperbowl::RELEASE)
         }
+        wizardsandwarriors::SOURCE_CRC
+        | wizardsandwarriors::SOURCE_CRC_REV1
+        | wizardsandwarriors::SOURCE_CRC_EUROPE => {
+            Some(&wizardsandwarriors::WIZARDSANDWARRIORS)
+        }
+        wizardsandwarriors::SOURCE_CRC_JAPAN => Some(&wizardsandwarriors::ELROND),
+        wizardsandwarriors::SOURCE_CRC_BETA => Some(&wizardsandwarriors::TALE_ENE),
         tecmosuperbowl::SOURCE_CRC_BETA => {
             Some(&tecmosuperbowl::BETA)
         }

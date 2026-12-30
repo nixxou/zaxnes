@@ -205,13 +205,16 @@ fn every_pack_says_how_its_states_carry() {
         // and keep that in the extension's RAM: without the hack such an object would act a
         // screen early (and TMNT II's list would make its entry twice), so their states made with
         // the hack are not offered without it (`tmntwide`, `tmnt2wide`, `tmnt3wide`,
-        // `tools/build.py`).
+        // `tools/build.py`). Wizards & Warriors keeps list entries made with no slot (its
+        // slotless records, its reserve): without the hack they would never be made again
+        // (`wizardsandwarriorswide`).
         let asleep_ahead = matches!(
             patch.game,
             "Teenage Mutant Ninja Turtles"
                 | "Teenage Mutant Hero Turtles"
                 | "Teenage Mutant Ninja Turtles II - The Arcade Game"
                 | "Teenage Mutant Ninja Turtles III - The Manhattan Project"
+                | "Wizards & Warriors"
         );
         assert!(states.to_on, "{}", patch.name);
         assert_eq!(states.to_off, !asleep_ahead, "{}", patch.name);

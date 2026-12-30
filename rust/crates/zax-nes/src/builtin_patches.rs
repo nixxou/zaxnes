@@ -1277,7 +1277,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 280] = [
+const CATALOGUE: [BuiltinPatch; 285] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -6827,6 +6827,101 @@ const CATALOGUE: [BuiltinPatch; 280] = [
         idle_loop: Some((0xE97B, 0xE980)),
     },
     BuiltinPatch {
+        name: WIZARDSANDWARRIORS_USA,
+        game: "Wizards & Warriors",
+        rom_name: "Wizards & Warriors (USA)",
+        source_crc: 0x505F_9715,
+        // A hack pack (`wizardsandwarriorswide`, `tools/build.py --pack`): the code in the zone
+        // fantome, the hooks checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/wizardsandwarriors.rs`: the level's map as the game's drawers read it).
+        // The game's logic runs in its NMI (the status bar's split included); the main loop
+        // waits for the next one at bank 0 $82F5 (JMP $82F5): the overclock ends there.
+        bps: &[],
+        pack_file: "wizardsandwarriors-widescreen.zxpk",
+        options: WIZARDSANDWARRIORS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x82F5, 0x82F7)),
+    },
+    BuiltinPatch {
+        name: WIZARDSANDWARRIORS_REV1,
+        game: "Wizards & Warriors",
+        rom_name: "Wizards & Warriors (USA) (Rev 1)",
+        source_crc: 0x2653_5EF5,
+        // The same pack built for Rev 1 (`tools/build.py`, its BUILDS): bank 3's sprite builder
+        // 12 bytes on, banks 0-2 and the map the same, so the same margin decoder and wait ($82F5).
+        bps: &[],
+        pack_file: "wizardsandwarriors-rev1-widescreen.zxpk",
+        options: WIZARDSANDWARRIORS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x82F5, 0x82F7)),
+    },
+    BuiltinPatch {
+        name: WIZARDSANDWARRIORS_EUROPE,
+        game: "Wizards & Warriors",
+        rom_name: "Wizards & Warriors (Europe)",
+        source_crc: 0x5E6D_9975,
+        // The same pack built for the PAL release (`tools/build.py`, its BUILDS): bank 2 (the
+        // map) the same, so the same margin decoder; bank 0 and bank 3 moved, the frame's
+        // main loop's wait at bank 0 $82CF.
+        bps: &[],
+        pack_file: "wizardsandwarriors-europe-widescreen.zxpk",
+        options: WIZARDSANDWARRIORS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x82CF, 0x82D1)),
+    },
+    BuiltinPatch {
+        name: WIZARDSANDWARRIORS_JAPAN,
+        game: "Wizards & Warriors",
+        rom_name: "Densetsu no Kishi Elrond (Japan)",
+        source_crc: 0xA72F_DE03,
+        // The same pack ported to the Japanese release (`tools/build.py`, its BUILDS): the same
+        // engine with its RAM and every routine moved, found by aligning the instruction
+        // sequences; its own layout in the margin decoder; the main loop's wait at bank 0 $8319.
+        bps: &[],
+        pack_file: "wizardsandwarriors-japan-widescreen.zxpk",
+        options: WIZARDSANDWARRIORS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x8319, 0x831B)),
+    },
+    BuiltinPatch {
+        name: WIZARDSANDWARRIORS_BETA,
+        game: "Wizards & Warriors",
+        rom_name: "Tale-EnE (Japan) (Beta)",
+        source_crc: 0xA8B1_D1D1,
+        // The same pack ported to the beta (`tools/build.py`, its BUILDS): the USA build's RAM,
+        // its routines moved; its own tables in the margin decoder; the main loop's wait at $82F8.
+        bps: &[],
+        pack_file: "wizardsandwarriors-beta-widescreen.zxpk",
+        options: WIZARDSANDWARRIORS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0x82F8, 0x82FA)),
+    },
+    BuiltinPatch {
         name: CLASHATDEMONHEAD_USA,
         game: "Clash at Demonhead",
         rom_name: "Clash at Demonhead (USA)",
@@ -10655,6 +10750,117 @@ const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+/// Name of the Wizards & Warriors (USA) widescreen patch.
+pub const WIZARDSANDWARRIORS_USA: &str = "Wizards & Warriors (USA) widescreen";
+/// Name of the Wizards & Warriors (USA) (Rev 1) widescreen patch.
+pub const WIZARDSANDWARRIORS_REV1: &str = "Wizards & Warriors (USA) (Rev 1) widescreen";
+/// Name of the Wizards & Warriors (Europe) widescreen patch (PAL).
+pub const WIZARDSANDWARRIORS_EUROPE: &str = "Wizards & Warriors (Europe) widescreen";
+/// Name of the Densetsu no Kishi Elrond (Japan) widescreen patch.
+pub const WIZARDSANDWARRIORS_JAPAN: &str = "Densetsu no Kishi Elrond (Japan) widescreen";
+/// Name of the Tale-EnE (Japan) (Beta) widescreen patch.
+pub const WIZARDSANDWARRIORS_BETA: &str = "Tale-EnE (Japan) (Beta) widescreen";
+
+const WIZARDSANDWARRIORS_USA_OPTIONS: &[HackOption] = &[
+    // The enemies made, moving and drawn in the margins (up to 128 pixels): the enemy list's
+    // spawner (bank 2 $EDC6/$EDCD) run for the margins first, the sprite builder's band (bank 3
+    // $FA87, the margins' objects drawn after the split from $81B6) and its emitters.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An enemy made from the list in a margin waits, its handler not run (bank 0 $8A20), until it
+    // reaches the place the game makes its enemies at.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The asleep enemies drawn in grey (the sprite flags of the extension).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // Kuros' item shots (slot 1) unseen past the screen's edge, as in the original.
+    HackOption {
+        key: "kuros_attacks_4_3",
+        label: "Kuros' shots limited to 4:3",
+        label_fr: "Tirs de Kuros limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+    // The enemies the game's generator makes at the screen's edge rather than from the list
+    // (bank 0 $A5E1, the flying ones of some levels) made at the wide view's edge.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Edge enemies come in at the widescreen edge",
+        label_fr: "Ennemis des bords n\u{e9}s au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin spawn leaves two enemy slots free for the game's own; else it waits and is made
+    // again later, never lost (the spawner's start, bank 2 $ED93, and the make, $F24B).
+    HackOption {
+        key: "margin_reserve",
+        label: "Margin enemies leave room for the game's",
+        label_fr: "Les ennemis des marges laissent de la place au jeu",
+        bit: 9,
+        default: true,
+    },
+    // An asleep enemy gives its slot back and is drawn from a record until it wakes (bank 0
+    // $81B6, after the status bar's split).
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot",
+        label_fr: "Ennemis endormis sans case",
+        bit: 10,
+        default: true,
+    },
+    // Extra CPU time each frame after the NMI's work (overclock 255, bank 0 $8852), ended at the
+    // main loop's wait.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera reported to Zaxnes after the frame's logic (bank 0 $885C), in play only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // A testing aid, bytes only: every hurt goes through bank 0 $E328, made a no-op as during the
+    // game's own blinking after a hit; the life no longer drains (bank 1 $B448).
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    // A testing aid: Select while paused starts the next level at its first area, as a boss's door
+    // does (bank 0 $B21C, $B843).
+    HackOption {
+        key: "level_select",
+        label: "Level select (pause, then Select: next level)",
+        label_fr: "Choix du niveau (pause, puis Select : niveau suivant)",
+        bit: 4,
+        default: false,
+    },
+];
+
 
 /// Name of the Teenage Mutant Ninja Turtles (USA) widescreen patch.
 pub const TMNT_USA: &str = "Teenage Mutant Ninja Turtles (USA) widescreen";
