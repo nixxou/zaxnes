@@ -705,6 +705,7 @@ pub fn for_patch(patch: &str) -> Option<&'static dyn MarginDecoder> {
             Some(&smb2::SuperMarioBros2)
         }
         crate::builtin_patches::SMB3_USA => Some(&smb3::USA),
+        crate::builtin_patches::SMB3MIX => Some(&smb3::MIX),
         crate::builtin_patches::KIRBY_USA_REV1
         | crate::builtin_patches::KIRBY_USA
         | crate::builtin_patches::KIRBY_CANADA

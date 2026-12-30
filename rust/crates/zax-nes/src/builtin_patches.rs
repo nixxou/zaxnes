@@ -199,6 +199,8 @@ pub const SMB3_JAPAN: &str = "Super Mario Bros. 3 (Japan) widescreen";
 pub const SMB3_EUROPE: &str = "Super Mario Bros. 3 (Europe) widescreen";
 /// Name of the same patch for an NTSC ROM of the European code (advanced mode).
 pub const SMB3_EUROPE_NTSC: &str = "Super Mario Bros. 3 (Europe) (NTSC) widescreen";
+/// Name of the Super Mario Bros. 3Mix (rev 2B) widescreen patch (advanced mode).
+pub const SMB3MIX: &str = "Super Mario Bros. 3Mix (rev 2B) widescreen";
 /// Name of the Castlevania (USA) widescreen patch (advanced mode).
 pub const CASTLEVANIA_USA: &str = "Castlevania (USA) widescreen";
 /// Name of the Castlevania (USA) (Rev 1) widescreen patch (advanced mode).
@@ -1376,7 +1378,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 288] = [
+const CATALOGUE: [BuiltinPatch; 289] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -1899,6 +1901,28 @@ const CATALOGUE: [BuiltinPatch; 288] = [
         zone_data: true,
         // The same wait, 7 bytes earlier.
         idle_loop: Some((0x96F4, 0x96F7)),
+    },
+    BuiltinPatch {
+        name: SMB3MIX,
+        game: "Super Mario Bros. 3Mix",
+        rom_name: "Super Mario Bros. 3Mix (rev2B)",
+        // Super Mario Bros. 3 (USA) with the hack's PRG0 patch (smb3mix-rev2B-prg0.ips).
+        source_crc: 0xD698_5B26,
+        // The SMB3 hack pack at 3Mix's places (`smb3mixwide`, `tools/build.py --pack`): 3Mix is
+        // the SMB3 disassembly reassembled with its changes, its RAM moved; its level commands
+        // wait for the game's own column, its slots 5 and 6 stay the game's.
+        bps: &[],
+        pack_file: "smb3mix-widescreen.zxpk",
+        options: SMB3MIX_OPTIONS,
+        after_other_way_state: None,
+        advanced: true,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
+        zone_data: true,
+        // GraphicsBuf_Prep_And_WaitVSync's wait, in bank 62 ($1AC before SMB3's).
+        idle_loop: Some((0x954F, 0x9552)),
     },
     BuiltinPatch {
         name: CASTLEVANIA_USA,
@@ -13212,6 +13236,81 @@ const SMB3_OPTIONS: &[HackOption] = &[
     // With margin_freeze: the asleep enemies take none of the game's five slots, a frozen picture
     // in the second sprite page until the game's own column, where it is given back to the game
     // (made there if the game finds a slot, as in the game; else it disappears). Read at `$501D`.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot",
+        label_fr: "Ennemis figés sans case",
+        bit: 10,
+        default: true,
+    },
+];
+
+/// The options of the Super Mario Bros. 3Mix patch: SMB3's (the same hack at 3Mix's places, the same
+/// bits) but the level select, whose way in (the title's dead A+B test) 3Mix does not have.
+const SMB3MIX_OPTIONS: &[HackOption] = &[
+    HackOption {
+        key: "invincible",
+        label: "Invincible",
+        label_fr: "Invincible",
+        bit: 1,
+        default: false,
+    },
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 4,
+        default: true,
+    },
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "Défilement lissé (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    HackOption {
+        key: "mario_attacks_4_3",
+        label: "Mario's attacks limited to 4:3",
+        label_fr: "Attaques de Mario limitées au 4:3",
+        bit: 7,
+        default: true,
+    },
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemy generators pushed to the widescreen edge",
+        label_fr: "Générateurs d'ennemis repoussés au bord de l'écran élargi",
+        bit: 8,
+        default: true,
+    },
+    HackOption {
+        key: "margin_reserve",
+        label: "A slot kept for the game's enemies",
+        label_fr: "Une case gardée pour les ennemis du jeu",
+        bit: 9,
+        default: true,
+    },
     HackOption {
         key: "margin_freeze_slotless",
         label: "Asleep enemies take no slot",
