@@ -139,7 +139,12 @@ margin 0 it is the original game.
   edge (x 228, then gone); off, on past x 255 into the right margin, where it hits the Goomba
   waiting there (its poof, state 4). Thrown left (Mario turned at frame 2071, B at 2100): it
   flies and bounces left, drawn at its place, with the option on and off; margin 0, options off,
-  RAM the same as without the pack but the stack (3Mix's `$05E5` climbing as in the game).
+  RAM the same as without the pack but the stack (3Mix's `$05E5` climbing as in the game). The
+  hit test (bank 27 `$BE0B`, `wide_proj_hitx`) takes the game's own value, Temp_Var14 less
+  Objects_SpriteX (the x the enemy was drawn at, a frame behind its x), the 16-bit difference only
+  telling an enemy beyond 256 pixels: with smb3wide's 16-bit value the leftward fireball's hit on
+  1-1's Goomba landed a frame late at margin 0 (the judge's round 3); now the same frame, RAM the
+  same as without the pack at 2131 (but the stack) and 2400.
 - Level select: two Select presses on the player screen, the new game on World 3's map
   (World_Num 2).
 
