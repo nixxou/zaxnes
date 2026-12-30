@@ -131,7 +131,8 @@ stands for), never in the game's slots.
   the edge. The game removed it, so it stays the hack's own object (rule 33): it never takes a game
   slot again, even when its handler brings it back over the 4:3 screen; it stays a record, drawn,
   until its handler ends it or it leaves the wide view (the game's slots and sends stay the
-  original's: section 5). Records full: the game removes it as it does.
+  original's: section 5). Back over the 4:3 screen it is only drawn: the player's shots and the
+  player go through it (the game had removed it). Records full: the game removes it as it does.
 - *A record's run* (`wide_greserve`): its fields put in the lent slot (the slot's own kept and put
   back), its x seen as its handler expects (8 to 240: past them a handler takes itself for
   gone, `$AEF1` below 8, `$B253` below 4 or past `$F3`), the enemies' fire blocked (`$5D`); the
