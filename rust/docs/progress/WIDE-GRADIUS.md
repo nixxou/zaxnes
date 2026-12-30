@@ -30,3 +30,8 @@ send the place they come at is on the 4:3 screen (doc section 3).
   them), left records seen at x 8, the NOPs after the hooks charged (debts 3 and 4), the records
   made while the shadow catches up awake with their frames run at once, one slot kept free when a
   record takes one, doc corrections, this note.
+- Judge round 2 (2026-12-30): a left-margin record never takes a game slot again (rule 33: it
+  stays the hack's own object, drawn, until its handler ends it or it leaves the wide view); the
+  fake player x of `$80` removed (the handlers see the true player); `$AA`-`$AC` kept over a
+  record's run. Sends lost to full slots at M = 120 against M = 0 (invincible, freeze on, 9000
+  frames): the same 21, the original's own; the RAM equal but for the stack and `$9A`.

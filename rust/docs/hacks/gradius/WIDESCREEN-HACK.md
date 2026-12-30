@@ -128,13 +128,16 @@ stands for), never in the game's slots.
 - *The left margin*: an enemy whose x falls below 8 (`$AEF1`) or, a flyer, below 4 (`$B253`) goes to
   a free record (awake), the
   game's removal then freeing its slot; it goes on by its own handler until `OM` + 16 pixels past
-  the edge, and takes a free slot again if it comes back past x 8 and the game keeps another free. Records full: the game removes
-  it as it does.
+  the edge. The game removed it, so it stays the hack's own object (rule 33): it never takes a game
+  slot again, even when its handler brings it back over the 4:3 screen; it stays a record, drawn,
+  until its handler ends it or it leaves the wide view (the game's slots and sends stay the
+  original's: section 5). Records full: the game removes it as it does.
 - *A record's run* (`wide_greserve`): its fields put in the lent slot (the slot's own kept and put
   back), its x seen as its handler expects (8 to 240: past them a handler takes itself for
-  gone, `$AEF1` below 8, `$B253` below 4 or past `$F3`), the enemies' fire blocked (`$5D`) and, left of
-  the screen, the player's x set far right; its move (the x after less the x seen) added to its
-  16-bit x; the game's scratch `$98`-`$9B` kept over it. It is dropped when its handler ends it, or
+  gone, `$AEF1` below 8, `$B253` below 4 or past `$F3`), the enemies' fire blocked (`$5D`); the
+  player's x left as it is (the handlers aim at the true player; the player's collisions run
+  later, `$C0C7`, with the game's slots only); its move (the x after less the x seen) added to its
+  16-bit x; the game's scratch `$98`-`$9B` and `$AA`-`$AC` kept over it. It is dropped when its handler ends it, or
   past `OM` + 16 (left) or `OM` + 32 (right).
 - *The draw* (`wide_gdraw`): each record's picture built as `$8AAC` builds it, from the ROM's
   picture tables, at its 16-bit x on the extension's second sprite page (64 sprites, their high
@@ -210,8 +213,12 @@ All in Zaxnes' headless probe (`probes/zz_new.rs` of the engine) and harness, M 
 - **M = 120, the default options without `no_slowdown`**: the RAM equal but for 7 to 12 bytes of the
   stack below its pointer (all in `$01C0`-`$01FF`), at frames 1000 to 6000: the game's sends,
   slots, lag frames and state the original's with the margins' enemies asleep and those of the left
-  margin running. The scratch byte `$9A` may end a frame with another value (8 frames of 6000 in a
-  harness run), overwritten by the game before it reads it.
+  margin running. These runs are without `invincible`: with it the player lives on and the run
+  differs from the original's from the first death.
+- **Sends at M = 120 against M = 0, the same options** (`invincible` on, freeze on: hex `63`, 9000
+  frames, the same inputs): the sends the game loses to full slots the same frames in both runs
+  (21, at cameras `$01A2` to `$0A40`, the original's own), and the RAM equal but for the stack and
+  the scratch byte `$9A` (403 frames from 6149, overwritten by the game before it reads it).
 - **Freeze off** (`margin_freeze` off): the game differs from the original by design (awake enemies
   in the margins take slots at the edge and their sends are undone); over 9000 frames no more sends
   lost to full slots than the original's.
@@ -375,7 +382,7 @@ WV_SPANR        = EXT + $22C
 WV_SS           = EXT + $230    ; scratch kept over the shadow: $98-$9B, $A8, $A9, $AA, $5D (8)
 WV_GC           = EXT + $238    ; the game's camera kept over the shadow (3)
 WV_ITER2        = EXT + $23B
-WV_LS           = EXT + $240    ; scratch kept over a record's run: $98-$9B (4)
+WV_LS           = EXT + $240    ; scratch kept over a record's run: $98-$9B (4), then $AA-$AC (3)
 WV_SMX          = EXT + $2F0    ; the smooth scrolling's camera of the last NMI (3) and its flag
 WV_SMH          = EXT + $2F1
 WV_SMF          = EXT + $2F2
@@ -389,7 +396,9 @@ R_HI            = EXT + $680    ; the x's high byte (x low in field 8)
 R_SEQ           = EXT + $690    ; the send it stands for (0: none)
 R_ANL           = EXT + $6A0    ; an asleep record's place in the stage (16 bits)
 R_ANH           = EXT + $6B0
-R_EDGE          = EXT + $6C0    ; an edge spawn's
+R_EDGE          = EXT + $6C0    ; where it came from: 0 the list read ahead, R_FROM_EDGE, R_FROM_LEFT
+R_FROM_EDGE     = 1             ; an edge spawn (counted in WV_EDGES)
+R_FROM_LEFT     = 2             ; an enemy the game removed at the screen's left edge
 SAVE9           = EXT + $6D0    ; the lent slot's own fields over a run (23)
 SH              = EXT + $6F0    ; the shadow's list state (17, as SPAWN_VARS)
 CANCEL          = EXT + $710    ; the sends to undo: their records took a slot before (16)
@@ -736,7 +745,8 @@ slot_clear:
 ; Record Y dropped (an edge record counted out).
 rec_drop:
     LDA      R_EDGE,Y
-    BEQ      :+
+    CMP      #R_FROM_EDGE
+    BNE      :+
     DEC      WV_EDGES
 :   LDA      #$00
     STA      R_USED,Y
@@ -1273,10 +1283,11 @@ tail_take:
     JSR      rec_take
     LDA      #R_AWAKE
     STA      R_USED,Y
+    LDA      #R_FROM_LEFT
+    STA      R_EDGE,Y
     LDA      #$00
     STA      R_HI,Y
     STA      R_SEQ,Y
-    STA      R_EDGE,Y
 @full:
     LDY      WV_SAVEY
 @removed:
@@ -1350,18 +1361,6 @@ wide_greserve:
 @seen:
     LDA      ENEMY_X + LENT
     STA      WV_VIEW
-    LDA      PLAYER_X
-    STA      WV_PX
-    LDA      WV_XHI
-    BMI      @left
-    BNE      @right
-    LDA      WV_XLO
-    CMP      #$80
-    BCS      @right
-@left:
-    LDA      #$80                   ; left of the screen: the player to the right, far
-    STA      PLAYER_X
-@right:
     LDA      FIRE_BLOCK
     STA      WV_FIRE
     LDA      #$01
@@ -1374,6 +1373,11 @@ wide_greserve:
     STA      WV_LS,X
     DEX
     BPL      :-
+    LDX      #$02
+:   LDA      $AA,X
+    STA      WV_LS + 4,X
+    DEX
+    BPL      :-
     LDX      #LENT
     STX      SLOT
     JSR      hold_on
@@ -1384,12 +1388,15 @@ wide_greserve:
     STA      $98,X
     DEX
     BPL      :-
+    LDX      #$02
+:   LDA      WV_LS + 4,X
+    STA      $AA,X
+    DEX
+    BPL      :-
     PLA
     STA      SLOT
     LDA      #$00
     STA      WV_LENDING
-    LDA      WV_PX
-    STA      PLAYER_X
     LDA      WV_FIRE
     STA      FIRE_BLOCK
     LDY      WV_ENTRY
@@ -1437,7 +1444,11 @@ wide_greserve:
     BCC      @keep                  ; still at the left edge
     CMP      #$F1
     BCS      @keep                  ; still at the right edge
-    ; On the screen: to a free slot, one more kept free for the game's own sends.
+    ; On the screen: a record from the left margin stays the hack's (the game removed it: it never
+    ; takes a slot again); another to a free slot, one more kept free for the game's own sends.
+    LDA      R_EDGE,Y
+    CMP      #R_FROM_LEFT
+    BEQ      @keep
     JSR      slot_spare
     BCS      @back
     LDA      WV_XLO                 ; none: a right one waits at the edge
@@ -1658,7 +1669,7 @@ wide_gedge:
     JSR      rec_take
     LDA      #R_AWAKE
     STA      R_USED,Y
-    LDA      #$01
+    LDA      #R_FROM_EDGE
     STA      R_EDGE,Y
     LDA      #$00
     STA      R_SEQ,Y
