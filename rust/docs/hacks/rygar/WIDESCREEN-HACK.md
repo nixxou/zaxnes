@@ -129,6 +129,13 @@ margins show the area map's neighbouring cells, which the game never scrolls to.
   margins' enemies act): crawlers made at -88 come out of the ground in the left margin and run
   along it at Rygar (reached him), balls made in the margins roll on the ground at him (a picture
   of frame 440 of mv6: the ball in the left margin on the ground), Rygar's x never jumps.
+  Judge (2026-12-30): D is capped at the camera's x (near an area's start a larger D wrapped the
+  camera's screen nibble to 15: the rings read 512 columns off, slot + 17); `WV_PUSH` cleared at
+  every generator spawn (a view from above kept a stale push); a dead slot's stale link no longer
+  keeps an object out. After the fixes, margin 0: CPU RAM equal to the original on 2400 frames but
+  one stack byte below the stack pointer (`$01F6`, the low byte of a return address of the pack's
+  code, which moved). Checked too: no object routine leaves through a `PLA`/`PLA` escape (those of
+  bank 5 `$99FD`, `$9B43`, `$9B8B` are in the play's task `$9900`, not reached from `$B243`).
 - `wide_touch`, `wide_weapon` (bank 5 `$AD98`, `$AD0A`): an object past the original's band is
   left out of the touches (its low byte would match a place on the screen); with an objects'
   margin, any object off the screen (x page 1), now active there: the touch compares the low bytes
@@ -1190,11 +1197,13 @@ margin_side:
     LDA      OBJ_LINK,X
     BNE      @no                    ; linked to another slot
     LDY      #$0F
-:   TXA
+:   LDA      OBJ_FLAGS,Y            ; another live slot linked to it
+    BPL      :+
+    TXA
     CMP      OBJ_LINK,Y
-    BEQ      @no                    ; another slot linked to it
-    DEY
-    BPL      :-
+    BEQ      @no
+:   DEY
+    BPL      :--
     LDA      OBJ_FLAGS,X
     LSR      A
     BCC      @right                 ; on the screen (232-255)
@@ -1288,6 +1297,16 @@ margin_run:
     SBC      WV_AH
     STA      WV_DH
 @move:
+    LDA      WV_DH                  ; D up to the camera's x (12 bits): the camera never wraps
+    BMI      @go                    ; below 0 (its screen nibble to 15 would put the ring's
+    LDA      CAMERA_X_SCREEN        ; reads 512 columns off, slot + 17); the object then at its
+    AND      #$0F                   ; x in the area, from 0
+    BNE      @go
+    LDA      CAMERA_X
+    CMP      WV_DL
+    BCS      @go
+    STA      WV_DL
+@go:
     JSR      add_delta              ; the object and Rygar on by D, the camera back by D
     LDX      #$00
     JSR      add_delta
@@ -2437,14 +2456,13 @@ OPT_EDGE        = $01           ; bit 8 (the options' second byte): margin_edge_
 ; 256; the ball, kind 4, is made 48 pixels inside it): the enemy is pushed out once made
 ; (gen_push), noted here when the option, an objects' margin and the reserve allow it.
 wide_edge:
-    LDA      #$00
+    LDA      #$00                   ; no push unless noted below (a view from above, no margin)
+    STA      WV_PUSH
     BCS      :+
     LDA      #$80
 :   CPX      #$01
     BNE      @store
     PHA
-    LDA      #$00
-    STA      WV_PUSH
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_EDGE
     BEQ      @game
