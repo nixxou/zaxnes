@@ -69,13 +69,17 @@ Every hook is checked against 3Mix's bytes by the builder and by Zaxnes before i
     3Mix's own fallback (`$B80C`) when the game's own pass finds none of slots 0-4 free; the pass
     ahead, refused (no slot, or the one kept), ends there as SMB3's did (`SPAWN_DONE`, the
     routine's RTS), so that it never puts an object in slot 5 or 6 over the game's;
-  - **Mario's projectiles have a 16-bit x of 3Mix's own** (PlayerProj_X + `$05E5`, thrown at
-    bank 7 `$A37A`, moved at bank 27 `$BA9B` and `$BAEB` with the low bytes' carries): the throw
-    and the moves are the game's (SMB3's pack hooked them to keep a high byte; at 3Mix's places
-    those hooks broke the carries and the hammer was removed at a 256-pixel boundary even at
-    margin 0, the judge's round 1). The fireball is kept or removed at `$BB0A`
-    (`wide_proj_common`), the hammer, whose path skips that, at 3Mix's own 16-bit test `$BACE`
-    (`wide_proj_hammer_keep`), which also sets what its drawing and hit test read;
+  - **Mario's projectiles have a high byte of 3Mix's own** (`$05E5`, set at the throw, bank 7
+    `$A382`; moved at bank 27 `$BAA1` for the hammer, signed, and at `$BAF5` for the fireball,
+    the low byte's carry only, so that going left it climbs every frame, which nothing in 3Mix
+    reads). The moves' low bytes are the game's (SMB3's pack hooked them to keep a high byte; at
+    3Mix's places those hooks broke the carries and the hammer was removed at a 256-pixel
+    boundary even at margin 0, the judge's round 1). The game keeps its byte as it is; the pack
+    keeps its own beside it (`WV_PROJ_HI`), set at the throw, moved with the fireball's
+    velocity's sign (a fireball thrown left was removed at once or poofed in mid-air with
+    3Mix's byte, round 2), copied from 3Mix's for the hammer. The fireball is kept or removed at
+    `$BB0A` (`wide_proj_common`), the hammer, whose path skips that, at 3Mix's own 16-bit test
+    `$BACE` (`wide_proj_hammer_keep`), which also sets what its drawing and hit test read;
   - **the area's start**: at the level's left edge the pass ahead looks right (its column to the
     left is out of the level), and the game's own calls at an area's start make the next pass
     ahead take the whole band from the game's column (`wide_spawn_ahead`, `wide_swept`).
@@ -133,7 +137,9 @@ margin 0 it is the original game.
   cross the 256 boundary, `$05E5` = 1, as without it).
 - Fireballs (fire suit, thrown at camera scroll): with `mario_attacks_4_3` on, removed at the 4:3
   edge (x 228, then gone); off, on past x 255 into the right margin, where it hits the Goomba
-  waiting there (its poof, state 4).
+  waiting there (its poof, state 4). Thrown left (Mario turned at frame 2071, B at 2100): it
+  flies and bounces left, drawn at its place, with the option on and off; margin 0, options off,
+  RAM the same as without the pack but the stack (3Mix's `$05E5` climbing as in the game).
 - Level select: two Select presses on the player screen, the new game on World 3's map
   (World_Num 2).
 
@@ -232,6 +238,11 @@ def hooks(sym):
     # its own (PlayerProj_X + $05E5): the throw (7:A37A) and the moves (27:BA9B, 27:BAEB), which
     # SMB3's pack hooked to keep a high byte, are the game's. The fireball kept or removed
     # (27:BB0A, SMB3 7:A3DB); the hammer, whose path skips it, by 3Mix's 16-bit test (27:BACE).
+    # 3Mix's high byte is only right for the hammer (the fireball's move adds the carry alone, so
+    # going left it climbs): the pack keeps its own beside it, set at the throw (7:A382) and moved
+    # with the fireball's velocity's sign (27:BAF5), both doing the game's own update too.
+    put(7, 0xA382, 'a5 75 69 00 9d e5 05', jsr(sym['wide_proj_throw_hi']), 'mario')
+    put(27, 0xBAF5, 'bd e5 05 69 00 9d e5 05', jsr(sym['wide_proj_fire_hi']), 'mario')
     put(27, 0xBB0A, 'bd 11 7c 38 e5 fd 85 01 18 69 0b c9 13', jsr(sym['wide_proj_common']), 'mario')
     put(27, 0xBACE, 'a5 0e c5 fd a5 0f e5 12', jsr(sym['wide_proj_hammer_keep']), 'mario')
     put(27, 0xBBC0, '99 02 02', jsr(sym['wide_proj_sprite']), 'mario')
