@@ -383,6 +383,9 @@ original's objects on the screen only.
 
 ## Appendices
 
+The decoder change was made in Zaxnes 2026-12-31 (commit 4981844c): the vertical stages' rows decode with black
+margins; frame 152 of the movie shows them black.
+
 ### A. `src/wide.s`
 
 ```asm

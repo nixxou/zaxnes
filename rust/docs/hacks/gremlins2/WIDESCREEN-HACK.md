@@ -437,7 +437,7 @@ Sunsoft FME-7) and the USA beta are done (section 4).
 
 ## 6. Open
 
-- **Core change needed** (the masked left column, section 5): in
+- **Core change, made in Zaxnes 2026-12-31 (commit da105c24, with column 0 left out of the check; no stripe at frame 1214 of the movie)** (the masked left column, section 5): in
   `rust/crates/zax-nes/src/wide_decode/gremlins2.rs`, `impl MarginDecoder for Gremlins2`, add
   `fn decodes_masked_column(&self) -> bool { true }` (the core then asks the decoder for screen
   column 0 whenever PPUMASK bit 1 is clear, `ppu/tiles.rs` `decode_margins`; the NesHawk side

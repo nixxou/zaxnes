@@ -144,7 +144,7 @@ nametables the same after a played run).
   decoder (`wide_decode/dd2.rs`) gives the margins only (columns below 0 and from 32): the
   columns 0 and 1 stay the nametables', so the band shows between the decoded left margin and
   the centre.
-- **The fix needed (core, not the pack).** In `rust/crates/zax-nes/src/wide_decode/dd2.rs`,
+- **The fix (core, made in Zaxnes 2026-12-31, commit da105c24; the band gone at frame 338 of the movie).** In `rust/crates/zax-nes/src/wide_decode/dd2.rs`,
   `impl MarginDecoder for DoubleDragon2`: `fn redrawn_left_columns(&self) -> i32 { 2 }` (as
   `metroid.rs`; it covers the masked column too, the first centre column the decoder is asked for
   being the larger of the masked column's and 2), so that the columns 0 and 1 of the decoded rows

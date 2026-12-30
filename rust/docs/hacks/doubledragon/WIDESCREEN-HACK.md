@@ -323,6 +323,9 @@ the first door of mission 1 in the right margin open with its record set; invinc
 6000 frames): RAM identical to the ROM without the pack at margin 0 and at margin 128 with the
 options off.
 
+Made in Zaxnes 2026-12-31 (commit da105c24): `redrawn_left_columns` 2 in `doubledragon.rs`; frame 251 of the
+movie shows no band at the left edge.
+
 ### A. `src/wide.s`
 
 ```asm
