@@ -527,6 +527,10 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Gradius (USA) widescreen patch.
 pub const GRADIUS_USA: &str = "Gradius (USA) widescreen";
+/// Name of the Gradius (Europe) widescreen patch (PAL), of its NTSC twin and of Gradius (Japan)'s.
+pub const GRADIUS_EUROPE: &str = "Gradius (Europe) widescreen";
+pub const GRADIUS_EUROPE_NTSC: &str = "Gradius (Europe) (NTSC) widescreen";
+pub const GRADIUS_JAPAN: &str = "Gradius (Japan) widescreen";
 
 const GRADIUS_USA_OPTIONS: &[HackOption] = &[
     // The enemies live in the margins, records of the hack out of the game's 10 slots: the stage's
@@ -1273,7 +1277,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 277] = [
+const CATALOGUE: [BuiltinPatch; 280] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3850,7 +3854,8 @@ const CATALOGUE: [BuiltinPatch; 277] = [
         // the hooks checked and applied by the core (the frame's settings, the aids). The margins
         // are the margin decoder's (`wide_decode/gradius.rs`: the right one from the nametables, the
         // left one from what the screen showed); 120 pixels a side, the columns the game draws
-        // ahead. The enemies leaving the left edge go on in the left margin (margin_enemies).
+        // ahead. The margins' enemies are records of the hack (margin_enemies): the stage's list read
+        // ahead (asleep until the game makes them), the left margin's, the boss fighters at the edge.
         bps: &[],
         pack_file: "gradius-widescreen.zxpk",
         options: GRADIUS_USA_OPTIONS,
@@ -3863,6 +3868,63 @@ const CATALOGUE: [BuiltinPatch; 277] = [
         // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: JMP $8067 (the game runs in the NMI).
+        idle_loop: Some((0x8067, 0x806A)),
+    },
+    BuiltinPatch {
+        name: GRADIUS_EUROPE,
+        game: "Gradius",
+        rom_name: "Gradius (Europe)",
+        source_crc: 0x51C5_1C35,
+        // The USA hack built for the European code (`gradiuswide`, `tools/build.py --pack`: the same
+        // routines and RAM, the code moved by a few bytes), PAL.
+        bps: &[],
+        pack_file: "gradius-europe-widescreen.zxpk",
+        options: GRADIUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // The main loop, at the same place.
+        idle_loop: Some((0x8067, 0x806A)),
+    },
+    BuiltinPatch {
+        name: GRADIUS_EUROPE_NTSC,
+        game: "Gradius",
+        rom_name: "Gradius (Europe)",
+        source_crc: 0x51C5_1C35,
+        // The European build's CRC, its PAL entry above taking it first: this one is for the ROMs
+        // of the European code whose header says NTSC, taken by their signatures (`--ntsc`).
+        bps: &[],
+        pack_file: "gradius-europe-ntsc-widescreen.zxpk",
+        options: GRADIUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // The main loop, at the same place.
+        idle_loop: Some((0x8067, 0x806A)),
+    },
+    BuiltinPatch {
+        name: GRADIUS_JAPAN,
+        game: "Gradius",
+        rom_name: "Gradius (Japan)",
+        source_crc: 0xD8EF_F0DF,
+        // The USA hack built for the Japanese code (`gradiuswide`, `tools/build.py --pack`: the same
+        // routines and RAM, the code moved).
+        bps: &[],
+        pack_file: "gradius-japan-widescreen.zxpk",
+        options: GRADIUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // The main loop, at the same place.
         idle_loop: Some((0x8067, 0x806A)),
     },
     BuiltinPatch {
