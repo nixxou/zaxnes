@@ -165,7 +165,7 @@ until then.
 | `$500B` | R/W | execution zone: bit 7 on, bit 6 its data at `$3000`-`$3FFF`, bits 0-5 the page of the hack pack's code shown at `$2800`-`$3FFF` (`$2FFF` with bit 6) (below) |
 | `$5100`-`$51FF` | W | high byte of the x of sprite *n* = (address & `$FF`) / 4 |
 | `$5300`-`$53FF` | RAM | with `$5007` bit 2: a second page of 64 sprites, OAM format |
-| `$5400`-`$54FF` | RAM | with `$5007` bit 2: high byte of the x of its sprite *n* at `$5400 + 4n`; its flags at `$5401 + 4n` (bit 0: drawn in the "asleep" tint, grey, as `$5101 + 4n` for the console's page) |
+| `$5400`-`$54FF` | RAM | with `$5007` bit 2: high byte of the x of its sprite *n* at `$5400 + 4n`; its flags at `$5401 + 4n` (bit 0: drawn in the "asleep" tint, grey, as `$5101 + 4n` for the console's page; bit 1: its own CHR bank, below); that bank at `$5402 + 4n` (low) and `$5403 + 4n` (high), a number of 1 KiB of the cartridge's CHR (lot WAG-CORECHR) |
 | `$5200`-`$5FFF` | R/W | 3.5 KiB of RAM (power-on 0); `$5800`-`$5FFF` reads the PRG window instead while it is on |
 | `$57F0`-`$57F7` | RAM | the camera report of a hack's smooth scrolling (below), read and cleared by the core after each frame |
 
@@ -301,7 +301,8 @@ Details:
   in place of `LDA zp` 3 then more): an interrupt the original takes there waits for the first
   charge's end. Put a hook where the first instruction replaced is at least as long as the
   patch's own, or the interrupt there is late (Gargoyle's Quest II's sprite-x site `$822B`, whose
-  `JSR` covers `LDA $13` and `CLC`: its split IRQ there is 7 cycles late, 3 before the lot). Not
+  `JSR` covered `LDA $13` and `CLC`: its split IRQ there was 7 cycles late, 3 before the lot; its
+  hook is now a `JMP` in place of the `STA $0203,X` at `$8230`). Not
   covered: an instruction the hook replaces that changes `I` (`CLI`, `SEI`, `PLP`, `RTI`; the
   `I` flag at the boundary is the one used), an /IRQ that drops again inside a charge after its
   second-to-last cycle (the CPU never sees it pending), a branch's own early poll.
@@ -375,11 +376,72 @@ Details:
   registers). The hack's code is assembled with its extension addresses at `$3xxx` (Mega Man 2:
   `EXT` in `src/wide.s`). In a state, bit 6 is part of `$500B`: no format change.
 * **Second sprite page** (`$5007` bit 2): at each OAM DMA the extension latches its RAM at
-  `$5300` (64 sprites, OAM format) and `$5400 + 4n` (the high bytes of their x). The core captures
-  them after the console's 64, as records 128 and up (below them all in priority), 8 x 8 only; the
-  2D picture draws them over the PPU's centre too. A game whose sprites no longer fit in 64 (more
-  enemies in the margins) moves on to it instead of flickering. The 8-sprites-per-line limit does
-  not apply to captures anyway.
+  `$5300` (64 sprites, OAM format) and `$5400 + 4n` (the high bytes of their x, then their flags
+  and own banks). The core captures them after the console's 64, as records 128 and up (below
+  them all in priority), in the console's sprite size (PPUCTRL bit 5: 8 x 16 both halves under
+  the same index); the 2D picture draws them over the PPU's centre too. A game whose sprites no
+  longer fit in 64 (more enemies in the margins) moves on to it instead of flickering. The
+  8-sprites-per-line limit does not apply to captures anyway. The PPU itself never fetches the
+  second page: its evaluation and its fetches of dots 257-320 read the console's OAM only, so the
+  page puts nothing on the PPU bus (an MMC3's A12 counter, an MMC5's frame detection never see
+  it). Its patterns are read at capture through the side-effect-free CHR view, the game's banks
+  at that line.
+* **Own CHR bank** (lot WAG-CORECHR): a second-page sprite whose flags (`$5401 + 4n`) have bit 1
+  takes its patterns from its own 1 KiB bank, `$5402 + 4n` (low) and `$5403 + 4n` (high), whatever
+  banks the game's mapper shows: a margin enemy whose tile set the game has not loaded (G.I.
+  Joe's MMC3 banks) is drawn all the same, the game's bank state untouched.
+  * The bank counts 1 KiB of the cartridge's CHR-ROM, or of its CHR-RAM on a board without ROM
+    (a board with both: the ROM). A bank past the end wraps: modulo the number of whole 1 KiB
+    banks (bank 104 of a 64 KiB CHR-ROM is bank 40; 37 of the 32 KiB CHR-RAM of an iNES 1.0
+    image without CHR-ROM is 5).
+  * The tile number's low six bits pick the pattern in the bank; the pattern-table bits (PPUCTRL
+    bit 3, the tile's bit 0 in 8 x 16) do not apply. In 8 x 16 both halves come from the same
+    aligned 1 KiB: tiles `T & $3E` and `T | 1`, swapped by a vertical flip as the console does.
+  * The bytes are read straight from the cartridge's memory (`Cartridge::chr_bank_tile_planes`),
+    never through the board: no bank register is read or changed, no CHR latch moves, and
+    nothing reaches a board's PPU bus watch. Since the second page is never fetched by the PPU
+    (above), the MMC3's scanline counter and IRQ timing are the same with or without own banks,
+    and with or without the page (`wide_own_bank_tests`, IRQ cycle stamps frame for frame).
+  * **Applied by a pass over the frame's records, not in the capture**
+    (`Ppu2C02::apply_own_banks`, out of line): the capture is the one before the lot, the
+    second page's sprites captured with the game's banks, and the pass rewrites the planes of
+    the own-bank ones from their bank. It runs at the frame's end (`NesCore`, whole frames and
+    slices, before a margin decoder reads the records) and at an OAM DMA before the next page
+    is latched (`Ppu2C02::latch_wide_sprites`: a DMA during the picture leaves the records
+    before it to the page they were captured from), each time from the first record it has not
+    done this frame. Why: the capture is inlined into the PPU's dot loop, and an own-bank test
+    there, even with its path out of line and cold, moved the loop's register allocation: the
+    PPU's pointer spilled to the stack at every dot, callgrind +1.5 to +2.7 % on SMB1, Mega Man 2
+    and Duelito, games without the extension. A record's half of an 8 x 16 sprite is told by its
+    y (the sprite's top, or top + 8); a sprite whose lower half fell past the picture is 8 x 16
+    if PPUCTRL bit 5 says so at the pass. The capture's CHR latch walk (MMC2, MMC4) sees these
+    sprites as the game's tiles, as it always did.
+  * Boards with a CHR path of their own: the MMC5 reads its CHR-ROM like any board here (its
+    separate 8 x 16 sprite banks, its ExRAM attributes do not apply to an own-bank sprite); the
+    boards whose pattern fetches read another memory (the VT chips' CHR in PRG-ROM, the UM6578)
+    see the cartridge's CHR-ROM/CHR-RAM, which may not be what they show; no CHR at all reads
+    as blank patterns.
+  * Latched with the page at the OAM DMA, so a bank written during the frame applies to the next
+    one, as the rest of the page. The bit is off in every pack before this lot (their flags hold
+    bit 0 at most): they render as before, bit for bit. Checked against the build before the lot,
+    frame for frame (CPU RAM and PRG-RAM, the 4:3 picture, every tile record and the palette), on
+    10 packs at margin 128 (SMB1, Contra, Little Nemo, Adventure Island, Double Dragon, Gargoyle's
+    Quest II, Dragon Warrior III, Battle of Olympus, Destiny of an Emperor, G.I. Joe; 3000 frames
+    with the catalogue defaults, 6000 with the widescreen options on, 9000 with another input
+    walk), with second-page sprites drawn in the SMB1, Adventure Island and Little Nemo runs, and on
+    five games with the patches off (SMB1, Mega Man 2, Metroid, SMB3, G.I. Joe) and SMB1's pack at
+    margin 0.
+  * A pack that uses own banks must keep `$5402`/`$5403 + 4n` for them; the area `$5500` and up,
+    which the first proposal named, is hack RAM in several second-page packs (Contra, Adventure
+    Island, Battle of Olympus).
+  * Cost: nothing in the capture; a test of a 64-bit mask (latched at the DMA) at each frame's
+    end and at each OAM DMA; the bank table and the pass's cursor are allocated only once a pack
+    asks for an own bank.
+  * States: the wide block ends with the page as the last DMA latched it, its own banks
+    included (format 16, 17 with the extended blocks); blocks 11 and 15 still load, the page
+    latched empty until the next DMA (which a game makes before its next picture). NesHawk's
+    states frame the same block with its length: a block shorter than
+    `WideExtension::state_size()` is one of an earlier build, loaded the same way.
 
 Typical use:
 

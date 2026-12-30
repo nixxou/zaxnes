@@ -406,12 +406,24 @@ fn start_movie(
         movie.inputs.len(),
         movie.header
     );
-    for note in &movie.annotations {
+    // The pictures of the marks go to the folder ZAXNES_MOVIE_PICTURES names, when it is set.
+    let pictures = std::env::var_os("ZAXNES_MOVIE_PICTURES").map(std::path::PathBuf::from);
+    for (index, note) in movie.annotations.iter().enumerate() {
         let abandoned = if note.abandoned { " (abandoned)" } else { "" };
+        let points: usize = note.strokes.iter().map(|stroke| stroke.points.len()).sum();
         println!(
-            "render: note at frame {}{abandoned}: {}",
-            note.frame, note.text
+            "render: note at frame {}{abandoned}: {} [{} strokes, {points} points, picture {} bytes]",
+            note.frame,
+            note.text,
+            note.strokes.len(),
+            note.picture.len()
         );
+        if let (Some(folder), false) = (&pictures, note.picture.is_empty()) {
+            fs::create_dir_all(folder)?;
+            let file = folder.join(format!("mark{index:02}-f{}.png", note.frame));
+            fs::write(&file, &note.picture)?;
+            println!("render: picture written to {}", file.display());
+        }
     }
     Ok(movie)
 }

@@ -10,6 +10,12 @@
 //! (u32), a byte 1 when the frame was later abandoned, and its UTF-8 text as a u32 length and its
 //! bytes). Every number is little-endian.
 //!
+//! Version 2 (owner request, 2026-12-26: drawings to point at a problem) adds two sections to
+//! every annotation, after its text: its drawings (a u32 count of strokes, then for each the pen
+//! (u8), a u32 count of points and the points as two u16, x then y, 0 to 65535 across the view
+//! from its top left corner) and the picture the player saw when writing it (a PNG file, empty
+//! for none). Version 1 files are still read, without drawings or pictures.
+//!
 //! Frames are counted from the start state: frame `n` is the picture after `n` input words, and
 //! an annotation on frame `n` was written while that picture was on screen.
 
@@ -48,18 +54,34 @@ pub fn read_fceu(path: &std::path::Path, bytes: &[u8]) -> Option<Result<fm2::Fm2
 /// The signature that opens a movie file.
 pub const SIGNATURE: &[u8; 8] = b"ZAXMOVIE";
 /// The format version this build writes and reads.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
+/// The first version, still read: annotations without drawings or pictures.
+pub const VERSION_1: u32 = 1;
 
-/// A note the player wrote on a frame.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A stroke drawn over the view on a frame: the pen (the application's numbering) and the points,
+/// 0 to 65535 across the view from its top left corner.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MovieStroke {
+    /// The pen.
+    pub pen: u8,
+    /// The points, in order, x then y.
+    pub points: Vec<[u16; 2]>,
+}
+
+/// A note the player wrote on a frame, the drawings they made on it and the picture they saw.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Annotation {
     /// The frame, counted from the start state.
     pub frame: u32,
     /// Whether the recording went back before this frame afterwards (a save state loaded): the
     /// note was written on frames the movie no longer holds.
     pub abandoned: bool,
-    /// The note.
+    /// The note (empty for a drawing alone).
     pub text: String,
+    /// The strokes drawn over the view.
+    pub strokes: Vec<MovieStroke>,
+    /// The view as the player saw it, the strokes over it, as a PNG file (empty: none).
+    pub picture: Vec<u8>,
 }
 
 /// A movie.
@@ -102,6 +124,18 @@ impl Movie {
             notes.extend_from_slice(&note.frame.to_le_bytes());
             notes.push(u8::from(note.abandoned));
             put_section(&mut notes, note.text.as_bytes());
+            let mut strokes = Vec::new();
+            strokes.extend_from_slice(&length(note.strokes.len()).to_le_bytes());
+            for stroke in &note.strokes {
+                strokes.push(stroke.pen);
+                strokes.extend_from_slice(&length(stroke.points.len()).to_le_bytes());
+                for [x, y] in &stroke.points {
+                    strokes.extend_from_slice(&x.to_le_bytes());
+                    strokes.extend_from_slice(&y.to_le_bytes());
+                }
+            }
+            put_section(&mut notes, &strokes);
+            put_section(&mut notes, &note.picture);
         }
         put_section(&mut file, &notes);
         file
@@ -112,7 +146,7 @@ impl Movie {
     pub fn read(file: &[u8]) -> Option<Self> {
         let rest = file.strip_prefix(SIGNATURE.as_slice())?;
         let (version, mut rest) = take_u32(rest)?;
-        if version != VERSION {
+        if version != VERSION && version != VERSION_1 {
             return None;
         }
         let header = take_section(&mut rest)?;
@@ -129,11 +163,19 @@ impl Movie {
             let (frame, after) = take_u32(notes)?;
             let (&abandoned, mut after) = after.split_first()?;
             let text = take_section(&mut after)?;
+            let (strokes, picture) = if version == VERSION_1 {
+                (Vec::new(), Vec::new())
+            } else {
+                let strokes = read_strokes(take_section(&mut after)?)?;
+                (strokes, take_section(&mut after)?.to_vec())
+            };
             notes = after;
             annotations.push(Annotation {
                 frame,
                 abandoned: abandoned != 0,
                 text: String::from_utf8(text.to_vec()).ok()?,
+                strokes,
+                picture,
             });
         }
         if !notes.is_empty() {
@@ -295,15 +337,87 @@ impl MovieRun {
     /// Writes `text` on the frame on screen, the core's frame count being `frame_count`.
     /// Returns the frame, or `None` before the start state.
     pub fn annotate(&mut self, frame_count: i64, text: &str) -> Option<u32> {
+        self.mark(frame_count, text, Vec::new(), Vec::new())
+    }
+
+    /// Writes on the frame on screen (the core's frame count being `frame_count`) a note `text`
+    /// (may be empty), the strokes drawn over it and the picture the player saw (a PNG, may be
+    /// empty). Returns the frame, or `None` before the start state.
+    pub fn mark(
+        &mut self,
+        frame_count: i64,
+        text: &str,
+        strokes: Vec<MovieStroke>,
+        picture: Vec<u8>,
+    ) -> Option<u32> {
         let frame = self.frame_at(frame_count)?;
         self.movie.annotations.push(Annotation {
             frame,
             abandoned: false,
             text: text.to_owned(),
+            strokes,
+            picture,
         });
         self.annotated = true;
         Some(frame)
     }
+
+    /// The annotations still held on the frame on screen (the core's frame count being
+    /// `frame_count`), in the order they were written.
+    pub fn marks_at(&self, frame_count: i64) -> impl Iterator<Item = &Annotation> {
+        let frame = self.frame_at(frame_count);
+        self.movie
+            .annotations
+            .iter()
+            .filter(move |note| Some(note.frame) == frame && !note.abandoned)
+    }
+
+    /// The frames that hold annotations, abandoned ones left out, in order, each once.
+    #[must_use]
+    pub fn marked_frames(&self) -> Vec<u32> {
+        let mut frames: Vec<u32> = self
+            .movie
+            .annotations
+            .iter()
+            .filter(|note| !note.abandoned)
+            .map(|note| note.frame)
+            .collect();
+        frames.sort_unstable();
+        frames.dedup();
+        frames
+    }
+
+    /// The movie's header, to complete a played movie's before it is written back.
+    pub const fn header_mut(&mut self) -> &mut String {
+        &mut self.movie.header
+    }
+}
+
+/// The strokes of an annotation's drawing section.
+fn read_strokes(mut bytes: &[u8]) -> Option<Vec<MovieStroke>> {
+    let (count, rest) = take_u32(bytes)?;
+    bytes = rest;
+    let mut strokes = Vec::new();
+    for _ in 0..count {
+        let (&pen, rest) = bytes.split_first()?;
+        let (points, rest) = take_u32(rest)?;
+        let size = usize::try_from(points).ok()?.checked_mul(4)?;
+        let (data, rest) = rest.split_at_checked(size)?;
+        bytes = rest;
+        strokes.push(MovieStroke {
+            pen,
+            points: data
+                .chunks_exact(4)
+                .map(|p| {
+                    [
+                        u16::from_le_bytes([p[0], p[1]]),
+                        u16::from_le_bytes([p[2], p[3]]),
+                    ]
+                })
+                .collect(),
+        });
+    }
+    bytes.is_empty().then_some(strokes)
 }
 
 fn length(length: usize) -> u32 {
@@ -341,6 +455,7 @@ mod tests {
                 frame: 2,
                 abandoned: true,
                 text: "ici, une épine".to_owned(),
+                ..Annotation::default()
             }],
         };
         assert_eq!(Movie::read(&movie.write()), Some(movie.clone()));
@@ -348,6 +463,82 @@ mod tests {
         truncated.pop();
         assert_eq!(Movie::read(&truncated), None);
         assert_eq!(Movie::read(b"ZAXMOVIX"), None);
+    }
+
+    #[test]
+    fn drawings_and_pictures_read_back() {
+        let movie = Movie {
+            header: "{}".to_owned(),
+            start_state: vec![9],
+            inputs: vec![1, 2],
+            annotations: vec![
+                Annotation {
+                    frame: 1,
+                    abandoned: false,
+                    text: String::new(),
+                    strokes: vec![
+                        MovieStroke {
+                            pen: 0,
+                            points: vec![[0, 0], [65535, 32768]],
+                        },
+                        MovieStroke {
+                            pen: 3,
+                            points: vec![[100, 200]],
+                        },
+                    ],
+                    picture: b"\x89PNG fake".to_vec(),
+                },
+                Annotation {
+                    frame: 0,
+                    text: "note".to_owned(),
+                    ..Annotation::default()
+                },
+            ],
+        };
+        let file = movie.write();
+        assert_eq!(&file[8..12], &VERSION.to_le_bytes());
+        assert_eq!(Movie::read(&file), Some(movie));
+    }
+
+    #[test]
+    fn a_version_1_movie_is_still_read() {
+        let mut file = SIGNATURE.to_vec();
+        file.extend_from_slice(&VERSION_1.to_le_bytes());
+        put_section(&mut file, b"{}");
+        put_section(&mut file, &[7]);
+        put_section(&mut file, &[1, 0]);
+        let mut notes = 1u32.to_le_bytes().to_vec();
+        notes.extend_from_slice(&0u32.to_le_bytes());
+        notes.push(0);
+        put_section(&mut notes, b"old");
+        put_section(&mut file, &notes);
+        let movie = Movie::read(&file).unwrap();
+        assert_eq!(movie.inputs, [1]);
+        assert_eq!(movie.annotations[0].text, "old");
+        assert!(movie.annotations[0].strokes.is_empty());
+        assert!(movie.annotations[0].picture.is_empty());
+    }
+
+    #[test]
+    fn marks_are_found_on_their_frame() {
+        let mut run = MovieRun::record(10, Vec::new());
+        for frame in 10..20 {
+            run.input(frame, 0);
+        }
+        let stroke = MovieStroke {
+            pen: 1,
+            points: vec![[5, 5]],
+        };
+        assert_eq!(run.mark(13, "", vec![stroke.clone()], vec![1]), Some(3));
+        assert_eq!(run.annotate(16, "b"), Some(6));
+        assert_eq!(run.marks_at(13).count(), 1);
+        assert_eq!(run.marks_at(13).next().unwrap().strokes, [stroke]);
+        assert_eq!(run.marks_at(14).count(), 0);
+        assert_eq!(run.marked_frames(), [3, 6]);
+        // Taken back before frame 6: its note is abandoned and no longer shown.
+        run.input(15, 0);
+        assert_eq!(run.marks_at(16).count(), 0);
+        assert_eq!(run.marked_frames(), [3]);
     }
 
     #[test]

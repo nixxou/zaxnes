@@ -106,6 +106,7 @@ hack's tables are set up again when it finds them unset (a state made without it
 | level start (`$CE75`) | | the list's own place reset |
 | soldiers (`$CF00`, bank 2 `$B60D`, `$B632`, `$B735`, `$B725`, `$B784`) | from x 10 or 250 | from `10 - M` or `250 + M` (`margin_edge_spawns`), the ground looked for there, the side kept |
 | background lookup (`$E0BD`) | the screen x in the ring | in an enemy's routine, for a soldier coming in, for a shot: the x nearest to its 16-bit x, the ring's half it falls on |
+| background write (`$C7F5`, Europe `$C7F4`, in `$C536` for `$C193` and `$C1A6`) | the nametable of the scroll, flipped when x + scroll carries | in an enemy's routine, one more flip when its 16-bit x is in a margin: its tiles go to its own place in the ring |
 | shots' frame (`$D388`), removal (bank 6 `$BBD2`), drawing (`$D3AA`) | | with `contra_attacks_4_3` off: their 16-bit x, removed past `5 - M` and `251 + M`, drawn there |
 | the sprites (bank 1 `$AE9D`, `$AEC4`, `$AF5F`, `$AF65`, `$AF71`, `$AF84`, `$AFA2`, `$AFA7`, `$AFAF`, `$AFB2`, `$AECC`) | 8-bit x + signed offset, a piece dropped when it carries; the object loop stops when the 64 sprites are placed | 16-bit x, a piece shown within `[-M, 256 + M)` with its high byte (`$5100 + 4n`) and the asleep tint (`$5101 + 4n` bit 0); past the console's 64 the pieces go to the extension's second page (`$5300`, `$5400 + 4n`), every object drawn |
 | a player's death by an enemy (`$E2C9`, component `invincible`) | `JSR $D54A` | nothing (the enemy's bullet still goes away; pits still kill) |
@@ -126,6 +127,38 @@ walked off the screen, a soldier coming in, everything with `margin_freeze` off)
 with its low byte: its moves and the background it looks at are right (the background lookup takes
 its 16-bit x), what it decides from its distance to the players is the game's 8-bit view of it
 (section 7).
+
+**Enemies that write the background.** The weapon boxes, the turrets, the bridges and the other
+enemies drawn in the background write their super-tiles through `$C193` or `$C1A6` with their
+screen x of 8 bits; the writer (`$C536`, `$C7EE`-`$C7FB`) takes the nametable of the scroll,
+flipped when x + the scroll carries. An enemy in a margin is 256 pixels from its low byte, so its
+tiles went 256 pixels across, onto the screen: the first level's weapon box in the right margin at
+its start (x 336) opened and closed a box of its own at x 80, in the ground of the screen, and
+the bridge blown up in the right margin dug a hole under the players (the owner's movie mv2,
+2026-12-30). The writer now flips once more for an enemy whose 16-bit x is in a margin (`$C7F5`,
+`wide_ntflip`): its tiles go to its own place in the ring of 512 pixels, where the decoder shows
+them (a column the nametables hold for its place).
+
+**The weapon boxes, the flying capsules, the turrets and the first level's bridge sleep in a
+margin whatever the options**, and wake at x 240, where the game's list makes them; the place
+their first step gives them is taken as it is (a capsule's first step puts it at the screen's left
+edge, x 16, behind the players: from the margin's 16-bit x that read as a move and put it at
+272, ahead of them, the owner's report; now it comes from behind as in the original, on the
+original's path frame for frame). The rotating guns (type 4) and the red turrets (type 7) as the boxes (a rotating gun
+made in the right margin opened there and took itself off at its low byte's 23, never on the
+screen: the owner's movie mv9; asleep, it wakes at x 254 and opens at 239 as the game's). Their
+first frame not run either (`DORM` 2; the other asleep enemies run theirs, their set up). Both
+decide from their 8-bit x, which in the right margin is a screen's x. The bridge (type `$12` of
+the first level, bank 0 `$8C5C`) blows up once a player is within 24 pixels of it (`$ECF5`,
+`CMP #$18`), and that is its first step: made in the right margin (low byte 112, true x 368), it
+blew up the next frame, before the players reached it. A weapon box (type 2) made there (x 336 at
+the first level's start) opened and closed by its low byte and took itself off at x 24 as if
+leaving the screen on the left, 279 pixels right of it: it never reached the players, who saw it
+neither open nor give its item (the owner's movies mv2 and mv6 against mv4, without the
+widescreen, 2026-12-30). Asleep they move with the scroll only and wake on the original screen's
+edge (x 255), where they are the game's: replaying mv6, the box opens at x 208 and 128, closes at
+192 and 112 and goes at 23, and the bridge blows up at x 151 with the player at 128, all as in
+mv4.
 
 **The players' shots in the margins** (`contra_attacks_4_3` off): their x in 16 bits as the
 enemies' (`BL`/`BH`, `$3530`/`$3540`), removed past the wide view's edges; an enemy's touch by the
@@ -207,6 +240,7 @@ fixed bank.
 | enemies | bank 2 `$B735` | `LDA $7B / CMP #$80 / RTS` | `JMP wide_gen_side` |
 | enemies | bank 2 `$B725`, `$B784` | `STA $033E,X` | `JSR wide_gen_place` |
 | enemies | `$E0BD` | `LDA #$00 / STA $10` | `JSR wide_bg` (Z set on return) |
+| enemies | `$C7F5` (Europe `$C7F4`) | `LDA $FF / AND #$01` | `JSR wide_ntflip / NOP` (the carry kept) |
 | enemies | `$D388` | `JSR $C1B9` | `JSR wide_shots` |
 | enemies | bank 6 `$BBD2` | `LDA $03C8,X / CMP #5 / BCC / CMP #$FB / BCS` | `JSR wide_shot_x / BCS $BBE8` |
 | enemies | `$D3AA` | `LDA $03C8,X / STA $0336,Y` | `JSR wide_shot_copy` |
@@ -404,6 +438,7 @@ WV_RN           = EXT + $22B    ; the reserve's entry at hand
 WV_RSLOT        = EXT + $22C    ; the slot it runs in
 WV_RY           = EXT + $22D    ; Y kept
 WV_RMODE        = EXT + $22E    ; non-zero: the list's entries at hand may go to the reserve
+WV_WOKE         = EXT + $22F    ; non-zero: the enemy run now just woke from a deep sleep
 RS_USED         = EXT + $240    ; the reserve: 16 entries, non-zero in use
 RS_F            = EXT + $800    ; + 16 k + n: field k of entry n (the slot's 24 bytes, then PL, PH, DORM)
 KEEP            = EXT + $9C0    ; slot 15's fields while lent
@@ -432,6 +467,7 @@ SPRITE_LEFT     = $07           ; the console's sprites left to place, minus 1 (
 OBJ_INDEX       = $05           ; the drawing loop's object
 OAM_NEXT        = $04           ; its next OAM entry
 SLOT            = $83           ; the enemy loop's slot
+LEVEL           = $30           ; the level (0 the first)
 SCROLL_STEP     = $68           ; the scroll of this frame
 SCREEN          = $64           ; the camera: screen and pixel
 SCREEN_X        = $65
@@ -727,11 +763,21 @@ wide_enemy:
     JSR     wide_unwrap
     LDA     DORM,x
     BEQ     @awake
+    CMP     #$02                        ; (2: not even its first frame)
+    BEQ     :+
     LDA     ENEMY_ROUTINE,x             ; its first frame runs (it sets the enemy up)
     CMP     #$02
     BCC     @awake
+:
     LDA     PH,x
-    BEQ     @wake
+    BNE     @asleep
+    LDA     DORM,x                      ; 2: awake at x 240, where the game's list makes it
+    CMP     #$02
+    BNE     @wake0
+    LDA     PL,x
+    CMP     #$F1
+    BCC     @wake0
+@asleep:
     SEC                                 ; asleep: moved by the scroll only
     LDA     PL,x
     SBC     SCROLL_STEP
@@ -743,8 +789,11 @@ wide_enemy:
     JSR     wide_out
     BCC     @done
     JMP     REMOVE_ENEMY
-@wake:
+@wake0:
+    LDA     #$00
     STA     DORM,x
+    LDA     #$01                        ; (its first step's place taken as it is, below)
+    STA     WV_WOKE
 @awake:
     LDA     WV_CTXE
     STA     WV_CTX
@@ -754,7 +803,14 @@ wide_enemy:
     JSR     DISPATCH
     LDA     #$00
     STA     WV_CTX
-    JSR     wide_unwrap
+    LDA     WV_WOKE                     ; just woken on the screen: its first step puts it
+    BEQ     :+                          ; there, wherever (a capsule at x 16, behind the
+    LDA     #$00                        ; players): its place taken as it is, not as a move
+    STA     WV_WOKE
+    STA     PH,x
+    LDA     ENEMY_X,x
+    STA     PL,x
+:   JSR     wide_unwrap
     LDA     ENEMY_SPRITE,x
     BEQ     @done
     LDA     PH,x                        ; outside the original screen: no touch, but by the
@@ -1016,7 +1072,58 @@ wide_make:
     BEQ     @rts                        ; in a margin: asleep, with the option
     LDA     WV_FREEZE_ON
     STA     DORM,x
+    ; Whatever the options, and its first frame not run either (DORM 2): the weapon boxes (type
+    ; 2) and the first level's bridge (type $12). Both decide from their 8-bit x, which in the
+    ; right margin is a screen's x: the box opened and closed there and took itself off at x 24
+    ; as if leaving the screen on the left, 279 pixels right of it, never reaching the players;
+    ; the bridge's first step (bank 0 $8C5C) blows it up once a player is within 24 pixels
+    ; ($8C5F), at once beside them (the owner's movies mv2, mv6, 2026-12-30).
+    LDA     ENEMY_TYPE,x
+    CMP     #$02
+    BEQ     @deep
+    CMP     #$03                        ; the flying capsules: their first step puts them at the
+    BEQ     @deep                       ; screen's left edge (x 16, behind the players), which a
+                                        ; 16-bit x from the margin made 272, ahead of them
+    CMP     #$04                        ; the rotating guns and the red turrets, set in the
+    BEQ     @deep                       ; background as the boxes are: the gun opened in the
+    CMP     #$07                        ; margin and took itself off at its low byte's 23 there
+    BEQ     @deep                       ; (the owner's movie mv9)
+    CMP     #$12
+    BNE     @rts
+    LDA     LEVEL
+    BNE     @rts
+@deep:
+    LDA     #$02
+    STA     DORM,x
 @rts:
+    RTS
+
+; An enemy's write to the background ($C7F5, Europe $C7F4, in place of LDA $FF / AND #$01, in the
+; super-tile writer $C536 that $C193 and $C1A6 call with the screen x of 8 bits): the nametable
+; is the scroll's, flipped when x + the scroll carries; an enemy in a margin (its 16-bit x's high
+; byte 1 or $FF) is 256 pixels further, one more flip, so its tiles go to its own place in the
+; ring of two nametables (the decoder shows them there) rather than 256 pixels across, on the
+; screen (the first level's bridge blown up in the right margin dug a hole in the ground under
+; the players, the owner's movie mv2). The carry of x + the scroll kept for the game's BCC.
+wide_ntflip:
+    PHP
+    LDA     WV_CTX                      ; an enemy's routine, in a margin
+    CMP     #$01
+    BNE     @game
+    LDY     SLOT
+    LDA     PH,y
+    LSR     A
+    LDA     $FF
+    AND     #$01
+    BCC     @done
+    EOR     #$01
+@done:
+    PLP
+    RTS
+@game:
+    LDA     $FF
+    AND     #$01
+    PLP
     RTS
 
 ; A level starts ($CE75, in place of JSR $DB9D): the list's read from its first screen.
@@ -2197,6 +2304,8 @@ def hooks(sym):
     put('enemies', 2, 0xB725, '9d 3e 03', jsr(sym['wide_gen_place']))
     put('enemies', 2, 0xB784, '9d 3e 03', jsr(sym['wide_gen_place']))
     put('enemies', FIXED, 0xE0BD, 'a9 00 85 10', jsr(sym['wide_bg']))
+    # An enemy's background write ($C536, from $C193 and $C1A6): the nametable of its 16-bit x.
+    put('enemies', FIXED, 0xC7F5, 'a5 ff 29 01', jsr(sym['wide_ntflip']) + bytes([0xEA]))
     # The players' shots in the margins (option contra_attacks_4_3 off): their 16-bit x, their
     # removal (bank 6), their sprites' high bytes.
     put('enemies', FIXED, 0xD388, '20 b9 c1', jsr(sym['wide_shots']))
@@ -2227,7 +2336,7 @@ EUROPE_PLACES = {
     (FIXED, 0xEDCE): 0xEDD3, (FIXED, 0xEE4C): 0xEE51, (2, 0xB419): 0xB3F4, (2, 0xB43F): 0xB41A,
     (2, 0xB606): 0xB5E1, (2, 0xB610): 0xB5EB, (2, 0xB636): 0xB611, (FIXED, 0xE0BB): 0xE0BE,
     (6, 0xBBDD): 0xBB9E, (FIXED, 0xD38B): 0xD38E, (FIXED, 0xE0C1): 0xE0C4,
-    (FIXED, 0xDB9D): 0xDBA0,
+    (FIXED, 0xDB9D): 0xDBA0, (FIXED, 0xC7F5): 0xC7F4,
 }
 
 # The game's code the hack's code calls or repeats, by group: (bank, address, length), checked by

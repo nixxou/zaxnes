@@ -663,6 +663,12 @@ impl Running {
         let pipelined = self.next_frame_pipelined();
         self.host.defer_conversion = pipelined;
         let mark = self.clock.start();
+        // The movie's marks: the view as the player sees it, the strokes over it, taken while the
+        // game is paused (before the tick, which may resume it), for the drawing or note to come.
+        if self.host.wants_mark_picture() {
+            let png = self.mark_picture(width, height);
+            self.host.set_mark_picture(png);
+        }
         // The frames the real-time pad finished during the last wait are this frame's too.
         let mut emulated =
             self.host.tick(real, &snapshot) + std::mem::take(&mut self.state.carried_frames);
@@ -874,6 +880,20 @@ impl Running {
         closing
     }
 
+    /// The view of the game at the window's size with the strokes drawn into it, as a PNG, for a
+    /// movie's mark (owner request, 2026-12-26).
+    fn mark_picture(&mut self, width: i32, height: i32) -> Option<Vec<u8>> {
+        let (Ok(width), Ok(height)) = (u32::try_from(width), u32::try_from(height)) else {
+            return None;
+        };
+        let mut rgb = self
+            .host
+            .view_mut()
+            .and_then(|view| view.capture_rgb(width, height))?;
+        self.host.annotations().draw_into(&mut rgb, width, height);
+        zax_render::assets::png_image::encode_rgb(width, height, &rgb).ok()
+    }
+
     /// F8 (lot KEYS, `RetroArch`'s screenshot): the view of the game at the window's size, as a PNG
     /// in the `screenshots` folder of the user data, named after the ROM and the time.
     fn save_screenshot(&mut self, width: i32, height: i32) {
@@ -881,13 +901,15 @@ impl Running {
         let (Ok(width), Ok(height)) = (u32::try_from(width), u32::try_from(height)) else {
             return;
         };
-        let Some(rgb) = self
+        let Some(mut rgb) = self
             .host
             .view_mut()
             .and_then(|view| view.capture_rgb(width, height))
         else {
             return;
         };
+        // The drawings over the view are in it, as the player sees them.
+        self.host.annotations().draw_into(&mut rgb, width, height);
         let png = zax_render::assets::png_image::encode_rgb(width, height, &rgb);
         let stem = self
             .host

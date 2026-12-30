@@ -301,6 +301,8 @@ pub struct EmulationHost<C: GameCatalog, V: GameView = NoView> {
     movie_engine: Option<zax_core_api::EngineKind>,
     /// The drawings over the view and the editor's pens (EDITOR-1).
     annotations: super::annotations::Annotations,
+    /// The marks of the movie: the picture taken for the drawing under way, the frame it lies on.
+    marks: super::movie_marks::MarkState,
     /// What the editor mode is asked to do, for the application (`editor_mode.rs`).
     editor_request: Option<EditorRequest>,
     job: Option<jobs::LoadJob>,
@@ -552,6 +554,7 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             movie_explorer: None,
             movie_engine: None,
             annotations: super::annotations::Annotations::default(),
+            marks: super::movie_marks::MarkState::default(),
             editor_request: None,
             job: None,
             loading: false,
@@ -1135,6 +1138,8 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             return 0;
         }
         self.apply_commands();
+        self.attach_drawing_if_left();
+        self.follow_movie_marks();
         // Lot CHEATS: the cheats changed, or a new ROM dropped them.
         self.sync_cheats();
         if self.advance_movie_seek() {
