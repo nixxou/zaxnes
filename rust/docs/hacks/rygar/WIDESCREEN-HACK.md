@@ -99,9 +99,20 @@ margins show the area map's neighbouring cells, which the game never scrolls to.
   tells left from right over [-128, 384)).
 - `wide_keep` (bank 5 `$B107`): each kind's band across widened by OM each side (a kind without
   a band stays never kept).
-- `wide_spr_start`, `wide_obj_vis`, `wide_spr_x` (bank 3): a kept object off the screen, on the
-  screen's height, is drawn too; each sprite's x on 16 bits, its high byte in `WIDE_SPRHI`, kept
-  per sprite page (`$5007` bit 5).
+- `wide_show` (bank 5 `$B124`): each kind's band across an object is shown in (`$B201`/`$B222`,
+  flag bit 6) widened the same way, to the wide view's edges (the game's ends 24 pixels short of
+  the right edge: widened to it). A margin's object is shown as on the screen and its routine
+  runs as there; one its routine hides stays hidden. Owner's movies mv1/mv2 of 2026-12-30: the
+  burrowing crawler (kind 2) clears its shown bit each frame while under the ground (bank 5
+  `$BE64`), and the hack drew every kept object off the screen: it showed in the margins under
+  the ground; the timed enemy (kind 4) removes itself when not shown in its states past 0 (bank 5
+  `$BCF0`), and, made at x 304 by the game, kept by the widened band but never shown, it vanished
+  in the right margin. Now the crawler stays hidden until it comes out (in a margin as on the
+  screen, so earlier than before) and the timed enemy goes on. At margin 0 the band is the
+  game's: CPU RAM equal to the previous pack's on every frame of a 2400-frame run.
+- `wide_spr_start`, `wide_obj_vis`, `wide_spr_x` (bank 3): a shown object in a margin is drawn
+  there, a not shown one left out as by the game; each sprite's x on 16 bits, its high byte in
+  `WIDE_SPRHI`, kept per sprite page (`$5007` bit 5).
 - `wide_touch`, `wide_weapon` (bank 5 `$AD98`, `$AD0A`): an object past the original's band is
   left out of the touches (its low byte would match a place on the screen).
 - The list read ahead: task 4's word in the tasks' table points to `wide_spawn_task`, which runs
@@ -130,7 +141,7 @@ An asleep object gives its slots back: it becomes a record in hack RAM (8 of the
 `$05E9` and list id `$05F8`, the two the game's spawn `$CD46` makes it from with its place; its
 list entry; its place in the area; its picture), its slots freed by the game's removal `$B0CB`
 (the object and those linked to it). Each sprite build draws the records through the game's own
-build (`$80AA`), each in a free slot lent for the build alone (kept, x page 1, the picture, asleep
+build (`$80AA`), each in a free slot lent for the build alone (kept and shown, x page 1, the picture, asleep
 for the tint), its bytes put back after. The enemies' task's word (`$C1BA`) points to a wrapper
 that first wakes or drops the records (after the camera's task, as a sleeper wakes in the
 enemies' loop): one that reaches 256 (or 0 scrolling left) is made in slots by `$CD46` from its
@@ -401,6 +412,8 @@ OBJ_FLAGS       = $0492
 OBJ_X           = $0512
 BAND_X_LOW      = $B17D         ; bank 5: the bands across, per kind (start, width, in halves)
 BAND_X_WIDTH    = $B19E
+SHOW_X_LOW      = $B201         ; bank 5: the bands across an object is shown in, per kind
+SHOW_X_WIDTH    = $B222         ; (start, width, in halves; the same bytes in the four builds)
 
 ; OM: the host's margin, at most OM_MAX, rounded to 8; 0 with margin_enemies off.
 objects_margin:
@@ -441,6 +454,48 @@ wide_keep:
     CMP      WV_LO
     RTS
 
+; The band across an object is shown in (bank 5 $B124, in place of LDA $0001 / SBC $B201,Y /
+; CMP $B222,Y; the SEC before it, the BCS after it; carry clear: shown): the game's widened as the
+; band it keeps objects in, from OM left of the screen to OM right of it (the game's band ends 24
+; pixels short of the right edge, the width of a sprite pair past it: widened to the wide view's
+; edge, where wide_spr_x leaves out a sprite past it). An object of the margins is shown as on
+; the screen: its routine runs as there (the timed enemy's, kind 4, removes itself when not
+; shown: it vanished in a margin, owner's movie mv2 of 2026-12-30), and one its routine hides
+; stays hidden (the burrowing crawler under the ground, kind 2: drawn in a margin before). Slot 1
+; (the Diskarmor) with rygar_attacks_4_3, a kind without a band and OM 0: the game's test.
+wide_show:
+    LDA      WV_OM
+    BEQ      @game
+    LDA      SHOW_X_WIDTH,Y
+    BEQ      @game
+    CPX      #$01
+    BNE      :+
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS
+    BNE      @game
+:   LDA      SHOW_X_LOW,Y
+    SEC
+    SBC      WV_OMH
+    STA      WV_LO
+    LDA      $01
+    SEC
+    SBC      WV_LO
+    STA      WV_HI
+    LDA      SHOW_X_WIDTH,Y
+    CLC
+    ADC      WV_OM
+    ADC      #12                    ; the 24 pixels to the right edge (carry clear: no overflow)
+    STA      WV_LO
+    LDA      WV_HI
+    CMP      WV_LO
+    RTS
+@game:
+    LDA      $01
+    SEC
+    SBC      SHOW_X_LOW,Y
+    CMP      SHOW_X_WIDTH,Y
+    RTS
+
 ; The sprite build's start (bank 3 $8000, in place of LDA #$1C / STA $08): the high bytes kept
 ; per sprite page, the page built (its high bytes start from 0), the hack's CPU time.
 wide_spr_start:
@@ -466,10 +521,11 @@ wide_spr_start:
     RTS
 
 ; An object's test in the sprite build (bank 3 $80B4, in place of LDA $0492,X / ASL A, its
-; BPL kept): the game's for a shown object. A kept one, not shown, on the screen's height (y
-; page 0), is drawn too with an objects' margin: its sprites in a margin are placed there
-; (wide_spr_x), the others left out. Its x page is kept for wide_spr_x and cleared from what
-; the build keeps ($06, $07), as for a shown object.
+; BPL kept): the game's for a shown object, a not shown one left out as by the game. The objects
+; of the margins are shown by the game's band widened (wide_show), so one not shown is one its
+; routine hides (until 2026-12-30 a kept object not shown was drawn in a margin, the burrowing
+; crawler under the ground with it). The shown object's x page is kept for wide_spr_x and
+; cleared from what the build keeps ($06, $07).
 wide_obj_vis:
     LDA      OBJ_FLAGS,X
     AND      #$01
@@ -477,28 +533,6 @@ wide_obj_vis:
     LDA      OBJ_FLAGS,X
     ASL      A
     BMI      @shown                 ; shown: the game's
-    BCC      @done                  ; not kept: nothing
-    LDY      WV_MPASS
-    BEQ      @done                  ; the screen's pass: the game's (not shown: nothing)
-    PHA
-    LDA      WV_OM
-    BEQ      @no
-    CPX      #$01                   ; Rygar's weapon with rygar_attacks_4_3: the game's
-    BNE      :+
-    LDA      WIDE_OPTIONS
-    AND      #OPT_ATTACKS
-    BNE      @no
-:
-    LDA      OBJ_FLAGS,X
-    AND      #$02
-    BNE      @no                    ; above or below the screen
-    PLA
-    ORA      #$80
-    AND      #$FD
-    SEC
-    RTS
-@no:
-    PLA
 @done:
     RTS
 @shown:
@@ -1463,7 +1497,7 @@ wide_spr_objs:
     LDA      #$C0                   ; on the screen: kept and shown
     LDX      WV_SXHI
     BEQ      :+
-    LDA      #$81                   ; in a margin: kept, x page 1
+    LDA      #$C1                   ; in a margin: kept and shown, x page 1
 :   STA      OBJ_FLAGS,Y
     LDX      WL_N
     LDA      OBJ_FRAME,Y
@@ -2514,6 +2548,9 @@ ENEMIES = ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges'
     # game's results): the band across (bank 5), the sprite build's start, its test of an
     # object and a sprite's x (bank 3), the touches of the player and his weapon (bank 5).
     ((5, 0xB107), 'ad 01 00 f9 7d b1 d9 9e b1', lambda s: jsr(s['wide_keep'])),
+    # The band across an object is shown in (bank 5), widened as the one it is kept in: the
+    # margins' objects shown as on the screen, their routines run as there.
+    ((5, 0xB124), 'ad 01 00 f9 01 b2 d9 22 b2', lambda s: jsr(s['wide_show'])),
     ((3, 0x8000), 'a9 1c 85 08', lambda s: jsr(s['wide_spr_start'])),
     ((3, 0x80B4), 'bd 92 04 0a', lambda s: jsr(s['wide_obj_vis'])),
     ((3, 0x80F8), 'b1 00 18 65 03 9d 03 02 b1 00 c8 2a 65 06 4a', lambda s: jsr(s['wide_spr_x'])),
