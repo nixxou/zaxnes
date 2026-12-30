@@ -8816,7 +8816,7 @@ const GIJOE_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: true,
     },
-    // The helicopters, which the game starts at the screen's right edge (bank 7 $AA71), start at the
+    // The kind $39 fliers, which the game starts at the screen's right edge (bank 7 $AA71), start at the
     // wide view's right edge instead.
     HackOption {
         key: "margin_edge_spawns",

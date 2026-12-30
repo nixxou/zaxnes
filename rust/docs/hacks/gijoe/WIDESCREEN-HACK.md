@@ -79,8 +79,12 @@ fan translations and trainers get the same pack (section 5).
   layer (`$CF`, `$58`/`$5B`, `$55`); a row is kept only when 24 of 32 of its centre columns show the map's tile with the map's palette
   (the attribute table's): the status bar's and the menus' empty rows show the sky's tile 0 too,
   but not with its palette, so the status bar, the menus and the briefings keep empty margins. The breakable blocks
-  come from the game's ring. The 4:3 edges' columns are redrawn from the map (the game writes them
-  late).
+  come from the game's ring. The nametable bit the game keeps with the scroll (`$54`) is not
+  always the frame's as the camera crosses a 256-pixel boundary (2 frames at some crossings, the
+  RAM's and the PPU's a frame apart): the place one screen either side is tried too and the one
+  whose centre shows the map taken. The 4:3 edges' columns are redrawn from the map (the game
+  writes them late): one on the right, two on the left, where the second column shows a stale
+  tile on the frames the game's new metatile column lands there (every 16 pixels of scroll).
 - **The margin** is asked for at the reset: the reset vector (`$FFFC`) points to `wide_boot`, which
   does the game's `SEI` and `CLD`, asks for 248 and goes on to `$EED4`, 14 cycles later (two of the
   waits' polls of `$2002`, 7 cycles each: the wait ends on the same cycle). Each play frame's page
@@ -124,8 +128,9 @@ fan translations and trainers get the same pack (section 5).
 - **Slotless sleepers** (`margin_freeze_slotless`). A margin entry takes no slot: it is kept as a
   record (at `$ECD8`, 8 records), drawn each frame after the object loop (`$E9F1`) with its kind's
   first picture where the game would make it, and made by the game's own code when its place
-  reaches the game's span. A record whose graphics set is not in one of the three slots is not
-  drawn (it never takes one); a record leaving the wide view is dropped (the read-ahead finds it
+  reaches the game's span. A record whose graphics set is not in one of the three slots is drawn
+  from its own CHR bank, as a held object (above: slot 0's tiles, `OWN_SLOT`, the bank on the
+  second page); it never takes a game slot. A record leaving the wide view is dropped (the read-ahead finds it
   again); all are dropped at a stage's start.
 - **The reserve** (`margin_reserve`). A margin entry is made only while more than 4 of the 16 slots
   are free; otherwise it waits as a record and is tried again each frame, made at the latest when
@@ -319,7 +324,11 @@ pack may lose sync after many busy frames.
 
 - The margins (margin 128): mission 1 stages 1 to 4 and mission 2's snow (the sky layer), the
   rows of the map matching the screen 32 of 32 in stage 1-1; the status bar and the menus with
-  empty margins; no seam at the 4:3 edges.
+  empty margins. Checked against the judge's findings (script `t40`, options `7E5`, frames
+  4300-6600, every frame): no frame with blank margins (before: 8, at the camera's crossings of
+  `$0200`, `$0400`, `$0600` and `$0B01`), and the 4:3 edge columns against the previous frame
+  shifted by the scroll (`probes/edgecheck.py`): 0 bad left-edge frames of 605 (before: 85 of 2018),
+  0 on the right.
 - The enemies (margin 128, every enemy option on): the stage's entries made ahead in the right
   margin and drawn there, the ones left behind drawn in the left margin; the same 85 list ids made
   over 2400 play frames as at margin 0 (also with only `margin_enemies`, and with the freeze
@@ -337,7 +346,12 @@ pack may lose sync after many busy frames.
   low byte (before that hook, some hits there were the far side's). Option on: the shots stop at
   the 4:3 edge as the original's.
 - Edge spawns: a kind `$39` flier made by RAM in a free slot at stage 1-1 (margin 128): x `$0180`
-  (256 + 128) with the option, `$0100` without, drifting left on screen.
+  (256 + 128) with the option, `$0100` without, drifting left on screen. Where the game makes
+  them: the stages' lists (bank `$0B`, each stage's table pointer in the fixed bank's table at
+  `$C000`, 5 bytes a stage, the stage's index `$B1` = `$82D0`[mission - 1] + stage - 1, bank `$0C`
+  `$804F`) read by `probes/lists2.py`: kind `$39` entries in mission 4's stage 4 (index 18).
+  Not reached in play here (the scripts end in mission 1; a stage set by RAM hangs the original
+  too, the mission's data unloaded), so the option is checked by the RAM-made flier only.
 - Invincible: 3000 frames walking into everything: the energy kept at 13 (14 after a pickup);
   without it 13, 9, 5 then a loss.
 - Level select: Up and Select in stage 1-1: `$B3` from 1 to 2, the next stage played.
@@ -2507,7 +2521,11 @@ draw_picture:
     INY
     CMP      GRAPHICS + 2
     BEQ      @slot
-    JMP      @none
+    STA      WV_OWNSET              ; not loaded: drawn from its own CHR bank, as a held object
+    LDA      #OWN_SLOT              ; (wide_graphics_x): slot 0's tiles, the bank on the second
+    STA      $80                    ; page (flags bit 1)
+    LDA      #$40
+    BNE      @set
 @slot:
     STY      $80
     INY
@@ -2515,12 +2533,13 @@ draw_picture:
     LSR      A                      ; slot 0, 1, 2: $40, $80, $C0
     ROR      A
     ROR      A
-    BNE      :+
+    BNE      @set
 @flat:
     LDA      #$03                   ; no graphics of its own: no slot counted
     STA      $80
     LDA      #$00
-:   STA      $3B
+@set:
+    STA      $3B
     LDY      #$0A                   ; its pictures and size
     LDA      ($51),Y
     STA      $AD

@@ -189,3 +189,11 @@ Left:
 - Freeze off (01) documented as designed in the hack doc.
 - 761 table unchanged (113 148 48 134 48 73; same camera 26/25); CDL from st_o4400: 21, 761, 7E1
   equal 120 frames.
+Judge round (2026-12-30, main session): the decoder tries the place one screen either side when
+`$54`'s nametable bit is not the frame's (blank margins at 4 of 12 camera crossings before, none
+after over 2300 frames); two redrawn columns on the left (a stale tile every 16 pixels of scroll
+before: 85 bad frames of 2018, 0 of 605 after); the slotless records whose set is not loaded drawn
+from their own CHR bank like held objects (half of them were invisible). Kind `$39` found by a
+static read of the stages' lists in mission 4 stage 4, not reached in play (the scripts end in
+mission 1). Parity, every option off, margins 0 and 128: RAM equal at the 60 shots (stack and
+`$B8` left out). Not checked: the breakable blocks in the margins against the game's redraw.
