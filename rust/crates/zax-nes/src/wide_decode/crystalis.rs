@@ -102,11 +102,29 @@ impl MarginDecoder for Crystalis {
                     other.v = (other.v & !0x03E0) | (coarse << 5);
                     matches(&other, tile_row + delta) >= NEIGHBOUR_MATCHES
                 }));
-        if !shown {
-            return true;
-        }
         for column in columns {
-            if let Some((tile, palette)) = area.tile(memory, left + column, tile_row) {
+            // Column 0, which the game hides, is the map's alone (it holds the column coming in).
+            let centre = (1..32).contains(&column);
+            let map = if shown {
+                area.tile(memory, left + column, tile_row)
+            } else {
+                None
+            };
+            if centre {
+                // A redrawn centre column: the map's colours where the game shows the map's tile,
+                // else the game's own tile in its own colours (a dialog, the area's edge).
+                let address = nametable_address(*row, column);
+                let shown_tile = (memory.nametable)(address);
+                let (tile, palette) = match map {
+                    Some((tile, palette)) if tile == shown_tile => (tile, palette),
+                    _ => (shown_tile, nametable_palette(memory, address)),
+                };
+                out.push(DecodedTile {
+                    column,
+                    tile,
+                    palette,
+                });
+            } else if let Some((tile, palette)) = map {
                 out.push(DecodedTile {
                     column,
                     tile,
@@ -122,6 +140,28 @@ impl MarginDecoder for Crystalis {
     fn decodes_masked_column(&self) -> bool {
         true
     }
+
+    /// The column the game draws next (hidden at the left, or the 33rd past the right edge)
+    /// shares its attribute bytes with the visible column beside it: the game writes them for
+    /// the incoming metatiles, so column 1, or 31 at the other side, shows its own tiles in the
+    /// incoming column's colours (a red band down a yellow path, the owner's movie of
+    /// 2026-12-30). Both are redrawn: the map's colours where the game shows the map's tile.
+    fn redrawn_left_columns(&self) -> i32 {
+        2
+    }
+
+    fn redrawn_right_columns(&self) -> i32 {
+        1
+    }
+}
+
+/// The palette the game's attribute bytes give the nametable tile at `address`.
+fn nametable_palette(memory: &DecoderMemory<'_>, address: u16) -> u8 {
+    let (column, coarse_y) = (address & 31, (address >> 5) & 31);
+    let attribute =
+        (memory.nametable)((address & 0x2C00) | 0x03C0 | ((coarse_y >> 2) << 3) | (column >> 2));
+    let shift = ((coarse_y & 2) << 1) | (column & 2);
+    (attribute >> shift) & 3
 }
 
 /// The area in play.
