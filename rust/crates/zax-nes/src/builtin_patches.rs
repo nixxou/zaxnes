@@ -1277,7 +1277,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 285] = [
+const CATALOGUE: [BuiltinPatch; 286] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -5313,6 +5313,26 @@ const CATALOGUE: [BuiltinPatch; 285] = [
         idle_loop: Some((0xE0B5, 0xE0B8)),
     },
     BuiltinPatch {
+        name: GIJOE_USA,
+        game: "G.I. Joe - A Real American Hero",
+        rom_name: "G.I. Joe - A Real American Hero (USA)",
+        source_crc: 0x1D2D_93FF,
+        // A hack pack (`gijoewide`, `tools/build.py --pack`): the code in the zone fantome, the hooks
+        // checked and applied by the core. The margins are the margin decoder's
+        // (`wide_decode/gijoe.rs`: the area's map). The play loop waits for the NMI at $C205
+        // (INC $B8 / LDA $6D / BMI): the overclock ends at that wait.
+        bps: &[],
+        pack_file: "gijoe-widescreen.zxpk",
+        options: GIJOE_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xC205, 0xC20B)),
+    },
+    BuiltinPatch {
         name: DRAGONWARRIOR2_USA,
         game: "Dragon Warrior II",
         rom_name: "Dragon Warrior II (USA)",
@@ -8860,6 +8880,109 @@ const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[
         default: false,
     },
 ];
+
+/// Name of the G.I. Joe (USA) widescreen patch.
+pub const GIJOE_USA: &str = "G.I. Joe (USA) widescreen";
+
+const GIJOE_USA_OPTIONS: &[HackOption] = &[
+    // The area's enemies made, moving and drawn in the margins (up to 208 pixels): the lists' read-ahead
+    // and the removal band out by the margin, the sprites past the screen on the second sprite page.
+    HackOption {
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
+    },
+    // An entry made in a margin (out of the game's span, the camera less 32 to plus 288) waits, its
+    // handler not run, until its place reaches that span; an object the game keeps still off the
+    // screen ($E7BE) stays still in the margins too, drawn.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis endormis dans les marges",
+        bit: 5,
+        default: true,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: true,
+    },
+    // The kind $39 fliers, which the game starts at the screen's right edge (bank 7 $AA71), start at the
+    // wide view's right edge instead.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Fliers come in at the widescreen edge",
+        label_fr: "Les volants arrivent au bord du widescreen",
+        bit: 8,
+        default: true,
+    },
+    // A margin's entry is made only while more than four object slots are free; otherwise it waits,
+    // made at the latest where the game makes it.
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra room for the margins' enemies",
+        label_fr: "Place en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // With the sleep, a margin's entry takes no slot: a picture of it until its place reaches the
+    // game's span, where the game makes it.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until they wake)",
+        label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
+        bit: 10,
+        default: true,
+    },
+    // Nearly a frame more of CPU time (overclock 255): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($CC:$CB, $CE:$CD) reported at the play loop's wait for the NMI (bank $0C $807A).
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The game's own debug flag of its damage routine ($E40E) on, and the auto-scrolling stages'
+    // deaths at the screen's edge ($ABE2) off; pits still kill.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (pits and the clock still kill)",
+        label_fr: "Invincible (les trous et le chrono tuent toujours)",
+        bit: 1,
+        default: false,
+    },
+    // Up held and Select pressed in play ends the stage as the game's debug code does ($BF = $21).
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Up, press Select in play: next stage)",
+        label_fr: "Choix du niveau (Haut tenu, Select en jeu : stage suivant)",
+        bit: 4,
+        default: false,
+    },
+    // On, the player's shots stay the original's, unseen past the 4:3 edge; off, they fly into
+    // the margins (a ninth bit for their x) and hit the awake enemies there, their bit read by
+    // the pack's code.
+    HackOption {
+        key: "player_attacks_4_3",
+        label: "Player's shots limited to 4:3",
+        label_fr: "Tirs du joueur limit\u{e9}s au 4:3",
+        bit: 7,
+        default: true,
+    },
+];
+// end GIJOE_USA_OPTIONS
 
 /// Name of the Adventure Island II (USA) widescreen patch.
 pub const ADVENTUREISLAND2_USA: &str = "Adventure Island II (USA) widescreen";
@@ -13839,6 +13962,7 @@ pub fn margin_at_reset(name: &str) -> Option<u8> {
         LITTLENEMO_USA,
         LITTLENEMO_EUROPE,
         LITTLENEMO_JAPAN,
+        GIJOE_USA,
         BUCKYOHARE_USA,
         BUCKYOHARE_EUROPE,
         BUCKYOHARE_JAPAN,
