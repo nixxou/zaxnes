@@ -100,7 +100,7 @@ The camera is `$65:$64` across (fraction `$63`), `$68:$67` down (`$67` 0-239 wit
 | an object's routine (bank 4 `$9CDE`, `JSR $9CEA`) | run | an object asleep (once its routine has shown it: they are made hidden) skips it until Arthur reaches the screen the original makes it at, the original screen reaches it, or it is past the wide view; drawn grey with `margin_freeze_tint` |
 | the flyers' generator (bank 2 `$86E9`, maps 4 and 5) | flyers made at camera + an offset, some 48 or 64 pixels left of the screen | with `margin_edge_spawns`, those left of the screen M pixels further left |
 | the camera task (`$E745`, `LDA $64 / STA $3D`; component `smooth_scroll`) | the scroll for the NMI | the camera `$65:$64` and its fraction `$63` reported at `$37F0`-`$37F3` (status `$03` last), then the game's write |
-| Arthur hit (`$F5E8`, bank 4 `$B795`, `$B905`; component `invincible`) | bit 0 of `$04F0` (touched), or bit 4 with the knockback | with "Invincible": `SEC / RTS` (touched, for the caller, Arthur not flagged), `RTS` |
+| Arthur hit (`$F5E8`; component `invincible`) | bit 0 of `$04F0` (touched) | with "Invincible": `SEC / RTS` (touched, for the caller, Arthur not flagged) |
 
 M is the margin: `min($5002, 248)`. With M = 0 every routine does what the code it replaces does
 (the builder's 16-bit x keeps its sprites within `[0, 256)`, the test its high byte 0).
@@ -156,7 +156,6 @@ the fixed bank (`$C000-$FFFF`).
 | smooth_scroll | `$E745` | `LDA $64 / STA $3D` | `JSR wide_smooth` |
 | level_select | `$D3ED` (Europe `$D3EB`, Makaimura `$D3D7`) | `JSR $D57C` (Europe `$D585`, Makaimura `$D566`) | `JSR wide_select` |
 | invincible | `$F5E8` | `LDA $04F0 / ORA #$01 / STA $04F0` | `SEC / RTS` |
-| invincible | bank 4 `$B795`, `$B905` | `LDA $04F0` | `RTS` |
 
 Checks (the game's code the hack's repeats or relies on): core, the sprite builder (bank 4
 `$8003`-`$81EA`: the list, the lay-out, the swap `$8089` it calls, the copy) and the start of
@@ -172,7 +171,7 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (8-15) every frame.
 | Bit | Key | Label | Default | Effect |
 |---|---|---|---|---|
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off, M = 0 for the objects: they show and act within the original screen only (the background of the margins stays), nothing made ahead |
-| 1 | `invincible` | Invincible | off | a testing aid: Arthur is never hit (pits and the timer still kill) |
+| 1 | `invincible` | Invincible | off | a testing aid: Arthur is never hit (pits and the timer still kill); he still stands on the moving platforms (section 7, the fix of 2026-12-31) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own (with or without the widescreen): the camera reported by the camera task. Checked 2026-12-26 (probe `SMOOTHLOG`, stage 1 walking right, 5000 frames): on the 328 frames the camera moved (3 pixels every third frame, the game's logic; 76 in 2400 frames at margin 0) the camera reported is the playfield's scroll the PPU drew, 0 pixels off, lag 0: the next picture's |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | a component of its own (with or without the widescreen): Select pressed in a stage (either pad) sets `$BF` as the key does; the game's own end of the stage follows (`$D436`), then the next half of the stage (`$C2`, 14 in all) |
@@ -223,6 +222,32 @@ python -I tools/make_doc.py <zaxnes_zxpksources>/docs/hacks/ghostsngoblins/WIDES
   game's 16 slots.
 * The overclock removes lag frames, so a replay of the original's inputs frame for frame may drift
   from the original.
+
+**Fixed 2026-12-31: Arthur fell through the rafts with "Invincible" on** (owner's movie `mv1`,
+stage 1, margin 128, options `799`: a jump onto the raft over the water, Arthur through it and
+drowned). The cause was the "Invincible" component, not the widescreen: besides `$F5E8` it
+returned at once at bank 4 `$B795` and `$B905`, read as "the bodies that push Arthur back". Both
+are in fact the moving platforms' "Arthur stands on me" code: `$B905` in the rafts' routine
+(types `$0D`/`$0E`, `$B84D`/`$B85A`: Arthur 0 to 12 lines above the raft and within 16 pixels
+across, then `$04F0` bit 4 set, Arthur put on top and carried), `$B795` the same in the lift's
+(type `$0C`, `$B707`). With the option on, no platform could ever be landed on. The two hooks are
+removed; `$F5E8` (an enemy's or a shot's touch) stays the component's only place. Checked:
+
+* the movie replayed with the new pack (margin 128, its options): Arthur lands on the raft at
+  frame 139 (`$04F0` = `$98`, then `$90`, y held at `$BE` = the raft's `$CA` less 12) and rides
+  it; pictures at frames 160 and 504 show him on it (he fell at frame 140 before);
+* from the movie's start state (`--load-state`, the same inputs), the original game
+  (`--no-builtin-patches`) lands at the same step; the new pack, options `31` (invincible on),
+  margin 0 and margin 128, against it over 200 frames: CPU RAM `$0000`-`$00FF` and
+  `$0400`-`$07FF` equal on every frame but the builder's scratch (`$22`, `$26`, `$27`, `$2B`,
+  `$2C`, `$47`) and the NMI's saved stack pointer `$46` (5 frames: a hook's return address on
+  the stack); the sprite pages differ as the widescreen lays them out;
+* "Invincible" still protects: 3000 frames of stage 1 walking right from power-on, margin 128,
+  Arthur still in his armour among the zombies with the option, in his shorts (hit) without;
+* the packs rebuilt with the previous `build.py` are byte-identical to the ones shipped before,
+  so the four new packs differ by the two hooks alone. (Note: a movie replayed with
+  `--no-builtin-patches` still ran the pack in the harness used; the original was compared from
+  the movie's start state with `--load-state`.)
 
 ---
 
@@ -1915,8 +1940,8 @@ checked and applied by Zaxnes; the ROM keeps its size. The widescreen is in two 
 (Base: the sprites, their 16-bit x) and "enemies" (Enemies in the margins, needing it: the game's
 "on the screen" test, its 8-bit distances, the stage's list made ahead and asleep, the flyers at
 the wide edge), with checks of the game's code the hack's own repeats or relies on (CHECKS).
-"Invincible" is a component of its own, without code (the three places Arthur is hit return
-at once), applied by Zaxnes while the option is on, with or without the widescreen; so is
+"Invincible" is a component of its own, without code (the place Arthur is hit returns at
+once), applied by Zaxnes while the option is on, with or without the widescreen; so is
 "smooth_scroll" (the camera task's scroll write: the camera reported, its code in the zone) and
 "level_select" (the stage loop's call at $D3ED: Select ends the stage, $BF set).
 """
@@ -2012,11 +2037,11 @@ def hooks(sym, place=lambda bank, address: address):
     # Smooth scrolling (a component of its own): the camera task's scroll write.
     put('smooth_scroll', FIXED, 0xE745, 'a5 64 85 3d', jsr(sym['wide_smooth']))
     # Invincible (a component of its own, no code): where Arthur is hit, back at once (the
-    # touch of an enemy or a shot, $F5E3: "touched" to the caller, Arthur not flagged; the
-    # bodies that push him back, bank 4 $B795 and $B905).
+    # touch of an enemy or a shot, $F5E3: "touched" to the caller, Arthur not flagged). Bank 4
+    # $B795 and $B905 set bit 4 of $04F0 too, but that is Arthur standing on a moving platform
+    # (the lift, type $0C, and the rafts, types $0D/$0E): they were hooked here once and Arthur
+    # fell through every platform with the option on (owner's movie mv1, stage 1's raft).
     put('invincible', FIXED, 0xF5E8, 'ad f0 04 09 01 8d f0 04', bytes([0x38, 0x60]))
-    put('invincible', 4, 0xB795, 'ad f0 04', bytes([0x60]))
-    put('invincible', 4, 0xB905, 'ad f0 04', bytes([0x60]))
     return out
 
 
