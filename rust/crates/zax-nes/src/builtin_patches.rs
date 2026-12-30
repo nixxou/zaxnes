@@ -527,11 +527,15 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Gradius (USA) widescreen patch.
 pub const GRADIUS_USA: &str = "Gradius (USA) widescreen";
+/// Name of the Gradius (Europe) widescreen patch (PAL), of its NTSC twin and of Gradius (Japan)'s.
+pub const GRADIUS_EUROPE: &str = "Gradius (Europe) widescreen";
+pub const GRADIUS_EUROPE_NTSC: &str = "Gradius (Europe) (NTSC) widescreen";
+pub const GRADIUS_JAPAN: &str = "Gradius (Japan) widescreen";
 
 const GRADIUS_USA_OPTIONS: &[HackOption] = &[
-    // The enemies leaving the screen's left edge kept (a reserve of 8 out of the game's slots,
-    // each run by its own handler) until M + 16 pixels out and drawn in the left margin; off,
-    // removed at the edge as in the game.
+    // The enemies live in the margins, records of the hack out of the game's 10 slots: the stage's
+    // list read M pixels ahead (each enemy shown where the game will make it), the enemies leaving
+    // the left edge going on there until M + 16 pixels out; off, only the screen's enemies.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -564,14 +568,41 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
         bit: 3,
         default: false,
     },
-    // A testing aid: Select puts the camera at the stage's end, its boss counted as beaten;
-    // the game's end of the stage follows, then the next one.
+    // A testing aid: Select while flying sets $1B bit 4 ($96A5), as the stage's end after its
+    // boss does: the game goes on to the next stage.
     HackOption {
         key: "level_select",
         label: "Level select (Select: next stage)",
         label_fr: "Sélecteur de niveau (Select : niveau suivant)",
         bit: 4,
         default: false,
+    },
+    // The enemies read ahead asleep: scrolled with the stage, not run, dropped when the game makes
+    // them at the screen's edge; off, they run their own handlers in the margin and take a game
+    // slot when they reach the screen.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins",
+        label_fr: "Ennemis figés dans les marges",
+        bit: 5,
+        default: true,
+    },
+    // The enemies asleep in the margins drawn in grey ($3401 + 4n bit 0).
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis figés en gris",
+        bit: 6,
+        default: true,
+    },
+    // The boss phase's fighters ($C686) sent from the wide view's right edge, three at a time
+    // at most (read at $501D); off, from the screen's edge.
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Boss fighters from the wide edge",
+        label_fr: "Chasseurs du boss depuis le bord large",
+        bit: 8,
+        default: true,
     },
 ];
 
@@ -1246,7 +1277,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 277] = [
+const CATALOGUE: [BuiltinPatch; 280] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -3823,7 +3854,8 @@ const CATALOGUE: [BuiltinPatch; 277] = [
         // the hooks checked and applied by the core (the frame's settings, the aids). The margins
         // are the margin decoder's (`wide_decode/gradius.rs`: the right one from the nametables, the
         // left one from what the screen showed); 120 pixels a side, the columns the game draws
-        // ahead. The enemies leaving the left edge go on in the left margin (margin_enemies).
+        // ahead. The margins' enemies are records of the hack (margin_enemies): the stage's list read
+        // ahead (asleep until the game makes them), the left margin's, the boss fighters at the edge.
         bps: &[],
         pack_file: "gradius-widescreen.zxpk",
         options: GRADIUS_USA_OPTIONS,
@@ -3836,6 +3868,63 @@ const CATALOGUE: [BuiltinPatch; 277] = [
         // Widescreen MMC5: the extension at $3000-$3FFF of the zone fantôme.
         zone_data: true,
         // The main loop: JMP $8067 (the game runs in the NMI).
+        idle_loop: Some((0x8067, 0x806A)),
+    },
+    BuiltinPatch {
+        name: GRADIUS_EUROPE,
+        game: "Gradius",
+        rom_name: "Gradius (Europe)",
+        source_crc: 0x51C5_1C35,
+        // The USA hack built for the European code (`gradiuswide`, `tools/build.py --pack`: the same
+        // routines and RAM, the code moved by a few bytes), PAL.
+        bps: &[],
+        pack_file: "gradius-europe-widescreen.zxpk",
+        options: GRADIUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // The main loop, at the same place.
+        idle_loop: Some((0x8067, 0x806A)),
+    },
+    BuiltinPatch {
+        name: GRADIUS_EUROPE_NTSC,
+        game: "Gradius",
+        rom_name: "Gradius (Europe)",
+        source_crc: 0x51C5_1C35,
+        // The European build's CRC, its PAL entry above taking it first: this one is for the ROMs
+        // of the European code whose header says NTSC, taken by their signatures (`--ntsc`).
+        bps: &[],
+        pack_file: "gradius-europe-ntsc-widescreen.zxpk",
+        options: GRADIUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // The main loop, at the same place.
+        idle_loop: Some((0x8067, 0x806A)),
+    },
+    BuiltinPatch {
+        name: GRADIUS_JAPAN,
+        game: "Gradius",
+        rom_name: "Gradius (Japan)",
+        source_crc: 0xD8EF_F0DF,
+        // The USA hack built for the Japanese code (`gradiuswide`, `tools/build.py --pack`: the same
+        // routines and RAM, the code moved).
+        bps: &[],
+        pack_file: "gradius-japan-widescreen.zxpk",
+        options: GRADIUS_USA_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        // The main loop, at the same place.
         idle_loop: Some((0x8067, 0x806A)),
     },
     BuiltinPatch {
