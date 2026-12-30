@@ -109,7 +109,7 @@ margin 0 it is the original game.
 | `level_select` | 0 | off | Select on the player screen: the world the new game starts in (1-8) |
 | `invincible` | 1 | off | Mario never hurt (pits still kill) |
 | `no_slowdown` | 2 | on | extra CPU time each frame: no lag frames |
-| `smooth_scroll` | 3 | off | the camera reported from the game's RAM |
+| `smooth_scroll` | 3 | off | the camera reported from the game's RAM: Horz_Scroll, and Mario's fraction while the screen follows him (from a frame both moved as far until one moves alone; a frame neither moved keeps it). Owner's movie mv1 of 2026-12-30: slow, the screen moving a pixel every other frame, the frames between reported no fraction and the picture went back and forth; replayed, the reported camera now only goes forward (frames 236-245: 438.31, 438.75 ... 444.38) |
 | `margin_enemies` | 4 | on | the enemies made and deleted as far out as the margin |
 | `margin_freeze` | 5 | on | the enemies made ahead asleep until the game's own window |
 | `margin_freeze_tint` | 6 | on | the asleep enemies drawn in grey |
