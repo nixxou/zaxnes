@@ -6759,7 +6759,7 @@ const CATALOGUE: [BuiltinPatch; 282] = [
         idle_loop: Some((0x82F5, 0x82F7)),
     },
     BuiltinPatch {
-        name: WIZARDSANDWARRIORS_USA,
+        name: WIZARDSANDWARRIORS_REV1,
         game: "Wizards & Warriors",
         rom_name: "Wizards & Warriors (USA) (Rev 1)",
         source_crc: 0x2653_5EF5,
@@ -6777,7 +6777,7 @@ const CATALOGUE: [BuiltinPatch; 282] = [
         idle_loop: Some((0x82F5, 0x82F7)),
     },
     BuiltinPatch {
-        name: WIZARDSANDWARRIORS_USA,
+        name: WIZARDSANDWARRIORS_EUROPE,
         game: "Wizards & Warriors",
         rom_name: "Wizards & Warriors (Europe)",
         source_crc: 0x5E6D_9975,
@@ -6796,7 +6796,7 @@ const CATALOGUE: [BuiltinPatch; 282] = [
         idle_loop: Some((0x82CF, 0x82D1)),
     },
     BuiltinPatch {
-        name: WIZARDSANDWARRIORS_USA,
+        name: WIZARDSANDWARRIORS_JAPAN,
         game: "Wizards & Warriors",
         rom_name: "Densetsu no Kishi Elrond (Japan)",
         source_crc: 0xA72F_DE03,
@@ -6815,7 +6815,7 @@ const CATALOGUE: [BuiltinPatch; 282] = [
         idle_loop: Some((0x8319, 0x831B)),
     },
     BuiltinPatch {
-        name: WIZARDSANDWARRIORS_USA,
+        name: WIZARDSANDWARRIORS_BETA,
         game: "Wizards & Warriors",
         rom_name: "Tale-EnE (Japan) (Beta)",
         source_crc: 0xA8B1_D1D1,
@@ -10663,6 +10663,14 @@ const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
 ];
 /// Name of the Wizards & Warriors (USA) widescreen patch.
 pub const WIZARDSANDWARRIORS_USA: &str = "Wizards & Warriors (USA) widescreen";
+/// Name of the Wizards & Warriors (USA) (Rev 1) widescreen patch.
+pub const WIZARDSANDWARRIORS_REV1: &str = "Wizards & Warriors (USA) (Rev 1) widescreen";
+/// Name of the Wizards & Warriors (Europe) widescreen patch (PAL).
+pub const WIZARDSANDWARRIORS_EUROPE: &str = "Wizards & Warriors (Europe) widescreen";
+/// Name of the Densetsu no Kishi Elrond (Japan) widescreen patch.
+pub const WIZARDSANDWARRIORS_JAPAN: &str = "Densetsu no Kishi Elrond (Japan) widescreen";
+/// Name of the Tale-EnE (Japan) (Beta) widescreen patch.
+pub const WIZARDSANDWARRIORS_BETA: &str = "Tale-EnE (Japan) (Beta) widescreen";
 
 const WIZARDSANDWARRIORS_USA_OPTIONS: &[HackOption] = &[
     // The enemies made, moving and drawn in the margins (up to 128 pixels): the enemy list's
