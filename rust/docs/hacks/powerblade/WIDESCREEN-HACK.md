@@ -502,7 +502,7 @@ test's `LDA #0`, is taken one instruction later.
   bytes past the CHR-ROM): Zaxnes takes a game's CRC over its PRG-ROM and CHR-ROM only
   (`data_crc`), `5CF536F4` for both: the USA's pack and decoder, no entry of their own.
 - **Power Blazer (Japan)**: not done yet. It is the game Power Blade was remade from, on
-  another board (mapper 33, 128 KiB of PRG-ROM against the USA's 256 KiB on MMC3): of the USA
+  another board (mapper 33 against the USA's MMC3, its code laid out anew): of the USA
   pack's 77 hook and check places, 76 are not at the USA's offsets, and most of their bytes are
   found nowhere in it (the judge's scan with `probes/buildscan.py`): it needs a port of its own,
   with its own disassembly. The game is therefore not complete for A12.
