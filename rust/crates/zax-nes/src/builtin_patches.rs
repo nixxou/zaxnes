@@ -13246,8 +13246,17 @@ const SMB3_OPTIONS: &[HackOption] = &[
 ];
 
 /// The options of the Super Mario Bros. 3Mix patch: SMB3's (the same hack at 3Mix's places, the same
-/// bits) but the level select, whose way in (the title's dead A+B test) 3Mix does not have.
+/// bits), the level select 3Mix's own (SMB3's way in, the title's dead A+B test, is not in 3Mix).
 const SMB3MIX_OPTIONS: &[HackOption] = &[
+    // A testing aid: Select on the player screen picks the world a new game starts in (the byte
+    // 3Mix's new game reads, `$03C1`, left of its debug menu).
+    HackOption {
+        key: "level_select",
+        label: "Level select (Select on the player screen: the start world)",
+        label_fr: "Sélecteur de niveau (Select sur l'écran des joueurs : le monde de départ)",
+        bit: 0,
+        default: false,
+    },
     HackOption {
         key: "invincible",
         label: "Invincible",
