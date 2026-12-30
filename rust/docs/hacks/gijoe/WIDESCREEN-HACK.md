@@ -373,6 +373,14 @@ pack may lose sync after many busy frames.
   stage 1-1's margins are the USA's (French, Indonesian and `t3` looked at). The mapper 238 pirate
   (`contra_fighter_unl`) is refused.
 - Open points:
+  - The asleep jet's picture (a slotless record at the end of stage 1-1, script `t40`, frames
+    6556-6580): two of its 23 sprites (tiles `$7D` and `$6F`) are placed at screen x 256 and 384
+    instead of their rows' places (351 and 343 at frame 6560); the awake jet's rows are whole.
+    The cause in the record picture's path is not found yet.
+  - A game's object in a margin is given a graphics slot by the game without its count (`$C143`
+    counts at the draw), so an object after it may load another set there: the page copy checks
+    each sprite's slot still holds the set it was built for, else draws it from that set's own
+    CHR bank (the stage 1-1 jet: its tail fin showed a weapon icon before).
   - Held objects drawn from their own CHR bank (above, core lot WAG-CORECHR): before it, a held
     object whose set was not loaded was not drawn on 16 to 23% of the frames at margin 128 (six
     scripts, 7E1, play frames 4200-6600, runs up to 210 frames). Checked since on the script
@@ -488,6 +496,8 @@ BUF_SLOT        = EXT + $680    ; their graphics slot ($80 of $C143; OWN_SLOT: t
 BUF_BANK        = EXT + $B00    ; their own CHR bank (1 KiB), with OWN_SLOT
 WV_OWNSET       = EXT + $B40    ; the held object's set, not loaded: its own bank
 OWN_SLOT        = 6             ; past the game's six ($C143)
+WV_CSLOT        = EXT + $B41    ; the page copy's slot check: the slot, the page index
+WV_CY           = EXT + $B42
 WV_SV0          = EXT + $6E9    ; scan_margins: the game's span kept (4 bytes), X and Y
 WV_SV1          = EXT + $6EA
 WV_SV2          = EXT + $6EB
@@ -2512,6 +2522,7 @@ draw_picture:
     LDY      #$05                   ; its graphics in a slot
     LDA      ($51),Y
     BEQ      @flat
+    STA      WV_OWNSET              ; the set (the copy checks its slot still holds it)
     LDY      #$00
     CMP      GRAPHICS
     BEQ      @slot
@@ -2831,6 +2842,7 @@ handover_x:
 
 wide_graphics_x:
     STA      WV_T
+    STA      WV_OWNSET              ; the set asked (the copy checks its slot still holds it)
     LDA      WV_THELD               ; a held turn (an object the original does not have): the game's
     BEQ      @screen                ; slots untouched (the hold's end puts them back): a set already
     LDA      WV_T                   ; loaded is used; another is drawn from its own CHR bank
@@ -3211,10 +3223,43 @@ wide_copy_x:
     STA      PAGE2_HI + 3,Y
     LDA      BUF_SLOT,X
     CMP      #OWN_SLOT
+    BCS      @own
+    CMP      #$03
+    BCS      @plain
+    ; A slot of the game's three: the set the sprite was built for must still be there. The game
+    ; gives a slot to an object off its screen without counting it ($C143: counted at the draw),
+    ; so an object after it may load another set there in the same frame: then the sprite is
+    ; drawn from its set's own CHR bank, its tile moved to slot 0's ($40-$7F).
+    STA      WV_CSLOT
+    LDA      BUF_BANK,X
+    BEQ      @plain
+    STY      WV_CY
+    LDY      WV_CSLOT
+    CMP      GRAPHICS,Y
+    PHP                             ; (LDY sets Z: the compare kept)
+    LDY      WV_CY
+    PLP
+    BEQ      @plain
+    LDA      WV_CSLOT               ; tile - slot x $40
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    ASL      A
+    STA      WV_CSLOT
+    LDA      PAGE2 + 1,Y
+    SEC
+    SBC      WV_CSLOT
+    STA      PAGE2 + 1,Y
+@own:
     LDA      BUF_FLAGS,X
-    BCC      :+
     ORA      #$02                   ; drawn from its own CHR bank
-:   STA      PAGE2_HI + 1,Y
+    BNE      @flags
+@plain:
+    LDA      BUF_FLAGS,X
+@flags:
+    STA      PAGE2_HI + 1,Y
     INY
     INY
     INY
