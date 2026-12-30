@@ -160,6 +160,40 @@ nametables the same after a played run).
   next to the band are right), so the core change above draws those columns from the same model.
   Margin 0 and the requirements: untouched, the pack's code and hooks being the same bytes.
 
+## 7. The margins while climbing (owner's movie of 2026-12-31)
+
+- **The problem.** The owner's second movie (USA Rev 1, margin 128, options 13; notes at frame
+  178, "is this a bug or is the scenery really missing? When climbing a ladder", and at frame 358,
+  "same problem") climbs the ladder of mission 1 (camera x `$0287`, camera y `$0000` up to `$00E0`
+  over frames 1-900): the margins of the rows of the upper screen row were empty (black), at the
+  top of the picture while the camera climbed into it (frame 178, camera y `$3C`: the picture's
+  lines 0-57) and at its bottom once up (frame 358, the lines from 145 down to the status bar),
+  the centre being right.
+- **The cause.** The decoder's, not the pack's: it took the camera's y (`$D2`-`$D3`) as growing
+  down from the grid's first row of screens. The game counts it up from the mission's bottom: the
+  grid's first row is the lowest (`sub_C8AD` / `sub_C8FE`, the row of a height y being y / 240),
+  and the scroll (`sub_DEDA`, `$DEDA`-`$DF2E`) divides camera y + 239, the height of the view's top
+  line, by 240: the quotient is the screen row (even rows in the lower nametable, `$3A`), 239 less
+  the rest the line in it (`$E6`, the scroll Y). On the bottom screen row the two readings agree,
+  which is why mission 1's street was right; on any other row the decoder's row was out of its
+  window and the margins stayed empty.
+- **The fix (core, Zaxnes commit 6eccea76, `rust/crates/zax-nes/src/wide_decode/dd2.rs`,
+  `decode_row`).** A row's height is camera y + 239 less its line; it goes to the screen row of
+  its nametable's parity nearest that height, its line in the screen being the row's nametable
+  row; the rest of the decoder (columns, the check against the centre, the tiles) is unchanged.
+  The pack is unchanged (rebuilt: the same bytes for the three builds).
+- **How checked.** The movie replayed with the harness built from that commit (margin 128, its
+  options): the flat wide pictures of frames 178 (camera y `$3C`), 260 and 358 (the top of the
+  ladder) and 1200 (camera `$02D8`, `$E0`, the upper street): every playfield row has its margins,
+  the decoded rows continuing the centre's tiles and colours across both edges (the walls, the
+  ledge, the ladder's building); the left edge of the first movie (mv1, frame 338) unchanged.
+  Margin 0: the game is not touched by a decoder (pictures only); a played run from power-on at
+  margin 0 with the pack against no pack (3000 frames, Start into mission 1, walking and
+  fighting): the CPU RAM the same on every frame. Zaxnes' core tests (`zax-nes --lib`): 265
+  passed. The requirements: nothing of the pack changed (hooks, options, aids the same bytes).
+- **Left as it was.** The smooth scrolling reports the camera across only (status 1), as before:
+  a climb is not smoothed (REQUIREMENTS C10 would want y too, with the status bar's line).
+
 ### A. `src/wide.s`
 
 ```asm
