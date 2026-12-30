@@ -87,9 +87,11 @@ MMC1, not UNROM as `HANDOFF.md` says, and the sprite page is rotated, section 2)
 
 - **The margins** are Zaxnes' margin decoder for this game
   (`rust/crates/zax-nes/src/wide_decode/kidicarus.rs`):
-  - a vertical stage closes on itself: the world left of the screen is the stage's right side and
-    the world right of it its left side; each margin tile is the stage row's own tile there, from
-    the row the game drew whole (32 tiles) as it scrolled in, with its attribute bits;
+  - a vertical stage is one screen wide: its margins are black (owner, 2026-12-30: drawing the
+    stage's other side there, as the stage closes on itself across, showed the centre's own
+    content again on both sides). The pack sets the background extents to 0 there (`$5004`,
+    `$5005`, at the frame's end; `$FF` elsewhere) and draws no sprite there; the decoder must
+    give those rows empty margins too (section 6: a change of the Zaxnes decoder);
   - world 2 and the sky world: the screens around, decoded from the ROM the way the game decodes
     a screen into its buffers (bank 2 `$AE60` / bank 3 `$B8A2`: the attribute fill, then
     structures placed at a cell until `$FD`, each structure rows of metatiles until `$FF`, their
@@ -109,10 +111,9 @@ MMC1, not UNROM as `HANDOFF.md` says, and the sprite page is rotated, section 2)
   the NMI's first part: what it writes to the PPU must stay within the vertical blank.
 - **Enemies and items in the margins** (`margin_enemies`, on; the objects' margin OM = the
   margin, 248 at most):
-  - in a vertical stage each sprite of the stage's objects (Pit included; not the hearts and the
-    life, the page's first 16 bytes and its last sprite) is drawn again in the margin that shows
-    its place, on the second page: at x - 256 when x >= 256 - OM, at x + 256 when x < OM. The
-    margins are the same places as the screen: what is there is these objects;
+  - in a vertical stage nothing: its margins are black (above). Until 2026-12-30 each sprite of
+    the stage's objects was drawn again at x - 256 or x + 256, with the stage's other side; the
+    owner's movie showed Pit twice, and that code is gone;
   - in world 2 an entry of the two lists whose camera is within OM ahead is in the right margin,
     at the place the camera brings it to the game's (x 256 + Q - C for an item, `$F8` + Q - C
     for a platform, Q the entry's camera, C the camera now), until the game makes it there;
@@ -215,10 +216,12 @@ MMC1, not UNROM as `HANDOFF.md` says, and the sprite page is rotated, section 2)
 
 Not here, for this game:
 
-- **Attacks limited to 4:3** (A4) in a vertical stage and a fortress: in a vertical stage the
-  margins are the same places as the screen (the stage closes on itself): their objects are the
-  screen's, drawn again, and an arrow past the edge would be an arrow going round the stage, which
-  the game does not do; a fortress's margins are other rooms, whose enemies the game makes only
+- **The margins of a vertical stage** (A1, A2): the stage is one screen wide and closes on itself
+  across, so there is no level beside the screen; showing its other side there repeated the
+  centre, which the owner rejected (movie of 2026-12-30): the margins are black, without objects.
+- **Attacks limited to 4:3** (A4) in a vertical stage and a fortress: a vertical stage has no
+  margin to reach (black, above), and an arrow past the edge would be an arrow going round the
+  stage, which the game does not do; a fortress's margins are other rooms, whose enemies the game makes only
   when Pit enters them. The option acts in world 2 and the sky world (above).
 - **Edge spawns** (A5) in the vertical stages and the fortresses: nothing is born at a side edge
   (the table of section 2: fixed places inside the screen, a vertical stage closing on itself, a
@@ -229,13 +232,13 @@ Not here, for this game:
   (all eight slots, state `$48`, bank 5), and fly within it; the rooms of the margins have none in
   the game's state, so none is drawn (no picture of enemies that do not exist).
 - **Asleep, reserve, slotless in a vertical stage** (A3, A6): nothing is made ahead across (the
-  enemies come by height, and the margins are the screen's own places).
+  enemies come by height, and the margins are black).
 
 ## 4. Options and aids
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
-| `margin_enemies` | 0 | on | the objects drawn in the margins: a vertical stage's sprites at the stage's other side, world 2's items and platforms ahead, the objects leaving left, the sprites across the edges |
+| `margin_enemies` | 0 | on | the objects drawn in the margins: world 2's items and platforms ahead, the objects leaving left, the sprites across the edges (a vertical stage's margins are black, without objects) |
 | `margin_freeze` | 5 | on | world 2's platforms ahead asleep (not run) until the game makes them; the waves at the wide edges pictures until the game makes them (off: awake in their slots) |
 | `margin_freeze_tint` | 6 | on | the asleep objects and the pictures in grey |
 | `margin_reserve` | 9 | on | world 2's margin platforms give their slots back as soon as the game's wave of four could come |
@@ -252,12 +255,21 @@ original's objects on the screen only.
 
 ## 5. Checks
 
-- **Margins**: stage 1-1 and 3-1 (the stage's other side), 2-1, 2-2 and 2-3 (continuous with the
+- **Margins**: 2-1, 2-2 and 2-3 (continuous with the
   centre on both sides as the camera moves; the start's left margin empty), the sky world, the
   fortress of 1-4 (its rooms left and right, the openings and the changed cells of each, the room
   change's 50 frames with empty margins).
-- **Vertical stages' objects**: Pit and the snakes of 1-1 drawn again in the margin of their place
-  (Pit at x 37 also at 293, at 202 also at -54).
+- **Vertical stages, the owner's movie** (2026-12-30, Rev 1, 152 frames of stage 1-1, its note
+  at frame 152: the left and right margins show the centre's content, they should be black): the
+  movie replayed with the new pack, margin 128 and its options (781): Pit no longer drawn again in
+  the left margin (he was at x - 256 with the old pack), no sprite in either margin; the
+  background extents 0 there. The background tiles still shown there are the Zaxnes decoder's
+  (`vertical()`, section 6): they go when it is changed. The same at frame 4000 of the parity run
+  below (stage 1-1, Pit at x 34: drawn once, where the old pack drew him again at 290). With every margin option on, the RAM of
+  that 4000-frame run against the old pack differs only in the random number `$26` and what it
+  picks (D11) and the lag frames the overclock absorbs; the fortress of 1-4 (frame 3500 of a run
+  through the stages by `$AB` writes) gives the same picture with the old and the new pack, world
+  2-1 its margins and its objects as before (screen 1, the right margin's level and picture).
 - **World 2's lists**: 2-3, the platforms of screen 5 drawn grey in the right margin, moving left
   with the camera, white at the screen's edge where the game makes them; the harp of 2-1 likewise
   (it shows one frame late at the hand-over: the frame the game makes it, at x 0, it draws
@@ -313,6 +325,9 @@ original's objects on the screen only.
   climbing, 300 frames: the reported y equal to `$1A` x 240 + `$FD` of the frame each frame
   (e.g. `$EEDD` at screen `$FE`, line `$FD`); the probe caught a half-written `$FE00` on 3 frames
   (the high byte written before the low).
+- **Parity, 2026-12-30** (the new pack, Rev 1, `zax-harness` with `probes/press_parity.txt`): 4000
+  frames from power-on at margin 0 against the ROM without the pack: CPU RAM `$0000`-`$07FF` the
+  same at every one of the 4000 frames (the stack page left out), `$26` included.
 - **Parity**: 4000 frames from power-on (title, story, stage 1-1, walking and jumping), against
   the ROM without the pack: at margin 0, the frame counter the same at every frame and the RAM and
   PRG-RAM the same at frames 1000, 2000, 3000 and 4000 but the random number `$26` (stirred
@@ -350,8 +365,15 @@ original's objects on the screen only.
   game at once (`$DD08`), as in the original; it is not made in the right margin either.
 - World 2's other enemies (from the top or the bottom, out of the pots, by Pit) live in the
   screen's coordinates only: the pots of the margins give no snake.
-- No sprite in the vertical margins (the extension has no y high byte): the vertical stages'
-  margins are across only.
+- No sprite in the vertical margins (the extension has no y high byte).
+- **Needs a Zaxnes change** (core, not in the pack): the decoder still draws a vertical stage's
+  row around in both margins (`wide_decode/kidicarus.rs`, `decode_row`: `STAGE_BANK if world == 0`
+  and `SKY_BANK if world == 2` call `vertical()`). Those two arms must give nothing (keep the
+  `true` return: the rows are decoded with empty margins, black), and `vertical()` and the module
+  doc's paragraph on the vertical stages go. The catalogue's comments (`builtin_patches.rs`,
+  `KI_USA` and `KI_USA_OPTIONS`) speak of the vertical stages' rows around and of their sprites
+  drawn again: to be reworded. The pack's extents 0 keep the margins black also if the decoder
+  leaves those rows undecoded instead (the nametables' plane would show the same screen again).
 - The sprites of the margins share the console's 64 sprites with the screen's and the second
   page's 64: more flicker when many objects show.
 - A picture leaving left moves with the camera only, its last pose; it is removed past the left
@@ -372,8 +394,9 @@ original's objects on the screen only.
 ; the game's own tables in ROM). Its registers and RAM are at $5000-$57FF. Talks to the Zaxnes widescreen extension
 ; (rust/docs/WIDESCREEN-EXTENSION.md).
 ;
-; The margins are the decoder's (rust/crates/zax-nes/src/wide_decode/kidicarus.rs): the vertical
-; stages' rows around, the horizontal stages' screens, the fortresses' rooms left and right.
+; The margins are the decoder's (rust/crates/zax-nes/src/wide_decode/kidicarus.rs): the horizontal
+; stages' screens, the fortresses' rooms left and right. A vertical stage is one screen wide: its
+; margins are black (owner, 2026-12-30), the background extents 0 there and no sprite drawn there.
 ;
 ; The game runs in its NMI; between two NMIs a stage's loop stirs the random number $26 at each
 ; turn ($EB21). The widescreen's frame work runs at the NMI's last call ($C856), after the game's
@@ -384,6 +407,8 @@ original's objects on the screen only.
 EXT             = $5000
 WIDE_HOST       = EXT + $002    ; R: the margin the host offers
 WIDE_REQ        = EXT + $003    ; W: margin asked for
+WIDE_LEFT       = EXT + $004    ; W: how far left of x = 0 the background may show
+WIDE_RIGHT      = EXT + $005    ; W: how far right of x = 255 the background may show
 WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
 WIDE_LAYOUT     = EXT + $007    ; bit 2: second sprite page; bit 5: high bytes kept per page
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
@@ -627,7 +652,13 @@ wide_late:
     STA      WV_P2N
     STA      WV_TINT
     JSR      frame_mode
-    LDA      WV_MODE
+    LDX      #$FF                   ; a vertical stage: no background past the screen's edges
+    LDA      WV_MODE                ; (one screen wide; the margins black), elsewhere all of it
+    CMP      #$01
+    BNE      :+
+    LDX      #$00
+:   STX      WIDE_LEFT
+    STX      WIDE_RIGHT
     CMP      #$02
     BCS      :+
     LDA      WV_XHIF                ; out of world 2 and the sky: no margin object in a slot
@@ -635,12 +666,8 @@ wide_late:
     JSR      xhi_clear
 :   LDA      WV_OM
     BEQ      @done
-    LDA      WV_MODE
-    CMP      #$01
-    BNE      :+
-    JSR      dup_sprites
-    JMP      @done
-:   CMP      #$02
+    LDA      WV_MODE                ; a vertical stage: nothing in its black margins
+    CMP      #$02
     BNE      :+
     JSR      world2_frame
     JMP      @done
@@ -813,41 +840,6 @@ in_margin:
     RTS
 
 ; ---------------------------------------------------------------------------------------------
-; A vertical stage is one screen wide and closes on itself across: what is at x is at x - 256
-; and x + 256 as well, and the margins show the stage's other side (the decoder). Each sprite of
-; the stage's objects (the page from $0210; $0200-$020F and $02FC: the hearts and the life, the
-; status's) is drawn again in the margin that shows its place: at x - 256 when x >= 256 - OM, at
-; x + 256 when x < OM, on the second page.
-dup_sprites:
-    LDA      #$10
-    STA      WV_LG
-@loop:
-    LDA      WV_LG
-    JSR      oam_of
-    TAX
-    LDA      OAM,X
-    CMP      #$F0
-    BCS      @next
-    LDA      OAM + 3,X
-    CLC
-    ADC      WV_OM
-    BCC      :+
-    LDA      #$FF
-    JSR      p2_copy
-:   LDA      OAM + 3,X
-    CMP      WV_OM
-    BCS      @next
-    LDA      #$01
-    JSR      p2_copy
-@next:
-    LDA      WV_LG
-    CLC
-    ADC      #$04
-    STA      WV_LG
-    CMP      #$FC
-    BCC      @loop
-    RTS
-
 ; The game's sprite page at the frame's end is rotated (the flicker, $EEB8): the 32 bytes of
 ; $0260 and those at $43 (one of $60, $80 ... $E0) swapped, $EE9B swapping them back before the
 ; objects draw, each into the page's bytes of its slot. The place in the page now of the sprite
@@ -3278,7 +3270,7 @@ before it applies them, with checks of the game's code the hack relies on. src/w
 assembled (ca65 + ld65, run through WSL when not on the PATH) for $2000: the zone fantome (8 KiB,
 no zone data), which Zaxnes shows to instruction fetches from power-on, the extension unlocked,
 its registers and RAM at $5000-$57FF. Nothing goes in the game's free space and the ROM keeps its size. The margins
-are the decoder's (Zaxnes, wide_decode/kidicarus.rs), the vertical stages' rows around.
+are the decoder's (Zaxnes, wide_decode/kidicarus.rs); a vertical stage's are black.
 """
 
 NAME = 'Kid Icarus (USA, Europe) widescreen'

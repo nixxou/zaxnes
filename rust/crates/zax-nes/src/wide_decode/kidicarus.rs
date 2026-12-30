@@ -6,9 +6,9 @@
 //! - **The vertical stages** (world 1: bank 2, `$012F` 0; world 3: bank 3, `$012F` 2) are one screen
 //!   wide and close on themselves across: Pit walks off one side and comes in at the other, and
 //!   so do the enemies. The game scrolls them up only (horizontal mirroring) and draws each row of
-//!   the stage whole, 32 tiles, as it comes in (`$946A`, `$956D` of bank 2). The world left of the
-//!   screen is the stage's right side and the world right of it its left side: the margins are
-//!   that row of the stage, read from the row the game drew, around.
+//!   the stage whole, 32 tiles, as it comes in (`$946A`, `$956D` of bank 2). Their rows are
+//!   decoded with black margins (owner's choice of 2026-12-30: the stage drawn again around
+//!   repeated the middle; the pack draws no sprite there either).
 //! - **The horizontal stages** (world 2, bank 2, `$012F` 1) scroll right only. A stage is a list
 //!   of screens (bank 2 `$BB04`: a pointer per stage `$0130` to its screens' pointers, `$FF` past
 //!   the last); the game decodes a screen into one of two buffers of 16 x 15 metatiles (`$AE60`:
@@ -83,33 +83,16 @@ impl MarginDecoder for KidIcarus {
         }
         let world = memory.ram(WORLD);
         match memory.ram(CODE_BANK) {
-            STAGE_BANK if world == 0 => vertical(memory, row, columns, out),
-            SKY_BANK if world == 2 => vertical(memory, row, columns, out),
+            // A vertical stage: its rows decoded, their margins left black (owner's movie of
+            // 2026-12-30: the stage drawn again around was confusing).
+            STAGE_BANK if world == 0 => {}
+            SKY_BANK if world == 2 => {}
             STAGE_BANK if world == 1 => horizontal(memory, &WORLD_2, row, columns, out),
             SKY_BANK if world == 3 => horizontal(memory, self.sky, row, columns, out),
             FORTRESS_BANK => fortress(memory, row, columns, out),
             _ => {}
         }
         true
-    }
-}
-
-/// A vertical stage: the row the game drew, around.
-fn vertical(memory: &DecoderMemory<'_>, row: &BackgroundRow, columns: &mut dyn Iterator<Item = i32>, out: &mut Vec<DecodedTile>) {
-    let base = 0x2000 | (u16::from(row.nametable_y()) << 11) | (u16::from(row.nametable_x()) << 10);
-    let coarse_y = u16::from(row.coarse_y());
-    for column in columns {
-        let x = (i32::from(row.coarse_x()) + column).rem_euclid(32);
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..32.
-        let x = x as u16;
-        let tile = (memory.nametable)(base | (coarse_y << 5) | x);
-        let attribute = (memory.nametable)(base | 0x3C0 | ((coarse_y >> 2) << 3) | (x >> 2));
-        let shift = ((coarse_y >> 1) & 1) * 4 + ((x >> 1) & 1) * 2;
-        out.push(DecodedTile {
-            column,
-            tile,
-            palette: (attribute >> shift) & 3,
-        });
     }
 }
 

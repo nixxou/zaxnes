@@ -4931,7 +4931,7 @@ const CATALOGUE: [BuiltinPatch; 289] = [
         source_crc: 0xD9F0_749F,
         // A hack pack (`kidicaruswide`, `tools/build.py --pack`): the code in the zone fantome
         // (8 KiB at $2000, its RAM at $5000, no zone data), the hooks checked and applied by the core. The margins are the margin decoder's
-        // (`wide_decode/kidicarus.rs`: the vertical stages' rows around, the horizontal stages'
+        // (`wide_decode/kidicarus.rs`: the vertical stages' margins black, the horizontal stages'
         // screens, the fortresses' rooms left and right). The game runs in its NMI; between two
         // NMIs each stage loop calls the stirring of the random number ($EB21-$EB2D): the idle
         // loop, so that the overclock does not stir it more.
@@ -8031,8 +8031,8 @@ const TMNT2_USA_OPTIONS: &[HackOption] = &[
 pub const KI_USA: &str = "Kid Icarus (USA, Europe) widescreen";
 
 const KI_USA_OPTIONS: &[HackOption] = &[
-    // The pack's code (wide_late, at the NMIs' last call $C856) with an objects' margin: a vertical
-    // stage's sprites drawn again in the margins (the stage closes on itself across); world 2's
+    // The pack's code (wide_late, at the NMIs' last call $C856) with an objects' margin: nothing in
+    // a vertical stage's margins (black, owner's choice of 2026-12-30); world 2's
     // items and moving platforms made ahead in the right margin from the game's two lists, the
     // objects leaving left drawn on, the sprites across the screen's edges in the margins. Off: the
     // original screen's objects only.
