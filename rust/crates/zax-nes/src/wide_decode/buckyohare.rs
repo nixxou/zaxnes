@@ -40,6 +40,17 @@ const LEVEL_BANK: u16 = 0x0079;
 const AREA_INFO: u16 = 0x0039;
 const AREA_SCROLL: u16 = 0x0033;
 const CUR_AREA: u16 = 0x0037;
+/// `TempIRQBufferHeight`: the IRQ split bands' heights (`ClearCollisionBuffer_IRQ`, bank 0).
+const IRQ_HEIGHTS: u16 = 0x0090;
+/// `GameMode`: 5 play, 6 death.
+const GAME_MODE: u16 = 0x001C;
+/// A line of the playfield's last row (nametable row 23): its band is the camera's.
+const PLAYFIELD_LAST_LINE: i32 = 184;
+/// `TempIRQBufferScrollX` and `TempIRQBufferScrollHi`: the scroll each split loads.
+const IRQ_SCROLL_X: u16 = 0x00A0;
+const IRQ_SCROLL_HI: u16 = 0x00B8;
+/// `TempMirror_PPUCTRL`: its nametable bits, the first band's.
+const PPU_CTRL: u16 = 0x00FF;
 /// The playfield's nametable rows: 6 rows of 32 x 32 metatiles.
 const PLAYFIELD_ROWS: u8 = 24;
 /// How many of a row's 32 visible columns must show the area.
@@ -62,9 +73,21 @@ impl MarginDecoder for BuckyOHare {
         if row.coarse_y() >= PLAYFIELD_ROWS || memory.ram(AREA_SCROLL) & 1 != 0 {
             return true;
         }
+        // A row of a band the IRQ splits scroll on their own (`UpdateScrollAnim`: level 1's
+        // ships and stars, level 3's water, level 4's ships): its tiles are not the layout under
+        // the camera. The core keeps the nametables' ring there (level 1's ships are drawn the
+        // same in both nametables, so the ring goes on as the band does).
+        let y = i32::from(row.coarse_y());
+        let own = band(memory, row.line);
+        let playfield = band(memory, PLAYFIELD_LAST_LINE);
+        // In play only (`GameMode` $1C 5, death 6): the title, the dialogs and the stage select
+        // keep their empty margins.
+        let other_band = own != playfield && matches!(memory.ram(GAME_MODE), 5 | 6);
+        if other_band && band_scroll(memory, own) != band_scroll(memory, playfield) {
+            return false;
+        }
         let area = Area::of(memory);
         let camera_x = (i32::from(memory.ram(CUR_SCREEN)) << 8) | i32::from(memory.ram(SCROLL_X));
-        let y = i32::from(row.coarse_y());
         let ring_left = i32::from(row.nametable_x()) * 32 + i32::from(row.coarse_x());
         let left = resolve_ring(ring_left, 64, camera_x >> 3);
         // A row is the area's when most of its columns match; a row whose metatiles an object
@@ -72,6 +95,11 @@ impl MarginDecoder for BuckyOHare {
         // playfield's rows are the area's (a title, a dialog or the stage select has none).
         let matching = area.matching(memory, *row, left, y);
         if matching < CENTRE_MATCHES {
+            // A band of its own, scrolled as the playfield this frame (level 1's ships passing
+            // its scroll): the loose rule is for the playfield's redrawn rows, not for it.
+            if other_band {
+                return false;
+            }
             if matching < LOOSE_MATCHES {
                 return true;
             }
@@ -101,6 +129,36 @@ impl MarginDecoder for BuckyOHare {
     fn minimum_rows(&self) -> usize {
         // A dialog or the stage select can have a row that happens to match the last area.
         6
+    }
+}
+
+/// The IRQ split band of screen line `line`: the bands' heights in lines at `TempIRQBufferHeight`
+/// (`$90`, up to 8, a 0 ends them; none in most areas: one band).
+fn band(memory: &DecoderMemory<'_>, line: i32) -> usize {
+    let mut end = 0;
+    for index in 0..8u16 {
+        let height = memory.ram(IRQ_HEIGHTS + index);
+        if height == 0 {
+            return usize::from(index);
+        }
+        end += i32::from(height);
+        if line < end {
+            return usize::from(index);
+        }
+    }
+    8
+}
+
+/// The scroll band `band` is shown with: from the second band on, `TempIRQBufferScrollX` (`$A0`)
+/// and `TempIRQBufferScrollHi` (`$B8`, the nametable's high address byte) of the band before it
+/// in the table (the split loads them for the next band); the first one, the frame's own scroll
+/// (`TempMirror_PPUSCROLL_X` `$FD`, the nametable bits of `TempMirror_PPUCTRL` `$FF`).
+fn band_scroll(memory: &DecoderMemory<'_>, band: usize) -> (u8, u8) {
+    match u16::try_from(band) {
+        Ok(index) if index > 0 && index <= 8 => {
+            (memory.ram(IRQ_SCROLL_X + index - 1), memory.ram(IRQ_SCROLL_HI + index - 1) & 0x2C)
+        }
+        _ => (memory.ram(SCROLL_X), 0x20 | ((memory.ram(PPU_CTRL) & 3) << 2)),
     }
 }
 

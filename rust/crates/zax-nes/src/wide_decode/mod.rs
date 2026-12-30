@@ -18,6 +18,7 @@ mod batman;
 mod bioniccommando;
 mod buckyohare;
 mod adventureisland2;
+mod gremlins2;
 mod superdodgeball;
 mod battleofolympus;
 mod bladesofsteel;
@@ -48,6 +49,7 @@ mod crystalis;
 mod dd2;
 mod destinyemperor;
 mod doubledragon;
+mod clashatdemonhead;
 mod excitebike;
 mod faxanadu;
 mod felix;
@@ -75,6 +77,8 @@ mod megaman5;
 mod megaman6;
 mod metalforce;
 mod metalgear;
+mod littlesamson;
+mod metalstorm;
 mod metroid;
 mod ng3;
 mod ninjagaiden;
@@ -92,6 +96,9 @@ mod willow;
 mod zelda1;
 mod zelda2;
 mod rcproam;
+mod mightyfinalfight;
+mod darkwingduck;
+mod ironsword;
 
 /// What a decoder may read once the frame has run.
 #[derive(Clone, Copy)]
@@ -416,6 +423,13 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         bioniccommando::SOURCE_CRC | bioniccommando::SOURCE_CRC_EUROPE => Some(&bioniccommando::USA),
         bioniccommando::SOURCE_CRC_JAPAN => Some(&bioniccommando::JAPAN),
         adventureisland2::SOURCE_CRC => Some(&adventureisland2::AdventureIsland2),
+        gremlins2::SOURCE_CRC
+        | gremlins2::SOURCE_CRC_EUROPE
+        | gremlins2::SOURCE_CRC_EUROPE_BETA
+        | gremlins2::SOURCE_CRC_JAPAN
+        | gremlins2::SOURCE_CRC_USA_BETA
+        | gremlins2::SOURCE_CRC_USA_FRENCH
+        | gremlins2::SOURCE_CRC_USA_SPANISH => Some(&gremlins2::Gremlins2),
         buckyohare::SOURCE_CRC | buckyohare::SOURCE_CRC_EUROPE | buckyohare::SOURCE_CRC_JAPAN => {
             Some(&buckyohare::BuckyOHare)
         }
@@ -447,6 +461,9 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         vice::SOURCE_CRC | vice::SOURCE_CRC_JAPAN => Some(&vice::Vice),
         metalgear::SOURCE_CRC | metalgear::SOURCE_CRC_EUROPE => Some(&metalgear::METALGEAR),
         metalgear::SOURCE_CRC_JAPAN => Some(&metalgear::METALGEAR_JAPAN),
+        littlesamson::SOURCE_CRC => Some(&littlesamson::USA),
+        littlesamson::EUROPE_CRC => Some(&littlesamson::EUROPE),
+        littlesamson::JAPAN_CRC => Some(&littlesamson::JAPAN),
         tmnt3::SOURCE_CRC | tmnt3::SOURCE_CRC_JAPAN => Some(&tmnt3::Tmnt3),
         icehockey::SOURCE_CRC => Some(&icehockey::IceHockey),
         gauntlet::SOURCE_CRC | gauntlet::UNLICENSED_CRC => Some(&gauntlet::Gauntlet),
@@ -527,6 +544,10 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         | doubledragon::SOURCE_CRC_EUROPE
         | doubledragon::SOURCE_CRC_EUROPE_VC => Some(&doubledragon::DOUBLE_DRAGON),
         doubledragon::SOURCE_CRC_BETA => Some(&doubledragon::DOUBLE_DRAGON_BETA),
+        clashatdemonhead::SOURCE_CRC | clashatdemonhead::SOURCE_CRC_JAPAN => {
+            Some(&clashatdemonhead::CLASH_AT_DEMONHEAD)
+        }
+        clashatdemonhead::SOURCE_CRC_JAPAN_BETA => Some(&clashatdemonhead::CLASH_AT_DEMONHEAD_BETA),
         zelda1::SOURCE_CRC
         | zelda1::SOURCE_CRC_REV1
         | zelda1::SOURCE_CRC_COLLECTORS
@@ -545,6 +566,7 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
             Some(&ff1::FinalFantasy)
         }
         metalforce::SOURCE_CRC => Some(&metalforce::MetalForce),
+        metalstorm::SOURCE_CRC | metalstorm::SOURCE_CRC_JAPAN => Some(&metalstorm::MetalStorm),
         felix::SOURCE_CRC | felix::SOURCE_CRC_EUROPE => Some(&felix::Felix),
         blastermaster::SOURCE_CRC => Some(&blastermaster::USA),
         blastermaster::SOURCE_CRC_JAPAN => Some(&blastermaster::JAPAN),
@@ -603,6 +625,16 @@ pub fn for_rom(crc: u32) -> Option<&'static dyn MarginDecoder> {
         rcproam::EUROPE_CRC => Some(&rcproam::EUROPE),
         rcproam::REV1_CRC => Some(&rcproam::REV1),
         rcproam::EUROPE_REV1_CRC => Some(&rcproam::EUROPE_REV1),
+        mightyfinalfight::SOURCE_CRC
+        | mightyfinalfight::SOURCE_CRC_EUROPE
+        | mightyfinalfight::SOURCE_CRC_JAPAN => {
+            Some(&mightyfinalfight::MightyFinalFight)
+        }
+        darkwingduck::SOURCE_CRC
+        | darkwingduck::SOURCE_CRC_EUROPE
+        | darkwingduck::SOURCE_CRC_AFTERNOON => Some(&darkwingduck::USA),
+        darkwingduck::SOURCE_CRC_GERMANY => Some(&darkwingduck::GERMANY),
+        ironsword::SOURCE_CRC | ironsword::SOURCE_CRC_EUROPE => Some(&ironsword::IRONSWORD),
         ghostsngoblins::SOURCE_CRC
         | ghostsngoblins::SOURCE_CRC_EUROPE
         | ghostsngoblins::SOURCE_CRC_JAPAN => Some(&ghostsngoblins::GhostsNGoblins),

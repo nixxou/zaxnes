@@ -89,7 +89,14 @@ for want of their ROMs (section 3, "Not here").
   object loop's call of its script (`$DD08`, `wide_ai`) is skipped until it reaches the place
   the game makes its enemies at (x below 320 scrolling right, -32 and up scrolling left). It still
   moves with the camera. Its record is its list id: a slot the game reuses for something else is
-  never taken for it. Greyed with the tint.
+  never taken for it. Greyed with the tint. The original runs one instruction of an object's
+  script a frame (bank 12 `$A131`: the table in bank 7 at `$8012`/`$8014`/`$8016`/`$8018` by
+  `$05B0` and the sign of `$0690`, the program counter `$06A0`); an object whose first
+  instruction is "hide" (`$25`, `$A9FA`) is never seen as made: the fruits that show themselves
+  only when Higgins comes near (round 1-1's banana: made at x 302, hidden the next frame, shown
+  at x 190). The pack does that hide alone when it makes one asleep (`first_hides`), its script
+  still to run from its first instruction when it wakes; before, the banana showed grey in the
+  margin and vanished when it woke.
 - **Slotless sleepers** (`margin_freeze_slotless`). An asleep enemy gives its slot back: at the
   next sprite build its flags, frame, place and list entry are kept in a record (8 at most) and
   the slot is freed as the game frees one. After the game's objects are drawn (`$E654`), each
@@ -1092,12 +1099,75 @@ wide_spawned:
     STA      WV_ELO,X
     LDA      LIST_PTR + 1
     STA      WV_EHI,X
+    JSR      first_hides
     LDA      WIDE_OPTIONS_HI
     AND      #OPT_SLOTLESS
     BEQ      @done
     LDA      #$01
     STA      WV_CAPTURE,X
 @done:
+    RTS
+
+; An asleep enemy as the original has it after its first frame. The original runs one instruction
+; of the object's script a frame (bank 12 $A131: the script's table in bank 7 at $8012, $8014,
+; $8016 or $8018 by $05B0 and the sign of $0690, its program counter $06A0); an object whose first
+; instruction is "hide" ($25, $A9FA: $0600 bit 1 cleared) is never seen as made, a fruit that
+; shows itself only when Higgins comes near (round 1-1's banana, owner's movie 2026-12-29). The
+; asleep one does not run it, so the hide is done here, alone: the script is still to run from
+; its first instruction when it wakes, which hides it again. Nothing else of the script is read.
+WV_PX           = EXT + $2D0    ; the slot of first_hides
+SCRIPT_ID       = $0690
+SCRIPT_PC       = $06A0
+SCRIPT_ALT      = $05B0
+OP_HIDE         = $25
+
+first_hides:
+    STX      WV_PX
+    LDA      $10
+    PHA
+    LDA      $11
+    PHA
+    LDX      #$06                   ; the scripts' bank at $8000, as $A136 maps it
+    LDA      #$07
+    JSR      MAP_BANK
+    LDX      WV_PX
+    LDY      #$00                   ; the table's pointer: $8012 + 2 x (alt, sign), as $A13F
+    LDA      SCRIPT_ALT,X
+    BEQ      :+
+    LDY      #$04
+:   LDA      SCRIPT_ID,X
+    BPL      :+
+    INY
+    INY
+:   LDA      $8012,Y
+    STA      $10
+    LDA      $8013,Y
+    STA      $11
+    LDA      SCRIPT_ID,X            ; the script's pointer ($A187)
+    ASL      A
+    TAY
+    LDA      ($10),Y
+    PHA
+    INY
+    LDA      ($10),Y
+    STA      $11
+    PLA
+    STA      $10
+    LDY      SCRIPT_PC,X            ; its first instruction
+    LDA      ($10),Y
+    CMP      #OP_HIDE
+    BNE      :+
+    LDA      OBJ_FLAGS,X
+    AND      #$FD
+    STA      OBJ_FLAGS,X
+:   LDX      #$06                   ; the list's bank back, as the spawn maps it ($DC07)
+    LDA      #$08
+    JSR      MAP_BANK
+    PLA
+    STA      $11
+    PLA
+    STA      $10
+    LDX      WV_PX
     RTS
 
 ; ---------------------------------------------------------------------------------------------

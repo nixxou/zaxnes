@@ -66,7 +66,22 @@ bank is an 8 KiB bank of the file (bank 0 is `prg0.asm`'s first half).
   area's (rows an object redraws: level 6's sliding walls, the ice that melts, the fake blocks).
   A row of blank tiles only proves nothing on its own: it is kept by the second rule alone.
   The title, the dialogs, the stage select, the status bar and the areas scrolling down keep empty
-  margins.
+  margins. In play, a row of an IRQ split band other than the playfield's (the bands' heights at
+  `TempIRQBufferHeight` `$90`, each band's scroll at `TempIRQBufferScrollX` `$A0` and
+  `TempIRQBufferScrollHi` `$B8`, loaded by the split before it; the playfield's band is line
+  184's) is not decoded when its scroll differs from the playfield's, nor by the loose rule when
+  it is the same: its tiles are not the layout under the camera (`UpdateScrollAnim`, bank 0:
+  level 1's stars and ships, at their own speeds). Zaxnes keeps the nametables' ring there; level
+  1's ships are drawn the same in both nametables and never redrawn by the column drawer, so the
+  ring goes on as the band does.
+- **The ship fins** (level 1, `Enemy0E`, x from its band's scroll, `ShipPartSetXPos` bank 2): the
+  band shows its ship twice across the wide picture, 256 pixels apart, and the game's one fin goes
+  on the copy on the screen. `wide_spr` draws the fin twice more from its x (`Enemy_X`), its
+  pieces in the margins only (with `margin_enemies`; pictures: the game's fin is the one that
+  shoots): at that x, for its pieces past the screen's edge (four columns, -8 to +16: at x
+  `$F9`-`$FF` the game drops the left ones and wraps the right ones to the left edge, where they
+  fall on the other copy), and 256 pixels away on the other copy's side. The dropped columns on
+  the screen stay dropped, as in the original (the centre is the game's).
 - **The margin** is asked for once, at the reset: the reset vector points to `wide_boot`, which does
   the game's `CLD`/`SEI`, asks for 248 and goes on to the game's `$FB3D` on its own cycle.
 - **The enemies in the margins** (`margin_enemies`, component of the same name: none of its hooks
@@ -240,7 +255,26 @@ so the RAM differs by timing only (from frame 2000 of the run below).
 - Not checked in play: the floating logs in their own level (level 1 screen 24, not reached by the
   probe's inputs; checked with a poked spawner), the deadly sides under invincible, the aimed shots
   of a shooter in a margin (no shooter reached a margin in the runs: the children's move is checked
-  by reading only), the escape pod's ride, the owner's movies (none for this game).
+  by reading only), the escape pod's ride.
+- The owner's movies (level 1): `.mv1`, pieces of edge objects left at a stale x (a skipped piece
+  hides its OAM entry again); `.mv2`, the cannon's shot made 36 pixels aside (`wide_child` read
+  `$00` for the offset after `SetEnemyAnimation` had used it: the shot now keeps the x
+  `SpawnEnemy` gave it and its maker's ninth bit). Replayed: the shots made by the pack at the
+  original's x and y, frame for frame, until one flies on into the left margin as designed.
+  `.mv4`, a "ghost" of the player falling in the sky: a stray object (kind 03, the Blinky fire,
+  drawn with animation 0) made by `SpawnLevelEnemy` reading its entry 24 bytes on, in screen 9's
+  list: the hook `wide_slot` putting a margin holder in the reserve (`release`) lost the Y the
+  game reads the entry with. Y is kept now; with the same inputs from the movie's state (6000
+  frames, screens 3-6, back and forth), the old pack made such objects (slot 4, from frame 943),
+  the new one none. `.mv5`, level 1's ships: black stripes across the ships in the margins (rows
+  of the ship bands accepted by the loose rule and drawn from the layout, sky there) and a fin
+  appearing at once (the game's one fin jumping to the other copy of its ship when its x wraps).
+  Replayed: the ships whole in both margins, both copies with the same fin each frame, the
+  centre the PPU's (equal to the margin-0 picture); at the equal-scroll frames of the run (163,
+  419, 675) the ships stay; the other movies' frames (options off) unchanged. `.mv6`, the lower
+  ships' fin cut in the margins when the fin's x wrapped to `$FF` (the copy was placed from the
+  draw's x, not the fin's): from `Enemy_X`, both copies' fins whole in the margins (frame 275:
+  -9 to 15 on the left, 263 and 271 on the right).
 
 ### A. `src/wide.s`
 
@@ -1087,20 +1121,10 @@ wide_child:
     STA      TRK_ON,x
     BNE      @screen
 @true:
-    LDA      ENEMY_X,y              ; the maker's x
-    CLC
-    ADC      $00                    ; plus the offset SpawnEnemy was given
-    STA      ENEMY_X,x
-    STA      TRK_X,x
-    LDA      $00
-    BMI      :+
-    LDA      TRK_HI,y
-    ADC      #$00
-    JMP      @high
-:   LDA      TRK_HI,y
-    ADC      #$FF
-@high:
-    STA      TRK_HI,x
+    LDA      ENEMY_X,x              ; the x SpawnEnemy gave it (the maker's plus the offset; $00 is
+    STA      TRK_X,x                ; no longer the offset here, SetEnemyAnimation used it: read
+    LDA      TRK_HI,y               ; again it put a cannon's shot 36 pixels aside, 2026-12-29);
+    STA      TRK_HI,x               ; SpawnEnemy_NoSpawn kept it on the maker's side: its ninth bit
     LDA      #$80
     STA      TRK_ON,x
 @screen:
@@ -1536,7 +1560,11 @@ wide_slot:
     CMP      TRK_EL,x
     BEQ      @busy                  ; this very entry, made ahead or come back
 @give:
-    JSR      release
+    TYA                             ; Y kept: SpawnLevelEnemy reads the entry on with it after
+    PHA                             ; the hook (release loses it: the entry read 24 bytes on, in
+    JSR      release                ; another screen's list, made a stray object, a "Blinky fire"
+    PLA                             ; drawn as the player, the owner's movie mv4, 2026-12-29)
+    TAY
 @take:
     LDA      WV_KH                  ; the slot made from this entry
     STA      TRK_EH,x
@@ -2300,7 +2328,7 @@ wide_spr:
     LDA      WV_MO
     BEQ      @game
     LDA      TRK_ON,x
-    BPL      @game
+    BPL      @fin
     LDA      TRK_HI,x
     BNE      @margin
     LDA      $00
@@ -2317,6 +2345,45 @@ wide_spr:
     LDA      #$00
     JSR      defer
     LDX      $0C
+    RTS
+; Level 1's ship fins (Enemy0E, x from the band's IRQ scroll, ShipPartSetXPos bank 2): the
+; band is drawn the same in both nametables, so the wide picture shows its ship twice, 256
+; pixels apart; the game's one fin goes on the copy on the screen. The other copy's fin is the
+; same draw 256 pixels away, on its side (else the fin jumped from one ship to the other when
+; its x wrapped, the owner's movie mv5). A picture only: the game's fin is the one that shoots.
+@fin:
+    LDA      ENEMY_ID,x
+    CMP      #$0E
+    BNE      @game
+    LDY      DEF_N
+    CPY      #DEF_MAX - 1
+    BCS      @game
+    LDA      #$01                   ; its pieces in the margins only: the centre is the game's
+    JSR      defer                  ; at its own x: the pieces past the edge (the game wraps
+    LDY      DEF_N                  ; those of a fin at x $F9-$FF to the left edge, where the
+    DEY                             ; other copy is)
+    LDA      #$00
+    JSR      fin_at
+    LDA      #$01
+    JSR      defer                  ; on the other copy, 256 pixels away on its side
+    LDY      DEF_N
+    DEY
+    LDA      ENEMY_X,x
+    ASL      A                      ; C: in the right half, the copy on the left
+    LDA      #$01
+    BCC      :+
+    LDA      #$FF
+:   JSR      fin_at
+    JMP      DRAW_SPRITE
+
+; Deferred draw Y of the fin X: at its x (ENEMY_X, not the draw's: $00 is not it when the game
+; wraps the fin), A its high byte, not grey.
+fin_at:
+    STA      DEF_XH,y
+    LDA      ENEMY_X,x
+    STA      DEF_X,y
+    LDA      #$00
+    STA      DEF_TINT,y
     RTS
 
 ; Keeps slot X's draw, A its mode.
@@ -2458,7 +2525,9 @@ draw_deferred:
     INX
     BEQ      @full
 @skip:
-    INY
+    LDA      #$F4                   ; the entry's y, tile and attributes are written: hidden again
+    STA      OAM,x                  ; (else, the object's last piece skipped, the entry showed
+    INY                             ; that tile at the x the page held: a stray copy, 2026-12-29)
     DEC      WV_N
     BEQ      @done
     JMP      @sprite

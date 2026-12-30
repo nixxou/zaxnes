@@ -13,6 +13,7 @@ pub mod game_ports;
 pub mod host;
 pub mod hotkey_tracker;
 pub mod movie_explorer;
+pub mod movie_marks;
 pub mod movie_timeline;
 pub mod notification_center;
 pub mod rollback_history;
