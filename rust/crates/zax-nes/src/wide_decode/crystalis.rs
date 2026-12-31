@@ -71,7 +71,11 @@ impl MarginDecoder for Crystalis {
         let Some(area) = Area::of(memory) else {
             return true;
         };
-        let camera_x = i32::from(memory.ram(CAMERA_X)) | (i32::from(memory.ram(CAMERA_X + 1)) << 8);
+        // Signed too: the camera stops at x -1 ($FFFF) at an area's left edge (Leaf walked left,
+        // 2026-12-31). Read unsigned, every column was past the area's right edge: no margins
+        // at all until the camera left the edge.
+        let camera_x =
+            i32::from(i16::from_le_bytes([memory.ram(CAMERA_X), memory.ram(CAMERA_X + 1)]));
         let camera_y =
             // Its screen is signed: $FF above the area's first (a short area shown lower).
             i32::from(memory.ram(CAMERA_Y)) + i32::from(i8::from_le_bytes([memory.ram(CAMERA_Y + 1)])) * 240;
@@ -115,8 +119,23 @@ impl MarginDecoder for Crystalis {
                 // else the game's own tile in its own colours (a dialog, the area's edge).
                 let address = nametable_address(*row, column);
                 let shown_tile = (memory.nametable)(address);
+                // The nametable is 32 columns wide: the metatile the game draws next past one
+                // edge lands in the ring's columns at the other edge, which show it (a stripe of
+                // the path and the tree beside Leaf's right edge down column 1 at the left, the
+                // owner's movie of 2026-12-31, mv5, frames 676-708). Where columns 1-2 show the
+                // map's tile of columns 33-34, or columns 30-31 that of columns -2 to -1, the
+                // map's own tile.
+                let ring = match column {
+                    1..=2 => Some(32),
+                    30..=31 => Some(-32),
+                    _ => None,
+                };
+                let incoming = ring.is_some_and(|ring| {
+                    area.tile(memory, left + column + ring, tile_row)
+                        .is_some_and(|(tile, _)| tile == shown_tile)
+                });
                 let (tile, palette) = match map {
-                    Some((tile, palette)) if tile == shown_tile => (tile, palette),
+                    Some((tile, palette)) if tile == shown_tile || incoming => (tile, palette),
                     _ => (shown_tile, nametable_palette(memory, address)),
                 };
                 out.push(DecodedTile {
