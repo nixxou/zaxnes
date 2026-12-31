@@ -86,6 +86,12 @@ const JET_COLUMNS: i32 = 15;
 /// The band's plane column `c` (signed, from the band's own scroll's) holds the jet's column
 /// `c + 4` (`$88FC`: the column `($0791 + $28) / 8` written at plane column `$0791 / 8 + 1`).
 const JET_COLUMN_SHIFT: i32 = 4;
+/// The band's height in lines (`$0717`, `$F91B`), 0 until the interrupts show the band.
+const BAND_HEIGHT: u16 = 0x0717;
+/// The jet's place in the band (`$0791`), which its scroll (`$071A`) follows a frame late; the
+/// scroll is the jet's when it is within a few frames' move of it.
+const JET_PLACE: u16 = 0x0791;
+const JET_PLACE_SLACK: i32 = 8;
 
 impl MarginDecoder for GiJoe {
     fn decode_row(
@@ -98,6 +104,14 @@ impl MarginDecoder for GiJoe {
         let Some(map) = Map::of(memory) else {
             return true;
         };
+        // The jet's four rows of the band are its picture whatever else they match: while few of
+        // its columns are on the screen the row's centre shows the map's sky, and the ring's
+        // test below took it as the playfield's, its margins the nametable's (owner's movie mv6:
+        // the jet's body missing in the left margin between its rear object and its front on
+        // the screen, or a copy of its front in the right margin).
+        if jet_band(memory, *row, columns, out) {
+            return true;
+        }
         let word = |a: u16| i32::from(memory.ram(a)) | (i32::from(memory.ram(a + 1)) << 8);
         let (camera_x, camera_y) = (word(CAMERA_X), word(CAMERA_Y));
         // The playfield with the camera; in the scrolling kind 2 (`$C7F7`) the band above it is a
@@ -192,7 +206,6 @@ impl MarginDecoder for GiJoe {
             }
             return true;
         }
-        jet_band(memory, *row, columns, out);
         true
     }
 
@@ -220,20 +233,27 @@ impl MarginDecoder for GiJoe {
 /// movie mv1, 2026-12-31). The jet's columns are drawn from the game's own picture at the place
 /// the game writes them, the band's scroll taken from the row (the game's sine swing, -72 to 88,
 /// signed); the band's other columns of the margins are empty (one rock, nothing round the
-/// ring), its centre columns the nametable's.
+/// ring), its centre columns the nametable's. False when the row is not one of the jet's.
 fn jet_band(
     memory: &DecoderMemory<'_>,
     row: BackgroundRow,
     columns: &mut dyn Iterator<Item = i32>,
     out: &mut Vec<DecodedTile>,
-) {
+) -> bool {
     let line = i32::from(row.coarse_y()) - JET_FIRST_ROW;
     if memory.ram(IRQ_SCENE) != SCENE_JET
         || memory.ram(END_STEP) >= END_STEP_BLANKED
         || !(0..4).contains(&line)
     {
-        return;
+        return false;
     }
+    // The jet is drawn once the interrupts show the band, its height set (`$0717`, `$F91B`), with
+    // its scroll the jet's (`$071A`, copied from `$0791` a frame late, `$F927`). On the scene's
+    // first frame its rows still have the playfield's scroll, on the next two the band the stale
+    // `$FF`, the jet still wholly left of the screen: before, a piece of it showed at the
+    // screen's left edge, where the original shows nothing, for those three frames.
+    let swing = (row.ring_x() - i32::from(memory.ram(JET_PLACE)) + 0x80).rem_euclid(0x100) - 0x80;
+    let shown = memory.ram(BAND_HEIGHT) != 0 && swing.abs() <= JET_PLACE_SLACK;
     let scroll = row.ring_x() & 0xFF;
     let scroll = if scroll >= 0x80 { scroll - 0x100 } else { scroll };
     let first = scroll.div_euclid(8) + JET_COLUMN_SHIFT;
@@ -241,7 +261,7 @@ fn jet_band(
     let table = usize::from(JET_TILES[line as usize] - 0x8000) + JET_BANK * 0x2000;
     for column in columns {
         let jet = first + column;
-        let tile = if (0..JET_COLUMNS).contains(&jet) {
+        let tile = if shown && (0..JET_COLUMNS).contains(&jet) {
             #[allow(clippy::cast_sign_loss)] // 0..15.
             let Some(&tile) = memory.prg_rom.get(table + jet as usize) else {
                 continue;
@@ -258,6 +278,7 @@ fn jet_band(
             palette: attribute_of(memory, row, column),
         });
     }
+    true
 }
 
 /// The area's map, as the RAM points to it.
