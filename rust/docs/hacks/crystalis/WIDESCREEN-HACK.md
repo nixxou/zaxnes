@@ -57,14 +57,23 @@ project's, which rebuilds the ROM bank by bank (16 KiB PRG banks, the fixed code
   map in its margins when a row 8 or 12 tiles away shows it. The status bar keeps empty margins.
   Past the area's edges there is nothing: the margins show the backdrop, as do the houses' single
   screens. The masked leftmost column is decoded too (the status bar's is the backdrop).
-- **The columns beside the seam** (`redrawn_left_columns` 2, `redrawn_right_columns` 1): the
-  column the game draws next (hidden at the left, or the 33rd past the right edge with a fine x)
-  shares its attribute bytes with the visible column beside it, and the game writes them for the
-  incoming metatiles: column 1, or column 31 at the other side, shows its own tiles in the
-  incoming column's colours, an 8-pixel band of the wrong palette at the 4:3 edge (a red band
-  down a yellow path in the owner's movie of 2026-12-30, Leaf). The decoder redraws those columns:
-  the map's tile and palette where the game shows the map's tile, else the game's own tile in its
-  own colours (a dialog, past the area's edge).
+- **The columns beside the seam** (`redrawn_left_columns` 4, `redrawn_right_columns` 3): the
+  metatile the game draws next (hidden at the left, or past the right edge with a fine x) shares
+  its attribute byte with the metatile beside it, and the game writes the whole byte for the
+  incoming one: screen columns 1-3 at the left, 29-31 at the right as the camera's column modulo
+  4 has it, show their own tiles in the incoming metatile's colours, a band of the wrong palette
+  at the 4:3 edge (a red band down a yellow path in the owner's movies of 2026-12-30 and
+  2026-12-31, Leaf). The decoder redraws those columns: the map's tile and palette where the game
+  shows the map's tile, else the game's own tile in its own colours (a dialog, the status bar,
+  past the area's edge).
+- **The status bar's split** (`decodes_split_strips`, `ends_rows_at_splits`): the IRQ on line 191
+  (`$F55B`, `$2006` = `$2B00`) shows the status bar's first row from its fine Y 2, six lines
+  (191-196, the box's top frame) of which the PPU keeps no row (it keeps a row on its fine Y 1
+  line). The core notes the split (a second `$2006` write of a visible line changing the scroll
+  down) and, for this decoder, ends the playfield's rows at it: the strip under the playfield's
+  last row (1 to 7 lines, as the camera's height has it) gets its margins down to the split line
+  and no further; the six lines of the box's first row keep the PPU's centre whole (no redrawn
+  columns) and empty margins, as the screen's top lines above the first row kept.
 - **The frame's settings** (`wide_nmi`, `$F417` in place of `JSR $F6AD`): the margin asked for
   (the host's, whole tiles), the objects' margin (below), the CPU time (`no_slowdown`), then the
   game's call. The extents stay as Zaxnes powers them on.
@@ -168,6 +177,37 @@ nametables the same after a played run, but for the hooks' return addresses on t
     IRQ `$F4E5`, the other nametable's rows 0-8) leaves the map going on row for row under it,
     but a first try drawing the map's tiles there showed wrong pictures (the dialog's rows use
     other pattern tiles), so the margins stay empty beside the dialog.
+
+- Owner's movie of 2026-12-31, the status bar (frames 304, 1481, 2120 and the towns), in the core
+  (`ppu/mod.rs`, `ppu/tiles.rs`, `wide_decode/crystalis.rs`; Zaxnes commit `ecfd0325`), none in
+  the pack (rebuilt, byte for byte the same): the box's top
+  frame and the top of LIFE and LV covered by the map, its left and right frame sides missing.
+  Cause: the split to `$2B00` at fine Y 2 on line 191 leaves the box's first row uncaptured; the
+  playfield's last row and its strip went on down to the box's second row (line 197), and the
+  redrawn columns of that band (1-3 and 29-31, from the strip's map tiles) were painted over the
+  box's corners and sides (before the redrawn columns became 4 and 3, column 1 and 31 showed
+  nothing there). Fixed: the rows end at the split, its six lines keep the PPU's centre and empty
+  margins; the same for the dialog box's first rows (split on line 9 or 10, fine Y 2) and for the
+  lines above the first row kept at the screen's top. The redrawn columns 4 and 3 and the strips
+  are kept: with the rows ending at the split they never reach the status rows, whose redrawn
+  columns are their own nametable tiles in their own colours. Checked:
+  - the wide picture (`-2d.png`, margins 128, 64 and 24) against the original's (the same state,
+    widescreen 0) line by line at frames 304, 1481 and 2120: lines 191-196 the same in the
+    centre (were 34 to 48 pixels off in columns 1-3 and 29-31), the box whole with its frame,
+    its margins empty (the backdrop); every other centre pixel the same but for the redrawn seam
+    columns and the margin sprites' line; at frame 304 the dialog's top lines (10-15) and the
+    screen's top lines (0-2) the same as the original now too (were off in the redrawn columns);
+  - frame 1481: no red band down the path, the margins reach the split line; frame 2120: the
+    margins go down to the split line, no band beside the box;
+  - the movie replayed whole (2357 frames, margin 128): CPU RAM after every frame the same as
+    with the core before the fix (the split note changes no emulation);
+  - margin 0 (from the frame-1481 state, 700 frames walking down, right, up, left, options 0 and
+    1) against the ROM without the patches: CPU RAM the same every frame but the stack and one
+    byte, `$0243`, the x of a hidden sprite (y 240) the hack does not write (as before the fix:
+    the core before it gives the same trace);
+  - the other decoders (Kirby, Ninja Gaiden III, Super Mario Bros. 3) are not touched: the rows
+    end at the splits only for a decoder that asks; the core's library tests and the tile,
+    rendering, smooth scrolling and state tests pass.
 
 ### A. `src/wide.s`
 
