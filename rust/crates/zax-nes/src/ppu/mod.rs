@@ -595,6 +595,18 @@ pub struct Ppu2C02 {
     /// redraws at the left edge
     /// ([`crate::wide_decode::MarginDecoder::redrawn_left_columns`]).
     redrawn_to: [i16; 30],
+    /// The visible lines of the frame being drawn from which a second `$2006` write during the
+    /// rendering changed the scroll down (a raster split), one bit a line: the line the write
+    /// lands in, or the next when it lands past the line's pixels (dot 256 on). Kept for every
+    /// game, read only for a decoder that asks
+    /// ([`crate::wide_decode::MarginDecoder::ends_rows_at_splits`]).
+    split_lines: [u64; 4],
+    /// The split lines the rows of the frame just decoded end at ([`Ppu2C02::split_lines`] when
+    /// its decoder asks, else none), and the lines from one of them to the next row the PPU kept:
+    /// the uncaptured rows of a split whose fine Y started past 1 (Crystalis' status bar, whose
+    /// first row shows from its fine Y 2), whose centre stays the PPU's and margins empty.
+    row_breaks: [u64; 4],
+    uncaptured_lines: [u64; 4],
     /// The margin decoder's own background palette for the frame, for the decoded tiles in
     /// sub-palettes 4-7 ([`crate::wide_decode::MarginDecoder::margin_palette`]).
     margin_palette: Option<[u8; 16]>,
@@ -796,6 +808,9 @@ impl Ppu2C02 {
             captured_rows: [None; 31],
             redrawn_from: [256; 30],
             redrawn_to: [0; 30],
+            split_lines: [0; 4],
+            row_breaks: [0; 4],
+            uncaptured_lines: [0; 4],
             frame_vertical_margin: 0,
             centre_lines: (0, 240),
             hides_overscan: false,
@@ -3662,6 +3677,29 @@ impl Ppu2C02 {
         }
     }
 
+    /// Notes a second `$2006` write of a visible line that changed the scroll down (the line, dot
+    /// and `v` it was made at): a raster split, from the line the write lands in, or the next one
+    /// when it lands from dot 256 on (`v` then held the next line's scroll already). The row
+    /// capture keeps a row on its fine Y 1 line only; a split to a fine Y past 1 (Crystalis'
+    /// status bar, `$2B00` at fine Y 2 on line 191) leaves its first row uncaptured, and the
+    /// row above it would otherwise seem to go on down to the next row kept.
+    #[cold]
+    #[inline(never)]
+    fn note_split_write(&mut self, (scanline, dot, previous): (i32, i32, u16)) {
+        if !(0..VISIBLE_SCANLINES).contains(&scanline) || !self.rendering_enabled() {
+            return;
+        }
+        if (previous ^ self.v) & 0x7BE0 == 0 {
+            return; // The same line's scroll down: no split.
+        }
+        let line = scanline + i32::from(dot >= 256);
+        if let Ok(line) = usize::try_from(line) {
+            if let Some(word) = self.split_lines.get_mut(line / 64) {
+                *word |= 1 << (line % 64);
+            }
+        }
+    }
+
     /// What the palette RAM drives onto the PPU's data bus: six bits, and only the two colour
     /// bits of a grey when PPUMASK's greyscale bit is set (REQ-CORE-047).
     ///
@@ -3848,6 +3886,8 @@ impl Ppu2C02 {
                     self.post_address_load();
                 } else if self.write_toggle {
                     self.t = (self.t & 0xFF00) | u16::from(value);
+                    // Before the delayed load below, which may run dots and load `v` itself.
+                    let split_from = (self.scanline, self.dot, self.v);
                     if (self.dot == 257 || self.dot == *self.vertical_copy_dots().end())
                         && self.fetching()
                     {
@@ -3886,6 +3926,7 @@ impl Ppu2C02 {
                         self.palette_load_corruption(previous);
                     }
 
+                    self.note_split_write(split_from);
                     // A CPU write reaches the row of the line it is made in (R2-005).
                     self.v_row_start = self.v;
                     self.v_row_next = self.v;

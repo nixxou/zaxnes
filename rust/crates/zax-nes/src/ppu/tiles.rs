@@ -105,6 +105,9 @@ impl Ppu2C02 {
         self.hides_overscan = false;
         self.redrawn_from = [256; 30];
         self.redrawn_to = [0; 30];
+        self.split_lines = [0; 4];
+        self.row_breaks = [0; 4];
+        self.uncaptured_lines = [0; 4];
         self.margin_palette = None;
         self.tiles.set_extra_columns(0);
         self.mask_x = 0;
@@ -130,6 +133,9 @@ impl Ppu2C02 {
         self.hides_overscan = false;
         self.redrawn_from = [256; 30];
         self.redrawn_to = [0; 30];
+        self.split_lines = [0; 4];
+        self.row_breaks = [0; 4];
+        self.uncaptured_lines = [0; 4];
         self.margin_palette = None;
     }
 
@@ -421,6 +427,7 @@ impl Ppu2C02 {
         memory: &DecoderMemory<'_>,
         cart: Option<&Cartridge>,
     ) {
+        self.set_row_breaks(decoder);
         let extra = self.frame_margin / 8;
         if extra == 0 {
             self.find_playfield_end(decoder, memory, cart);
@@ -716,6 +723,7 @@ impl Ppu2C02 {
 
     fn rows_to_decode(&self) -> Vec<(usize, CapturedRow, bool)> {
         let mut rows = Vec::with_capacity(32);
+        let row_ends = self.row_ends();
         for (index, captured) in self.captured_rows.iter().enumerate() {
             let Some(captured) = *captured else {
                 continue;
@@ -732,6 +740,9 @@ impl Ppu2C02 {
             let strip = captured.y + 8;
             if next_y <= strip || next_y >= strip + 8 {
                 continue;
+            }
+            if row_ends[index] <= strip {
+                continue; // A split ends the playfield before it ([`Ppu2C02::row_breaks`]).
             }
             let v = captured.row.v;
             let v = match (v >> 5) & 0x1F {
@@ -760,6 +771,8 @@ impl Ppu2C02 {
     /// The picture line each background row's records stop at in the wide picture: the start
     /// of the next row the PPU kept, when it comes before the row's end (a split's row, the
     /// status bar, begins higher than the row above it ends), by row number.
+    /// Or, for a decoder that asks ([`Ppu2C02::row_breaks`]), the first split under the row's
+    /// line of fine Y 1 when it comes first.
     fn row_ends(&self) -> [i16; 31] {
         let mut ends = [i16::MAX; 31];
         let mut next = i16::MAX;
@@ -769,7 +782,53 @@ impl Ppu2C02 {
                 next = row.y;
             }
         }
+        if self.row_breaks != [0; 4] {
+            for (end, row) in ends.iter_mut().zip(self.captured_rows.iter()) {
+                let Some(row) = row else {
+                    continue;
+                };
+                let first =
+                    (i32::from(row.y) + 2..240).find(|&line| line_set(&self.row_breaks, line));
+                if let Some(line) = first.and_then(|line| i16::try_from(line).ok()) {
+                    *end = (*end).min(line);
+                }
+            }
+        }
         ends
+    }
+
+    /// The splits the rows of the frame just run end at, and the lines from each to the next row
+    /// the PPU kept, when `decoder` asks ([`MarginDecoder::ends_rows_at_splits`]); none
+    /// otherwise. A captured row starts on the line before its fine Y 1 line, so one starting
+    /// on the split's line or the line before (a split to fine Y 0 or 1) leaves nothing
+    /// uncaptured. The screen's top counts as a split: the lines above the first row kept (a
+    /// fine Y past 1 at the frame's start) had the redrawn columns of their band, with no record
+    /// under them (the three top lines of the owner's movie of 2026-12-31, frame 304).
+    fn set_row_breaks(&mut self, decoder: &dyn MarginDecoder) {
+        self.row_breaks = [0; 4];
+        self.uncaptured_lines = [0; 4];
+        if !decoder.ends_rows_at_splits() {
+            return;
+        }
+        self.row_breaks = self.split_lines;
+        // The frame's top too: a first row whose fine Y starts past 1 is not kept either.
+        let top = std::iter::once(0);
+        for split in top.chain((1..240).filter(|&line| line_set(&self.split_lines, line))) {
+            let next = self
+                .captured_rows
+                .iter()
+                .flatten()
+                .map(|row| i32::from(row.y))
+                .find(|&y| y >= split - 1)
+                .unwrap_or(240);
+            for line in split..next {
+                if let Ok(line) = usize::try_from(line) {
+                    if let Some(word) = self.uncaptured_lines.get_mut(line / 64) {
+                        *word |= 1 << (line % 64);
+                    }
+                }
+            }
+        }
     }
 
     /// The picture line `record` stops at in the wide picture: a background row stops where the
@@ -1767,6 +1826,13 @@ impl Ppu2C02 {
         // And from the right columns a decoder redraws, band by band.
         // And up to the left columns a decoder redraws: the centre's x range, by picture row.
         let centre = |row: usize| -> (i32, i32) {
+            // The uncaptured lines of a split keep the PPU's centre whole: no record shows them.
+            let line = row
+                .checked_sub(margin_y)
+                .and_then(|line| i32::try_from(line).ok());
+            if line.is_some_and(|line| line_set(&self.uncaptured_lines, line)) {
+                return (composed_from, SCREEN_WIDTH_I32);
+            }
             let band = row.checked_sub(margin_y).map(|line| line / 8);
             let to = band.and_then(|band| self.redrawn_to.get(band));
             let from = band.and_then(|band| self.redrawn_from.get(band));
@@ -2013,4 +2079,16 @@ const fn sprite_priority(index: i32) -> i32 {
     } else {
         index % 64
     }
+}
+
+/// Whether picture line `line` (0..240) is set in the line bits `lines`.
+fn line_set(lines: &[u64; 4], line: i32) -> bool {
+    usize::try_from(line)
+        .ok()
+        .and_then(|line| {
+            lines
+                .get(line / 64)
+                .map(|word| word & (1 << (line % 64)) != 0)
+        })
+        .unwrap_or(false)
 }

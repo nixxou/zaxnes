@@ -163,6 +163,16 @@ impl MarginDecoder for Crystalis {
     fn decodes_split_strips(&self) -> bool {
         true
     }
+
+    /// The status bar's split (`$F55B`, `$2006` = `$2B00` from the IRQ on line 191) starts its
+    /// first row at fine Y 2, which the PPU keeps no row of: the playfield's last row and its
+    /// strip went on down to the status bar's second row, six lines of map over the box's top
+    /// frame, and the redrawn columns 1-3 and 29-31 of that band showed the map there instead of
+    /// the box's corners and sides (movie of 2026-12-31, frames 304, 1481, 2120). The rows end at
+    /// the split; its six lines keep the PPU's centre and empty margins.
+    fn ends_rows_at_splits(&self) -> bool {
+        true
+    }
 }
 
 /// The palette the game's attribute bytes give the nametable tile at `address`.

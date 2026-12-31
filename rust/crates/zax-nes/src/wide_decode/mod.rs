@@ -366,6 +366,16 @@ pub trait MarginDecoder: Sync {
         false
     }
 
+    /// Whether the rows end at the raster splits the PPU saw (a second `$2006` write of a visible
+    /// line changing the scroll down) and not only where the next row it kept begins: a split to
+    /// a fine Y past 1 leaves its first row uncaptured (the PPU keeps a row on its fine Y 1
+    /// line), which the row above, and the strip under it, would otherwise cover. The lines from
+    /// such a split to the next row kept keep the PPU's centre (no redrawn columns) and empty
+    /// margins. Off by default: no other decoder was checked with it.
+    fn ends_rows_at_splits(&self) -> bool {
+        false
+    }
+
     /// The fewest rows of a frame the decoder must place for any of them to get margins: a
     /// screen that is not the game's (an intro, with the last room played still in the battery
     /// RAM) can have a blank row or two that happen to match that room, while a room shown has

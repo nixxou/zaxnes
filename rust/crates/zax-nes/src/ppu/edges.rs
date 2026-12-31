@@ -521,6 +521,7 @@ impl Ppu2C02 {
         if is_palette_address(previous) {
             self.palette_load_corruption(previous);
         }
+        self.note_split_write((self.scanline, self.dot, previous));
         self.v_row_start = self.v;
         self.v_row_next = self.v;
         self.notify_address_bus_without_read(self.v & 0x3FFF, cart);
