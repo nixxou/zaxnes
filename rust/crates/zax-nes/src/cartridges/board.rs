@@ -755,7 +755,30 @@ impl Mapper for Board {
             Board::IrqBoard(IrqBoard::Drip(board)) => board.substitutes_background_tiles(),
             #[cfg(feature = "board-682")]
             Board::IrqBoard(IrqBoard::Rainbow(board)) => board.substitutes_background_tiles(),
+            #[cfg(feature = "board-mxm")]
+            Board::IrqBoard(IrqBoard::Mxm(board)) => board.substitutes_background_tiles(),
             _ => false,
+        }
+    }
+
+    /// The MXM-1 alone (lot WAG-FORMERDAWN): its background rows as its substitution draws them.
+    #[cfg(feature = "board-mmc5-exattr-split")]
+    fn captured_background_rows(
+        &self,
+        memory: &CartridgeMemory,
+        address: u16,
+        tile: u8,
+        pattern_table: u16,
+    ) -> Option<[[u8; 3]; 8]> {
+        match self {
+            #[cfg(feature = "board-mxm")]
+            Board::IrqBoard(IrqBoard::Mxm(board)) => {
+                board.captured_background_rows(memory, address, tile, pattern_table)
+            }
+            _ => {
+                let _ = (memory, address, tile, pattern_table);
+                None
+            }
         }
     }
 

@@ -1427,7 +1427,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 289] = [
+const CATALOGUE: [BuiltinPatch; 290] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -7448,6 +7448,29 @@ const CATALOGUE: [BuiltinPatch; 289] = [
         zone_data: true,
         idle_loop: Some((0xFCAE, 0xFCB1)),
     },
+    // FORMERDAWN_ENTRY_START
+    BuiltinPatch {
+        name: FORMER_DAWN,
+        game: "Former Dawn",
+        rom_name: "Former Dawn (demo v3.2, Mesen build)",
+        // The Mesen build of the demo (Something Nerdy's MXM-1, mapper 800), NES 2.0 header
+        // excluded. A hack pack (`formerdawnwide`, `tools/build.py --pack`): the code in the zone
+        // fantome with its data at $3000 (the board keeps $5000-$5FFF), the hooks checked and
+        // applied by the core. The margins are the game's own four nametables (512 x 480 of
+        // metatiles the board draws, captured row by row: `Mxm::captured_background_rows`).
+        source_crc: 0x6A92_7AE7,
+        bps: &[],
+        pack_file: "formerdawn-widescreen.zxpk",
+        options: FORMER_DAWN_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: None,
+    },
+    // FORMERDAWN_ENTRY_END
 ];
 
 /// Name of the Little Samson (USA) widescreen patch.
@@ -11536,25 +11559,9 @@ pub const FORMER_DAWN: &str = "Former Dawn";
 
 /// The hacks of the host alone (lot FD-SMOOTH): no byte of the ROM changed, their options read
 /// by the core only. Kept apart from the catalogue, whose every entry patches the ROM or brings a
-/// hack pack; found by the ROM's data CRC ([`host_hack_for`]).
-static HOST_HACKS: [BuiltinPatch; 1] = [BuiltinPatch {
-    name: FORMER_DAWN,
-    game: "Former Dawn",
-    rom_name: "Former Dawn (demo v3.2, Mesen build)",
-    // The Mesen build of the demo (a Something Nerdy MXM board), NES 2.0 header excluded: the
-    // game's camera is read from its RAM (`wide_decode::former_dawn`).
-    source_crc: 0x6A92_7AE7,
-    bps: &[],
-    pack_file: "",
-    options: FORMER_DAWN_OPTIONS,
-    after_other_way_state: None,
-    advanced: false,
-    boot_window: None,
-    boot_window_keeps_prg_ram: false,
-    boot_zone: false,
-    zone_data: false,
-    idle_loop: None,
-}];
+/// hack pack; found by the ROM's data CRC ([`host_hack_for`]). Empty since lot WAG-FORMERDAWN:
+/// Former Dawn, its only one, has a hack pack in the catalogue.
+static HOST_HACKS: [BuiltinPatch; 0] = [];
 
 /// The options of the Former Dawn hack: aids of the host only (bit 8 and up), the ROM untouched.
 const FORMER_DAWN_OPTIONS: &[HackOption] = &[
@@ -15040,7 +15047,7 @@ mod tests {
             );
             assert!(crate::wide_decode::camera_for_rom(patch.source_crc).is_some());
         }
-        assert_eq!(host_hack_for(0x6A92_7AE7).map(|patch| patch.name), Some(FORMER_DAWN));
+        assert!(host_hack_for(0x6A92_7AE7).is_none());
     }
 
     #[test]
