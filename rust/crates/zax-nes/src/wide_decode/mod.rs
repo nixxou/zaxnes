@@ -247,6 +247,17 @@ pub trait MarginDecoder: Sync {
         false
     }
 
+    /// Whether a row the decoder handles with nothing in its margins shows nothing past the
+    /// screen's edges at all (`false` by default). With a fine X the centre's first column starts
+    /// left of the screen and the 33rd one fetched ends right of it: on such a row their pixels
+    /// past the edges are cleared (the 33rd column kept for its pixels on the screen), so that a
+    /// boss the game draws in the nametables and moves with its own scroll does not show a sliver
+    /// of itself, or of its wrapped copy, in a margin it leaves empty (Super C, the owner's movies
+    /// mv9 and mv11).
+    fn clips_empty_rows(&self) -> bool {
+        false
+    }
+
     /// How many of the centre's rightmost columns the decoder redraws on the rows it decodes
     /// (0 by default): a game that shows there colours of the column it is drawing next (Super
     /// Mario Bros. 3: the attributes it writes ahead of the right edge also cover the visible

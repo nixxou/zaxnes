@@ -27,6 +27,22 @@ fn column_x(column: i32, fine_x: i32) -> i16 {
     ((8 * column) - fine_x).max(0) as i16
 }
 
+/// Clears the pixels of background record `record` outside the screen's 256 columns (it is
+/// never flipped): bit 7 of each row's byte is its leftmost pixel.
+fn clip_to_screen(record: &mut TileRecord) {
+    let x = i32::from(record.x);
+    // The record's pixel columns 0-7 kept: those whose screen x is in 0..256.
+    let first = (-x).clamp(0, 8);
+    let end = (256 - x).clamp(0, 8);
+    let mut row_mask = 0u64;
+    for column in first..end {
+        row_mask |= 1 << (7 - column);
+    }
+    let mask = row_mask * 0x0101_0101_0101_0101;
+    record.plane0 &= mask;
+    record.plane1 &= mask;
+}
+
 /// In the wide picture's palette entries, the first of the margin palette's (after the 32 of the
 /// PPU's).
 const MARGIN_ENTRIES: u8 = 0x20;
@@ -445,6 +461,9 @@ impl Ppu2C02 {
         let first_right = masking.map_or(32, |sprites| i32::from(sprites.x.clamp(8, 248)) / 8);
         let first_right = first_right.min(32 - decoder.redrawn_right_columns().clamp(0, 31));
         let mut decoded_rows = [false; 31];
+        // The decoded rows with empty margins whose edge columns are cut at the screen's edges.
+        let clips = decoder.clips_empty_rows();
+        let mut clipped_rows = [false; 31];
         let mut redrawn_from = [256i16; 30];
         let mut redrawn_to = [0i16; 30];
         let mut tiles = Vec::new();
@@ -496,6 +515,9 @@ impl Ppu2C02 {
             }
             decoded_above = Some(row_index);
             decoded_rows[row_index] = true;
+            if fine_x > 0 && clips && !tiles.iter().any(|tile| tile.kept(host_options)) {
+                clipped_rows[row_index] = true;
+            }
             let end = (captured.y + 8).min(row_ends[row_index]);
             self.playfield_end = Some(self.playfield_end.map_or(end, |last| last.max(end)));
             if let Some(to) = redrawn_to.get_mut(row_index).filter(|_| left_columns > 0) {
@@ -546,6 +568,7 @@ impl Ppu2C02 {
         let (edge_rows, centre_lines) = if placed < decoder.minimum_rows() {
             records.clear();
             decoded_rows = [false; 31];
+            clipped_rows = [false; 31];
             redrawn_from = [256; 30];
             redrawn_to = [0; 30];
             self.playfield_end = None;
@@ -580,7 +603,18 @@ impl Ppu2C02 {
             }
             !decoded_rows.get(row).copied().unwrap_or(false)
                 || (first_centre..first_right).contains(&column)
+                || (column == 32 && clipped_rows.get(row).copied().unwrap_or(false))
         });
+        // A row with empty margins the decoder wants cut at the edges: the pixels of its first
+        // column left of the screen, and of its 33rd right of it, cleared (transparent).
+        if clipped_rows.iter().any(|clipped| *clipped) {
+            for record in self.tiles.records_mut().iter_mut().filter(|record| record.background) {
+                let row = usize::try_from(record.index / row_width).unwrap_or(usize::MAX);
+                if clipped_rows.get(row).copied().unwrap_or(false) {
+                    clip_to_screen(record);
+                }
+            }
+        }
         for record in records {
             self.tiles.add(record);
         }
@@ -2123,4 +2157,26 @@ fn line_set(lines: &[u64; 4], line: i32) -> bool {
                 .map(|word| word & (1 << (line % 64)) != 0)
         })
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{clip_to_screen, TileRecord};
+
+    #[test]
+    fn a_clipped_record_keeps_its_pixels_on_the_screen_only() {
+        let full = TileRecord::new(u64::MAX, u64::MAX, -3, 8, 0, false, false, false, 0, true);
+        let mut left = full;
+        clip_to_screen(&mut left);
+        // x -3: its pixel columns 0-2 are left of the screen, 3-7 (bits 4-0) kept.
+        assert_eq!(left.plane0, 0x1F1F_1F1F_1F1F_1F1F);
+        assert_eq!(left.plane1, left.plane0);
+        let mut right = TileRecord { x: 253, ..full };
+        clip_to_screen(&mut right);
+        // x 253: columns 0-2 (bits 7-5) on the screen.
+        assert_eq!(right.plane0, 0xE0E0_E0E0_E0E0_E0E0);
+        let mut inside = TileRecord { x: 100, ..full };
+        clip_to_screen(&mut inside);
+        assert_eq!(inside, TileRecord { x: 100, ..full });
+    }
 }

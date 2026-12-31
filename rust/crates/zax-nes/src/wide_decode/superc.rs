@@ -67,6 +67,19 @@ const IRQ_TYPE: u16 = 0x0027;
 const BOSS_IRQS: [u8; 11] = [
     0x01, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0F,
 ];
+/// `$26`: the nametables' mirroring the game writes to the MMC3 (0 vertical, 1 horizontal).
+const NT_MIRRORING: u16 = 0x0026;
+/// `$45`: the scanline of the first IRQ of the split screen (`SCANLINE_IRQ_1`).
+const SCANLINE_IRQ_1: u16 = 0x0045;
+/// Level 1's helicopter's IRQ handlers (`irq_handler_01_ptr_tbl`).
+const HELICOPTER_IRQ: u8 = 0x01;
+/// `$61`: `SCREEN_SCROLL_TYPE`, 0 while the level scrolls across.
+const SCROLL_TYPE: u16 = 0x0061;
+/// `$8C`: `X_TILE_ROUTINE`, the next of the level's tile routines run at set camera places.
+const X_TILE_ROUTINE: u16 = 0x008C;
+/// Level 3's: 3 once its routine 2 has set the fortress wall's CHR banks, until routine 3 gives
+/// the level's back.
+const LEVEL_3_FIGHT_TILES: u8 = 3;
 const X_SCREEN: u16 = 0x0063;
 const Y_SCREEN: u16 = 0x0082;
 const HEIGHT: u16 = 0x0088;
@@ -126,6 +139,14 @@ impl Level<'_> {
 }
 
 impl MarginDecoder for SuperC {
+    /// A boss's rows with empty margins: level 1's helicopter and level 2's tank are drawn in the
+    /// nametables and moved by their own fine scroll, which showed a sliver of the helicopter's
+    /// wrapped copy and of the tank's platform past the screen's left edge (the owner's movies
+    /// mv9 and mv11).
+    fn clips_empty_rows(&self) -> bool {
+        true
+    }
+
     fn decode_row(
         &self,
         memory: &DecoderMemory<'_>,
@@ -158,12 +179,45 @@ impl MarginDecoder for SuperC {
             width: i32::from(memory.ram(WIDTH)),
             height: i32::from(memory.ram(HEIGHT)),
         };
+        // Level 1's boss: above the scanline split the frame's own scroll moves the helicopter
+        // (`X_SCROLL`/`Y_SCROLL` are its place), the floor under the split being drawn by the IRQ
+        // from `$2240` with no scroll. Those rows are the helicopter's picture whatever they
+        // match: its blank sky matched the empty screen above the arena and the arena's own
+        // screen alike, and the margins showed the level's screen right of the arena (a block of
+        // wrong tiles beside the playfield) or the nametables' pieces of the helicopter (the
+        // owner's movie mv9). Their margins are empty, as the original shows nothing past the
+        // screen.
+        if memory.ram(IRQ_TYPE) == HELICOPTER_IRQ
+            && row.line <= i32::from(memory.ram(SCANLINE_IRQ_1))
+        {
+            return true;
+        }
         let tile_row = i32::from(row.coarse_y());
         if !(0..30).contains(&tile_row) {
             return false;
         }
         let camera = (i32::from(memory.ram(X_SCREEN)) << 8) | i32::from(memory.ram(X_SCROLL));
         let first_column = resolve_ring(row.ring_x(), 512, camera) >> 3;
+        // The levels one screen across never scroll across: a row scrolled across is a boss's
+        // picture moved by its own split scroll (level 2's tank and its platform, between the
+        // IRQs of `irq_handler_0c_ptr_tbl`). Its brown platform matched the arena's floor on 27
+        // columns once moved 40 pixels, and the floor's columns past the screen filled the right
+        // margin as if the platform overflowed (the owner's movie mv11). Margins empty.
+        if level.width <= 2 && (row.ring_x() & 0xFF) != (camera & 0xFF) {
+            return true;
+        }
+        // Level 3, the one level one screen high, stops its scroll across only for its fortress
+        // wall (bank 6 `level_3_run_tile_routine`, screen `$0E`: `SCREEN_SCROLL_TYPE` 1 and the
+        // background's CHR banks `$12`/`$14` and palettes of the fight, the level's own given back
+        // at `$0E02`, the first pixel the scroll goes on once the wall falls: `X_TILE_ROUTINE` 3
+        // until then) and for its last screen. The level's other screens drawn with the fight's
+        // tiles are a checker of wrong tiles (the rocks past the wall, the jungle behind it: the
+        // owner's movie mv12): margins empty, as the original shows nothing past the screen.
+        if level.height == 1
+            && (memory.ram(SCROLL_TYPE) != 0 || memory.ram(X_TILE_ROUTINE) == LEVEL_3_FIGHT_TILES)
+        {
+            return true;
+        }
         // The screen down: `Y_SCREEN` from the scroll's row down, the next one above it; the
         // scroll's own row is tried both ways.
         let y_screen = i32::from(memory.ram(Y_SCREEN));
@@ -208,14 +262,41 @@ impl MarginDecoder for SuperC {
             // Rows of the same screen as the decoded one, for the ring's check.
             level.tile_at(world, screen_y, nametable_row)
         };
+        // With the horizontal mirroring (`NT_MIRRORING` 1: the climbing and overhead parts, and
+        // every boss's screen that stops the scroll across) the two nametables across are one: a
+        // margin column of the ring is a column of the centre, never the margin's place. Level 3's
+        // fortress wall showed its cannon (drawn by the game in the nametables) again 256 pixels
+        // to the left, the floor's repeated screen matching that column (the owner's movie mv12),
+        // and level 1's helicopter left pieces of itself beside the playfield (mv9).
+        let ring_holds_margins = memory.ram(NT_MIRRORING) == 0;
+        // The levels one screen across (2, 6 and 7, two screens wide in the layout) keep in their
+        // second column no screen of the level: level 2's `$0E` beside its boss is the tank's
+        // moving platform, drawn by the game in the other nametable (the owner's movies mv10 and
+        // mv11: the platform and the tank's top in the right margin), `$0F` beside its start,
+        // level 6's `$0B` beside its boss. The camera never goes there: margins empty.
+        let only_screen = (level.width <= 2).then(|| i32::from(memory.ram(X_SCREEN)));
+        // A boss's screen is where the level ends, or where the scroll waits for the boss to
+        // fall: the screens right of it are never shown while it stands (level 1's `$11` right of
+        // the helicopter's arena, level 5's `$11` right of the Krypto-Crustacean's, a checker of
+        // the wrong tiles with the fight's CHR banks). Margins empty there; the level the players
+        // came through stays on the left.
+        let arena_end = BOSS_IRQS
+            .contains(&memory.ram(IRQ_TYPE))
+            .then(|| (i32::from(memory.ram(X_SCREEN)) + 1) * 32);
         for column in columns {
             let world = first_column + column;
+            if only_screen.is_some_and(|screen_x| world.div_euclid(32) != screen_x)
+                || arena_end.is_some_and(|end| world >= end)
+            {
+                continue;
+            }
             let Some(layout) = level.tile_at(world, screen_y, tile_row) else {
                 continue;
             };
             // A column the nametables hold for this very place shows what the game drew there
             // (a turret destroyed); its colours are the level's.
-            let (tile, palette) = if megaman::column_is_current(memory, *row, column, world, &tile_at)
+            let (tile, palette) = if ring_holds_margins
+                && megaman::column_is_current(memory, *row, column, world, &tile_at)
             {
                 let (tile, _) = megaman::nametable_tile(memory, *row, column);
                 (tile, layout.1)
