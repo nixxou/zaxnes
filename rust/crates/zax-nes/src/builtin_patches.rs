@@ -8759,6 +8759,17 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         bit: 4,
         default: false,
     },
+    // The game's crowding flicker gone: its sprite build takes no back player out of the sort
+    // list on even frames (bank 5 $80A1, JSR $8125; with the margins the copy's `wide_flicker`
+    // reads the bit), the pictures having no 8-sprites-per-line limit. The CPU team's active
+    // player keeps his odd-frame blink ($C12E-$C149): it is the game's only marker of him.
+    HackOption {
+        key: "no_flicker",
+        label: "No flicker (the CPU's active player still blinks)",
+        label_fr: "Sans clignotement (le joueur actif de l'ordinateur clignote toujours)",
+        bit: 11,
+        default: false,
+    },
 ];
 
 /// Name of the Gremlins 2: The New Batch (USA) widescreen patch.
