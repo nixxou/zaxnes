@@ -1292,6 +1292,7 @@
 6A74FF62 Legend of Zelda, The (Europe) (SameRegion)
 6A7BF037 -
 6A88579F Jeopardy! Junior Edition (USA) (Exact)
+6A927AE7 -
 6AA4574C -
 6ABAD366 Bases Loaded (USA) (Rev 2) (Exact)
 6AE69227 Sou Setsu Ryuu III - The Rosetta Stone (Japan) (Exact)
@@ -2041,6 +2042,7 @@ A7682169 -
 A781FFAA Free Fall (USA) (Proto) (Exact)
 A7A82B60 -
 A7B0536C Don Doko Don 2 (Japan) (Exact)
+A7B290D4 -
 A7D3635E Nekketsu Kouha Kunio-kun (Japan) (Exact)
 A7DE65E4 Predator (USA) (Exact)
 A7E784ED -
@@ -2628,6 +2630,7 @@ D63B30F5 Tom & Jerry - The Ultimate Game of Cat and Mouse! (USA) (Exact)
 D679627A Spider-Man - Return of the Sinister Six (USA) (Exact)
 D67FD6A6 Kid Icarus (USA, Europe) (Rev 1) (Exact)
 D68A6F33 -
+D6985B26 -
 D6AD4E9D Pinball (Europe) (Exact)
 D6BBD8BA Tennis (Japan, USA) (SameRegion)
 D6EFAB8D Solomon's Key 2 (Europe) (OtherRegion)
@@ -2720,6 +2723,7 @@ DCC74EF2 Mega Man 6 (USA) (SameRegion)
 DCCAC6D9 Punch-Out!! (Japan) (Gold Edition) (OtherRegion)
 DCD8D6F4 -
 DCDF06DE -
+DCEB3E40 -
 DCEC4A59 Gremlins 2 - The New Batch (USA) (SameRegion)
 DD062F9C R.C. Pro-Am (USA) (Exact)
 DD29FD59 Family Mahjong II - Shanghai e no Michi (Japan) (Exact)
