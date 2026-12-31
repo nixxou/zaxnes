@@ -93,6 +93,24 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   high byte (`$F318`); the block breaker's screen x is 16-bit, 0 off the 4:3 screen (its
   `CMP #$14 / BCC` then skips it), the game's byte with no margin (`wide_brk`, bank 12 `$8B90`).
   The people of the towns are drawn in the margins the same way.
+- **Sprite banks of the margins' draws (owner's movie mv1)**: the sprite build loads four 1 KiB
+  sprite banks a frame, one per slot of tiles (`$0128`-`$012B`, copied to `$EE`-`$F1` at `$E46B`,
+  written by the NMI `$C0A0`); an object's picture names its slot and bank (its first byte, bank
+  10 `$81A5`), the first draw of the build that needs a slot takes it (`$81CD`) and a later one
+  needing another bank there is not drawn (`$81CA`; a side map's slot 1, `$AE`, is never taken but
+  by Firebrand, bank 4). The hack's held draws (an object in a margin, asleep, a picture) put the
+  slots back after them, so that the original game's draws after them go on as without them; but
+  a margin object's taking was then lost, and its sprites showed the tiles of whatever bank the
+  slot got: bank 0 when no draw of the game's took it (the town people at the top left and left of
+  the owner's notes, a garbled blob and a "staff", map 1, frame 211; the side maps' margin enemies
+  too, slot 3), or another object's. Now each taking of a held draw is noted (`claim_note`: the
+  slot, the bank and the second page's sprites it made) and settled at the build's end
+  (`claim_resolve`, `wide_spr_end`, after the pictures): a slot 1, 2 or 3 that no draw of the
+  game's took is given to it (no 4:3 sprite uses that slot's bank this frame); a slot the game's
+  draws took with the same bank keeps the sprites; slot 0 left free (it keeps bank 0, which the
+  pause's cursor `$E23C`, tile `$2B`, expects; on a top-down map it is Firebrand's), or a slot
+  taken with another bank, leaves them out, as the game leaves out an object it cannot draw. The
+  pictures take their banks the same way (`claim_save` / `claim_note` around each).
 - **Asleep (A3, `margin_freeze`, `margin_freeze_tint`)**: an entry made in a margin sleeps: the
   object loop skips it like an empty slot (`wide_loop`, `$87E4`: no handler, no hit, no touch), its
   bit 7 is cleared after the build (`wide_spr_end`, `$8041`), its sprites are grey on the second
@@ -170,8 +188,9 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   its handler and collisions (from the object loop's `$87E4` to its next slot, `$880F`, the game's
   time an empty slot's: `LDY`, `BEQ` taken across a page, `INC $A6`, `LDX $A6` charged; the game's
   random numbers `$E6`/`$E7` put back after it) and its draw (the sprite build's slots, `$801B` /
-  `$8031`, an empty slot's `LDA` and `BEQ` taken; the build's palette owners `$0128`-`$012B`, `$18`
-  and `$0610` put back, all its sprites on the second page). The game's work the hack stands in
+  `$8031`, an empty slot's `LDA` and `BEQ` taken; the build's sprite banks `$0128`-`$012B` (a taking
+  settled at the build's end, above), `$18` and `$0610` put back, all its sprites on the second
+  page). The game's work the hack stands in
   for is charged as the game's path takes it, instruction by instruction:
   - a list entry (`wide_entry`): across the 4:3 view the game's own tests run (out of the view in
     y, the entry is no longer waiting nor a picture); off it, the game's skip (`LDA`, `SBC`, `BNE`
@@ -403,6 +422,27 @@ The probe (`probes/`, accessors `tools/zaxnes-probe-accessors.patch`), the USA b
 - **Builds**: Europe and Japan run from power-on into map 9 at margin 128, every part found, the
   level select into maps 10 and 11.
 
+- **The owner's movie mv1 (2026-12-31, map 1, margin 128, options `525`)**, replayed with
+  `zax-harness render --movie` (the pack from `ZAXNES_PACKS_DIR`): at the notes' frame 211 the
+  two town people of the left margin (slots 14 and 17, kind `$0A`, x `$01A8` and `$0198`, camera
+  `$01C0`) drew as a garbled blob and a "staff": they need slot 1, which no draw of the game's took
+  (`$0128`-`$012B` = `14 00 16 00`); they now draw as people, slot 1 given its bank (`14 15 16
+  00`), as the same people look when they walk on the 4:3 screen (frame 2). Frame 511 the same (a
+  person at the left edge). The white band near the right edge of the notes (world x `$02E0`) is
+  the town's own map: the original draws it on the 4:3 screen at frame 511 (screen x 144-159).
+- **Side maps (the sprite banks)**: from power-on to map 4 (A through the dialogs, the level
+  select, right), options `F5`/`F1`, margin 128: against the previous pack, RAM equal at every frame
+  but `$012B`/`$F1` (slot 3 now given, 333 to 339 frames) and unused bytes below the stack; the
+  right margin's enemy (map 4, frame 7692 USA, 9649 Japan) drew garbled, now whole. The pause's
+  cursor (slot 0, bank 0) unchanged with a margin enemy shown. The Europe and Japan builds the same.
+- **Margin 0 after this fix**: the movie at margin 0 (its header's margin set to 0) and the
+  power-on runs above at margin 0 (options `0` and `F1`, USA, Europe, Japan): RAM equal to the
+  previous pack at every frame (but, Europe and Japan, 1 or 2 frames of a byte below the stack
+  pointer where an interrupt fell in the zone's code, whose addresses moved). (The harness's
+  power-on runs of the pack, the previous one too, with every option off, part from its
+  `--no-builtin-patches` run at frame 15, `$E8` 2 or 4 bytes apart: the NMI one instruction
+  apart; not studied in this lot.)
+
 **Not checked**: a shot's hit and a block's break in a margin in unstaged play (the game's camera
 keeps Firebrand near the screen's middle and his shots' range is short, so neither happens without
 the staging above); the owner's movies (none for the game); the Japanese build beyond its first
@@ -533,6 +573,19 @@ WV_DSAVE        = EXT + $650    ; the game's palette owners ($0128-$012B), $18 a
 WV_MRG          = EXT + $664    ; per slot: in the collisions by the hack's draw alone (in a margin)
 WV_MADEM        = EXT + $678    ; per slot: made by a margin's spawn (never by the original game)
 WV_RNG          = EXT + $25D    ; the game's random numbers ($E6, $E7) kept around a held slot (2)
+; The sprite banks a held draw took (the game's $81CD: the first object of the build that needs a
+; bank in one of the four sprite slots $0128-$012B takes it, later ones needing another bank are
+; not drawn). A held draw's taking is put back at once (the original game's draws after it go on as
+; without it) and noted; the build's end (claim_resolve) gives it the slot when no draw of the game
+; took it, else keeps its sprites only when the bank is the same.
+WV_CLN          = EXT + $6A0    ; the takings noted this frame
+WV_CLP0         = EXT + $6A1    ; the second page's next sprite before the held draw
+WV_CSAVE        = EXT + $6A4    ; $0128-$012B before the held draw (4)
+CLAIM_MAX       = 32
+WV_CLS          = EXT + $700    ; per taking: the slot (0-3), the bank, the second page's sprites
+WV_CLB          = EXT + $720    ; from WV_CLA to WV_CLE (x 4)
+WV_CLA          = EXT + $740
+WV_CLE          = EXT + $760
 OBJ_TABLES      = $0300
 RANDOM          = $E6           ; the game's random numbers ($C405), 16 bits
 WV_MASK         = EXT + $220    ; scratch: a rank's bit and byte
@@ -1751,6 +1804,7 @@ wide_spr_start:
     STA      WV_BUILT
     STA      WV_HELD
     STA      WV_MODE
+    STA      WV_CLN
     LDA      #$FF
     STA      WV_DOBJ
     LDA      $9D
@@ -1875,15 +1929,12 @@ wide_slot:
     STA      WV_GONE,X
     JMP      (WV_RJ)
 
-; The hack's draw of slot X, held: the game's palette owners of the build, $18 and $0610 kept
-; around it (the original game's draws after it go on as without it), its sprites all on the second
-; page (none of the game's page taken). X the slot after it.
+; The hack's draw of slot X, held: the game's sprite banks of the build ($0128-$012B), $18 and
+; $0610 kept around it (the original game's draws after it go on as without it; a bank the held
+; draw took is noted for the build's end, claim_resolve), its sprites all on the second page (none
+; of the game's page taken). X the slot after it.
 draw_held:
-    LDY      #$03
-:   LDA      $0128,Y
-    STA      WV_DSAVE,Y
-    DEY
-    BPL      :-
+    JSR      claim_save
     LDA      $18
     STA      WV_DSAVE + 4
     LDA      $0610
@@ -1895,16 +1946,101 @@ draw_held:
     HOLD_OFF
     LDA      #$00
     STA      WV_HDRAW
-    LDY      #$03
-:   LDA      WV_DSAVE,Y
-    STA      $0128,Y
-    DEY
-    BPL      :-
+    JSR      claim_note
     LDA      WV_DSAVE + 4
     STA      $18
     LDA      WV_DSAVE + 5
     STA      $0610
     LDX      SPR_SLOT
+    RTS
+
+; Before a held draw: the game's sprite banks of the build and the second page's next sprite kept.
+; Keeps X (claim_note does not).
+claim_save:
+    LDY      #$03
+:   LDA      $0128,Y
+    STA      WV_CSAVE,Y
+    DEY
+    BPL      :-
+    LDA      WV_P2
+    STA      WV_CLP0
+    RTS
+
+; After a held draw: a sprite slot it took (free before it, its bank now set: the game's $81CD) is
+; noted with the second page's sprites the draw made (at most one slot a draw, CLAIM_MAX more than
+; the held draws of a build: 19 slots and 8 pictures), and every slot put back as before.
+claim_note:
+    LDY      #$03
+@slot:
+    LDA      WV_CSAVE,Y
+    BNE      @back
+    LDA      $0128,Y
+    BEQ      @back
+    LDX      WV_CLN
+    CPX      #CLAIM_MAX
+    BCS      @back
+    STA      WV_CLB,X
+    TYA
+    STA      WV_CLS,X
+    LDA      WV_CLP0
+    STA      WV_CLA,X
+    LDA      WV_P2
+    STA      WV_CLE,X
+    INC      WV_CLN
+@back:
+    LDA      WV_CSAVE,Y
+    STA      $0128,Y
+    DEY
+    BPL      @slot
+    RTS
+
+; The build's end: each bank a held draw took, in the order of the draws. Slot 1, 2 or 3 that no
+; draw of the game took is given to it (its bank loaded by the NMI for that slot, which no sprite of
+; the 4:3 screen uses this frame; a side map's slot 1 is never taken by a held draw, $AE, and holds
+; Firebrand's bank 4); a slot taken with the same bank keeps its sprites; slot 0 left free (bank 0,
+; the pause's cursor; Firebrand's slot on a top-down map), or a slot taken with another bank (a
+; later draw of the game's, or an earlier held one), leaves them out, as the game leaves out an
+; object it cannot draw. (Before, the takings were only
+; put back: such sprites showed the tiles of whatever bank the slot got, owner's movie mv1.)
+claim_resolve:
+    LDX      #$00
+@loop:
+    CPX      WV_CLN
+    BCS      @done
+    LDY      WV_CLS,X
+    LDA      $0128,Y
+    BNE      :+
+    CPY      #$01                   ; slot 0 left free keeps bank 0, which the pause's cursor
+    BCC      @hide                  ; ($E23C, tile $2B) expects there
+    LDA      WV_CLB,X
+    STA      $0128,Y
+    BNE      @next                  ; (a bank is never 0 once taken)
+:   CMP      WV_CLB,X
+    BEQ      @next
+@hide:
+    LDA      WV_CLE,X
+    STA      WV_CLP0
+    LDY      WV_CLA,X
+    JSR      page2_hide
+@next:
+    INX
+    BNE      @loop
+@done:
+    RTS
+
+; The second page's sprites from Y to WV_CLP0 (x 4) put below the screen. Keeps X.
+page2_hide:
+@loop:
+    CPY      WV_CLP0
+    BCS      @done
+    LDA      #$F8
+    STA      PAGE2,Y
+    INY
+    INY
+    INY
+    INY
+    BNE      @loop
+@done:
     RTS
 
 ; The slot (X) and the game's temporaries of its draw ($00-$03, $10-$13) kept before the game's own
@@ -2255,11 +2391,6 @@ wide_spr_end:
     JSR      slot_save
     LDA      #$00
     STA      WV_PIDX
-    LDY      #$03
-:   LDA      $0128,Y
-    STA      WV_DSAVE,Y
-    DEY
-    BPL      :-
     LDA      $18
     STA      WV_DSAVE + 4
     LDA      $0610
@@ -2293,11 +2424,13 @@ wide_spr_end:
     LDA      #<REMOVE
     STA      OBJ_HANDLER_LO,X
     STX      SPR_SLOT
+    JSR      claim_save
     LDA      #$01
     STA      WV_PICT
     JSR      DRAW_OBJECT
     LDA      #$00
     STA      WV_PICT
+    JSR      claim_note             ; (its bank noted for claim_resolve)
     INC      WV_PIDX
     LDA      WV_PIDX
     CMP      WV_NPIC
@@ -2305,11 +2438,6 @@ wide_spr_end:
     JMP      @picture
 :
     HOLD_OFF
-    LDY      #$03
-:   LDA      WV_DSAVE,Y
-    STA      $0128,Y
-    DEY
-    BPL      :-
     LDA      WV_DSAVE + 4
     STA      $18
     LDA      WV_DSAVE + 5
@@ -2317,6 +2445,7 @@ wide_spr_end:
     LDX      WV_LEND
     JSR      slot_restore
 @asleep:
+    JSR      claim_resolve          ; the held draws' sprite banks
     LDX      #$13
 @clear:
     LDA      OBJ_TYPE,X             ; an empty slot: no margin mark
