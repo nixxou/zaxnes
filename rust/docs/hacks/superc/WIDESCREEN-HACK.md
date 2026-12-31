@@ -20,7 +20,7 @@ from the wide view's edges, the players' shots with the option `superc_attacks_4
 | Source ROM | *Super C (USA)*, MMC3 (mapper 4), 128 KiB PRG (16 banks of 8 KiB, PRG mode 0: banks 14 and 15 fixed at `$C000` and `$E000`), 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `305B4E62` |
 | Pack | `superc-usa-widescreen.zxpk` (`python -I tools/build.py <rom> --pack <out.zxpk>`, `ZAXNES_TOOLS` set to Zaxnes' `rust/tools`), format 2, NTSC, MMC3 |
-| Code | in the extension's execution zone at `$2000` (the zone fantôme, shown to instruction fetches only, from power-on), 3951 bytes in page 0 (the resident 2 KiB and page 0's 2 KiB) and 295 in page 1 (file `$2000`, shown at `$2800`-`$2FFF` while `$500B` is `$C1`: the routines called once a level or on a change, `wide_mode_change`, `wide_reset_tables`, `wide_level_tables`, the kinds' pictures' seed, through resident calls that switch the page and back); its registers and RAM at `$3000`-`$3FFF` (widescreen MMC5); the ROM keeps its size |
+| Code | in the extension's execution zone at `$2000` (the zone fantôme, shown to instruction fetches only, from power-on), 4076 bytes in page 0 (the resident 2 KiB and page 0's 2 KiB) and 295 in page 1 (file `$2000`, shown at `$2800`-`$2FFF` while `$500B` is `$C1`: the routines called once a level or on a change, `wide_mode_change`, `wide_reset_tables`, `wide_level_tables`, the kinds' pictures' seed, through resident calls that switch the page and back); its registers and RAM at `$3000`-`$3FFF` (widescreen MMC5); the ROM keeps its size |
 | Catalogue | `SUPERC_USA` in `rust/crates/zax-nes/src/builtin_patches.rs`, options `SUPERC_USA_OPTIONS`, idle loop `$FB5C`-`$FB66` |
 | Other builds | *Super C (World) (Contra Anniversary Collection)* (`6CA0B45C`, entry `SUPERC_WORLD`) and *Super C (World) (Konami Collector's Series)* (`69603DB7`, entry `SUPERC_WORLD_KCS`) by the USA pack's signatures: the same code, only bank 0's title graphics differ (38 and 111 bytes), nowhere the hack hooks, checks, or the decoder reads. *Probotector II: Return of the Evil Forces (Europe)* (`37A5EB52`, PAL) its own pack `probotector2-europe-widescreen.zxpk` (`-D PROBOTECTOR`, entry `PROBOTECTOR2_EUROPE`), which *(World) (Contra Anniversary Collection)* (`54BCF00C`, `PROBOTECTOR2_WORLD`, 19 bytes of bank 0's title differ) takes by its signatures; *Super Contra (Japan)* (`B1250D0C`) its own pack `supercontra-japan-widescreen.zxpk` (`-D JAPAN`, `SUPERCONTRA_JAPAN`). The decoder registered for every CRC, with each build's place of `level_graphic_bank_tbl` (section 9) |
 
@@ -102,11 +102,13 @@ finds them unset (`WV_MAGIC`, a state made without it).
 | the reset vector (`$FFFC`, widescreen) | `$FACA` | `wide_boot`: the game's CLD / SEI, the margin asked for, then the game's reset at `$FACC` (14 cycles more: two polls of its wait, which ends on the same cycle) |
 | the frame's logic (`$FBBC`, `JSR $E3B9`; component `margin_enemies` from here on) | | `wide_frame`: the extension's settings, then the game's |
 | enemy loop (bank 3 `$A22C`) | each enemy's routine, then its touches | `wide_enemies`: the same, each enemy's 16-bit x worked out before and after its routine; an enemy asleep in a margin moved by the scroll only; no touch outside the original screen (the shots' with them in the margins, moved, below). With no enemy in the margins (`MOBJ = 0`) the game's own loop |
-| new enemy (`$F742`) | routine 1 | the same; its 16-bit x starts at its maker's (an enemy's routine making it: its bullet, its part) or on the screen; awake |
+| new enemy (`$F742`) | routine 1 | the same; its 16-bit x starts at its maker's (an enemy's routine making it: its bullet, its part), at x 256 for the game's own read of the list (it makes them at x 0 of the 8-bit screen, the right edge plus one), or on the screen; awake |
 | slot search (`$F713`) | the last free slot, none: `$FF` | the same; none free, a margin's enemy (one past the left edge first, then the right, never the one running) gives its slot to the game's own: only a list entry the hack made (unmarked, the game makes it again at its own column) or an enemy that has been on the original screen; never a part or a shot an enemy made, nor an enemy that made one, nor a soldier the generator pushed to the wide edge (`FLAGS`, `$35F0` + slot). The game's spawns are not refused for the margins while such a victim exists |
 | movers' removal (bank 3 `$A6C0`, `$A702`) | below x 6 (and past 255, wrapped) | past the wide view's edges: `x < 6 - MOBJ` or `x >= 256 + MOBJ` |
-| level's list (bank 4 `$9150`) | read at the screen's right edge | `wide_spawn` (horizontal levels): the records moved first, then the list read ahead to the camera + 248 + `MOBJ` (two 16-pixel columns a frame at most, every column passed since the last read), the enemy made at its true place in the right margin, 16-bit, its entry marked made; the game's own read then skips the marked entries (`$9257`, `wide_list_entry`). An entry the hack cannot make (no slot to spare, not in the game's vertical window then) is made by the game at its own column, as the original does |
-| the generator (`$E91A`, bank 0 `$95BF`, `$958E`, `$9517`) | from the screen's edges | from the wide view's edges (`margin_edge_spawns`: `MEDGE = MOBJ`), the ground looked for there, the side kept, the place 16-bit |
+| level's list (bank 4 `$9150`) | read at the screen's right edge | `wide_spawn` (horizontal levels): the records moved first, then the list read ahead to the camera + 248 + `MOBJ` (two 16-pixel columns a frame at most, every column passed since the last read), the enemy made at its true place in the right margin, 16-bit (`column x 16 + 8 - camera`, up to 384), its entry marked made; the game's own read then skips the marked entries (`$9257`, `wide_list_entry`). An entry the hack cannot make (no slot to spare, not in the game's vertical window then) is made by the game at its own column, as the original does |
+| the generator (`$E91A`, bank 0 `$95BF`, `$958E`, `$9517`) | from the screen's edges | from the wide view's edges (`margin_edge_spawns`: `MEDGE = MOBJ` on the right, `min(MEDGE, 208 - MOBJ)` on the left, where the collision map still holds the level, below), the ground looked for there, the side kept, the place 16-bit |
+| the game's columns of supertiles (bank 0 set_level_scroll_screen `$9CC8`, its test of the camera against `SCREENS_DRAWN:X_SCROLL_DRAW_POINT`) | a 32-pixel column drawn when the camera reaches the draw point, 288 pixels past it | `wide_draw_ahead`: the camera taken `MOBJ - 32` ahead (none under a stomping ceiling): the nametables and their collision map `BG_COLLISION_DATA` hold the level from about `MOBJ - 224` to `256 + MOBJ` instead of -192 to 320 |
+| the rows of the vertical scroll (`prep_y_scroll_write` `$EE43`) | the tiles past the screen: 8 when the level scrolls across | `wide_row_lead`: `8 + (MOBJ - 32) / 8`, as far as the columns drawn ahead |
 | background lookup (bank 3 `$BAFA`) | the screen x in the ring | in an enemy's routine, for a soldier coming in, for a shot: the half of the ring its 16-bit x falls on (the nearest high byte) |
 | a background-drawn enemy's supertiles (`$F0A9` update_nametable_supertile, bank 3 `$BC08` update_nametable_for_pos) | the x plus the scroll, the nametable half from the 8-bit sum's carry | `wide_nt_supertile`, `wide_nt_square`: in an enemy's frame, written only when its true x (S taken back) is on the original screen; outside, nothing written (the margins show the level's tiles), the caller told it was done |
 | shots' frame (`$E914`), removal (bank 0 `$9227`), drawing (bank 0 `$91A5`) | | with `superc_attacks_4_3` off: their 16-bit x, removed past `8 - MOBJ` and `256 + MOBJ`, drawn there |
@@ -200,7 +202,9 @@ whatever the extents (`$5007` bit 1). The enemies live within `MOBJ = min(M, 128
 while the level scrolls across (`$61`: levels 1, 3, 4, 8 and the top of level 5), with the group
 "margin_enemies_objects" applied (`wide_settings` reads `$F742` and keeps the enemies to the
 original screen unless the hack's `JSR` is there): their
-background lookups read the nametables, which hold 512 pixels around the screen. When that
+background lookups read the nametables, which hold 512 pixels around the screen (the game's
+columns drawn `MOBJ - 32` ahead, so that the right margin's are the level's, `wide_draw_ahead`;
+section 7, the owner's movie mv3). When that
 margin changes (the scroll turns from across to up and down, the option or the margin changes, a
 frame of the component missed: `$1B` not one more than at the last settings) `wide_mode_change`
 removes the enemies outside the original screen (their list entries given back to the game, the
@@ -280,6 +284,8 @@ component `margin_enemies`, applied only while that option is on.
 | margin_enemies_objects | bank 0 `$9227` | `STA $0588,X / CMP #$08` | `JSR wide_shot_x` |
 | margin_enemies_objects | `$F0A9` | `LDX $1E / CLC / ADC $FD` | `JSR wide_nt_supertile` |
 | margin_enemies_objects | bank 3 `$BC08` | `CLC / ADC $FD` | `JSR wide_nt_square` |
+| margin_enemies_objects | bank 0 `$9CC8` | `CMP $6C / BEQ / BCS / LDA $6C / BMI / BCC / LDA $FD / CMP $6B / BCC` | `JSR wide_draw_ahead / BCC` (to the exit `$9CE2`) |
+| margin_enemies_objects | `$EE43` | `LDA #$08 / BCC / LDA #$00` | `JSR wide_row_lead` |
 | no_slowdown | `$E3B9` | `INC $1B / LDA $18` | `JSR wide_clock` |
 | smooth_scroll | `$FBBF` | `JSR $FE17` | `JSR wide_smooth` |
 | invincible | `$F6AC` | `NOP` | `RTS` |
@@ -425,13 +431,77 @@ their sides.
   asleep slot or record whose own sprite is 0 has its kind's picture but the kinds that draw nothing
   in the original (types `$10`, `$27`, `$45`, `$6C`); level 3 frame 310, a hiding sniper drawn in the
   right margin.
-* **Other builds**: both Super C (World) dumps take every group of the USA pack (27 + 14 places, the
+* **Other builds**: both Super C (World) dumps take every group of the USA pack (29 + 14 places, the
   four aids) and play their first level with margins and enemies (frame 1400 from power-on).
-  Probotector II (Europe and World) and Super Contra (Japan): every place found (27 + 14, the four
+  Probotector II (Europe and World) and Super Contra (Japan): every place found (29 + 14, the four
   aids), their first level played at margin 128 with the margins' background and enemies (births in
   the right margin to x 376, `OBJLOG`), invincible (2 lives kept against 0, 3000 frames), the level
   select (level 4 picked; the title's AREA menu), the smooth scrolling (x right on 486 of 486 moving
   frames each); their parity above.
+* **The owner's movie mv3** (2026-12-31, the 0.8.0 app, margin 128, options `783`: the
+  margins' enemies, invincible, no slowdown, smooth scrolling, the edge spawns and the reserve; the
+  sleepers off). Seven notes, all in level 1, against the reference movie mv1 (the same level at
+  margin 0, no pack). Three causes, every note one of them:
+  * *The list's enemies a screen early on the screen* (notes at frames 290, 714 and 1459: "this
+    enemy does not appear without widescreen", "he pops above my head, not ahead"; 2899 and 3840:
+    a wall cannon "appeared after I passed", no rising animation, its ground's join wrong).
+    `wide_make` worked out the 16-bit x `column x 16 + 8 - camera` with the column's shifts
+    between the two subtractions: the low byte's borrow was lost, the high byte one less whenever
+    the low byte did not borrow, which the lead's read at the scroll's x 8 of a column always
+    gives (the enemy made at x 384 was put at 128, PH 0). A sniper of column 27 (x 439 in the
+    level, made by the original at camera 184) was made at camera 56 in the screen's middle, the
+    wall cannons of columns 153, 161 and 191 256 pixels behind their place (behind the player,
+    drawn on the wrong ground). Fixed: the column's pixel worked out first. Check (the scripted
+    play below, the probe's trace of `PH` in a test build): every list entry made by the lead at
+    x 382-384 (PH 1), in the right margin, drawn there (the sniper on its pillar at frame 290 of
+    the movie's replay); the wall cannons rise on the screen ahead of the player (frames 2424,
+    2470, 3130).
+  * *The game's own list entries a screen left* (1459: no soldier stands on the tower; 2032: "a
+    grenade thrower in the void"). An entry the lead leaves to the game (its row not in the
+    game's vertical window yet: the soldier generator `$10` on the tower, the grenade thrower
+    `$05`, the sniper of column 102) is made by `create_lvl_defined_enemy` at x 0 of the 8-bit
+    screen, which is 256 (the read at the scroll's x 8); `wide_new` set its 16-bit x to `$80`, from
+    which 0 unwrapped to 0 and the first move to 252 to -4: the enemy taken for one in the left
+    margin, drawn there (the thrower in the sky), moved for its aim (D22) as from there, and the
+    tower's generator made its soldiers there: they looked at the left margin's ground, fell off
+    the tower and ran away from the player. Fixed: during the game's own read (`wide_spawn`,
+    `WV_GLIST`) a new enemy starts at 256 (PL 0, PH 1). Check: the generator `$10` PH 0 at x 251,
+    its soldiers on the tower's platform (y 71) running to the player (the movie's replay, frame
+    1459); the thrower on the tower (frame 1700).
+  * *The right margin's ground was the left margin's* (1240: "the generators' push sends them into
+    the walls"). The background lookups read the collision map `BG_COLLISION_DATA` of the two
+    nametables, a ring of 512 pixels; the game draws a 32-pixel column of supertiles when the
+    camera reaches its draw point, 288 pixels past it, so the ring holds the level from about -192
+    to +320 and a soldier pushed to x 375 found the ground of x -137 (in the building's wall).
+    Fixed: the game's columns drawn `MOBJ - 32` ahead (`wide_draw_ahead`, bank 0 `$9CC8`: the
+    camera plus that lead in its test of the draw point; the trace: the next column 413 pixels
+    ahead instead of 317, reached within 40 frames of the level's start) and the vertical scroll's
+    rows written as far (`wide_row_lead`, `$EE43`: else the columns drawn ahead kept the rows of
+    the other vertical screen and showed them, seen on the towers at camera 2101); the left's
+    soldiers pushed `min(M, 208 - MOBJ)` (80 at margin 128: born at x -72) where the ring still
+    holds the level. Check: the soldiers born at x 373 on the right run on the floor (frame 1640),
+    the ones at -72 on the left; the decoder's margins, which take a column from the nametables
+    only when it is the level's (`column_is_current`), continuous.
+  * The scripted play (the movie's start state, Right held, fire and jump in turn, `783`, 3000
+    frames of level 1): every list entry made at margin 0 (20 kinds and columns) made at margin
+    128, the lead's 128 pixels earlier (two more past margin 0's last camera); with the default
+    options (`7E7`: sleepers, slotless) the same entries as far as the run went (18), the sleepers kept as records and made again at the screen's edge
+    (`wide_record_make`), which the lost borrow had kept from running before. Levels 3, 4 and 8
+    played 2400 frames from their start (the level select): no wrong tile on the screen, the
+    margins continuous; level 8's run loses its lives at camera 906 with the old pack and at margin
+    0 the same.
+  * Parity: every option off, margin 0 and margin 128, 3000 frames from the movie's start state:
+    the RAM equal to the original's (`--no-builtin-patches`) on every frame. `783` at margin 0,
+    the random number `$23` pinned at each frame's start (2200 frames): the RAM of the old pack
+    and of this one equal on every frame but `$23` itself (the hooks' own cycles stir it more or
+    less, D11); from power-on, every option off, the same with Probotector II (Europe) and Super
+    Contra (Japan) against their previous packs (2000 frames). Lag frames (`779`, no slowdown off,
+    2400 frames): levels 1, 3, 8 0/5/0 with the old pack, 1/3/0 with this one (the plays differ).
+  * Other builds: the two new places found by their code in Probotector II (bank 0 `$9CB4`,
+    `$EECD`) and Super Contra (`$9C9A`, `$EE56`); both and Super C (World) played into level 1
+    at margin 128 with the margins' enemies made in the right margin (2000 frames from power-on).
+  * Not re-checked: level 5's top (the probes' exploration of the climb does not replay from a
+    level select start), two players.
 
 ---
 
@@ -487,6 +557,7 @@ every place equal but for its operands to code).
 | bank 3 `get_bg_collision`'s hook | `$BAFA` | `$BB15` | `$BAEC` |
 | bank 4 the list (`$9150`, `$9257`, `$911E`, `$91D5`, `$9229`, `$925C`) | as listed | each `+6` | as the USA's |
 | `level_graphic_bank_tbl` (the decoder) | `$FF07` | `$FF55` | `$FECB` |
+| bank 0 set_level_scroll_screen's draw test, prep_y_scroll_write's tiles | `$9CC8`, `$EE43` | `$9CB4`, `$EECD` | `$9C9A`, `$EE56` |
 | update_nametable_supertile, bank 3 update_nametable_for_pos's sum | ``, `` | ``, `` | ``, `` |
 | the reset vector's game (past CLD / SEI) | `` | `` | `` |
 | the idle loop | `$FB5C`-`$FB66` | `$FB9F`-`$FBA9` | `$FB20`-`$FB2A` |
@@ -582,6 +653,8 @@ OVERCLOCK_LINES = 205           ; the margins' enemies
 .ifndef OVERCLOCK_SHOTS
 OVERCLOCK_SHOTS = 250           ; and the players' shots off 4:3
 .endif
+DRAW_SLACK      = 32            ; the game's columns drawn MOBJ - DRAW_SLACK ahead (wide_draw_ahead)
+DRAW_LEFT       = 208           ; the left soldiers pushed min(M, DRAW_LEFT - MOBJ) (wide_gen_pick)
 LEAD_COLUMNS    = 2             ; the list's columns read a frame at most
 
 ; Variables in the extension's RAM.
@@ -649,6 +722,7 @@ WV_SH           = EXT + $23A
 WV_SP           = EXT + $23B    ; + player: its x before the move (2)
 WV_SNEWN        = EXT + $23D    ; the slots made in the moved frame (WV_SNEW, 4)
 WV_SNEW         = EXT + $23E
+WV_GLIST        = EXT + $242    ; non-zero while the game's own read of the list makes its enemies
 PARK            = EXT + $700    ; + shot: the collision code of a shot parked (outside the screen)
 BMOV            = EXT + $710    ; + shot: non-zero while it is moved for a margin enemy's touch
 
@@ -700,6 +774,8 @@ X_SCREEN        = $63
 Y_SPEED         = $72
 Y_SCREEN        = $82
 STOMP           = $85
+DRAW_POINT      = $6B           ; X_SCROLL_DRAW_POINT: the scroll that starts the next column
+SCREENS_DRAWN   = $6C           ; the screen of that point
 LEVEL_WIDTH     = $89
 Y_SCROLL        = $FC
 X_SCROLL        = $FD
@@ -837,6 +913,8 @@ wide_settings:
     LDA     #MAGIC
     STA     WV_MAGIC
 @set:
+    LDA     #$00                        ; (a state saved inside the game's read of the list)
+    STA     WV_GLIST
     LDA     SCROLL_TYPE                 ; the scroll's way: across (0) or up and down (1); a
     CMP     #$02                        ; boss's screen (2) keeps the way the level had
     BEQ     @way
@@ -1388,6 +1466,14 @@ wide_new:
     LDY     WV_Y
     JMP     @done
 @plain:
+    LDA     WV_GLIST                    ; the game's own read of the list (create_lvl_defined_enemy
+    BEQ     @screen                     ; at the scroll's x 8 of a column): x = column x 16 + 8 -
+    LDA     #$00                        ; X_SCROLL = 0, which is 256, the screen's right edge; from
+    STA     PL,x                        ; $80 it unwrapped to 0, then its first move to 252 read
+    LDA     #$01                        ; as -4: a whole screen left, in the left margin (drawn
+    STA     PH,x                        ; in the sky, its soldiers looking at the wrong ground and
+    BNE     @done                       ; running away, owner's movie mv3)
+@screen:
     LDA     #$80
     STA     PL,x
     LDA     #$00
@@ -1621,7 +1707,71 @@ wide_spawn:
 @game:
     LDA     #$00
     STA     WV_OWN
-    JMP     HORIZONTAL
+    LDA     WV_MOBJ                     ; the game's own read: its enemies are made at x 0, the
+    STA     WV_GLIST                    ; screen's right edge plus one (wide_new)
+    JSR     HORIZONTAL
+    LDA     #$00
+    STA     WV_GLIST
+    RTS
+
+; The game's next column of supertiles (bank 0 set_level_scroll_screen $9CC8, in place of its
+; test of the camera against the draw point SCREENS_DRAWN:X_SCROLL_DRAW_POINT, $6C:$6B, the
+; scroll's way across): the camera taken MOBJ - DRAW_SLACK ahead. The game draws a 32-pixel
+; column when the camera reaches its point, 288 pixels past it, so the two nametables (512
+; pixels) and their collision map BG_COLLISION_DATA hold the level from about -192 to +320 of the
+; screen: a soldier in the right margin looked at the left margin's ground (in the walls, owner's
+; movie mv3). Drawn ahead, they hold it from MOBJ - 224 to 256 + MOBJ (the column being drawn
+; aside): the enemies' band on the right, the left's soldiers pushed less (wide_gen_pick). A
+; the camera's screen (X_SCREEN), compared below the level's last screen already; C set: the
+; column starts (the game's @set_x_draw_routine), clear: not yet. X, Y kept.
+wide_draw_ahead:
+    STA     WV_T1                       ; E = camera + lead (none under a stomping ceiling,
+    LDA     STOMP                       ; whose tiles the game keeps right itself)
+    BNE     @none
+    LDA     WV_MOBJ
+    SEC
+    SBC     #DRAW_SLACK
+    BCS     @lead
+@none:
+    LDA     #$00
+@lead:
+    CLC
+    ADC     X_SCROLL
+    STA     WV_T0
+    LDA     WV_T1
+    ADC     #$00
+    CMP     SCREENS_DRAWN               ; the game's test, E for the camera: its screen against
+    BEQ     @point                      ; SCREENS_DRAWN, its scroll against the draw point
+    BCS     @rts
+    LDA     SCREENS_DRAWN               ; behind: a draw only when nothing is drawn yet ($FF)
+    ASL     A
+    RTS
+@point:
+    LDA     WV_T0
+    CMP     DRAW_POINT
+@rts:
+    RTS
+
+; A row of the vertical scroll (prep_y_scroll_write $EE43, in place of LDA #$08 / BCC / LDA #$00:
+; the tiles written past the screen's 32, 8 when the level scrolls across, C clear, else none):
+; as far as the columns drawn ahead, 8 + (MOBJ - DRAW_SLACK) / 8 tiles, or the rows of those
+; columns keep the other vertical screen's and show when they reach the screen. A the count.
+wide_row_lead:
+    LDA     #$00
+    BCS     @rts
+    LDA     WV_MOBJ
+    SEC
+    SBC     #DRAW_SLACK
+    BCS     @lead
+    LDA     #$00
+@lead:
+    LSR     A
+    LSR     A
+    LSR     A
+    CLC
+    ADC     #$08
+@rts:
+    RTS
 
 ; The lead: the columns from the hack's next one to the one the margin reaches (each a 16-pixel
 ; column of the list, the entry made when its x reaches the screen's edge plus the margin).
@@ -1821,27 +1971,29 @@ wide_make:
     LDA     WV_MADEN
     STA     SLOT_MADE,x
     JSR     wide_mark
-    SEC                                 ; its 16-bit x: (column x 16 + 8) - camera
+    LDA     WV_NEXTL                    ; its 16-bit x: (column x 16 + 8) - camera, the column's
+    LSR     A                           ; pixel worked out first (the shifts' carries are not the
+    LSR     A                           ; subtraction's borrow: a borrow lost put the enemy a whole
+    LSR     A                           ; screen left, on the screen or behind the player, owner's
+    LSR     A                           ; movie mv3)
+    STA     WV_T1
+    LDA     WV_NEXTH
+    ASL     A
+    ASL     A
+    ASL     A
+    ASL     A
+    ORA     WV_T1
+    STA     WV_T1
     LDA     WV_NEXTL
     ASL     A
     ASL     A
     ASL     A
     ASL     A
     ORA     #$08
+    SEC
     SBC     X_SCROLL
     STA     PL,x
-    LDA     WV_NEXTL
-    LSR     A
-    LSR     A
-    LSR     A
-    LSR     A
-    STA     WV_T0
-    LDA     WV_NEXTH
-    ASL     A
-    ASL     A
-    ASL     A
-    ASL     A
-    ORA     WV_T0
+    LDA     WV_T1
     SBC     X_SCREEN
     STA     PH,x
     BEQ     @done                       ; on the screen: the game's own
@@ -2235,8 +2387,17 @@ wide_gen_pick:
     BEQ     @done
     LDA     WV_GENL
     BMI     @right
-    SEC                                 ; the left: x - M, its high byte from the borrow
-    SBC     WV_MEDGE                    ; ($08 - 8 = 0 stays on the screen's high byte 0)
+    LDA     #DRAW_LEFT                  ; the left: x - min(M, DRAW_LEFT - MOBJ), where the
+    SEC                                 ; collision map still holds the level with the game's
+    SBC     WV_MOBJ                     ; columns drawn ahead (wide_draw_ahead)
+    CMP     WV_MEDGE
+    BCC     @left
+    LDA     WV_MEDGE
+@left:
+    STA     WV_T0
+    LDA     WV_GENL
+    SEC                                 ; x - that, its high byte from the borrow
+    SBC     WV_T0                       ; ($08 - 8 = 0 stays on the screen's high byte 0)
     STA     WV_GENL
     LDA     #$00
     SBC     #$00
@@ -3205,6 +3366,10 @@ PROBOTECTOR_PLACES = {
     0xFE17: 0xFE65, 0xFE4D: 0xFE9B, 0xFE2D: 0xFE7B, 0xF74E: 0xF78E, 0xF711: 0xF751,
     (4, 0x911E): (4, 0x9124), (4, 0x91D5): (4, 0x91DB), (4, 0x9229): (4, 0x922F),
     (4, 0x925C): (4, 0x9262),
+    # The game's column draw test (bank 0 set_level_scroll_screen, 20 bytes nearer) and the rows'
+    # tiles past the screen (prep_y_scroll_write), found by their code.
+    (0, 0x9CC8): (0, 0x9CB4),
+    0xEE43: 0xEECD,
 }
 # Super Contra (Japan): its fixed bank's routines $3C nearer (the logic's start where the USA's is,
 # the shots' and the generator's calls $13 further), the level select $0E further, bank 3's
@@ -3224,6 +3389,9 @@ JAPAN_PLACES = {
     0xF0A9: 0xF06D,
     (3, 0xBC08): (3, 0xBBFA),
     0xFE17: 0xFDDB, 0xFE4D: 0xFE11, 0xFE2D: 0xFDF1, 0xF74E: 0xF712, 0xF711: 0xF6D5,
+    # The column draw test (bank 0, 46 bytes nearer) and the rows' tiles (prep_y_scroll_write).
+    (0, 0x9CC8): (0, 0x9C9A),
+    0xEE43: 0xEE56,
 }
 # Hooks of one build only, in the group margin_enemies: Probotector II's IRQ handler calls
 # clear_pattern_tbls ($FFA0), which leaves MMC3's bank select on a CHR register; an IRQ inside
@@ -3301,6 +3469,14 @@ ENEMIES = [
     # update_nametable_for_pos): written only where the enemy's true x is on the screen.
     (0xF0A9, 'a6 1e 18 65 fd', lambda s: jsr(s['wide_nt_supertile'])),
     ((3, 0xBC08), '18 65 fd', lambda s: jsr(s['wide_nt_square'])),
+    # The game's columns of supertiles drawn ahead (bank 0 set_level_scroll_screen, its test of
+    # the camera against SCREENS_DRAWN:X_SCROLL_DRAW_POINT): the collision map holds the right
+    # margin's level. BCC to its exit ($9CE2), else on to @set_x_draw_routine ($9CDA).
+    ((0, 0x9CC8), 'c5 6c f0 08 b0 0c a5 6c 30 08 90 0e a5 fd c5 6b 90 08',
+     lambda s: jsr(s['wide_draw_ahead']) + bytes.fromhex('90 15')),
+    # The rows of the vertical scroll written as far (prep_y_scroll_write, the tiles past the
+    # screen: 8 when the level scrolls across).
+    (0xEE43, 'a9 08 90 02 a9 00', lambda s: jsr(s['wide_row_lead'])),
 ]
 # The game's code the hack calls or relies on: (place, length).
 CHECKS = [

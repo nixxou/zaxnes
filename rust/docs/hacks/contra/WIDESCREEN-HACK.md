@@ -213,9 +213,43 @@ to the game over at the first bridge), CPU RAM traced each frame: 1800 frames eq
 takes no part in the emulation, at margin 0 none at all). The pack is unchanged (rebuilt: the
 same bytes), so the requirement list is too. The decoder's rule has a unit test of its own
 (drawn before the load and shot since; drawn and shot since; an older column of the ring, all
-before the load or its differences older; the rows under the super-tiles ignored). Left to do
-when the drive has room for a build: run that test with `zax-nes`'s and replay the movie with the
-rebuilt harness (frames 892, 1014, 1071: rock in the left margin).
+before the load or its differences older; the rows under the super-tiles ignored).
+
+**A column the game redrew keeps the colours it wrote** (Zaxnes, `wide_decode/contra.rs`
+`redrawn_colours`, the same movie, second round). With the rule above the box no longer came
+back whole, but the left margin showed it as grey, white and red debris at frames 892-1071. On the
+original screen (the movie at frame 700, camera `$0135`: the box's columns at screen x 11-42) the
+game shows plain rock there: the box's enemy, shot, redraws its super-tile through the writer
+`$C536`, which puts the new super-tile's attribute byte (`$C56C`, from the level's table
+`$C6D3`) in the PPU buffer before its 16 tiles (`$C58F`-`$C5CA`), both written in the same frame.
+The decoder took that column's tiles from the nametables (the rock) but its colours from the
+level's layout, the box's super-tile `$3B` (sub-palette of the box): rock tiles in the box's
+grey and red, the "debris". The layout's colours were kept on purpose for the columns as the
+level has them: at the ring's oldest edge (camera - 128) the scroll writes the next place's
+attribute byte (`$DF48`, every 16 pixels) before the old super-tile's last columns are
+overwritten. Now a column the nametables hold for its place takes the nametables' colours when
+it was redrawn in its super-tile row (one of the 4 tiles of that column differs from the level)
+and the attribute byte was not written after that redraw (written with it, or both before a
+state load); otherwise the level's. This holds for every enemy that writes the background in a horizontal level: the
+weapon boxes, the turrets, the bridges (their blown-up edges now in the colours the game
+wrote). The pack does not change (rebuilt: the same bytes for the three packs).
+
+Checked with the harness built from Zaxnes `fix/contra3-core` (commit `2aaaaa4c` on top of
+`311edfb0`): `cargo test --release -p zax-nes --lib` passes (268 tests, among them
+`a_redrawn_column_keeps_the_colours_the_game_wrote`: written with the redraw, before a state load,
+the next place's attribute written since, another super-tile row, nothing redrawn). The movie
+replayed at margin 128: frames 892 (camera `$014A`), 1014 (`$0160`) and 1071 show plain rock in
+the box's place, as the screen showed it at frame 700, no debris; continued past its end with
+Right held to camera `$01C0` (frames 1130-1158), the box's columns at the left margin's edge
+(the ring's oldest columns) stay rock in the rock's colours. The first level's bridge blown up,
+from power-on (Start, then Right and B held with four jumps), at margin 128 frames 1650 and 1800:
+the water and the island's edges in the left margin as on the screen. Margin 0 against the game
+without the pack, the same power-on run, CPU RAM traced each frame: 1800 frames of 1800 equal.
+
+Left: past what the nametables hold (a margin over 128 pixels, more than 128 pixels behind the
+camera) a destroyed box shows whole again from the level's data: the game keeps no record of it
+once its enemy is gone (the bridges are drawn blown up there by rule, the boxes cannot be: one
+passed unopened stays a box).
 
 **The group "enemies" applied or not.** A ROM whose code differs where the enemies' hooks or checks
 are takes the Base group alone: `wide_settings` reads the enemy loop's place (`$E624`) and keeps the
