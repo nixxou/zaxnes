@@ -99,7 +99,8 @@ The camera is `$65:$64` across (fraction `$63`), `$68:$67` down (`$67` 0-239 wit
 | the object loop's task (`$F36E`, `JSR $9CC8`) | slots 1-21 run | then each entry of the reserve runs as the loop runs a slot (its routine through `wide_think`, then `$F181`): in a free enemy slot, where it stays, the game's from then on, once on the original screen; or, none free, in slot 16 lent. The sprite builder lists the reserve's shown entries after the game's objects (20 at most, as the game). The reserve is emptied on a jump of the camera of 64 pixels or more (a life lost, a stage's start; nothing of it is drawn past such a jump the loop has not seen yet) |
 | an object's routine (bank 4 `$9CDE`, `JSR $9CEA`) | run | an object asleep (once its routine has shown it: they are made hidden) skips it until Arthur reaches the screen the original makes it at, the original screen reaches it, or it is past the wide view; drawn grey with `margin_freeze_tint` |
 | the flyers' generator (bank 2 `$86E9`, maps 4 and 5) | flyers made at camera + an offset, some 48 or 64 pixels left of the screen | with `margin_edge_spawns`, those left of the screen M pixels further left |
-| the camera task (`$E745`, `LDA $64 / STA $3D`; component `smooth_scroll`) | the scroll for the NMI | the camera `$65:$64` and its fraction `$63` reported at `$37F0`-`$37F3` (status `$03` last), then the game's write |
+| the camera task (`$E745`, `LDA $64 / STA $3D`; component `smooth_scroll`) | the scroll for the NMI | a camera reported at `$37F0`-`$37F3` (status `$23` last: across, its fraction, whole pixels) that goes to the game's (`$65:$64`, fraction `$63`) in as many frames as the game's step lasts (`$CD`), from the camera reported for the frame before; then the game's write |
+| the NMI's frame count (`$C237`, `INC $4E / LDX #$00`; component `smooth_scroll`) | once a frame | the same, then that camera moves on, on the frames between two steps (the count short of `$CD`), while the camera task reported in the last 4 frames |
 | Arthur hit (`$F5E8`; component `invincible`) | bit 0 of `$04F0` (touched) | with "Invincible": `SEC / RTS` (touched, for the caller, Arthur not flagged) |
 
 M is the margin: `min($5002, 248)`. With M = 0 every routine does what the code it replaces does
@@ -132,7 +133,11 @@ reserve: `WV_TORES $3214` (the list's object at hand goes to it), `WV_LENT $3215
 `WV_RSLOT $321B`; `RS_USED $32C0 + n`; `RS_F $3800 + 16 k + n`, field k of entry n (the slot's 18
 bytes `$04F0`, `$0509`, `$0522`, `$053B`, `$0554`, `$056D`, `$0583`, `$0599`, `$05AF`, `$05C5`,
 `$05DB`, `$05F1`, `$0607`, `$061D`, `$0631`, `$0647`, `$065D`, `$066E`, then its `WV_SXL`, `WV_SXH`,
-`WV_SLEEP`, `WV_STYPE`, `WV_SPAGE`); `KEEP $3980` (slot 16's while lent).
+`WV_SLEEP`, `WV_STYPE`, `WV_SPAGE`); `KEEP $3980` (slot 16's while lent). The smooth scrolling:
+`WV_SR0`-`WV_SR2 $32D0`-`$32D2` (the camera reported: fraction, low, high), `WV_SP0`-`WV_SP2
+$32D3`-`$32D5` (the one reported for the frame before), `WV_SK $32D6` (the frames left to reach
+the game's camera), `WV_SBUSY $32D7` (the camera task at it), `WV_SFRESH $32D8` (the NMI has seen
+this frame), `WV_SLIVE $32D9`, `WV_SD0`/`WV_SD1`, `WV_SA0`/`WV_SA1 $32DA`-`$32DD` (the step).
 
 ## 4. Hooks
 
@@ -154,6 +159,7 @@ the fixed bank (`$C000-$FFFF`).
 | enemies | `$F36E` (Makaimura: `JSR $9CD0`) | `JSR $9CC8` | `JSR wide_objects` |
 | enemies | bank 2 `$86E9` | `LDA $8718,X / CLC / ADC $64 / STA $05AF,Y / LDA $65 / ADC $8719,X / STA $0583,Y` | `JSR wide_edge_spawn / JMP $86FA` |
 | smooth_scroll | `$E745` | `LDA $64 / STA $3D` | `JSR wide_smooth` |
+| smooth_scroll | `$C237` | `INC $4E / LDX #$00` | `JSR wide_nmi / NOP` |
 | level_select | `$D3ED` (Europe `$D3EB`, Makaimura `$D3D7`) | `JSR $D57C` (Europe `$D585`, Makaimura `$D566`) | `JSR wide_select` |
 | invincible | `$F5E8` | `LDA $04F0 / ORA #$01 / STA $04F0` | `SEC / RTS` |
 
@@ -173,7 +179,7 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (8-15) every frame.
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off, M = 0 for the objects: they show and act within the original screen only (the background of the margins stays), nothing made ahead |
 | 1 | `invincible` | Invincible | off | a testing aid: Arthur is never hit (pits and the timer still kill); he still stands on the moving platforms (section 7, the fix of 2026-12-31) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own (with or without the widescreen): the camera reported by the camera task. Checked 2026-12-26 (probe `SMOOTHLOG`, stage 1 walking right, 5000 frames): on the 328 frames the camera moved (3 pixels every third frame, the game's logic; 76 in 2400 frames at margin 0) the camera reported is the playfield's scroll the PPU drew, 0 pixels off, lag 0: the next picture's |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own (with or without the widescreen): a camera reported every frame, moving to the game's a pixel a frame (section 7, the fix of 2026-12-31, mv2). Checked 2026-12-26 (probe `SMOOTHLOG`, stage 1 walking right, 5000 frames): on the 328 frames the camera moved (3 pixels every third frame, the game's logic; 76 in 2400 frames at margin 0) the camera reported is the playfield's scroll the PPU drew, 0 pixels off, lag 0: the next picture's |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | a component of its own (with or without the widescreen): Select pressed in a stage (either pad) sets `$BF` as the key does; the game's own end of the stage follows (`$D436`), then the next half of the stage (`$C2`, 14 in all) |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | an object of the stage's list made ahead in the margin sleeps until the game would have made it (or the original screen reaches it); off, it acts at once. The generators' enemies are never asleep: the game makes and runs them off the screen itself |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep objects' sprites flagged (bit 0 at `$5101 + 4n`): Zaxnes draws them grey |
@@ -204,8 +210,11 @@ python -I tools/make_doc.py <zaxnes_zxpksources>/docs/hacks/ghostsngoblins/WIDES
 
 * No sprite in the vertical margins (the extension carries a high byte for x only); the decoder
   does not draw the vertical margins either.
-* The game's logic runs every third frame: smooth scrolling has a camera report every third frame
-  only (the scroll moves 3 pixels a step).
+* The game's logic runs every third frame and its scroll moves 3 pixels a step: the smooth
+  scrolling shows the background a pixel a frame (the camera reported a pixel or two behind the
+  scroll), which needs Zaxnes' report bit 5 (whole pixels, the core of 2026-12-31 on); the
+  sprites that move with the camera (Arthur walking, the status lines) stay where the game puts
+  them, the others go with the background and keep the game's own steps of 3 pixels.
 * The builder lists 20 shown objects at most and lays out 64 sprites a page, as the game: past that
   the other page shows the others first, and the game's flicker stays.
 * The builder may wait for the NMI (less than a frame, once a step of the game): see section 2.
@@ -248,6 +257,49 @@ removed; `$F5E8` (an enemy's or a shot's touch) stays the component's only place
   so the four new packs differ by the two hooks alone. (Note: a movie replayed with
   `--no-builtin-patches` still ran the pack in the harness used; the original was compared from
   the movie's start state with `--load-state`.)
+
+**Fixed 2026-12-31: the mountains shook with "Smooth scrolling"** (owner's movie `mv2`, stage 1,
+margin 128, options `799`: Arthur walking right, frames 43-109 of the movie, the mountains of the
+background going by jerks). The camera was reported by the camera task alone, every third frame
+(the game's logic: `$4E` counts the NMIs, the scheduler `$C39C` waits for `$CD` = 3), with the
+game's fraction `$63`, which is 0 while walking: the core had no fraction to shift by, nothing
+reported on the two frames between, and on a display faster than the game it slid the picture by
+the motion to the next picture times the part of the frame gone by: by the whole step of 3 pixels
+in the frame before the scroll moves, then not at all for two frames (and at 60 Hz, a display
+phase near the frame's end moved the step a frame early or not, frame after frame). The playfield
+and the mountains scroll together (no split: pictures of frames 47-49 against each other, the
+mountain rows and the ground rows both 3 pixels on the frame the scroll moves, margins too), and
+the report was the right picture's (the scroll moves at frame 48, reported at 47).
+
+The fix makes a camera that moves a pixel a frame: the camera task starts a step towards the
+game's camera from the camera reported for the frame before, a third of the distance (its fraction
+kept, `D/4 + D/16 + D/64 + D/256`), the NMI (`$C237`, once a frame) half of what is left on the
+next frame, all of it on the third (frames counted by `$CD`, 1 to 3; a jump of more than 8 pixels
+reported at once). That camera is a pixel or two behind the scroll the PPU draws, which the core
+did not show (it shifted by the fraction alone): Zaxnes' report gains bit 5, "whole pixels", the
+picture shifted by the camera reported less its own scroll (held to 8 pixels), and the sprites that
+move with the camera found from the moves of the picture's scroll (core branch `fix/gng2-core`,
+`wide.rs` / `nes_core.rs`; a report without bit 5 is read as before). The NMI was chosen over the
+scheduler's wait: a state is made at the frame's end, when the CPU is in that wait, and a first try
+hooked there diverged from the first frame from a state made without the pack (its PC in the
+middle of the hook's bytes). Checked:
+
+* the movie replayed with the new pack and core (margin 128, its options), frames 40-115: the
+  camera the picture is seen at (the scroll plus the core's shift) goes 0.996, 1.000, 1.004 pixel
+  a frame while Arthur walks (63 frames), 0 once the camera stops at 250, never backwards; before,
+  3, 0, 0. The core's shift per frame: -2.004, -1.004, 0. The flat pictures (frames 48, 60, 100,
+  149) are byte-identical to the shipped pack's: the hack changes the shift only; the movie keeps
+  its timing (the camera moves at the same frames as with the shipped pack);
+* walking left from the movie's start state (`--load-state`, margin 128): -1 pixel a frame, never
+  forwards; margin 0 without the widescreen (an aid): the same shifts;
+* the other builds: Makaimura walking, -2.004, -1.004, 0; the European (PAL) pack, the scroll moving
+  3.5 pixels a step, the camera seen at 1.16-1.17 pixels a frame, even;
+* margin 0, options `9` (smooth scrolling on), from the movie's start state, 300 frames walking
+  right, left, jumping: CPU RAM against the original (no pack) equal on every frame but the
+  builder's and the tasks' scratch (`$22`-`$30`), the NMI's saved stack pointer `$46`, `$9F`, the
+  stack and the sprite pages: the same as the shipped pack against the original, and the new pack
+  against the shipped one equal on every frame but those;
+* Zaxnes' core tests (`cargo test -p zax-nes --lib`): 265 passed.
 
 ---
 
@@ -354,6 +406,20 @@ WV_RSCL         = EXT + $217    ; the camera at the reserve's last look (emptied
 WV_RSCH         = EXT + $218
 WV_RN           = EXT + $219    ; the reserve's entry at hand
 WV_RSLOT        = EXT + $21B    ; the slot it runs in
+WV_SR0          = EXT + $2D0    ; smooth scrolling: the camera reported (fraction, low, high)
+WV_SR1          = EXT + $2D1
+WV_SR2          = EXT + $2D2
+WV_SP0          = EXT + $2D3    ; the camera reported for the frame before (fraction, low, high)
+WV_SP1          = EXT + $2D4
+WV_SP2          = EXT + $2D5
+WV_SK           = EXT + $2D6    ; the frames left (this one included) to reach the game's camera
+WV_SBUSY        = EXT + $2D7    ; non-zero: the camera task is at it (the NMI leaves it alone)
+WV_SFRESH       = EXT + $2D8    ; non-zero: the NMI has seen this frame (WV_SP* is its own)
+WV_SLIVE        = EXT + $2D9    ; frames the NMI still reports (the camera task seen lately)
+WV_SD0          = EXT + $2DA    ; the step (fraction, pixels)
+WV_SD1          = EXT + $2DB
+WV_SA0          = EXT + $2DC    ; scratch of the step's division by 3
+WV_SA1          = EXT + $2DD
 RS_USED         = EXT + $2C0    ; the reserve: 16 entries, non-zero in use
 RS_F            = EXT + $800    ; + 16 k + n: field k of entry n (the slot's 18 bytes, then its 5 of WV_SXL-WV_SPAGE)
 KEEP            = EXT + $980    ; slot 16's fields while lent
@@ -383,6 +449,9 @@ CAM_FRAC        = $63
 CAM_LO          = $64
 CAM_HI          = $65
 SCROLL_X        = $3D
+FRAME_COUNT     = $4E           ; the NMI's count of frames since the scheduler's last round
+FRAME_STEP      = $CD           ; the frames a round of the scheduler waits for (3 in play)
+REPORT_STATUS   = $23           ; across, its fraction, whole pixels (bit 5)
 LIST            = $0480         ; the sprite builder's list of objects (y, picture, attr, x)
 SWAP            = $8089         ; bank 4: the builder's swap of slots 0 and 3
 .ifndef FLYER_TABLE
@@ -1878,19 +1947,186 @@ wide_inc2f:
 
 ; ---------------------------------------------------------------------------- ;
 ; Smooth scrolling (the component smooth_scroll; applied with or without the widescreen): the
-; camera task ($E745, in place of LDA $64 / STA $3D, the scroll the NMI writes) reports the camera
-; $65:$64 and its fraction $63 to Zaxnes.
+; camera $65:$64 (fraction $63) reported to Zaxnes. The game's logic runs every third frame and
+; its camera moves 3 pixels a step, the picture still in between: reported as it is (the first
+; version, from the camera task alone), the core had nothing to smooth (its fraction is 0) and, on
+; a display faster than the game, moved the picture between two frames in one of three only, by
+; the whole step: the background (the mountains) went by jerks (owner's movie mv2, 2026-12-31).
+; Now a camera is reported every frame, moving to the game's in as many frames as the game's step
+; lasts ($CD): 1 pixel a frame for 3 pixels in 3 frames, the report a pixel or two behind the
+; scroll the PPU draws, with status bit 5 (whole pixels: the core shifts the picture by the whole
+; difference). The camera task ($E745, in place of LDA $64 / STA $3D) starts the step; the NMI
+; ($C237, in place of INC $4E / LDX #$00: once a frame, its frame count) goes on with it on the
+; frames between (the count short of $CD: no logic this frame, the camera stays), while the
+; camera task was seen lately. A jump of more than 8 pixels is reported at once. (The NMI, not the
+; scheduler's wait: a state is made at the frame's end, when the CPU is in that wait, and a hook
+; there would have its PC inside the hook's bytes or in the zone, which a state made or loaded
+; without the hack does not have.)
+
+; The camera task: the step starts, from the camera reported for the frame before.
 wide_smooth:
-    LDA     CAM_LO
-    STA     REPORT + 1
-    LDA     CAM_HI
-    STA     REPORT + 2
-    LDA     CAM_FRAC
-    STA     REPORT + 3
+    TXA                                 ; X and Y kept for the task
+    PHA
+    TYA
+    PHA
+    LDA     #$01
+    STA     WV_SBUSY
+    LDA     WV_SFRESH
+    BNE     :+
+    JSR     smooth_commit               ; the wait has not seen this frame (the game ran late)
+:   LDA     #$00
+    STA     WV_SFRESH
+    LDA     #$04
+    STA     WV_SLIVE
+    LDA     FRAME_STEP                  ; the step's frames: $CD, 1 to 3
+    BNE     :+
+    LDA     #$01
+:   CMP     #$04
+    BCC     :+
     LDA     #$03
-    STA     REPORT
+:   STA     WV_SK
+    LDA     WV_SP0
+    STA     WV_SR0
+    LDA     WV_SP1
+    STA     WV_SR1
+    LDA     WV_SP2
+    STA     WV_SR2
+    JSR     smooth_step
+    LDA     #$00
+    STA     WV_SBUSY
+    PLA
+    TAY
+    PLA
+    TAX
     LDA     CAM_LO
     STA     SCROLL_X
+    RTS
+
+; The NMI, once a frame: the step goes on (A and Y free, X 0 after, as the NMI's LDX #$00).
+wide_nmi:
+    INC     FRAME_COUNT
+    LDA     WV_SBUSY
+    BNE     @done                       ; the camera task was cut by this NMI: its report stands
+    LDA     WV_SLIVE
+    BEQ     @done
+    DEC     WV_SLIVE
+    JSR     smooth_commit
+    LDA     FRAME_COUNT
+    CMP     FRAME_STEP
+    BCS     @done                       ; the logic runs this frame: the camera task's step
+    LDA     WV_SK
+    CMP     #$02
+    BCC     :+
+    DEC     WV_SK
+:   JSR     smooth_step
+@done:
+    LDX     #$00
+    RTS
+
+; A new frame: the camera reported is the frame before's.
+smooth_commit:
+    LDA     WV_SR0
+    STA     WV_SP0
+    LDA     WV_SR1
+    STA     WV_SP1
+    LDA     WV_SR2
+    STA     WV_SP2
+    LDA     #$01
+    STA     WV_SFRESH
+    RTS
+
+; The camera reported moves to the game's by its distance over the frames left (WV_SK, 1 to 3),
+; then is reported.
+smooth_step:
+    SEC
+    LDA     CAM_FRAC
+    SBC     WV_SR0
+    STA     WV_SD0
+    LDA     CAM_LO
+    SBC     WV_SR1
+    STA     WV_SD1
+    LDA     CAM_HI
+    SBC     WV_SR2
+    BEQ     @ahead
+    CMP     #$FF
+    BNE     @jump
+    LDA     WV_SD1                      ; behind: 8 pixels at most
+    CMP     #$F8
+    BCC     @jump
+    BCS     @near
+@ahead:
+    LDA     WV_SD1
+    CMP     #$09
+    BCS     @jump
+@near:
+    LDA     WV_SK
+    CMP     #$02
+    BCC     @jump                       ; the last frame: the game's camera
+    BEQ     @half
+    LDA     #$00                        ; a third: D/4 + D/16 + D/64 + D/256
+    STA     WV_SA0
+    STA     WV_SA1
+    LDX     #$04
+@third:
+    JSR     smooth_quarter
+    CLC
+    LDA     WV_SA0
+    ADC     WV_SD0
+    STA     WV_SA0
+    LDA     WV_SA1
+    ADC     WV_SD1
+    STA     WV_SA1
+    DEX
+    BNE     @third
+    LDA     WV_SA0
+    STA     WV_SD0
+    LDA     WV_SA1
+    STA     WV_SD1
+    JMP     @add
+@half:
+    JSR     smooth_halve
+@add:
+    LDY     #$00                        ; the step's sign, for the high byte
+    LDA     WV_SD1
+    BPL     :+
+    DEY
+:   CLC
+    LDA     WV_SR0
+    ADC     WV_SD0
+    STA     WV_SR0
+    LDA     WV_SR1
+    ADC     WV_SD1
+    STA     WV_SR1
+    TYA
+    ADC     WV_SR2
+    STA     WV_SR2
+    JMP     smooth_report
+@jump:
+    LDA     CAM_FRAC
+    STA     WV_SR0
+    LDA     CAM_LO
+    STA     WV_SR1
+    LDA     CAM_HI
+    STA     WV_SR2
+smooth_report:
+    LDA     WV_SR1
+    STA     REPORT + 1
+    LDA     WV_SR2
+    STA     REPORT + 2
+    LDA     WV_SR0
+    STA     REPORT + 3
+    LDA     #REPORT_STATUS
+    STA     REPORT
+    RTS
+
+; WV_SD1:WV_SD0 divided by 4, then by 2 (signed).
+smooth_quarter:
+    JSR     smooth_halve
+smooth_halve:
+    LDA     WV_SD1
+    CMP     #$80
+    ROR     WV_SD1
+    ROR     WV_SD0
     RTS
 
 ; ---------------------------------------------------------------------------- ;
@@ -1942,7 +2178,8 @@ checked and applied by Zaxnes; the ROM keeps its size. The widescreen is in two 
 the wide edge), with checks of the game's code the hack's own repeats or relies on (CHECKS).
 "Invincible" is a component of its own, without code (the place Arthur is hit returns at
 once), applied by Zaxnes while the option is on, with or without the widescreen; so is
-"smooth_scroll" (the camera task's scroll write: the camera reported, its code in the zone) and
+"smooth_scroll" (the camera task's scroll write and the NMI's frame count: a camera reported
+every frame, a pixel a frame to the game's, its code in the zone) and
 "level_select" (the stage loop's call at $D3ED: Select ends the stage, $BF set).
 """
 
@@ -2036,6 +2273,9 @@ def hooks(sym, place=lambda bank, address: address):
     put('level_select', FIXED, 0xD3ED, '20 7c d5', jsr(sym['wide_select']))
     # Smooth scrolling (a component of its own): the camera task's scroll write.
     put('smooth_scroll', FIXED, 0xE745, 'a5 64 85 3d', jsr(sym['wide_smooth']))
+    # and the NMI's frame count, once a frame: the camera reported moves on between two steps of
+    # the game (owner's movie mv2, the mountains going by jerks).
+    put('smooth_scroll', FIXED, 0xC237, 'e6 4e a2 00', jsr(sym['wide_nmi']) + bytes([0xEA]))
     # Invincible (a component of its own, no code): where Arthur is hit, back at once (the
     # touch of an enemy or a shot, $F5E3: "touched" to the caller, Arthur not flagged). Bank 4
     # $B795 and $B905 set bit 4 of $04F0 too, but that is Arthur standing on a moving platform
