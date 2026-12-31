@@ -98,7 +98,15 @@ fan translations and trainers get the same pack (section 5).
   game's picture at the place the game writes them (band column `c`, signed from the row's own
   scroll, holds the jet's column `c + 4`), the band's other margin columns empty (one rock, nothing
   round the ring), its centre columns the nametable's; not from step 4 of the stage's end (`$ED`,
-  `$897C`), where the game blanks the jet's rows. In the same scene the camera goes round within
+  `$897C`), where the game blanks the jet's rows. The jet's four rows are the band's before any
+  other test (owner's movie mv6): while few of its columns are on the screen their centre shows
+  the map's sky, and the ring's test below took them for the playfield's, their margins the
+  nametable's: the jet's body missing in the left margin between its rear object and its front,
+  or a copy of its front in the right margin. The jet is drawn once the interrupts show the band
+  (its height `$0717` set, `$F91B`) with its scroll the jet's (`$071A`, copied from `$0791` a frame
+  late, `$F927`, within 8 pixels): on the scene's first frame the rows still have the playfield's
+  scroll, on the next two the band the stale `$FF`, and a piece of the jet showed at the screen's
+  left edge, where the original shows nothing. In the same scene the camera goes round within
   one screen (`$87A6`: `$CB` and `$57` count on, `$CC` stays) and no column is written: the
   nametables (both the same) keep the 256 pixels of the map they held when it began (at stage
   1-1's end the second half of screen `$0B` and the first of `$0C`), shown round and round. A row
@@ -163,6 +171,23 @@ fan translations and trainers get the same pack (section 5).
   the wide view's edge, 256 + OM, one at a time as the game makes them. They never sleep and are
   never records (`margin_freeze`, `margin_freeze_slotless`): a sleeper would jump to the edge when
   it woke.
+- **The bosses** (owner's movie mv6, 2026-12-31; part of `margin_enemies`). Six kinds start a
+  boss's scene from their spawn routine (the descriptor's +6, called by the lists at `$ED52`): the
+  object made in slot 0 (`LDX #$00 / JSR $DDCD`) and a camera kind of its own written to `$C0`:
+  `$20` the jet of stage 1-1's end (bank `$06` `$8DA7`: `$C0` = 1, its scene 7 then set at bank
+  `$0C` `$87F8`), `$2A` (bank `$09` `$BAFF`), `$2D` (bank `$07` `$A14C`), `$2F` (`$A546`), `$35`
+  (`$B2ED`), `$3B` (`$B8A2`). The read-ahead moved out by OM made the jet's entry 128 pixels early,
+  at x 407 in the right margin: its handler started the scene at once, the camera at `$0B81`
+  instead of `$0C01`. The scene's loop keeps `$CC` (`$87A6`), so the fight ran in screen `$0B` and
+  ended when the camera reached `$0C00`, the stage's end: the camera stopped there, the jet waited
+  off the screen (x 280, y -8) and never came back to be shot, and the stage could not end (the
+  owner's "second part of the boss" was the stage's last screen, the rocks and the pillars of its
+  map, in the margins). Now an entry out of the game's span (`entry_x`, page 1, through
+  `boss_margin`, resident) is left to the game's own read-ahead when it is one of those kinds, so
+  the boss is made where and when the original makes it, and while a boss's scene runs (its kind
+  in slot 0, `boss_on`) no margin entry is made and the records are dropped (`records_run`): the
+  game's read-ahead makes their entries in its own time (REQUIREMENTS.md D33: the margins send no
+  enemy into a boss's fight). The boss itself is drawn whole in the margins as it flies there.
 - **The player's attacks in the margins** (`player_attacks_4_3`, on). On: the player's shots are
   the original's, unseen past the 4:3 edge and removed there. Off (with an objects' margin): the
   shots' table (`$05C0`, 14 shots; `$05CE` x and `$05DC` y on the screen, 8 bits) gets a ninth bit
@@ -427,7 +452,38 @@ pack may lose sync after many busy frames.
     test when that byte is below 8 (marked then, as the others). When the wrapped byte is 8 or
     more the original keeps a shot on the far side of the screen that the pack does not have
     (the camera must move 9 pixels or more in a frame).
-- Not checked in play: the jet's scene past step 2 (the movie ends there; steps 3 and 4 by the
+- The owner's movies mv4 (margin 0, no pack: the reference of stage 1-1's end and its jet) and
+  mv6 (margin 128, options `783`, "big problem at the boss"; ten notes: the jet's body missing or
+  copied in the margins at frames 0-52, then at frames 1162-4442 "shot the second part of the boss,
+  it vanished, the stage does not end", "a hitbox?", "I am stuck"). The trace of mv6: the scene
+  7 already running at `$0B81` with the jet (slot 0, kind `$20`, id `$C1`) at x 407; at frame
+  821 the camera reached `$0C00` and stopped, the jet at (280, -8) for the rest of the movie, then
+  drifting left without end (x -1473 at frame 3601). mv4's inputs replayed at margin 128 with the
+  old pack: the jet's entry made at frame 326 with the camera at `$0B81`, x 407; without the pack
+  at frame 422/423, camera `$0C01`, x 279. With the fix (mv4 at 128, options `783`, `7E5`, `761`
+  and `7FF`): the jet made at frame 422, the scene at 423, the camera `$0C01`, x 279, as the
+  original. From a state made without the pack at frame 400 of mv4 (just before the scene), the
+  same inputs (walk right, then up + B every 3 frames): the original and the pack at margin 128
+  with `7E5` the same RAM frame by frame over 1200 frames (but the first frame's read-ahead span,
+  the ignored stack, scratch `$10`, `$F9` and the random byte `$B8`), the team lost at frame 899
+  in both; with Invincible, `7E7` and `0E` (no margin enemies) the same course: the jet's flight
+  ends at 990, it is beaten at 1817 (`$BF` = `$20`) and stage 1-2 starts at 2206 (`$B3` = 2); `30F`
+  and `767` (the player's shots into the margins: they meet the jet in the margins) beat it at
+  1857, stage 1-2 at 2246; mv4 replayed at 128 with `783` and the movie continued by those inputs:
+  the jet beaten at frame 4264, stage 1-2 at 4652. Pictures (`7E5`, `783`) at frames 24-27, 30, 40,
+  60, 100-500, 1000-1800: the jet whole, its body in the left margin meeting its rear object, no
+  copy in the right margin, nothing at the left edge on the scene's first three frames; the
+  fight's margins continuous with the centre (the bushes and trees of the next screens coming in
+  on the right as the camera goes on). mv6 itself (a state made with the scene already started
+  early) replays its notes' frames 1, 13, 35, 52 with the jet whole (the decoder's part); its fight
+  stays broken, the state being the old pack's. Margin 0: mv4's 3600 frames with the new pack and
+  decoder, RAM equal frame by frame to the previous pack's (the stack aside); the pack is not
+  applied at margin 0 in the application. Found on the way, unchanged (the previous pack the
+  same): with the pack forced at margin 0 by the harness, every option off, mv4 parts from the
+  original at frame 794 (the player hit during the jet's scene, `$0649` 13 to 11), the noise of
+  CPU time of section 4. Zaxnes' `zax-nes` library tests pass.
+- Not checked in play: the bosses of kinds `$2A`, `$2D`, `$2F`, `$35` and `$3B` (by the code only:
+  the scripts end in mission 1), the jet's scene past step 2 (the movie ends there; steps 3 and 4 by the
   code only), every stage past mission 2's first (the probe's path stops there), the
   kind `$39` fliers made by the game itself (only by RAM), a shot hitting an enemy in the left
   margin (the probe's runs face right; the code is the right's, signed), the crush in an
@@ -1366,6 +1422,51 @@ wide_shot_move:
     JMP      $B52B
 @remove:
     JMP      $B546
+
+; The bosses (owner's movie mv6, stage 1-1's jet). Six kinds start a boss's scene from their
+; spawn routine (desc +6, the list's call at $ED52): the object made in slot 0 (LDX #$00 /
+; JSR $DDCD) and a camera kind of its own written to $C0 (kind $20 the jet, bank $06 $8DA7: $C0 = 1,
+; then its scene 7 at bank $0C $87F8; $2A bank $09 $BAFF; $2D bank $07 $A14C; $2F $A546; $35 $B2ED;
+; $3B $B8A2). Made ahead in a margin, such an entry starts the scene 128 pixels early: the jet's
+; loop began with the camera at $0B81 instead of $0C01, its fight ran out at the stage's end
+; ($0C00, the camera stopped) and it never came back to be shot (the stage could not end).
+; boss_margin: carry set when the entry being made ($1C, its place WV_EXHI:WV_EXLO) is out of the
+; game's span (a margin's) and is a boss's or comes while a boss's scene runs: it is left to the
+; game's own read-ahead, which makes it where the original does. Called from page 1 (entry_x).
+boss_margin:
+    LDA      WV_EXLO
+    STA      WV_TLO
+    LDA      WV_EXHI
+    STA      WV_THI
+    JSR      span_test
+    BCC      boss_no                ; in the game's span: as the game
+    LDY      #$03
+    LDA      ($1C),Y
+    JSR      boss_kind
+    BCS      boss_yes
+; boss_on: carry set while a boss's scene runs (its object in slot 0).
+boss_on:
+    LDA      $0400
+; boss_kind: carry set when A is one of the six kinds.
+boss_kind:
+    CMP      #$20
+    BEQ      boss_yes
+    CMP      #$2A
+    BEQ      boss_yes
+    CMP      #$2D
+    BEQ      boss_yes
+    CMP      #$2F
+    BEQ      boss_yes
+    CMP      #$35
+    BEQ      boss_yes
+    CMP      #$3B
+    BEQ      boss_yes
+boss_no:
+    CLC
+    RTS
+boss_yes:
+    SEC
+    RTS
 
 
 resident_end:
@@ -2419,6 +2520,8 @@ records_clear:
 
 ; Each frame, at the read-ahead's start (the lists' bank at $A000): the records tried.
 records_run:
+    JSR      boss_on                ; a boss's scene: no margin spawn, the records dropped (the
+    BCS      records_clear          ; game's read-ahead makes their entries in its time)
     LDX      #RES_SIZE - 1
 @next:
     LDA      WV_RFL,X
@@ -3133,6 +3236,8 @@ entry_x:
     BNE      @go
     LDA      WV_OM
     BEQ      @go
+    JSR      boss_margin            ; a boss's, or during a boss: the game's alone (resident)
+    BCS      @skip
     LDY      #$03                   ; the kind $39 fliers come in from the edge on their first
     LDA      ($1C),Y                ; frame ($AA71): made as the game makes them, never a record
     CMP      #KIND_FLIER
