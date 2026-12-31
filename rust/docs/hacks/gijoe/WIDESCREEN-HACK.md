@@ -440,7 +440,9 @@ pack may lose sync after many busy frames.
   - A game's object in a margin is given a graphics slot by the game without its count (`$C143`
     counts at the draw), so an object after it may load another set there: the page copy checks
     each sprite's slot still holds the set it was built for, else draws it from that set's own
-    CHR bank (the stage 1-1 jet: its tail fin showed a weapon icon before).
+    CHR bank (the stage 1-1 jet: its tail fin showed a weapon icon before). The set a sprite was
+    built for is the one its slot (`$80`) holds at the store (`wide_store`, `$C754`), for every
+    draw of the frame: not the last object's request (owner's movie mv7, below).
   - Held objects drawn from their own CHR bank (above, core lot WAG-CORECHR): before it, a held
     object whose set was not loaded was not drawn on 16 to 23% of the frames at margin 128 (six
     scripts, 7E1, play frames 4200-6600, runs up to 210 frames). Checked since on the script
@@ -482,6 +484,32 @@ pack may lose sync after many busy frames.
   same): with the pack forced at margin 0 by the harness, every option off, mv4 parts from the
   original at frame 794 (the player hit during the jet's scene, `$0649` 13 to 11), the noise of
   CPU time of section 4. Zaxnes' `zax-nes` library tests pass.
+- The owner's movie mv7 (2026-12-31, stage 1A's caves, margin 128, options 783 in the movie's
+  header, decimal: `30F`, so `player_attacks_4_3` off; 70 frames; three notes: frames 0 and 18
+  "I shoot and there is a ring, it's normal", frame 19 "here it changes, and it's not the only
+  time the shots' sprite is corrupted in the margins"). The rings are the player's shots (the
+  table `$05C0`, entries 12 and 13 at x `$E4`-`$FC` going right), which with the option off fly
+  on into the right margin; the moment they cross the 4:3 edge they showed as a pink flier, the
+  tiles of an enemy. Not an enemy: the objects (`$0400`-`$051F`) and the game's sprite page are
+  the same with the old pack and without any. The cause: a margin sprite's store (`wide_store`,
+  `$C754`) kept as "the set it was built for" `WV_OWNSET`, which only the object loop's request
+  (`$E9CB`) sets. The shots are drawn after that loop with the weapons' set `$3F`, which the play
+  loop asks for itself (bank `$0C` `$80A2`: `JSR $C143`, its slot and tile base kept at
+  `$07D0`/`$07D1` and taken by the shots' loop, bank `$0D` `$AF78`, and the other shot draws,
+  `$973E`, `$97B0`, `$98B8`, `$9924`): their margin sprites carried the last object's set, the
+  page copy found it was not the slot's (`$07C4`+) and drew them from that set's CHR bank (the
+  enemies of slots 0 and 1, kinds `$10` and `$03` in the right margin here). Now the store takes
+  the set from the slot the sprite uses (`$07C4 + $80`), for any of the game's three slots;
+  `WV_OWNSET` stays for the own-bank path (`OWN_SLOT`). Checks: mv7 replayed with the new pack
+  (pictures at frames 19, 22, 30): the rings drawn as rings in the right margin, where the old
+  pack drew the fliers; the script `t40` (6600 frames from power-on, the shots fired every 8
+  frames, options 783) at margin 128, frames 4500-5900 every 200: the shots in the margins rings
+  (stage 1A's jungle, frame 4700, and 1B, 5300; the old pack's were pink fliers), the enemies
+  drawn as before. The change is in the second page only: the CPU RAM of `t40` over its 6600
+  frames is the old pack's byte for byte, frame by frame, at margin 128 and at margin 0 (options
+  783, and every option off), the stack's return addresses into the zone aside (the zone's code
+  moved); so the parity above holds unchanged (at margin 0 with the pack forced and options 783
+  both packs part from the original at frame 4493, the CPU time noise of section 4).
 - Not checked in play: the bosses of kinds `$2A`, `$2D`, `$2F`, `$35` and `$3B` (by the code only:
   the scripts end in mission 1), the jet's scene past step 2 (the movie ends there; steps 3 and 4 by the
   code only), every stage past mission 2's first (the probe's path stops there), the
@@ -1745,17 +1773,22 @@ wide_store:
     STA      BUF_HI,Y
     LDA      WV_TINT
     STA      BUF_FLAGS,Y
-    LDA      WV_OWNSET              ; its own bank (read with OWN_SLOT only)
-    STA      BUF_BANK,Y
     LDA      $80                    ; the graphics slot it uses ($C143), counted for the margins
     STA      BUF_SLOT,Y
     CMP      #$03
-    BCS      :+
+    BCS      @ownset
     STX      WV_X
     TAX
     INC      WV_MUSE,X
-    LDX      WV_X
-:   LDY      WV_Y
+    LDA      GRAPHICS,X             ; the set it was built from: the one its slot holds now (the
+    STA      BUF_BANK,Y             ; copy checks the slot still holds it). Not WV_OWNSET, the last
+    LDX      WV_X                   ; object's: the shots' draws (slot $07D0, set $3F asked at bank
+    JMP      @stored                ; $0C $80A4) took an enemy's bank in the margins (mv7)
+@ownset:
+    LDA      WV_OWNSET              ; its own bank (read with OWN_SLOT only)
+    STA      BUF_BANK,Y
+@stored:
+    LDY      WV_Y
 @out:
     PLA                             ; the hook's return: on to the game's next sprite
     PLA
