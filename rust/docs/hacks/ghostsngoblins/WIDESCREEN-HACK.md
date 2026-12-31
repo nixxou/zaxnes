@@ -101,6 +101,9 @@ The camera is `$65:$64` across (fraction `$63`), `$68:$67` down (`$67` 0-239 wit
 | the flyers' generator (bank 2 `$86E9`, maps 4 and 5) | flyers made at camera + an offset, some 48 or 64 pixels left of the screen | with `margin_edge_spawns`, those left of the screen M pixels further left |
 | the camera task (`$E745`, `LDA $64 / STA $3D`; component `smooth_scroll`) | the scroll for the NMI | a camera reported at `$37F0`-`$37F3` (status `$23` last: across, its fraction, whole pixels) that goes to the game's (`$65:$64`, fraction `$63`) in as many frames as the game's step lasts (`$CD`), from the camera reported for the frame before; then the game's write |
 | the NMI's frame count (`$C237`, `INC $4E / LDX #$00`; component `smooth_scroll`) | once a frame | the same, then that camera moves on, on the frames between two steps (the count short of `$CD`), while the camera task reported in the last 4 frames |
+| the NMI's DMA (`$C10D`, `STA $4014`; component `smooth_scroll`) | the page `$B1` names | the other page while the game's builder (not the widescreen's) is writing that one (`WV_BUSY`), `$B1` unchanged; the page sent kept in `WV_SENT` |
+| the NMI's scroll writes (`$C20C`, `$3D`, `$3E`, `$38` to `$2005`/`$2000`; and `$C267`, its last write of `$38` to `$2000`; component `smooth_scroll`) | the game's scroll | the scroll the sprites of the page sent were laid out with (its tag), when that tag is less than 8 NMIs old and within 8 pixels of the game's scroll; else the game's |
+| the game's sprite builder (bank 4 `$803C`, `$8069`, `$8089`; component `smooth_scroll`, dead code under the widescreen's builder) | page 2 laid out, its rest hidden, copied to page 3 | page 2 marked as being written from its lay-out to the copy, then tagged; page 3 marked during the copy, tagged at its end (the swap `$8089` the copy falls into, told from its other two callers by the return address). The widescreen's builder tags its own pages (`smooth_tag`: the page laid out before the NMI that sends the other, the other once rewritten) |
 | Arthur hit (`$F5E8`; component `invincible`) | bit 0 of `$04F0` (touched) | with "Invincible": `SEC / RTS` (touched, for the caller, Arthur not flagged) |
 
 M is the margin: `min($5002, 248)`. With M = 0 every routine does what the code it replaces does
@@ -137,7 +140,12 @@ bytes `$04F0`, `$0509`, `$0522`, `$053B`, `$0554`, `$056D`, `$0583`, `$0599`, `$
 `WV_SR0`-`WV_SR2 $32D0`-`$32D2` (the camera reported: fraction, low, high), `WV_SP0`-`WV_SP2
 $32D3`-`$32D5` (the one reported for the frame before), `WV_SK $32D6` (the frames left to reach
 the game's camera), `WV_SBUSY $32D7` (the camera task at it), `WV_SFRESH $32D8` (the NMI has seen
-this frame), `WV_SLIVE $32D9`, `WV_SD0`/`WV_SD1`, `WV_SA0`/`WV_SA1 $32DA`-`$32DD` (the step).
+this frame), `WV_SLIVE $32D9`, `WV_SD0`/`WV_SD1`, `WV_SA0`/`WV_SA1 $32DA`-`$32DD` (the step); the
+sprite pages' tags, + page & 1: `WV_PC_X $32E0` (the scroll across they were laid out with),
+`WV_PC_H $32E2` (its nametable bit), `WV_PC_Y $32E4` (the scroll down), `WV_PC_LEFT $32E6` (the
+NMIs the tag stays good for, 0: none); the NMI's scratch `WV_ND`/`WV_NT $32E8`/`$32E9`, `WV_TY`,
+`WV_TX $32EA`/`$32EB`, `WV_SHNT $32EC` (the nametable bit the NMI chose), `WV_BUSY $32ED` (the
+game's builder at page 2 or 3), `WV_SENT $32EE` (the page the NMI sends).
 
 ## 4. Hooks
 
@@ -160,6 +168,12 @@ the fixed bank (`$C000-$FFFF`).
 | enemies | bank 2 `$86E9` | `LDA $8718,X / CLC / ADC $64 / STA $05AF,Y / LDA $65 / ADC $8719,X / STA $0583,Y` | `JSR wide_edge_spawn / JMP $86FA` |
 | smooth_scroll | `$E745` | `LDA $64 / STA $3D` | `JSR wide_smooth` |
 | smooth_scroll | `$C237` | `INC $4E / LDX #$00` | `JSR wide_nmi / NOP` |
+| smooth_scroll | `$C10D` | `STA $4014` | `JSR wide_dma` |
+| smooth_scroll | `$C20C` | `LDA $3D / STA $2005 / LDA $3E / STA $2005 / LDA $38 / STA $2000` | `JSR wide_scroll / JMP $C21B` |
+| smooth_scroll | `$C267` | `LDA $38 / ORA #$80 / STA $38 / STA $2000` | `JSR wide_nmi_end` |
+| smooth_scroll | bank 4 `$803C` | `LDA #$80 / STA $29` | `JSR wide_tag_game / NOP` |
+| smooth_scroll | bank 4 `$8069` | `LDA $26 / AND #$FC / TAX` | `JSR wide_tag_fill` |
+| smooth_scroll | bank 4 `$8089` | `LDA $04F0` | `JSR wide_tag_copy` |
 | level_select | `$D3ED` (Europe `$D3EB`, Makaimura `$D3D7`) | `JSR $D57C` (Europe `$D585`, Makaimura `$D566`) | `JSR wide_select` |
 | invincible | `$F5E8` | `LDA $04F0 / ORA #$01 / STA $04F0` | `SEC / RTS` |
 
@@ -179,7 +193,7 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (8-15) every frame.
 | 0 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off, M = 0 for the objects: they show and act within the original screen only (the background of the margins stays), nothing made ahead |
 | 1 | `invincible` | Invincible | off | a testing aid: Arthur is never hit (pits and the timer still kill); he still stands on the moving platforms (section 7, the fix of 2026-12-31) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
-| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own (with or without the widescreen): a camera reported every frame, moving to the game's a pixel a frame (section 7, the fix of 2026-12-31, mv2). Checked 2026-12-26 (probe `SMOOTHLOG`, stage 1 walking right, 5000 frames): on the 328 frames the camera moved (3 pixels every third frame, the game's logic; 76 in 2400 frames at margin 0) the camera reported is the playfield's scroll the PPU drew, 0 pixels off, lag 0: the next picture's |
+| 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own (with or without the widescreen): a camera reported every frame, moving to the game's a pixel a frame (section 7, the fix of 2026-12-31, mv2); the picture scrolled by the camera its sprite page was laid out with, the world's sprites moving with the background (section 7, the fix of 2026-12-31, mv3). Checked 2026-12-26 (probe `SMOOTHLOG`, stage 1 walking right, 5000 frames): on the 328 frames the camera moved (3 pixels every third frame, the game's logic; 76 in 2400 frames at margin 0) the camera reported is the playfield's scroll the PPU drew, 0 pixels off, lag 0: the next picture's |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | a component of its own (with or without the widescreen): Select pressed in a stage (either pad) sets `$BF` as the key does; the game's own end of the stage follows (`$D436`), then the next half of the stage (`$C2`, 14 in all) |
 | 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | an object of the stage's list made ahead in the margin sleeps until the game would have made it (or the original screen reaches it); off, it acts at once. The generators' enemies are never asleep: the game makes and runs them off the screen itself |
 | 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep objects' sprites flagged (bit 0 at `$5101 + 4n`): Zaxnes draws them grey |
@@ -214,7 +228,12 @@ python -I tools/make_doc.py <zaxnes_zxpksources>/docs/hacks/ghostsngoblins/WIDES
   scrolling shows the background a pixel a frame (the camera reported a pixel or two behind the
   scroll), which needs Zaxnes' report bit 5 (whole pixels, the core of 2026-12-31 on); the
   sprites that move with the camera (Arthur walking, the status lines) stay where the game puts
-  them, the others go with the background and keep the game's own steps of 3 pixels.
+  them, the others go with the background (the picture scrolled by the camera their page was
+  laid out with: the mv3 fix): a still object (the armour on the ground) a pixel a frame with it,
+  an object that walks moving on it by the game's own steps, once every third frame (a zombie
+  walking right as fast as the camera wobbles a pixel on the screen, as Arthur would without the
+  core keeping him still). In the first 4 frames of a walk Zaxnes has not yet found Arthur as
+  moving with the camera (it needs two moves of the picture): he wobbles a pixel, as before.
 * The builder lists 20 shown objects at most and lays out 64 sprites a page, as the game: past that
   the other page shows the others first, and the game's flicker stays.
 * The builder may wait for the NMI (less than a frame, once a step of the game): see section 2.
@@ -300,6 +319,53 @@ middle of the hook's bytes). Checked:
   stack and the sprite pages: the same as the shipped pack against the original, and the new pack
   against the shipped one equal on every frame but those;
 * Zaxnes' core tests (`cargo test -p zax-nes --lib`): 265 passed.
+
+**Fixed 2026-12-31: the zombies and the armour on the ground shook** with "Smooth scrolling"
+(owner's movie `mv3`, stage 1, margin 128, options `799`, 147 frames, no drawn note: Arthur walking
+right past the zombies and the armour lying on the ground). The game's logic runs every third
+frame: the camera task writes the scroll (`$3D`, `$3E`, `$38` bit 0) early in the round, the sprite
+builder lays its pages out later, and the NMI between shows the new scroll with a page laid out a
+round before: with the widescreen's builder always (it lays out the page the NMI just sent and
+rewrites the other after the next NMI: the page that NMI sends is the old one), with the game's
+every other round (it lays out page 2, then copies it to page 3; the other rounds the NMI sends a
+page half written). Measured on the movie: the scroll moves at frames 44, 47, 50..., the sprites at
+45, 48, 51...; the original game does the same (its RAM equal, its pages alternately late). The
+game moving by steps of 3 pixels, background and sprites together but a frame apart, hid it; with
+the camera seen a pixel a frame (the mv2 fix), a still object went +2, -4, -1 pixels a frame on the
+screen (the armour, frames 44-70: 260, 256, 255, 257, 253, 252...), a zombie 2 ahead, 6 back.
+
+The fix scrolls the picture with the camera of its sprites: each sprite page is tagged with the
+scroll it was laid out with (`smooth_tag`), and the NMI writes the tag of the page it sends
+(`$C20C`, and `$C267`, its last `$2000` write, whose nametable bit would have undone the first: a
+first try showed the picture 256 pixels off for a frame where the camera crosses 256). Without the
+widescreen, the game's builder marks the page it writes and the NMI sends the other, whole, in its
+place (`$C10D`, `$B1` unchanged). A tag more than 8 NMIs old or 8 pixels from the game's scroll is
+left out (a jump, a builder that did not run): the game's scroll, as before. Nothing of the CPU
+RAM changes (the tags are in the extension's RAM); the background moves the frame its sprites do,
+a frame later than the game's scroll every round. Checked (harness built from the Zaxnes branch
+with the bit-5 core; per-frame trace of the core's shift, the playfield's origin and the sprite
+records):
+
+* the movie (margin 128, its options): the armour seen at world x 400 on all 108 frames it shows
+  (before: 400, 403, 397 by turns), the camera the picture is seen at 0.996, 1.000, 1.004 pixel a
+  frame as with the mv2 fix (never backwards), Arthur kept still (steady, x 123) once found; CPU RAM
+  equal to the shipped pack's on all 147 frames; the flat pictures of frames 86 and 147 (and of the camera crossing 256, frame 116 of a walk from the movie's start) show
+  the stage, the margins and the armour as expected;
+* every non-steady sprite followed from frame to frame (same tile, same line) in world pixels, a
+  move followed at once by its opposite counted: USA from the movie's start, 2400 frames walking
+  right and jumping (margin 128): 0 (shipped pack 2787); margin 0 with the widescreen builder (300 frames): 0;
+  margin 0 without the widescreen (the game's builder): 0 (shipped 1558; 286 with page 2 tagged
+  alone, before the busy pages were sent the other way); Europe (PAL, steps of 3.5 pixels) 3000
+  frames from power-on: 0 (shipped 1936); Makaimura: 0 (shipped 2739). The camera crossing 256 and
+  512 at margin 128: no jump;
+* CPU RAM frame by frame: new pack against the shipped one, margin 128 (300 and 2400 frames, all
+  three builds 3000 frames) and margin 0 with the widescreen: equal on every frame; margin 0
+  without the widescreen, smooth scrolling on, against the same without it: 24 frames of 2400
+  differing in the builder's list `$0480`-`$049F`, the swap of slots 0 and 3 and scratch (timing of
+  the frame's end), as the shipped pack (18); margin 0, every option off, against the original
+  from the movie's start state: the first 3 frames only (`$0490`-`$049B`, `$04F8`-`$04FB`), as the
+  shipped pack. Smooth scrolling off: none of these hooks applies.
+* No Zaxnes change: the core's bit 5 and steady sprites as they are.
 
 ---
 
@@ -420,6 +486,17 @@ WV_SD0          = EXT + $2DA    ; the step (fraction, pixels)
 WV_SD1          = EXT + $2DB
 WV_SA0          = EXT + $2DC    ; scratch of the step's division by 3
 WV_SA1          = EXT + $2DD
+WV_PC_X         = EXT + $2E0    ; + page & 1: the scroll its sprites were laid out with, low byte
+WV_PC_H         = EXT + $2E2    ; + page & 1: its nametable bit (the camera's high byte, bit 0)
+WV_PC_Y         = EXT + $2E4    ; + page & 1: its scroll down
+WV_PC_LEFT      = EXT + $2E6    ; + page & 1: the NMIs that tag stays good for (0: none)
+WV_ND           = EXT + $2E8    ; the NMI's scratch: the game's scroll less the page's
+WV_NT           = EXT + $2E9    ; the NMI's scratch: the game's nametable bit
+WV_TY           = EXT + $2EA    ; Y kept by smooth_tag
+WV_TX           = EXT + $2EB    ; X kept by wide_tag_copy
+WV_SHNT         = EXT + $2EC    ; the nametable bit across the NMI chose (wide_scroll)
+WV_BUSY         = EXT + $2ED    ; the game's builder at a page: bit 0 page 2, bit 1 page 3
+WV_SENT         = EXT + $2EE    ; the sprite page the NMI sends ($02 or $03)
 RS_USED         = EXT + $2C0    ; the reserve: 16 entries, non-zero in use
 RS_F            = EXT + $800    ; + 16 k + n: field k of entry n (the slot's 18 bytes, then its 5 of WV_SXL-WV_SPAGE)
 KEEP            = EXT + $980    ; slot 16's fields while lent
@@ -449,6 +526,8 @@ CAM_FRAC        = $63
 CAM_LO          = $64
 CAM_HI          = $65
 SCROLL_X        = $3D
+SCROLL_Y        = $3E
+PPU_CTRL_COPY   = $38           ; the NMI's $2000 (bit 0: the nametable across)
 FRAME_COUNT     = $4E           ; the NMI's count of frames since the scheduler's last round
 FRAME_STEP      = $CD           ; the frames a round of the scheduler waits for (3 in play)
 REPORT_STATUS   = $23           ; across, its fraction, whole pixels (bit 5)
@@ -1548,6 +1627,8 @@ wide_oam:
     LDA     #$20
     STA     WV_T1
     LDA     WV_PAGE_T
+    JSR     smooth_tag                  ; its sprites laid out with the scroll of this round
+    LDA     WV_PAGE_T
     EOR     #$01
 @wait:
     CMP     $B1
@@ -1663,6 +1744,9 @@ wide_oam:
     INX
     BNE     @from3
 @done:
+    LDA     WV_PAGE_T                   ; the other page's too, now rewritten
+    EOR     #$01
+    JSR     smooth_tag
     JSR     wide_swap
     RTS
 
@@ -2129,6 +2213,174 @@ smooth_halve:
     ROR     WV_SD0
     RTS
 
+; The sprites and the scroll of one picture (fixed 2026-12-31, owner's movie mv3: the zombies and
+; the armour lying on the ground shook against the background). The game's logic runs every third
+; frame; the camera task writes the scroll ($3D, $3E, $38 bit 0) early in the round, while the
+; sprite builder lays its pages out later, the NMI between: the NMI that follows the round shows
+; the new scroll with a page laid out a round before (always with the widescreen's builder, which
+; lays out the page just sent and rewrites the other after that NMI; every other round with the
+; game's, which lays out page 2, then copies it to page 3), the sprites of the world 3 pixels off
+; the background for a frame. The game moving by steps of 3 pixels hid it; with the camera seen a
+; pixel a frame, those sprites went 2 ahead, 1 behind, 1 ahead... So each page is tagged with the
+; scroll its sprites were laid out with (smooth_tag), and the NMI ($C20C, in place of its writes of
+; $3D, $3E and $38 to the PPU; and $C267, its last write of $38 to $2000, whose nametable bit
+; across would undo the first's) scrolls the picture by the tag of the page it sends: the background
+; then moves the frame its sprites do. A tag older than 8 NMIs or more than 8 pixels from the
+; game's scroll (a jump, a builder that did not run) is left out: the game's scroll, as it was.
+
+; A = the page ($02 or $03) whose sprites are laid out with the game's scroll of now.
+smooth_tag:
+    STY     WV_TY
+    AND     #$01
+    TAY
+    LDA     #$00                        ; not read while written (an NMI between)
+    STA     WV_PC_LEFT,y
+    LDA     SCROLL_X
+    STA     WV_PC_X,y
+    LDA     SCROLL_Y
+    STA     WV_PC_Y,y
+    LDA     PPU_CTRL_COPY
+    AND     #$01
+    STA     WV_PC_H,y
+    LDA     #$08
+    STA     WV_PC_LEFT,y
+    LDY     WV_TY
+    RTS
+
+; Without the widescreen (whose builder tags its own pages and never writes the page the NMI
+; may send), the game's sprite builder lays page 2 out, hides the rest of it, then copies it to
+; page 3 in the other order, and the NMI may come at any time: the page it sends was then half
+; new, half old (the original's, a frame in two rounds). Page 2 is marked as being written from
+; its lay-out's start (bank 4 $803C, in place of LDA #$80 / STA $29) to the copy's start (bank 4
+; $8069, in place of LDA $26 / AND #$FC / TAX), where it is tagged and page 3 marked instead,
+; until the copy's end (bank 4 $8089, in place of LDA $04F0: the swap the copy's end falls into,
+; also called at the builder's start, from $8000, and by wide_swap, from the zone, where nothing
+; is tagged: the copy's end returns to the builder's caller, in the ROM), where page 3 is tagged.
+; The NMI's DMA (wide_dma) sends the other page, whole with its tag, in place of one marked.
+wide_tag_game:
+    LDA     #$01                        ; page 2 being written
+    STA     WV_BUSY
+    LDA     #$80
+    STA     $29
+    RTS
+
+wide_tag_fill:
+    LDA     #$02
+    JSR     smooth_tag
+    LDA     #$02                        ; page 3 being written (the copy), page 2 whole
+    STA     WV_BUSY
+    LDA     $26
+    AND     #$FC
+    TAX
+    RTS
+
+wide_tag_copy:
+    STX     WV_TX
+    TSX
+    LDA     $0104,x                     ; called from the zone (wide_swap)?
+    BPL     :++
+    CMP     #>BUILDER_RET               ; by the builder's start (JSR $8089 at $8000)?
+    BNE     :+
+    LDA     $0103,x
+    CMP     #<BUILDER_RET
+    BEQ     :++
+:   LDA     #$03                        ; no: the copy's end
+    JSR     smooth_tag
+    LDA     #$00
+    STA     WV_BUSY
+:   LDX     WV_TX
+    LDA     $04F0
+    RTS
+
+; The NMI's DMA ($C10D, in place of STA $4014; A the page $B1 names): the other page while the
+; game's builder writes that one (WV_BUSY; never with the widescreen); $B1 is left as it is.
+wide_dma:
+    STA     WV_SENT
+    SEC
+    SBC     #$01                        ; page 2: bit 0, page 3: bit 1
+    AND     WV_BUSY
+    BEQ     :+
+    LDA     WV_SENT
+    EOR     #$01
+    STA     WV_SENT
+:   LDA     WV_SENT
+    STA     $4014
+    RTS
+
+; The NMI's scroll for the page it sent (A, X free; the NMI goes on at $C21B).
+wide_scroll:
+    LDA     WV_PC_LEFT                  ; the tags age
+    BEQ     :+
+    DEC     WV_PC_LEFT
+:   LDA     WV_PC_LEFT + 1
+    BEQ     :+
+    DEC     WV_PC_LEFT + 1
+:   LDA     WV_SENT
+    AND     #$01
+    TAX
+    LDA     WV_PC_LEFT,x
+    BEQ     @game
+    LDA     PPU_CTRL_COPY               ; across: the game's less the tag's, 9 bits
+    AND     #$01
+    STA     WV_NT
+    SEC
+    LDA     SCROLL_X
+    SBC     WV_PC_X,x
+    STA     WV_ND
+    LDA     WV_NT
+    SBC     WV_PC_H,x
+    AND     #$01
+    BNE     @behind
+    LDA     WV_ND                       ; 0 to 8 pixels ahead
+    CMP     #$09
+    BCS     @game
+    BCC     @down
+@behind:
+    LDA     WV_ND                       ; 1 to 8 pixels behind
+    CMP     #$F8
+    BCC     @game
+@down:
+    SEC                                 ; down: within 8 pixels too
+    LDA     SCROLL_Y
+    SBC     WV_PC_Y,x
+    CLC
+    ADC     #$08
+    CMP     #$11
+    BCS     @game
+    LDA     WV_PC_X,x
+    STA     $2005
+    LDA     WV_PC_Y,x
+    STA     $2005
+    LDA     WV_PC_H,x
+    STA     WV_SHNT
+    LDA     PPU_CTRL_COPY
+    AND     #$FE
+    ORA     WV_SHNT
+    STA     $2000
+    RTS
+@game:
+    LDA     SCROLL_X
+    STA     $2005
+    LDA     SCROLL_Y
+    STA     $2005
+    LDA     PPU_CTRL_COPY
+    STA     $2000
+    AND     #$01
+    STA     WV_SHNT
+    RTS
+
+; The NMI's end ($C267, in place of LDA $38 / ORA #$80 / STA $38 / STA $2000): the same, the
+; nametable bit across the one wide_scroll chose; A as the game leaves it (STA $5A follows).
+wide_nmi_end:
+    LDA     PPU_CTRL_COPY
+    ORA     #$80
+    STA     PPU_CTRL_COPY
+    AND     #$FE
+    ORA     WV_SHNT
+    STA     $2000
+    LDA     PPU_CTRL_COPY
+    RTS
+
 ; ---------------------------------------------------------------------------- ;
 ; Level select (the component level_select): the stage loop's JSR STAGE_STEP ($D3ED), then Select
 ; pressed (on either pad) ends the stage: $BF set, as when Arthur takes the key, and the game's own
@@ -2179,7 +2431,8 @@ the wide edge), with checks of the game's code the hack's own repeats or relies 
 "Invincible" is a component of its own, without code (the place Arthur is hit returns at
 once), applied by Zaxnes while the option is on, with or without the widescreen; so is
 "smooth_scroll" (the camera task's scroll write and the NMI's frame count: a camera reported
-every frame, a pixel a frame to the game's, its code in the zone) and
+every frame, a pixel a frame to the game's, its code in the zone; the NMI's scroll writes, by the
+camera the sprite page it sends was laid out with, and the game's builder tagging its pages) and
 "level_select" (the stage loop's call at $D3ED: Select ends the stage, $BF set).
 """
 
@@ -2276,6 +2529,19 @@ def hooks(sym, place=lambda bank, address: address):
     # and the NMI's frame count, once a frame: the camera reported moves on between two steps of
     # the game (owner's movie mv2, the mountains going by jerks).
     put('smooth_scroll', FIXED, 0xC237, 'e6 4e a2 00', jsr(sym['wide_nmi']) + bytes([0xEA]))
+    # and the NMI's scroll writes (and its last $2000 write), by the camera the sprite page it
+    # sends was laid out with (owner's movie mv3, the zombies and the armour on the ground shaking
+    # against the background); the game's builder marking and tagging its pages (dead code under
+    # the widescreen's, which tags its own), the NMI's DMA sending the other page while it writes
+    # one.
+    put('smooth_scroll', FIXED, 0xC20C, 'a5 3d 8d 05 20 a5 3e 8d 05 20 a5 38 8d 00 20',
+        jsr(sym['wide_scroll']) + jmp(place(FIXED, 0xC20C, 15) + 15) + bytes([0xEA] * 9))
+    put('smooth_scroll', FIXED, 0xC267, 'a5 38 09 80 85 38 8d 00 20',
+        jsr(sym['wide_nmi_end']) + bytes([0xEA] * 6))
+    put('smooth_scroll', 4, 0x803C, 'a9 80 85 29', jsr(sym['wide_tag_game']) + bytes([0xEA]))
+    put('smooth_scroll', 4, 0x8069, 'a5 26 29 fc aa', jsr(sym['wide_tag_fill']) + bytes([0xEA] * 2))
+    put('smooth_scroll', FIXED, 0xC10D, '8d 14 40', jsr(sym['wide_dma']))
+    put('smooth_scroll', 4, 0x8089, 'ad f0 04', jsr(sym['wide_tag_copy']))
     # Invincible (a component of its own, no code): where Arthur is hit, back at once (the
     # touch of an enemy or a shot, $F5E3: "touched" to the caller, Arthur not flagged). Bank 4
     # $B795 and $B905 set bit 4 of $04F0 too, but that is Arthur standing on a moving platform
@@ -2377,7 +2643,9 @@ def pack(data, out, crc=SOURCE_CRC, ntsc=False):
     sys.path.insert(0, tools)
     import hackpack
     place = finder(data, crc)
-    code, sym = assemble(DEFINES[crc])
+    # The return address of the game's builder's call of its swap (JSR $8089 at $8000), which
+    # wide_tag_copy tells from the copy's end falling into it.
+    code, sym = assemble({**DEFINES[crc], 'BUILDER_RET': place(4, 0x8000) + 2})
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     europe = crc == EUROPE_CRC
     name = NAMES[crc] + (' (NTSC)' if europe and ntsc else '')
