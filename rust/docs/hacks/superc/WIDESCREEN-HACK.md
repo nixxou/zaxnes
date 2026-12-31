@@ -220,7 +220,10 @@ scroll's row belong to the next screen up, the boundary row tried both ways; a r
 of its centre's columns match the level, tile and palette both (a blank row of another screen
 matches the level's empty tiles but not their colours). A margin column the nametables still hold for its place
 (the ring is 512 pixels) is taken from them, as the game drew it. Left of the level's start and
-across the one-screen levels' sides the margins are the empty screen 0, as the game's layout says.
+across the one-screen levels' sides the margins are empty (their second layout column holds the
+bosses' pictures, section 7 mv11). On a boss's screen the rows of the boss's own scroll (level 1's
+helicopter above its split, level 2's tank) and the screens right of the arena are empty, and with
+the horizontal mirroring no column is taken from the nametables (section 7, mv9 to mv12).
 
 **CPU time.** With `margin_enemies` off, none: the overclock stays 0 and the game's frames run as
 the original's. With it on, `$5006` is written every frame by `wide_settings`, the fewest lines that
@@ -602,6 +605,76 @@ their sides.
     stomping ceiling (not reached by the scripted runs); the boss screens' rule covers the
     first five, the ceiling keeps the previous behaviour.
 
+* **The owner's movies mv9 to mv12** (2026-12-31, the 0.8.0 app, pack `C89163FF`, margin 128,
+  options 783 decimal). The pack is unchanged; the fixes are the decoder's (Zaxnes
+  `wide_decode/superc.rs`) and one core hook (`MarginDecoder::clips_empty_rows`, `ppu/tiles.rs`).
+  Checked with `zax-harness render --movie`, the wide pictures (`--png-nes`) against the original
+  (`--no-builtin-patches`, margin 0) at the same frames.
+  * *mv9, level 1's helicopter, notes at frames 0, 197, 477, 800, 988 ("still problems with the
+    boss and the margins").* A block of wrong tiles in the right margin at mid height (197), pieces
+    of the helicopter in both margins under it (477, 800: its top row), a sliver of it left of the
+    screen (800, 988). Causes: above the scanline split (`SCANLINE_IRQ_1` `$45` = 162) the frame's
+    own scroll (`$FD`/`$FC`) moves the helicopter; its blank sky matched both the empty screen
+    above the arena (layout `(12,0)` = 0) and the arena's screen `$10` (18 to 27 of 32 columns), and
+    the rows taken as `$10` showed the layout's next screen `$11` (the checker); with the
+    horizontal mirroring (`$26` = 1) the margin columns of the nametables are the centre's own, and
+    `column_is_current` took the helicopter's tiles there; with the fine scroll the centre's first
+    column starts up to 7 pixels left of the screen and the core drew its whole tile. *Fixes:* on
+    `IRQ_TYPE` 1 the rows above the split have empty margins; with `$26` = 1 no margin column comes
+    from the nametables; on a boss's screen (`IRQ_TYPE` 1, 4, 5, 7-13, 15) nothing right of the
+    arena's screen (`X_SCREEN + 1` on: level 1's `$11`, level 5's `$11`, never shown while the boss
+    stands); a row with empty margins (`clips_empty_rows`) has the pixels of its first and 33rd
+    columns past the screen's edges cleared. *Check:* the replay every 24 frames through the fight
+    (frames 24 to 1200): no tile in either margin above the floor, the floor on the left (the level
+    the players came through), the helicopter cut at the 4:3 edges; the 4 pixels of it at the
+    screen's left edge at frame 988 are the original's own (`--no-builtin-patches`: the same 4
+    pixels at x 0-3).
+  * *mv11, level 2's tank, notes at 180 and 362 ("not sure it should go out into the margins; it
+    moves a whole platform that sometimes overflows"); mv10 (no note) the same level before it.*
+    The tank and its brown platform are drawn in the other nametable and moved by the IRQs of
+    `irq_handler_0c_ptr_tbl` (`IRQ_Y_SCROLL`, a horizontal scroll); level 2 is one screen across
+    (layout 2 x 13, its second column 0 but `$0E` beside the arena and `$0F` beside the start). The
+    platform rows moved by 40 pixels matched the arena's floor on 27 columns and the floor's columns
+    past the screen filled the right margin (the overflow); the right margin showed `$0E` (the
+    platform and the tank's top, mv10) at the walls' rows; a 5-pixel sliver of the platform left of
+    the screen. *Choice:* the original game never scrolls this level across, its sides are not
+    level: margins empty (the walls stop at the 4:3 edges, as the layout's screen 0 left of them
+    says); the platform is the boss's picture, never extended. *Fixes:* in a level two screens wide
+    (2, 6, 7) only the camera's screen column is decoded, and a row whose x scroll is not the
+    camera's (`ring & $FF` against `$FD`) is a boss's layer, margins empty; the sliver by
+    `clips_empty_rows`. *Check:* the replay every 25 frames (25-700): both margins empty, the tank
+    and platform inside the 4:3 picture; mv10 frame 119: the right margin empty.
+  * *mv12, level 3's fortress wall, notes at 386 and 495 ("drawing problem on this boss", "again
+    a margins and boss problem").* A copy of the right cannon (drawn by the game in the
+    nametables) 256 pixels to the left, a checker of wrong tiles in both margins at the floor's
+    height. Causes: bank 6 `level_3_run_tile_routine`, screen `$0E`: `SCREEN_SCROLL_TYPE` 1 (the
+    scroll waits for the wall, horizontal mirroring), the background's CHR banks `$12`/`$14` and
+    the fight's palettes, the level's bottom bank given back at `$0E02` once the wall falls
+    (`X_TILE_ROUTINE` `$8C` 3 meanwhile). The rows of the cannons did not match (`IRQ_TYPE` 0, not
+    a boss's set) and were handed back: the core showed the nametables, a 256-pixel ring with that
+    mirroring, so the cannon again; the floor's rows showed the level's other screens (the jungle
+    behind, the rocks of `$0D` past the wall) drawn with the fight's tiles. *Fix:* level 3 (the one
+    level one screen high) with `SCREEN_SCROLL_TYPE` not 0 or `X_TILE_ROUTINE` 3: margins empty.
+    *Check:* the replay every 50 frames (50-1299): before the wall (frame 280) the rocks of `$0D`
+    in the right margin, during the fight nothing in either margin, the cannon only at the 4:3
+    edge as in the original (frame 495); after it (1165-1200) the rocks again, grey as the original
+    draws them coming in at its edge.
+  * *Other bosses.* Level 5's Krypto-Crustacean (`lv5end`, Right and fire, 1600 frames, scanline
+    set 11): the floor on the left, nothing past the arena on the right (before: two rows of wrong
+    tiles of `$11`), nothing at the boss's rows. Levels 4, 6, 7 and 8's bosses not reached by the
+    scripted runs (8000 frames of Up or Right with fire and jumps from the levels' states); the
+    rules cover them by their data: 6 and 7 are two screens wide (one column), 4's and 8's arenas
+    are on the layout's last screens (nothing right of them), their IRQ sets in the boss list.
+  * *Normal play*: levels 1 to 8 from their states (400 frames, fire, Up or Right): the margins
+    continuous, no wrong tile (level 4's start the level in the right margin, the one-screen levels'
+    sides empty).
+  * *Margin 0.* The core's change runs only with a margin (`decode_margins` returns before it at
+    margin 0) and the pack is unchanged. Level 1's state, 3000 frames of scripted play (Right,
+    fire, jumps), every option off: the RAM at margin 0 and at margin 128 equal on every frame; both
+    against `--no-builtin-patches` differ from frame 1 in the random number `$23` only (the
+    harness's known difference, section 7 mv4), the plays parting at frame 314. Core tests: 269
+    passed.
+
 ---
 
 ## 8. Limits
@@ -624,8 +697,13 @@ their sides.
 * The overclock removes lag frames, so a replay of the original's inputs may drift.
 * The bosses drawn in the nametables (level 1's helicopter and the others with a scanline split)
   are cut at the 4:3 edges: the margins are empty at their rows (the original shows nothing past
-  the screen). Level 4's elevator and level 8's stomping ceiling, when a row is not the level's,
-  still show the captured nametables (not checked).
+  the screen); on a boss's screen nothing right of the arena (level 1's floor ends at the right
+  edge), level 2's sides and level 3's fortress wall empty. Level 4's elevator and level 8's
+  stomping ceiling, when a row is not the level's, still show the captured nametables (not
+  checked). Levels 4, 6, 7 and 8's bosses not reached in the checks.
+* The margins draw the level's other screens with the CHR banks and palettes in place: once level
+  3's fortress wall falls, the jungle behind it keeps the fight's top bank (`$12`) in the left
+  margin until it scrolls out (128 pixels).
 * Not checked: level 5's smooth y (the scripted play did not move the player there; levels 2, 6 and
   7 checked), two players, every boss's screen with the enemies of the margins, the hardware look of
   the grey tint (the extension's flag is write-only; seen in the probe's pictures), the ports' later
