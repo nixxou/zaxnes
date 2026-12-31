@@ -18,7 +18,7 @@ choice of a team-mate).
 |---|---|
 | Source ROMs | *Super Dodge Ball (USA)*, data CRC-32 `689971F9`; its Virtual Console build `BEBB4E01`; *Nekketsu Koukou Dodgeball-bu (Japan)* `62C67984` and its Virtual Console build `AED38D5A`. MMC1, 128 KiB PRG, 128 KiB CHR-ROM, NTSC |
 | Packs | `superdodgeball-widescreen.zxpk` (USA and its Virtual Console build), `superdodgeball-japan-widescreen.zxpk` (the Japanese builds); format 2, NTSC, MMC1 |
-| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), the reset vector, a call of the match NMI, the off-screen test's frozen path and the entry of bank 5's sprite build; the aids' calls; nothing in the game's free space |
+| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), the reset vector, a call of the match NMI, the off-screen test's frozen path and the entry of bank 5's sprite build; the aids' calls (`no_flicker`: bank 5's call of its flicker rule); nothing in the game's free space |
 
 ## 2. The game
 
@@ -51,6 +51,11 @@ choice of a team-mate).
   frames bank 5 `$8125` takes a back player (`$8173` by `$8A` and his facing: slots 2 or 8) out of
   the sort list (`$8200`) when four records or more are within 32 lines of his (`$81A2`, the list
   being the players the game does not freeze). The original blinks those two players this way.
+  They are not alike: the second is a crowding rule, its back player any of two; the first only
+  ever hides the player the CPU controls (`$8D`, set by bank 6 where the CPU picks its player),
+  in the states of play, and it is the game's only marker of him: the player's own controlled
+  player has the "1" above his head (a single sprite, blinking too), the CPU's has nothing else,
+  its team only a "C" in the names at the top.
 - **The sprites.** Each updated player's draw record (7 bytes at `$0618` + 7 n, pointers at
   `$E3A2`) and an entry of the sort list by y (`$067C`) are made by `$E32D`. The build (bank 5
   `$8040`) sorts them, then draws each record (`$821E`, the meta-sprite `$8348`, the single
@@ -85,7 +90,13 @@ choice of a team-mate).
   a component of their own, applied only with `margin_enemies` on (as Blades of Steel's): with
   it off the core keeps the reset vector and that NMI call, and the game runs as the original.
   With it on, they cost 9 cycles once a frame of the game's and 9 per frozen player, enough to
-  move a lag frame now and then: section 5 gives what it leaves.
+  move a lag frame now and then: section 5 gives what it leaves. With an objects' margin the
+  hack's code runs timeless (`$5007` bit 6, set by `wide_nmi` and the copy of the build with the
+  second page's bit): the copy of the sprite build and the frozen path take no time of the
+  game's, so the margins' players never make the build run past the frame. The overclock alone
+  did not do it: even with 255 lines the build of a full court still ran into the next NMI, whose
+  sprite DMA then took a page half built (the margins' sprites whose high bytes the build had
+  cleared shown 256 pixels off for a frame).
 - **The reset** (`$FFFC` points to `wide_boot`): the MMC1's reset as the game's, a margin of 248
   asked for (the extension gives the host's when it is less), the game's reset (`$FF61`); 15
   cycles, as the game's path, so that its wait for the PPU ends on the same cycle.
@@ -121,7 +132,11 @@ choice of a team-mate).
   records the original has first (their order kept) then the margins' players (`WV_WIDE`), and
   the game's `$8125` run on the first part only: its count and its choice are the original's, so
   the margins' players, whose sprites take no place on the screen's lines, never make it blink
-  more nor blink themselves. Outside the match's NMI (`$0100` not `$C0`) the game's build runs.
+  more nor blink themselves. A back player the rule takes out while he stands at the screen's
+  edge (`flicker_edge`: his record's x, his centre, less than 4 pixels inside the edge or past
+  it) is kept, the list put back as it was, and drawn whole on the second page (`WV_P2S`, the
+  draw loop's second pass): the original shows half of him or less there, and its blink barely
+  shows, while the margin would show him blink whole (the owner's movie mv2, section 5). Outside the match's NMI (`$0100` not `$C0`) the game's build runs.
   The players act, collide and are hit in world coordinates as the
   game does: nothing compares a player's screen position.
 - **Asleep players** (`margin_freeze`, `margin_freeze_tint`): the game's own freeze kept past the
@@ -147,6 +162,14 @@ choice of a team-mate).
   the life of a player of the player's team (bit 7 of `$7A`/`$7B`, by his slot `$90`): every hit,
   every shot. In VS mode no team is the player's (`$F482`: `$7A` = `$7B` = 0) and nothing changes.
   The game has no invincibility of its own nor a debug flag to use (no such code in the disassembly).
+- **No flicker** (component `no_flicker`, off): the game's crowding rule gone. Without an
+  objects' margin the game's build runs its own code but for its call of the rule (bank 5
+  `$80A1`, `JSR $8125`, made `NOP`s); with one, `wide_flicker` keeps the back player the rule
+  took out (the list put back). The CPU team's active player keeps his blink: it is the game's
+  only marker of the player the CPU controls (section 2), and nothing steady of the game's could
+  take its place (no cursor, no colour of his own); keeping the game's own marker was judged the
+  clearest. The pictures of Zaxnes (wide, 3D) have no 8-sprites-per-line limit; on a line with
+  more than 8, a console would drop sprites instead.
 - **Match select** (component `level_select`): the main loop's test of Start (`$F131`,
   `JSR $F63A`, Japanese `$F652`). In a World Cup match, paused, Select empties the other team
   (`$80` or `$81` = 0) and leaves the pause as Start does: the game ends the match won its own
@@ -176,6 +199,7 @@ Not here, for this game:
 | `smooth_scroll` | 3 | off | the playfield's scroll reported to Zaxnes |
 | `invincible` | 1 | off | your team loses no life |
 | `level_select` | 4 | off | in a World Cup match, pause, then Select: the match won, the next one |
+| `no_flicker` | 11 | off | the game's crowding flicker gone (the back players); the CPU's active player still blinks, his marker |
 
 With a margin of 0, or every option off, the game is the original's but for the timing of
 section 5.
@@ -246,10 +270,40 @@ Runs with the local probe (`probes/`), USA build unless said.
 - **Builds:** each run into a match with its pack (`PACKDBG`: the 30 checks and hooks found):
   USA, USA Virtual Console, Japan, Japan Virtual Console.
 
-Not done here: the game's own flicker (the two rules of section 2) stays as the original's;
-taking it out (the active player's hidden flag at `$C145`, the removal at `$816F`) would be an
-option of its own, which needs an entry in the catalogue (`builtin_patches.rs`); with the PPU's
-8-sprite line limit kept it would make sprites drop out instead of blinking.
+- **The owner's movie of 2026-12-31** (`Super Dodge Ball (USA).mv2`, margin 128, options
+  `margin_enemies`, `no_slowdown`, `smooth_scroll`; note at frame 110: "look at the players who
+  blink in this movie, I do not move on purpose"). Two players blinked on alternate frames of
+  the game's: slot 5, the CPU team's active player (`$8D`), and slot 8, a back player at the
+  right edge (world x 445, the camera 184: his centre 5 pixels past the screen). Replayed without
+  the pack the same two blink, slot 8 only on his few columns inside the screen. Cause: the
+  game's crowding rule (`$8125`, even frames) took slot 8 out of the sort list; with the margins
+  the whole of him blinked. Fixed by `flicker_edge` (section 3). The fix first made the build
+  run past the frame on the frames both players were drawn (one NMI in nine late, a page DMA'd
+  half built: two sprites of the upper left margin's player shown 256 pixels off on frame 100 of
+  the movie), cured by the timeless zone (section 3). Checked with `zax-harness` from a state of
+  the movie at frame 96 (the replay of a changed pack diverges): slot 8 steady on frames 97-120
+  (the pictures change only by his breathing animation every 8 frames), slot 5 and the "1"
+  blinking as in the original, no late phase in 40 frames (one in nine before the timeless
+  zone). The movie mv1 (frames 60-77) the same: only slot 5 and the "1" blink. On the probe's
+  inputs (3000 frames from power-on, margin 128, default options) the phases still running at a
+  frame's end in a match, frames 600-3000: 54 with the earlier pack, 0 now; without
+  `no_slowdown` 711 and 55.
+- **Parity after the mv2 fix** (`zax-harness`, the same 3000 frames, RAM after every frame
+  against the earlier pack): margin 0 with the default options and with every option off equal
+  on every frame; margin 128 every option off equal; margin 0 with `smooth_scroll` on one
+  scratch byte (`$01`) on one frame (frame 761), the code having moved again.
+- **No flicker** (`zax-harness` with the catalogue's option): margin 0, the option off against
+  the earlier pack, equal on every frame (3000); the option on parts from the option off at
+  frame 765 (the sort list), the pictures from frame 965 (the build's time changed, so the
+  course of the match). Margin 128, the default options with and without it: on frames
+  1182-1185 the left back player (white shirt, x 132-150 of the wide picture) is missing without
+  the option and shown with it; with it the CPU's active player keeps his blink (the movies mv1
+  and mv2 replayed with the option added to their header: slot 5 still alternates, the other
+  players steady). The Japanese builds and the USA Virtual Console build run into a match with
+  and without it (margin 128, 1300 frames).
+
+The game's own marker blink (the CPU's active player, `$C145`) is kept even with `no_flicker`
+(section 3); a steady marker would be new graphics the game does not have.
 
 Not checked at run time: the wrap of a knocked player (the shots of kinds 8 and 11 were not
 reached by the probe's inputs); read from the code only.
@@ -300,7 +354,9 @@ WIDE_HOST       = EXT + $002    ; R: the margin the host offers
 WIDE_REQ        = EXT + $003    ; W: margin asked for
 WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
 WIDE_LAYOUT     = EXT + $007    ; bit 5: the sprites' high bytes kept per sprite page
+ZONE_TIMELESS   = $40           ; WIDE_LAYOUT bit 6: the zone's code takes no time
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
+WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
 WIDE_PAGE       = EXT + $00C    ; W: the sprite page built (its high bytes cleared)
 WIDE_SPRHI      = EXT + $100    ; W: sprite n's high byte of x at +4n, its flags at +4n+1
 SPR2            = EXT + $300    ; with WIDE_LAYOUT bit 2: the second page of 64 sprites (OAM format)
@@ -312,6 +368,7 @@ OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 OPT_FREEZE      = $20           ; bit 5: margin_freeze
 OPT_TINT        = $40           ; bit 6: margin_freeze_tint
 OPT_ATTACKS_4_3 = $80           ; bit 7: sam_attacks_4_3
+OPT_NO_FLICKER  = $08           ; bit 11 (WIDE_OPTIONS_HI bit 3): no_flicker
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 248           ; the decoder fills any margin the host offers
@@ -345,6 +402,7 @@ WV_WIDE         = EXT + $220    ; per slot (12): the stamp of the build he is in
 WV_LIST         = EXT + $230    ; the sort list's copy (26 bytes) while wide_flicker reorders it
 WV_N            = EXT + $24C    ; wide_flicker: the list's records, the original's
 WV_K            = EXT + $24D
+WV_P2S          = EXT + $24E    ; the back player the game's flicker took out, kept on the second page ($FF: none)
 
 ; The game.
 RESET_GO        = $FF61         ; the reset after the MMC1's reset
@@ -445,8 +503,8 @@ wide_nmi:
     STX      WV_MO
     TXA
     BEQ      @clock
-    LDA      WV_P2ON                ; the second page shown once the copy of the build filled it
-    ORA      #$20
+    LDA      WV_P2ON                ; the second page shown once the copy of the build filled it,
+    ORA      #$20 | ZONE_TIMELESS   ; the hack's code timeless with the margins
     STA      WIDE_LAYOUT
     LDY      #$0B                   ; the marks of earlier builds put out of the stamp's way
 @marks:
@@ -806,8 +864,16 @@ asleep_tint:
 ; to its count and make it flicker more, though their sprites take no place on the screen's
 ; lines. So the list is put in two parts, the original's records first (their order kept, near
 ; ones all among them) then the margins', and the game's choice made on the first part alone:
-; the same choice as the original's. A record it leaves out closes up the rest.
+; the same choice as the original's. A record it leaves out closes up the rest, but for two
+; cases where he is kept, the list put back as it was: a back player at the screen's edge
+; (flicker_edge: the original shows half of him or less, the margin would show him blink whole,
+; owner's movie mv2), drawn whole on the second page (WV_P2S, wide_draw's second pass); and any,
+; where he stands, with the option no_flicker (bit 11). The CPU team's active player's blink
+; ($C12E-$C149, his hidden flag on odd frames) is not this rule and is kept: it is the game's only
+; marker of the player the CPU controls (the player's own has the "1" above him).
 wide_flicker:
+    LDA      #$FF                   ; no back player kept yet
+    STA      WV_P2S
     LDA      SORT_COUNT
     STA      WV_N
     ASL      A
@@ -820,6 +886,59 @@ wide_flicker:
     STA      WV_LIST,X
     TXA
     BNE      @copy
+    JSR      flicker_split
+    LDA      WV_K                   ; the game's choice on the original's records
+    STA      SORT_COUNT
+    JSR      $8125
+    LDA      SORT_COUNT
+    CMP      WV_K
+    BEQ      @all
+    JSR      flicker_edge           ; one left out ($01 his slot): at the screen's edge,
+    BCC      :+                     ; kept whole on the second page
+    LDA      $01
+    STA      WV_P2S
+    BCS      @keep
+:   LDA      WIDE_OPTIONS_HI        ; no_flicker: kept where he is
+    AND      #OPT_NO_FLICKER
+    BEQ      @out
+@keep:
+    JSR      flicker_split          ; the list as before the game's choice, every record
+    LDA      WV_N
+    STA      SORT_COUNT
+    RTS
+@out:
+    LDA      SORT_COUNT             ; the margins' records closed up
+    ASL      A
+    TAY
+    LDA      WV_K
+    ASL      A
+    TAX
+@close:
+    TXA
+    LSR      A
+    CMP      WV_N
+    BCS      @all
+    LDA      SORT_LIST,X
+    STA      SORT_LIST,Y
+    LDA      SORT_LIST + 1,X
+    STA      SORT_LIST + 1,Y
+    INX
+    INX
+    INY
+    INY
+    BNE      @close
+@all:
+    LDA      WV_N                   ; the records: those left
+    SEC
+    SBC      WV_K
+    CLC
+    ADC      SORT_COUNT
+    STA      SORT_COUNT
+    RTS
+
+; The sort list rebuilt from its copy WV_LIST in two parts, the original's records first (their
+; order kept) then the margins' (WV_WIDE); WV_K the original's.
+flicker_split:
     LDY      #$00                   ; Y: where the next record goes
     STY      WV_K
     LDA      #$00                   ; the original's first, then the margins'
@@ -864,38 +983,36 @@ wide_flicker:
     LDA      WV_PASS
     CMP      #$02
     BCC      @part
-    LDA      WV_K                   ; the game's choice on the original's records
-    STA      SORT_COUNT
-    JSR      $8125
-    LDA      SORT_COUNT
-    CMP      WV_K
-    BEQ      @all
-    ASL      A                      ; one left out: the margins' records closed up
-    TAY
-    LDA      WV_K
+    RTS
+
+; Carry set when the back player the game's flicker took out (slot $01) is at the screen's edge:
+; his record's x (his centre) less than 4 pixels inside it or past it (d = x - camera, d < 4 or
+; d >= 252). The original shows half of him or less there; with the margins the rest of him is
+; seen, and blinking him whole would show the margin a blink the original's screen hardly has.
+flicker_edge:
+    LDA      $01
     ASL      A
-    TAX
-@close:
-    TXA
-    LSR      A
-    CMP      WV_N
-    BCS      @all
-    LDA      SORT_LIST,X
-    STA      SORT_LIST,Y
-    LDA      SORT_LIST + 1,X
-    STA      SORT_LIST + 1,Y
-    INX
-    INX
-    INY
-    INY
-    BNE      @close
-@all:
-    LDA      WV_N                   ; the records: those left
+    TAY
+    LDA      RECORDS,Y
+    STA      $61
+    LDA      RECORDS + 1,Y
+    STA      $62
+    LDY      #$03
+    LDA      ($61),Y
     SEC
-    SBC      WV_K
-    CLC
-    ADC      SORT_COUNT
-    STA      SORT_COUNT
+    SBC      CAMERA_X
+    STA      WV_LO
+    INY
+    LDA      ($61),Y
+    SBC      CAMERA_X_HIGH
+    BNE      @edge                  ; past an edge (negative, or 256 and up)
+    LDA      WV_LO
+    CMP      #$04
+    BCC      @edge
+    CMP      #$FC
+    RTS                             ; carry set from 252 on
+@edge:
+    SEC
     RTS
 
 ; The copy's draw loop (its $80A6-$80B6; the game's sorted list at $067C, $067A records): two
@@ -905,7 +1022,8 @@ wide_flicker:
 ; a player on the screen, nor run out of sprites themselves (a full page left the last records
 ; out, a margin's player shown one frame and not the next as the screen's players blink). Each
 ; in the list's order (its y), the record's slot kept for the tint; $067A left at 0 as the game's
-; loop leaves it.
+; loop leaves it. The back player wide_flicker kept at the screen's edge (WV_P2S) goes to the
+; second pass, his sprites on the screen too (the second page is drawn over the centre).
 wide_draw:
     LDA      SORT_COUNT
     STA      WV_CNT
@@ -917,6 +1035,8 @@ wide_draw:
     STA      WV_LEFT
 @loop:
     LDA      SORT_LIST,X            ; the record's x from the camera
+    CMP      WV_P2S                 ; the back player kept by wide_flicker: the second page
+    BEQ      @far
     ASL      A
     TAY
     LDA      RECORDS,Y
@@ -1038,7 +1158,7 @@ wide_build_gate:
     STX      WV_END2
     LDA      #$04                   ; shown from the next NMI on
     STA      WV_P2ON
-    LDA      #$24
+    LDA      #$24 | ZONE_TIMELESS
     STA      WIDE_LAYOUT
     RTS
 
@@ -1298,6 +1418,13 @@ AIDS = [
     ('level_select', 'Match select (pause, then Select: the match won)',
      'Choix du match (pause, puis Select : match gagn\u00e9)', [
         (0xF131, '20 3a f6', lambda s: jsr(s['wide_select'])),
+    ]),
+    # No flicker: the game's build (bank 5 $80A1, JSR $8125) takes no back player out of the sort
+    # list; with the margins the copy's wide_flicker reads the option's bit (11) instead. The
+    # CPU team's active player keeps his blink, the game's marker of him ($C12E-$C149).
+    ('no_flicker', "No flicker (the CPU's active player still blinks)",
+     "Sans clignotement (le joueur actif de l'ordinateur clignote toujours)", [
+        ((5, 0x80A1), '20 25 81', 'ea ea ea'),
     ]),
 ]
 
