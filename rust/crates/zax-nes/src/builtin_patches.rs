@@ -11563,16 +11563,17 @@ pub const FORMER_DAWN: &str = "Former Dawn";
 /// Former Dawn, its only one, has a hack pack in the catalogue.
 static HOST_HACKS: [BuiltinPatch; 0] = [];
 
-/// The options of the Former Dawn hack: aids of the host only (bit 8 and up), the ROM untouched.
+/// The options of the Former Dawn pack (`formerdawnwide`).
 const FORMER_DAWN_OPTIONS: &[HackOption] = &[
-    // The playfield shifted by the camera's fraction of a pixel, which the core works out from
-    // the game's camera and its three-frame step beat (the game moves 2 pixels in 3 frames).
+    // The map's entities in the margins (the culling of bank 498 $AAF8 widened by the objects'
+    // margin, at most 128): drawn there after the game's own, as the original's off the screen
+    // otherwise. Its hooks are a pack component.
     HackOption {
-        key: "smooth_scroll",
-        label: "Smooth scrolling (from game RAM)",
-        label_fr: "Défilement lissé (RAM du jeu)",
-        bit: 8,
-        default: false,
+        key: "margin_enemies",
+        label: "Enemies in the margins",
+        label_fr: "Ennemis dans les marges",
+        bit: 0,
+        default: true,
     },
 ];
 
