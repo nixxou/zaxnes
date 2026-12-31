@@ -46,14 +46,6 @@ pub enum UiGraphics<'a> {
     Wgpu(&'a mut zax_platform::wgpu_display::WgpuDisplay),
 }
 
-/// The console mode of the desktop: on, and whether it came on by itself (the gamepad's menu
-/// button, a save state shortcut), in which case it goes when the game is back.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct ConsoleMode {
-    active: bool,
-    automatic: bool,
-}
-
 /// The body height the console mode of the desktop is sized for, whatever the window: between
 /// the smallest handheld and a full HD screen.
 fn console_height(drawable_height: f32) -> f32 {
@@ -70,6 +62,7 @@ pub struct ShotRequest {
 }
 
 /// `ImGui` over the window.
+#[allow(clippy::struct_excessive_bools)] // independent states of the frame, not a mode
 pub struct ImguiFrontend {
     context: imgui::Context,
     /// The GL renderer; none when the window's wgpu display draws the interface.
@@ -82,8 +75,11 @@ pub struct ImguiFrontend {
     handheld: Option<HandheldUi>,
     /// Whether this is a handheld, where the gamepad interface is the only one.
     device: bool,
-    /// The console mode of the desktop.
-    console: ConsoleMode,
+    /// A smoke run of the desktop: its own screens only, never the console's.
+    desktop_only: bool,
+    /// Whether the keyboard drove the console's pad last frame (it is taken over as it is when
+    /// it starts to, and let go when it stops).
+    keyboard_on_console: bool,
     shots: Option<UiShots>,
     /// The keyboard as a pad of the handheld interface.
     keyboard_pad: KeyboardPad,
@@ -242,12 +238,17 @@ impl ImguiFrontend {
             context,
             renderer,
             platform,
-            console: console_at_start(options, handheld.is_some()),
+            desktop_only: options.smoke_test && !options.handheld,
+            keyboard_on_console: false,
             ui,
             handheld,
             device: options.handheld,
             shots,
-            keyboard_pad: KeyboardPad::new(),
+            keyboard_pad: {
+                let mut pad = KeyboardPad::new();
+                pad.set_menu_tab(options.handheld);
+                pad
+            },
             pictures: Vec::new(),
             stereo: 0,
             bezel: None,
@@ -383,11 +384,18 @@ impl ImguiFrontend {
         self.context.io().want_capture_mouse
     }
 
-    /// Whether the gamepad interface is the one shown: always on a handheld, in the console
-    /// mode on the desktop.
+    /// Whether the gamepad interface is the one shown: always on a handheld. The desktop has
+    /// one interface (owner request, 2026-12-31): its menu bar and windows are always at hand,
+    /// the console's screens show whenever no game is on the screen (the list without a game,
+    /// the menu over a game, its save states...), and give way to a window of the menu bar.
     #[must_use]
-    pub const fn console_shown(&self) -> bool {
-        self.handheld.is_some() && (self.device || self.console.active)
+    pub fn console_shown(&self) -> bool {
+        self.handheld.as_ref().is_some_and(|handheld| {
+            self.device
+                || (!self.desktop_only
+                    && !handheld.in_game()
+                    && !self.ui.state.desktop_window_open())
+        })
     }
 
     /// Whether the interface holds a modal window (REQ-UI-004).
@@ -401,7 +409,7 @@ impl ImguiFrontend {
 
     /// Height of the menu bar, which the game view sits under (REQ-UI-200).
     #[must_use]
-    pub const fn chrome_height(&self) -> f32 {
+    pub fn chrome_height(&self) -> f32 {
         if self.console_shown() {
             0.0
         } else {
@@ -409,20 +417,15 @@ impl ImguiFrontend {
         }
     }
 
-    /// Switches the desktop to its console mode, or back to the menu bar. On the way back, a
-    /// menu left open over the game is closed and the game resumes.
-    fn switch_console(&mut self, host: &mut AppHost, active: bool, automatic: bool) {
-        let Some(handheld) = &mut self.handheld else {
-            return;
-        };
+    /// F1 of the desktop: opens the console's menu over the game in play, or closes the
+    /// console screen over it (owner request, 2026-12-31).
+    fn toggle_game_menu(&mut self, host: &mut AppHost) {
         if self.device {
             return;
         }
-        if !active && self.console.active {
-            handheld.leave_for_desktop(host);
-            self.keyboard_pad.release(self.platform.pad_mut());
+        if let Some(handheld) = &mut self.handheld {
+            handheld.toggle_game_menu(host);
         }
-        self.console = ConsoleMode { active, automatic };
     }
 
     /// Gives the ROM list the ROM folder of the options when it changed.
@@ -446,7 +449,6 @@ impl ImguiFrontend {
             .as_mut()
             .and_then(HandheldUi::take_desktop_request);
         if request == Some(super::handheld::DesktopRequest::Controls) && !self.device {
-            self.switch_console(host, false, false);
             self.ui.open_controls(host.current_game_id().is_some());
         }
     }
@@ -458,47 +460,32 @@ impl ImguiFrontend {
             return;
         };
         match request {
-            UiCommand::ToggleConsole => {
-                let active = !self.console.active;
-                self.switch_console(host, active, false);
-            }
+            UiCommand::ToggleConsole => self.toggle_game_menu(host),
             UiCommand::SaveStates | UiCommand::LoadStates => {
                 let mode = if request == UiCommand::SaveStates {
                     StatesMode::Save
                 } else {
                     StatesMode::Load
                 };
-                let opened = self
-                    .handheld
-                    .as_mut()
-                    .is_some_and(|handheld| handheld.open_states(mode, host));
-                if opened && !self.console.active {
-                    self.switch_console(host, true, true);
+                if let Some(handheld) = &mut self.handheld {
+                    handheld.open_states(mode, host);
                 }
             }
-            // Neither asks anything of the console mode: `ZaxUi::run_ui_command` does the whole
-            // of each one itself.
+            // None asks anything of the console's screens: `ZaxUi::run_ui_command` does the
+            // whole of each one itself, and the screens give way to the desktop's windows while
+            // they are open (`console_shown`).
             UiCommand::ToggleDebugOverlay
             | UiCommand::CloseWindows
             | UiCommand::AchievementsAccount
             | UiCommand::ShowShaders
             | UiCommand::ShowShortcuts
-            | UiCommand::EscapeQuit => {}
-            // The reader's window and the Systems window are the desktop's: the console mode gives
-            // way to them.
-            UiCommand::ShowBarcode | UiCommand::ShowSystems | UiCommand::ShowCartridgeSwitches => {
-                if self.console.active {
-                    self.switch_console(host, false, false);
-                }
-            }
-            // The window is the desktop's: the console mode gives way to it.
-            UiCommand::ShowControls
+            | UiCommand::EscapeQuit
+            | UiCommand::ShowBarcode
+            | UiCommand::ShowSystems
+            | UiCommand::ShowCartridgeSwitches
+            | UiCommand::ShowControls
             | UiCommand::ShowAssignments
-            | UiCommand::ShowConsoleAssignments => {
-                if self.console.active {
-                    self.switch_console(host, false, false);
-                }
-            }
+            | UiCommand::ShowConsoleAssignments => {}
         }
     }
 
@@ -510,8 +497,8 @@ impl ImguiFrontend {
         binding_capture_active: bool,
         bindings: &InputBindings,
     ) {
-        // In the console mode of the desktop, F1 and Home still switch back; the other keys
-        // drive the pad, as on a handheld.
+        // Over the console's screens of the desktop, F1 and Home close the menu over the game;
+        // the other keys drive the pad, as on a handheld.
         if self.console_shown() && !self.device {
             let down = |key: Key| keyboard.is_down(key as i32);
             let pressed = self.ui.rising_keys(down);
@@ -530,7 +517,7 @@ impl ImguiFrontend {
                                 == super::menu_shortcuts::KeyLayout::Zaxnes
                 })
             {
-                self.switch_console(host, false, false);
+                self.toggle_game_menu(host);
                 return;
             }
         }
@@ -539,7 +526,12 @@ impl ImguiFrontend {
         if self.console_shown() {
             if binding_capture_active || self.system_typing {
                 self.keyboard_pad.release(self.platform.pad_mut());
+                self.keyboard_on_console = false;
             } else {
+                if !self.keyboard_on_console {
+                    self.keyboard_pad.take_over(bindings, keyboard);
+                    self.keyboard_on_console = true;
+                }
                 let typing = self.handheld.as_ref().is_some_and(HandheldUi::typing);
                 let filtering = self
                     .handheld
@@ -550,6 +542,10 @@ impl ImguiFrontend {
                     .update(self.platform.pad_mut(), bindings, keyboard, typing);
             }
             return;
+        }
+        if self.keyboard_on_console {
+            self.keyboard_pad.release(self.platform.pad_mut());
+            self.keyboard_on_console = false;
         }
         // While a binding capture is listening, the keyboard belongs to the capture: the fixed
         // shortcuts must not fire either, for the same reason REQ-INP-047 and DEC-08-2 suspend
@@ -663,8 +659,6 @@ impl ImguiFrontend {
         // robot on the right of the game (lot ROB).
         draw_under_windows(ui, bezel, frame.host, covered, sights);
         draw_robot(ui, frame, rob_panel, &mut self.rob_view, &mut self.pictures);
-        let mut open_console = false;
-        let mut leave_console = false;
         if let Some(handheld) = &mut self.handheld {
             // A screenshot run has no gamepad, and its screens are staged by the plan.
             if self.shots.is_none() {
@@ -721,19 +715,18 @@ impl ImguiFrontend {
                 }
                 handheld.draw(ui, frame);
                 self.pictures.extend(handheld.take_picture_updates());
-                // The menu bar of the desktop stays at hand over its console mode (owner
-                // request); an entry the desktop carries out brings the desktop back.
+                // The menu bar of the desktop stays at hand over the console's screens (owner
+                // request); a window it opens takes their place while it is open.
                 if !device && self.shots.is_none() {
-                    leave_console = self.ui.draw_menu_bar_over_console(ui, frame.host);
+                    self.ui.draw_menu_bar_over_console(ui, frame.host);
                 }
                 self.ui.fps_lowered = handheld.title_band();
                 self.ui.draw_fps_counter(ui, frame);
                 self.ui.fps_lowered = 0.0;
             } else if !device && playing && !desktop_modal && self.shots.is_none() {
-                // The gamepad plays as in the console mode (owner request): the menu button
-                // opens its menu, X, Y and L2 act in game.
+                // The gamepad plays as on a handheld (owner request): the menu button opens the
+                // console's menu, X, Y and L2 act in game.
                 handheld.update(self.platform.pad(), frame.real_seconds, frame);
-                open_console = handheld.screen() != HandheldScreen::InGame;
             }
         }
         if !shown {
@@ -757,23 +750,6 @@ impl ImguiFrontend {
         self.follow_system_keyboard();
         self.pictures
             .extend(frame.host.achievements.take_picture_updates());
-        if leave_console {
-            self.switch_console(frame.host, false, false);
-        }
-        if open_console {
-            self.console = ConsoleMode {
-                active: true,
-                automatic: true,
-            };
-        }
-        // A console mode that came by itself goes when the game is back.
-        let back_in_game = self
-            .handheld
-            .as_ref()
-            .is_some_and(|handheld| handheld.screen() == HandheldScreen::InGame);
-        if shown && !device && self.console.automatic && back_in_game {
-            self.console = ConsoleMode::default();
-        }
         self.platform.pad_mut().end_frame();
     }
 
@@ -806,14 +782,6 @@ impl ImguiFrontend {
     /// The touch pad's menu button, held or not, for the console interface's own pad (the web
     /// build, whose touch pad has no virtual controller to press it).
     pub fn set_touch_menu(&mut self, held: bool) {
-        // On the desktop (the web page), the press first brings the console interface over the
-        // game, by itself: it goes again when the game resumes.
-        if held && !self.console_shown() && self.handheld.is_some() && !self.device {
-            self.console = ConsoleMode {
-                active: true,
-                automatic: true,
-            };
-        }
         // In game the button opens the menu itself, at once: as a pad's Guide it would wait
         // for its release when a real pad has Hotkey combinations, and the console interface,
         // brought over the game for this press alone, would be gone before then.
@@ -1116,21 +1084,6 @@ fn pointer_input(ui: &imgui::Ui) -> PointerInput {
     }
 }
 
-/// The console mode the desktop starts in: without a game to start, it opens on the ROM list of
-/// its console mode, which goes by itself once a game plays (owner request); F1 or Home leaves
-/// it. `--console` keeps it on. An archive of several games starts none (lot LAUNCH-OUTSIDE).
-fn console_at_start(options: &AppOptions, has_console: bool) -> ConsoleMode {
-    let no_game = options.rom_path.as_deref().is_none_or(|rom| {
-        crate::emulation::rom_file::several_games(std::path::Path::new(rom)).is_some()
-    });
-    let opens_on_list =
-        !options.handheld && !options.console && !options.smoke_test && no_game && has_console;
-    ConsoleMode {
-        active: options.console || opens_on_list,
-        automatic: opens_on_list,
-    }
-}
-
 /// The ROM folder of the options, as stored.
 fn roms_setting(host: &AppHost) -> String {
     host.settings()
@@ -1316,50 +1269,3 @@ fn draw_bezel(ui: &imgui::Ui, shown: &crate::bezels::show::Shown, view: (i32, i3
     )
     .build();
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Without a game to start, the desktop opens on the ROM list of its console mode, which
-    /// goes once a game plays; a game on the command line, a smoke run or a handheld do not.
-    #[test]
-    fn the_desktop_opens_on_the_rom_list_without_a_game() {
-        let plain = AppOptions::default();
-        let on_list = ConsoleMode {
-            active: true,
-            automatic: true,
-        };
-        assert_eq!(on_list, console_at_start(&plain, true));
-        assert_eq!(ConsoleMode::default(), console_at_start(&plain, false));
-        let with_game = AppOptions {
-            rom_path: Some("game.nes".to_owned()),
-            ..AppOptions::default()
-        };
-        assert_eq!(ConsoleMode::default(), console_at_start(&with_game, true));
-        let smoke = AppOptions {
-            smoke_test: true,
-            ..AppOptions::default()
-        };
-        assert_eq!(ConsoleMode::default(), console_at_start(&smoke, true));
-        let device = AppOptions {
-            handheld: true,
-            ..AppOptions::default()
-        };
-        assert_eq!(ConsoleMode::default(), console_at_start(&device, true));
-        // --console keeps it on, game or not.
-        let console = AppOptions {
-            console: true,
-            rom_path: Some("game.nes".to_owned()),
-            ..AppOptions::default()
-        };
-        assert_eq!(
-            ConsoleMode {
-                active: true,
-                automatic: false
-            },
-            console_at_start(&console, true)
-        );
-    }
-}
-

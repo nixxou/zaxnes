@@ -92,6 +92,18 @@ impl UiState {
             || self.barcode
     }
 
+    /// Whether a window of the desktop is up, any of them: the console's screens give way to it
+    /// (one interface on the desktop, owner request 2026-12-31).
+    #[must_use]
+    pub const fn desktop_window_open(&self) -> bool {
+        self.any_window_open()
+            || self.native_dialog
+            || self.cheats
+            || self.ram_search
+            || self.systems
+            || self.cartridge_switches
+    }
+
     /// Closes every window (Escape).
     pub const fn close_all(&mut self) {
         self.options = false;

@@ -394,6 +394,20 @@ impl HandheldUi {
         }
     }
 
+    /// F1 of the desktop, whose console screens and menu bar are one interface (owner request,
+    /// 2026-12-31): opens the menu over the game in play, or closes whatever console screen is
+    /// over it and the game goes on. Nothing without a game: the list stays.
+    pub fn toggle_game_menu(&mut self, host: &mut AppHost) {
+        if host.current_game_id().is_none() || host.is_loading() {
+            return;
+        }
+        if self.screen == Screen::InGame {
+            self.toggle_overlay(host);
+        } else {
+            self.leave_for_desktop(host);
+        }
+    }
+
     /// Opens the save state screen over the game in play, which pauses (a shortcut of the
     /// desktop); going back resumes it. False with no game.
     pub fn open_states(&mut self, mode: StatesMode, host: &mut AppHost) -> bool {
