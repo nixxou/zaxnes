@@ -138,10 +138,11 @@ fn common_key(key: &str) -> &str {
 const ATTACKS_4_3: &str = "attacks_4_3";
 
 /// The common defaults the desktop options window offers besides [`COMMON_OPTIONS`]
-/// (owner request, 2026-12-22), with the default of the packs that have them.
+/// (owner request, 2026-12-22), with the default of the packs that have them: the attacks
+/// reach the margins and asleep enemies keep their slots by default (owner, 2026-12-31).
 const DESKTOP_COMMON: [(&str, bool); 3] = [
-    (ATTACKS_4_3, true),
-    ("margin_freeze_slotless", true),
+    (ATTACKS_4_3, false),
+    ("margin_freeze_slotless", false),
     ("margin_reserve", true),
 ];
 

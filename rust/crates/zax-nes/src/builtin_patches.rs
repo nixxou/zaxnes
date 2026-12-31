@@ -374,7 +374,7 @@ const FELIX_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The enemies asleep in the margins drawn in grey (`$3101 + 4n` bit 0).
     HackOption {
@@ -382,7 +382,7 @@ const FELIX_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The reserve: the objects made ahead kept in 16 extra objects, the game's slots left to its
     // own spawns (read at `$501D`).
@@ -523,7 +523,7 @@ const CITYCONNECTION_USA_OPTIONS: &[HackOption] = &[
         label: "Oil cans limited to 4:3",
         label_fr: "Bidons d'huile limités au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -587,7 +587,7 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The enemies asleep in the margins drawn in grey ($3401 + 4n bit 0).
     HackOption {
@@ -595,7 +595,7 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The boss phase's fighters ($C686) sent from the wide view's right edge, three at a time
     // at most (read at $501D); off, from the screen's edge.
@@ -634,7 +634,7 @@ const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins (made ahead, woken at the screen's edge)",
         label_fr: "Ennemis endormis dans les marges (faits en avance, r\u{e9}veill\u{e9}s au bord de l'\u{e9}cran)",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies (and their pictures) drawn in grey.
     HackOption {
@@ -642,7 +642,7 @@ const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: Nova's blades removed at the screen's edge, as the original. Off: they fly into the
     // margins (to 64 pixels past the objects' margin), find the walls and hit the enemies there.
@@ -651,7 +651,7 @@ const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
         label: "Nova's blades limited to 4:3",
         label_fr: "Lames de Nova limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // A margin's spawn leaves two of the list's six slots free and waits when it cannot; when the
     // game's own edge finds them full, it takes back a slot the margins hold.
@@ -669,7 +669,7 @@ const POWERBLADE_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until the screen's edge)",
         label_fr: "Ennemis endormis sans case (images jusqu'au bord de l'\u{e9}cran)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -857,7 +857,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins (made ahead, woken at the screen's edge)",
         label_fr: "Ennemis figés dans les marges (créés en avance, réveillés au bord de l'écran)",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies (and their pictures) drawn in grey.
     HackOption {
@@ -865,7 +865,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On, the whip and the sub-weapons hit only what the game lets them hit (on the screen,
     // not at its 8-pixel edges); off, also the enemies hidden at the edges and in the margins,
@@ -875,7 +875,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
         label: "Simon's attacks limited to 4:3",
         label_fr: "Attaques de Simon limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The generators (kind $0D: one more every 64 frames) send in the wide view, what they send
     // on their page; off, only on the screen, as the game.
@@ -912,7 +912,7 @@ const CASTLEVANIA2_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until the screen's edge)",
         label_fr: "Ennemis figés sans case (images jusqu'au bord de l'écran)",
         bit: 10,
-        default: true,
+        default: false,
     },
 ];
 
@@ -1030,7 +1030,7 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins (spawners shown ahead)",
         label_fr: "Ennemis figés dans les marges (générateurs montrés en avance)",
         bit: 5,
-        default: true,
+        default: false,
     },
     // Those pictures in grey.
     HackOption {
@@ -1038,7 +1038,7 @@ const CASTLEVANIA3_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // An object kept past the game's 48 pixels only while an enemy slot (1-12) is free.
     HackOption {
@@ -1296,7 +1296,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies' sprites given the grey palette (the placers $F400 / $F489).
     HackOption {
@@ -1304,7 +1304,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The zones' generators (bank 5 $AF30, $B07C, $AF18) and bank 7's edge entries ($AB00)
     // placed at the wide view's edge.
@@ -1321,7 +1321,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3",
         label_fr: "Attaques limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // A margin spawn leaves 4 of the 20 enemy slots free for the game's own, else waits.
     HackOption {
@@ -1338,7 +1338,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Extra scanlines each frame ($FD04, the pads read at $FD3D): the game's logic ends in
     // one frame.
@@ -1432,7 +1432,7 @@ const CATALOGUE: [BuiltinPatch; 289] = [
                 label: "Enemies asleep in the margins",
                 label_fr: "Ennemis figés dans les marges",
                 bit: 5,
-                default: true,
+                default: false,
             },
             // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
             HackOption {
@@ -1440,7 +1440,7 @@ const CATALOGUE: [BuiltinPatch; 289] = [
                 label: "Asleep enemies in grey",
                 label_fr: "Ennemis figés en gris",
                 bit: 6,
-                default: true,
+                default: false,
             },
             // Link's flying blade and flame kept to the original screen, as in the game; off,
             // they fly on into the margins and hit the enemies there.
@@ -1449,7 +1449,7 @@ const CATALOGUE: [BuiltinPatch; 289] = [
                 label: "Link's attacks limited to 4:3",
                 label_fr: "Attaques de Link limitées au 4:3",
                 bit: 7,
-                default: true,
+                default: false,
             },
             // The enemies the game makes at an edge of the screen (Mobys, Moblins, Tinsuits, Mau
             // and Ra heads) come in from the wide picture's edge; off, from the screen's.
@@ -2305,14 +2305,14 @@ const CATALOGUE: [BuiltinPatch; 289] = [
                 label: "Enemies asleep in the margins",
                 label_fr: "Ennemis figés dans les marges",
                 bit: 5,
-                default: true,
+                default: false,
             },
             HackOption {
                 key: "margin_freeze_tint",
                 label: "Asleep enemies in grey",
                 label_fr: "Ennemis figés en gris",
                 bit: 6,
-                default: true,
+                default: false,
             },
             // The shots kept to the original screen, as in the game; off, the player's (and the
             // enemies') live within the wide view and hit the enemies of the margins.
@@ -2321,7 +2321,7 @@ const CATALOGUE: [BuiltinPatch; 289] = [
                 label: "Player's attacks limited to 4:3",
                 label_fr: "Attaques du joueur limitées au 4:3",
                 bit: 7,
-                default: true,
+                default: false,
             },
             // The flyers set off at the wide view's edge, as the original's at its screen's.
             HackOption {
@@ -7428,14 +7428,14 @@ const LITTLESAMSON_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: the attacks of the four heroes (slots 0-3: Samson's bells, Kikira's fire, Gamm's
     // punches, K.O.'s bombs) removed and unseen past the screen's edge as in the original. Off:
@@ -7445,7 +7445,7 @@ const LITTLESAMSON_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3 (all four heroes)",
         label_fr: "Attaques limit\u{e9}es au 4:3 (les quatre h\u{e9}ros)",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The generators (bank 18 $8073: the walkers and fliers a stage sends at the screen's edge,
     // x $F8 or $08) send them from the wide view's edge instead.
@@ -7472,7 +7472,7 @@ const LITTLESAMSON_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -7539,14 +7539,14 @@ const MIGHTYFINALFIGHT_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The generator that sends the gangs in 16 pixels past an edge of the screen while the camera
     // is held ($90C4) sends them 16 pixels past the margin's edge.
@@ -7565,7 +7565,7 @@ const MIGHTYFINALFIGHT_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3 (punches, throws, special move)",
         label_fr: "Attaques limit\u{e9}es au 4:3 (coups, projections, attaque sp\u{e9}ciale)",
         bit: 7,
-        default: true,
+        default: false,
     },
     // An enemy made ahead leaves two enemy slots to the game's own (made only with more free), and
     // an asleep one gives its slot back (a picture again) when fewer are free.
@@ -7583,7 +7583,7 @@ const MIGHTYFINALFIGHT_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255), written at the NMI's copy of the scroll
     // ($C029): no lag frames.
@@ -7740,14 +7740,14 @@ const NG_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies made in the margins asleep until they reach the screen",
         label_fr: "Ennemis cr\u{e9}\u{e9}s dans les marges endormis jusqu'\u{e0} l'\u{e9}cran",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: Ryu's thrown weapons lost at the screen's edge and nothing outside the screen hit (the
     // hits' calls $DDF3/$DE02/$DE1D). Off: the weapons fly on in the margins ($D81F) and the
@@ -7757,7 +7757,7 @@ const NG_USA_OPTIONS: &[HackOption] = &[
         label: "Ryu's attacks limited to 4:3",
         label_fr: "Attaques de Ryu limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // A spawn ahead in a margin needs three free slots of the eight (two left for the screen's
     // enemies and the shots), and waits when it cannot; made at the latest where the game makes
@@ -7776,7 +7776,7 @@ const NG_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // An enemy's or a shot's touch takes no health (hurt_ryu $E1AC); the knockback, the pits and
     // the timer stay.
@@ -7835,14 +7835,14 @@ const BC_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: the player's shots and arm (slots 1-5) keep the game's band and removal, unseen past the
     // screen's edge. Off: they fly into the margins and hit the enemies there.
@@ -7851,7 +7851,7 @@ const BC_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3",
         label_fr: "Attaques limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The area generators (bank 3 $AD2C) make their enemies at the screen's edge (x 16, 24, 232,
     // 240): made at the wide view's edge instead; the flyer of type $89 (bank 10 $BF4F) too.
@@ -7948,14 +7948,14 @@ const TMNT2_USA_OPTIONS: &[HackOption] = &[
         label: "Objects made ahead asleep in the margins",
         label_fr: "Objets cr\u{e9}\u{e9}s en avance endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep objects in grey",
         label_fr: "Objets endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: the objects that hurt the enemies (slots 4-6, $E827) removed at the original's band,
     // unseen past the edge. Off: drawn in the margins, hitting nothing past an edge.
@@ -7964,7 +7964,7 @@ const TMNT2_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3",
         label_fr: "Attaques limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The generators' foot soldiers (kind $23, bank 10 $815A) sent from the wide view's edge,
     // within the stage's ends.
@@ -7991,7 +7991,7 @@ const TMNT2_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep objects take no slot (pictures until they wake)",
         label_fr: "Objets endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // The players' health ($0568, $056A) refilled at each NMI ($FE6C).
     HackOption {
@@ -8051,14 +8051,14 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         label: "Objects ahead asleep in the margins",
         label_fr: "Objets en avance endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep objects in grey",
         label_fr: "Objets endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // World 2's platforms made ahead in the margins hold one of the slots $60-$90 only while the
     // game keeps one of the other three busy, and give it back (a picture again) as soon as the
@@ -8078,7 +8078,7 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep objects take no slot (pictures until they wake)",
         label_fr: "Objets endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // The enemies born at the screen's edges come from the wide view's edges, reaching the
     // screen's where and when the game makes them: in the sky world (bank 3: kinds $30 and $40 on
@@ -8103,7 +8103,7 @@ const KI_USA_OPTIONS: &[HackOption] = &[
         label: "Pit's arrows limited to 4:3",
         label_fr: "Fl\u{e8}ches de Pit limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The damage of a touch or a shot (bank 7 $DB2E), of the hurting tiles ($CFA3) and the sky
     // world's (bank 3 $B149) becomes 0; falls still end a life.
@@ -8185,7 +8185,7 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep in the margins (people and enemies wait until the original screen reaches them)",
         label_fr: "Endormis dans les marges (personnages et ennemis attendent que l'\u{e9}cran d'origine les atteigne)",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep people's and enemies' sprites drawn in grey (`$3101 + 4n` bit 0).
     HackOption {
@@ -8193,7 +8193,7 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep people and enemies in grey",
         label_fr: "Personnages et ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames. Off, no lines: the hack's
     // work adds no lag frame (measured).
@@ -8242,7 +8242,7 @@ const STARTROPICS_USA_OPTIONS: &[HackOption] = &[
         label: "Mike's shots limited to the 4:3 screen",
         label_fr: "Tirs de Mike limit\u{e9}s \u{e0} l'\u{e9}cran 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -8277,14 +8277,14 @@ const LF_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // A generator (the list's kind 3, sending its enemies at x 240, $DCDA) on the screen sends them
     // at the wide view's right edge, at most 3 at once on their way in, 4 slots left free.
@@ -8302,7 +8302,7 @@ const LF_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3",
         label_fr: "Attaques limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // A margin's spawn leaves two slots free for the game's own (else it waits, a record, made at
     // the latest where the game makes it); a game's spawn finding no slot takes back a margin's.
@@ -8320,7 +8320,7 @@ const LF_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -8540,7 +8540,7 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins (the stage's list read ahead)",
         label_fr: "Ennemis fig\u{e9}s dans les marges (liste de la sc\u{e8}ne lue en avance)",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies (and their pictures) drawn in grey.
     HackOption {
@@ -8548,7 +8548,7 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis fig\u{e9}s en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Asleep objects (margin_freeze_slotless off) made only with two enemy slots free (an asleep
     // object always gives its slot back when the game finds none: $A32A, $A0A6, $D35E).
@@ -8567,7 +8567,7 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until their entry)",
         label_fr: "Ennemis fig\u{e9}s sans case (images jusqu'\u{e0} leur entr\u{e9}e)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // On: an enemy a turtle threw stops being a missile as it leaves the screen (bank 1 $DAAD) and
     // hits only enemies on the screen (bank 14 $A8C7), as the original. Off: it flies on into the
@@ -8577,7 +8577,7 @@ const TMNT3_USA_OPTIONS: &[HackOption] = &[
         label: "Thrown enemies stop at 4:3",
         label_fr: "Ennemis lanc\u{e9}s arr\u{ea}t\u{e9}s au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The stores of a player's health after a hit ($04F1,X: bank 6 $A449 and $AA44, bank 7 $D214
     // and $D861, the game's death test after them reading the kept health) and its drains while
@@ -8706,14 +8706,14 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         label: "Players asleep past the original view (the game's own freeze)",
         label_fr: "Joueurs endormis hors de la vue d'origine (le gel du jeu)",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep players in grey",
         label_fr: "Joueurs endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: a player knocked across the screen by the shots of kinds 8 and 11 comes back at the
     // screen's other edge ($9AC3 bank 1), as the original's. Off: at the wide view's edges.
@@ -8722,7 +8722,7 @@ const SUPERDODGEBALL_USA_OPTIONS: &[HackOption] = &[
         label: "Knocked players wrap at the 4:3 edges",
         label_fr: "Joueurs projet\u{e9}s renvoy\u{e9}s aux bords du 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -8805,14 +8805,14 @@ const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: Gizmo's shots removed at the screen's edge as in the original (bank 10 $9CA5). Off:
     // the game removes them there as the original does, the hack keeps a ghost of each that flies
@@ -8823,7 +8823,7 @@ const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
         label: "Gizmo's shots limited to 4:3",
         label_fr: "Tirs de Gizmo limit\u{e9}s au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // A margin's spawn leaves two of the list's ten slots free for the game's own spawns, and waits
     // (tried again each frame) when it cannot; the game makes it at its own column at the latest.
@@ -8841,7 +8841,7 @@ const GREMLINS2_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -8906,7 +8906,7 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
         label: "People of the margins still",
         label_fr: "Habitants des marges immobiles",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The still people of the margins drawn grey (the second page's asleep flag).
     HackOption {
@@ -8914,7 +8914,7 @@ const DRAGONWARRIOR2_USA_OPTIONS: &[HackOption] = &[
         label: "Still people in grey",
         label_fr: "Habitants immobiles en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255, the NMI's sound bank switch $C0C6): far
     // fewer lag frames.
@@ -8984,14 +8984,14 @@ const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: Firebrand's shots (slots 1-3) removed as they leave the 4:3 screen, as the game's, and an
     // enemy off that screen not hit. Off: they fly on in the margins and hit the enemies there.
@@ -9000,7 +9000,7 @@ const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[
         label: "Firebrand's shots limited to 4:3",
         label_fr: "Tirs de Firebrand limit\u{e9}s au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // A margin's spawn leaves two enemy slots free for the game's own and waits when it cannot;
     // the game's own spawn takes an asleep enemy's slot when none is free.
@@ -9018,7 +9018,7 @@ const GARGOYLESQUEST2_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -9078,14 +9078,14 @@ const GIJOE_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The kind $39 fliers, which the game starts at the screen's right edge (bank 7 $AA71), start at the
     // wide view's right edge instead.
@@ -9112,7 +9112,7 @@ const GIJOE_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -9155,7 +9155,7 @@ const GIJOE_USA_OPTIONS: &[HackOption] = &[
         label: "Player's shots limited to 4:3",
         label_fr: "Tirs du joueur limit\u{e9}s au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 // end GIJOE_USA_OPTIONS
@@ -9180,14 +9180,14 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The one object the game makes at the screen's edge (riding the mount $40) made at the wide
     // view's edge instead.
@@ -9205,7 +9205,7 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3",
         label_fr: "Attaques limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // A margin's spawn leaves two enemy slots free for the game's own, and waits when it cannot;
     // made at the latest where the game makes it.
@@ -9223,7 +9223,7 @@ const ADVENTUREISLAND2_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -9291,7 +9291,7 @@ const DARKWINGDUCK_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies' sprites flagged grey on the second page.
     HackOption {
@@ -9299,7 +9299,7 @@ const DARKWINGDUCK_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: Darkwing's gas (slots 2-4) removed 16 pixels past the screen as in the original. Off:
     // it flies into the margins and hits the enemies there ($FAAE's shown tests, $FB0F's
@@ -9309,7 +9309,7 @@ const DARKWINGDUCK_USA_OPTIONS: &[HackOption] = &[
         label: "Darkwing's gas limited to 4:3",
         label_fr: "Gaz de Darkwing limit\u{e9} au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // A margin's spawn leaves two enemy slots free for the screen's (bank 4 $8126, wide_slot);
     // a spawn that waits is tried again each frame, last at the original's place.
@@ -9327,7 +9327,7 @@ const DARKWINGDUCK_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255, the play loop's $CA59): no lag frames.
     HackOption {
@@ -9400,7 +9400,7 @@ const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins (until their column reaches the screen)",
         label_fr: "Ennemis endormis dans les marges (jusqu'\u{e0} ce que leur colonne atteigne l'\u{e9}cran)",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep pictures and objects of the margins drawn in grey.
     HackOption {
@@ -9408,7 +9408,7 @@ const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Before the game makes an entry at its own column (bank 4 $82D3, $8301), the objects only the
     // margins keep leave (those made ahead, and those past the original's far band): the game's limits
@@ -9427,7 +9427,7 @@ const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until the game makes them)",
         label_fr: "Les ennemis endormis ne prennent pas de place (images jusqu'\u{e0} ce que le jeu les fasse)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255, the NMI's $FF09): no lag frames.
     HackOption {
@@ -9534,7 +9534,7 @@ const VICE_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies ahead in the margins wait asleep",
         label_fr: "Les ennemis en avance dans les marges attendent endormis",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies' sprites greyed (the second page's flag).
     HackOption {
@@ -9542,7 +9542,7 @@ const VICE_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies greyed",
         label_fr: "Ennemis endormis gris\u{e9}s",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Quinn's shots, grenades and whip (slots 1-3) removed at the original's band and drawn only
     // on the 4:3 screen ($F28E, the sprite tests). Off: they fly on into the margins and hit the
@@ -9552,7 +9552,7 @@ const VICE_USA_OPTIONS: &[HackOption] = &[
         label: "Quinn's attacks limited to 4:3",
         label_fr: "Attaques de Quinn limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // An entry the wide edge reaches while its slot is in use (each entry has its own slot), or
     // whose slot the game's own entry takes back, waits as a record and is made as soon as its slot
@@ -9574,7 +9574,7 @@ const VICE_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures)",
         label_fr: "Les ennemis endormis ne prennent pas d'emplacement (images)",
         bit: 10,
-        default: true,
+        default: false,
     },
 ];
 
@@ -9615,14 +9615,14 @@ const SUPERC_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: the players' shots removed at the original's edges (bank 0 $9227). Off: they fly on into
     // the margins and hit the enemies there, the touch tested with 16-bit distances.
@@ -9631,7 +9631,7 @@ const SUPERC_USA_OPTIONS: &[HackOption] = &[
         label: "The players' shots limited to 4:3",
         label_fr: "Tirs des joueurs limit\u{e9}s au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The soldier generator (bank 0 enemy_gen_routine) sends its soldiers from the wide view's
     // edges, the ground found there (bank 0 $95BF, $958E, $9517).
@@ -9660,7 +9660,7 @@ const SUPERC_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -9723,14 +9723,14 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The crew's shots go at the screen's edge, as in the original; off, they fly through the
     // band, wake the sleepers they reach and give their slot back when a new shot needs it.
@@ -9739,7 +9739,7 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3",
         label_fr: "Attaques limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The floating logs (Enemy19, bank 2 $891F) start at the band's edge.
     HackOption {
@@ -9765,7 +9765,7 @@ const BUCKYOHARE_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot",
         label_fr: "Ennemis endormis sans case",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Component `no_slowdown`: the NMI's call of UpdateSound ($FBC3) asks for the overclock.
     HackOption {
@@ -9830,7 +9830,7 @@ const GOONIES2_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies (and their pictures) drawn in grey.
     HackOption {
@@ -9838,7 +9838,7 @@ const GOONIES2_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: Mikey's slingshot stones and bombs removed at the screen's edges, an enemy off the
     // screen untouchable, as in the original. Off: they fly on into the margins and hit the enemies
@@ -9848,7 +9848,7 @@ const GOONIES2_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3",
         label_fr: "Attaques limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The swooping enemy (type 7) waits past the wide view's right edge instead of 32 pixels past
     // the screen's (`wide_edge7`).
@@ -9876,7 +9876,7 @@ const GOONIES2_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255, the NMI's last call $C0BC): no lag frames.
     HackOption {
@@ -9945,14 +9945,14 @@ const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: Nemo's candy and scepter shots (slots 14 and 15) unseen past the screen's edge and
     // removed at the original's band. Off: drawn in the margins, they hit the enemies there.
@@ -9961,7 +9961,7 @@ const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
         label: "Nemo's candy and shots limited to 4:3",
         label_fr: "Bonbons et tirs de Nemo limit\u{e9}s au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The objects the enemies' handlers make at the screen's edge (banks 5 and 6: at the camera
     // plus 256, or at a random edge) made past the wide view's edge instead.
@@ -9989,7 +9989,7 @@ const LITTLENEMO_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -10062,7 +10062,7 @@ const DOUBLEDRAGON_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins (until the original wakes them)",
         label_fr: "Ennemis endormis dans les marges (jusqu'au r\u{e9}veil de l'original)",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The sprites of a waiting enemy in a margin greyed ($FA1F).
     HackOption {
@@ -10070,7 +10070,7 @@ const DOUBLEDRAGON_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: a knife Billy throws is removed at the screen's edge, as in the original ($DE00; the other
     // weapons fly past it in the original). Off: it flies on into the margins and hits the enemies there.
@@ -10079,7 +10079,7 @@ const DOUBLEDRAGON_USA_OPTIONS: &[HackOption] = &[
         label: "Billy's thrown knives stop at the 4:3 edge",
         label_fr: "Les couteaux lanc\u{e9}s par Billy s'arr\u{ea}tent au bord du 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255, the play NMI's $E104): no lag frames.
     HackOption {
@@ -10164,7 +10164,7 @@ const GAUNTLET_USA_OPTIONS: &[HackOption] = &[
         label: "Monsters asleep in the margins",
         label_fr: "Monstres endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The extension's grey is for sprites: the sprite-drawn ones asleep (Death, acid, the
     // Hydra's heads); the monsters are tiles of the maze and keep their colours.
@@ -10173,7 +10173,7 @@ const GAUNTLET_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep Death, acid and Hydra in grey (tile monsters keep their colours)",
         label_fr: "Mort, acide et Hydre endormis en gris (les monstres en tuiles gardent leurs couleurs)",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: the heroes' shots removed at the original's band, the screen ($B0FB). Off: they fly
     // into the margins and hit what is there.
@@ -10182,7 +10182,7 @@ const GAUNTLET_USA_OPTIONS: &[HackOption] = &[
         label: "Heroes' shots limited to 4:3",
         label_fr: "Tirs des h\u{e9}ros limit\u{e9}s au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // An awake margin generator (margin_freeze off) makes a monster only while 12 object slots
     // stay free for the screen's (wide_generator $996A).
@@ -10262,14 +10262,14 @@ const RCPROAM_USA_OPTIONS: &[HackOption] = &[
         label: "Track objects asleep in the margins",
         label_fr: "Objets de la piste endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep track objects in grey",
         label_fr: "Objets de la piste endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255) for the race's logic still running at the
     // frame's end.
@@ -10362,7 +10362,7 @@ const METALGEAR_USA_OPTIONS: &[HackOption] = &[
         label: "Grey the still guards in the margins",
         label_fr: "Gardes immobiles des marges en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The alarm's generator (bank 0 `$A765`): a soldier it makes at the room's left or right edge
     // held by this option's hook at its last stores (`$A7BA`) and walked in from up to 64 pixels
@@ -10407,14 +10407,14 @@ const RYGAR_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // An asleep object gives its slots back: a record in hack RAM (its two spawn ids, its place
     // in the area, its picture) drawn through the game's sprite build in a lent slot (bank 3
@@ -10425,7 +10425,7 @@ const RYGAR_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until the screen's edge)",
         label_fr: "Ennemis fig\u{e9}s sans case (images jusqu'au bord de l'\u{e9}cran)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // The area's timed generator (bank 6 $AB0F) makes its enemy at the wide view's edge (bank 6
     // $AB7E) instead of the screen's, in a side view; the game's limit $31 kept.
@@ -10444,7 +10444,7 @@ const RYGAR_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3",
         label_fr: "Attaques limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The objects past the original's band are not counted in the area's limit (bank 6 $9114),
     // and the hack's spawns (ahead, at the wide edge) leave three enemy slots to the game's own.
@@ -10522,14 +10522,14 @@ const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: the Staff of Fennel's fire removed at the screen's edge as in the original ($8828). Off:
     // it flies on in the margins and hits the enemies there.
@@ -10538,7 +10538,7 @@ const BATTLEOFOLYMPUS_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3",
         label_fr: "Attaques limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The flying enemies that come back from the screen's edge ($8058) come from 32 pixels past the
     // wide view's edge instead, out of sight.
@@ -10671,7 +10671,7 @@ const DESTINYEMPEROR_USA_OPTIONS: &[HackOption] = &[
         label: "People of the margins shown still (as they left the screen)",
         label_fr: "Habitants des marges montr\u{e9}s immobiles (comme ils ont quitt\u{e9} l'\u{e9}cran)",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The still copies of the margins drawn grey (the second page's asleep flag).
     HackOption {
@@ -10679,7 +10679,7 @@ const DESTINYEMPEROR_USA_OPTIONS: &[HackOption] = &[
         label: "Still people in grey",
         label_fr: "Habitants immobiles en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255, the NMI's $EEFF): no lag frames.
     HackOption {
@@ -10747,7 +10747,7 @@ const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
         label: "People of the margins still (as the game keeps them off the screen)",
         label_fr: "Habitants des marges immobiles (comme le jeu les garde hors de l'\u{e9}cran)",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The still people of the margins drawn grey (the second page's asleep flag).
     HackOption {
@@ -10755,7 +10755,7 @@ const DRAGONWARRIOR3_USA_OPTIONS: &[HackOption] = &[
         label: "Still people in grey",
         label_fr: "Habitants immobiles en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // A party member's hit points less the damage (bank 0 $9302, the one routine that takes hit
     // points) take nothing.
@@ -10832,14 +10832,14 @@ const NINJAGAIDEN2_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: Ryu's special weapons removed at the screen's edge and nothing outside the screen hit
     // (`wide_hit_x`, `move_gate`). Off: the weapons fly on in the margins and the sword and the
@@ -10849,7 +10849,7 @@ const NINJAGAIDEN2_USA_OPTIONS: &[HackOption] = &[
         label: "Ryu's attacks limited to 4:3",
         label_fr: "Attaques de Ryu limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // Awake enemies made ahead (margin_freeze off) live in four records of the extension's RAM,
     // run each frame through a lent slot, not in the game's slots, which the game's own enemies
@@ -10868,7 +10868,7 @@ const NINJAGAIDEN2_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255), written at the NMI's start: no lag frames.
     HackOption {
@@ -11003,7 +11003,7 @@ const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
         label: "Bosses start their fight only on the 4:3 screen",
         label_fr: "Les chefs ne commencent leur combat qu'\u{e0} l'\u{e9}cran 4:3",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The hit loop's boxes (bank 8, $82DC): on, the game's (0 <= x - camera < 256: no hit in the
     // margins); off, the wide view's (punches and thrown weapons hit there).
@@ -11012,7 +11012,7 @@ const RIVERCITYRANSOM_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3 (no hits in the margins)",
         label_fr: "Attaques limit\u{e9}es au 4:3 (pas de coups dans les marges)",
         bit: 7,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255) from the play NMI's first call ($F16D).
     HackOption {
@@ -11078,7 +11078,7 @@ const WIZARDSANDWARRIORS_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies drawn in grey (the sprite flags of the extension).
     HackOption {
@@ -11086,7 +11086,7 @@ const WIZARDSANDWARRIORS_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Kuros' item shots (slot 1) unseen past the screen's edge, as in the original.
     HackOption {
@@ -11094,7 +11094,7 @@ const WIZARDSANDWARRIORS_USA_OPTIONS: &[HackOption] = &[
         label: "Kuros' shots limited to 4:3",
         label_fr: "Tirs de Kuros limit\u{e9}s au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The enemies the game's generator makes at the screen's edge rather than from the list
     // (bank 0 $A5E1, the flying ones of some levels) made at the wide view's edge.
@@ -11121,7 +11121,7 @@ const WIZARDSANDWARRIORS_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot",
         label_fr: "Ennemis endormis sans case",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Extra CPU time each frame after the NMI's work (overclock 255, bank 0 $8852), ended at the
     // main loop's wait.
@@ -11194,14 +11194,14 @@ const TMNT_USA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // On: the turtle's own objects (slots 1-4: his weapon's hit box, his thrown weapons) keep
     // the game's band, removed at the 4:3 edge as the original's. Off: the thrown weapons fly on
@@ -11211,7 +11211,7 @@ const TMNT_USA_OPTIONS: &[HackOption] = &[
         label: "Attacks limited to 4:3",
         label_fr: "Attaques limit\u{e9}es au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // Nearly a frame more of CPU time (overclock 255): no lag frames.
     HackOption {
@@ -11267,7 +11267,7 @@ const TMNT_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot (pictures until they wake)",
         label_fr: "Ennemis endormis sans case (images jusqu'au r\u{e9}veil)",
         bit: 10,
-        default: true,
+        default: false,
     },
 ];
 
@@ -11327,7 +11327,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The enemies asleep in the margins drawn in grey.
     HackOption {
@@ -11335,7 +11335,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Kirby and what he throws (star, puffs: slots 0 to 8) drawn and kept on the original
     // screen only, as in the game: his attacks do not reach the margins.
@@ -11344,7 +11344,7 @@ const KIRBY_OPTIONS: &[HackOption] = &[
         label: "Kirby's attacks limited to 4:3",
         label_fr: "Attaques de Kirby limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // Experimental (owner request), in the Hacks: the playfield shifted by the camera's
     // fraction of a pixel, which the pack's code reports (`report_camera`), the sprites that move
@@ -11386,7 +11386,7 @@ const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
         label: "Treasures and enemies asleep in the margins",
         label_fr: "Tr\u{e9}sors et ennemis endormis dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep ones drawn in grey (the sprite flags of the extension).
     HackOption {
@@ -11394,7 +11394,7 @@ const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep ones in grey",
         label_fr: "Endormis en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Kuros' spells (slots 1-2, they end on a timer) unseen past the screen's edge, as in the
     // original, and passing the margins' objects, which the original's spells cannot find; off,
@@ -11404,7 +11404,7 @@ const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
         label: "Kuros' spells shown in 4:3 only",
         label_fr: "Sorts de Kuros visibles en 4:3 seulement",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The generators' flying enemies (bank 0 $F3E1, bank 4 $F9DD) made at the wide view's edge
     // rather than 32 pixels past the screen's.
@@ -11431,7 +11431,7 @@ const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
         label: "Asleep objects take no slot",
         label_fr: "Objets endormis sans case",
         bit: 10,
-        default: true,
+        default: false,
     },
     // Extra CPU time each frame (overclock 255, bank 0 $87BE), ended at the game's wait.
     HackOption {
@@ -11667,7 +11667,7 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -11675,7 +11675,7 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -11684,7 +11684,7 @@ const MEGAMAN3_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -11742,7 +11742,7 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
     HackOption {
@@ -11750,7 +11750,7 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The thrown crates (and the other things the rangers throw) kept to the original screen,
     // as in the game; off, they fly on into the margins and hit the enemies there.
@@ -11759,7 +11759,7 @@ const CHIPNDALE_OPTIONS: &[HackOption] = &[
         label: "Throws limited to 4:3",
         label_fr: "Lancers limités au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The flyers the game sends back in at the screen's right edge come in at the wide view's
     // edge; read at `$501D`.
@@ -11842,7 +11842,7 @@ const CONTRA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -11850,7 +11850,7 @@ const CONTRA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The players' shots kept to the original screen, as in the game.
     HackOption {
@@ -11858,7 +11858,7 @@ const CONTRA_OPTIONS: &[HackOption] = &[
         label: "The players' shots limited to 4:3",
         label_fr: "Tirs des joueurs limités au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The soldiers the game runs in from the screen's edges come from the wide view's edges.
     HackOption {
@@ -11922,7 +11922,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -11930,7 +11930,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -11939,7 +11939,7 @@ const MEGAMAN1_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -11995,7 +11995,7 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep objects drawn in grey (`$5101 + 4n` bit 0, per sprite page).
     HackOption {
@@ -12003,7 +12003,7 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Arthur's weapons kept to the original screen, as in the game; off, they fly on into the
     // margins and hit the enemies there.
@@ -12012,7 +12012,7 @@ const GHOSTSNGOBLINS_OPTIONS: &[HackOption] = &[
         label: "Arthur's attacks limited to 4:3",
         label_fr: "Attaques d'Arthur limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The flyers the game sends from past the screen's left edge sent from past the wide
     // picture's.
@@ -12077,7 +12077,7 @@ const DUCKTALES_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -12085,7 +12085,7 @@ const DUCKTALES_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The rocks and blocks Scrooge sends flying kept to the original screen, as in the game: off,
     // they fly on into the margins and hit the enemies there.
@@ -12094,7 +12094,7 @@ const DUCKTALES_OPTIONS: &[HackOption] = &[
         label: "Scrooge's attacks limited to 4:3",
         label_fr: "Attaques de Picsou limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The edge spawner's birds and bees made at the wide view's edges (`$501D` bit 0).
     HackOption {
@@ -12158,7 +12158,7 @@ const DUCKTALES2_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
     HackOption {
@@ -12166,7 +12166,7 @@ const DUCKTALES2_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // What Scrooge sends flying with his cane (rocks, chests: types `$8D` up, away from their
     // place) removed at the original's edges, as in the game; off, it flies on into the margins.
@@ -12175,7 +12175,7 @@ const DUCKTALES2_OPTIONS: &[HackOption] = &[
         label: "Scrooge's attacks limited to 4:3",
         label_fr: "Attaques de Picsou limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The flyers the game makes just past the screen's edge made past the margin (`$501D`
     // bit 0).
@@ -12239,7 +12239,7 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -12247,7 +12247,7 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -12256,7 +12256,7 @@ const MEGAMAN2_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -12312,14 +12312,14 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Jason's shots kept to the original screen, as in the game; off, they fly on into the
     // margins and hit the enemies there.
@@ -12328,7 +12328,7 @@ const BLASTERMASTER_OPTIONS: &[HackOption] = &[
         label: "Jason's attacks limited to 4:3",
         label_fr: "Attaques de Jason limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The insects the generators make at the screen's edge made at the wide picture's.
     HackOption {
@@ -12401,14 +12401,14 @@ const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Jay's shots kept to the original screen, as in the game; off, they fly on into the margins
     // and hit (and wake) the enemies there.
@@ -12417,7 +12417,7 @@ const JOURNEYTOSILIUS_OPTIONS: &[HackOption] = &[
         label: "Jay's attacks limited to 4:3",
         label_fr: "Attaques de Jay limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // Extra slots for the enemies of the margins: an enemy of the lists that finds no slot left
     // (one kept free for the game's own) runs from 16 more in the extension's RAM; off, a column
@@ -12502,7 +12502,7 @@ const METROID_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies and the previews drawn in grey (`$5101 + 4n` bit 0).
     HackOption {
@@ -12510,7 +12510,7 @@ const METROID_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Samus' shots kept to the original screen, as in the game: off by default, they fly on
     // within the margins (the game's own test of the margins) and hit the enemies there.
@@ -12519,7 +12519,7 @@ const METROID_OPTIONS: &[HackOption] = &[
         label: "Samus' attacks limited to 4:3",
         label_fr: "Attaques de Samus limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -12598,7 +12598,7 @@ const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The previews drawn in grey (`$5401 + 4n` bit 0).
     HackOption {
@@ -12606,7 +12606,7 @@ const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Higgins' axes and fires as far as the game takes them; off, they reach the wide view's
     // edges and hit the enemies of the left margin.
@@ -12615,7 +12615,7 @@ const ADVENTURE_ISLAND_OPTIONS: &[HackOption] = &[
         label: "Higgins' attacks limited to 4:3",
         label_fr: "Attaques de Higgins limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -12664,7 +12664,7 @@ const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The previews drawn in grey (`$5401 + 4n` bit 0).
     HackOption {
@@ -12672,7 +12672,7 @@ const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Higgins' axes and fires as far as the game takes them; off, they reach the wide view's
     // edges and hit the enemies of the left margin.
@@ -12681,7 +12681,7 @@ const ADVENTURE_ISLAND_KIDDY_SUN_OPTIONS: &[HackOption] = &[
         label: "Higgins' attacks limited to 4:3",
         label_fr: "Attaques de Higgins limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -12723,7 +12723,7 @@ const EXCITEBIKE_OPTIONS: &[HackOption] = &[
         label: "Riders asleep in the margins",
         label_fr: "Pilotes figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep riders drawn in grey (`$5101 + 4n` bit 0).
     HackOption {
@@ -12731,7 +12731,7 @@ const EXCITEBIKE_OPTIONS: &[HackOption] = &[
         label: "Asleep riders in grey",
         label_fr: "Pilotes figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The riders the game makes 96 pixels left of the screen or 64 right of it made at the wide
     // view's edges when those are farther; read at `$501D`.
@@ -12792,7 +12792,7 @@ const NG3_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 5,
-        default: true,
+        default: false,
     },
     // Ryu's sword and weapons kept to the original screen, as in the game: off by default, they
     // hit what is in the margins (an object hit there wakes).
@@ -12801,7 +12801,7 @@ const NG3_OPTIONS: &[HackOption] = &[
         label: "Ryu's attacks limited to 4:3",
         label_fr: "Attaques de Ryu limitées au 4:3",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The objects outside the original screen dormant: off by default, as the common default of
     // the options window, which every pack follows (owner, 2026-12-22); off, they live in the
@@ -12811,7 +12811,7 @@ const NG3_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 7,
-        default: true,
+        default: false,
     },
     // With the objects awake, the second list's objects made ahead in the hack's reserve (its
     // own RAM, not the game's slots) where they live; off, shown still there (the previews) until
@@ -12877,7 +12877,7 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
     HackOption {
@@ -12885,7 +12885,7 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The ninja's attacks kept to the original screen, as in the game.
     HackOption {
@@ -12893,7 +12893,7 @@ const SHADOW_OF_THE_NINJA_OPTIONS: &[HackOption] = &[
         label: "The ninja's attacks limited to 4:3",
         label_fr: "Attaques du ninja limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // An enemy made in a margin needs two free slots: one stays for the game's own.
     HackOption {
@@ -12958,7 +12958,7 @@ const BATMAN_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies drawn in grey (`$5101 + 4n` bit 0).
     HackOption {
@@ -12966,7 +12966,7 @@ const BATMAN_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Batman's weapons kept to the original screen, as in the game; off, they fly on into the
     // margins.
@@ -12975,7 +12975,7 @@ const BATMAN_OPTIONS: &[HackOption] = &[
         label: "Batman's attacks limited to 4:3",
         label_fr: "Attaques de Batman limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // An entry of the enemy list made in a margin only while two of the six enemy slots are free,
     // so that the margins never take the last one from an enemy of the original window; read at
@@ -13039,7 +13039,7 @@ const JACKIECHAN_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies drawn in grey (`$3101 + 4n` bit 0).
     HackOption {
@@ -13047,7 +13047,7 @@ const JACKIECHAN_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Jackie's attacks kept to the original screen, as in the game.
     HackOption {
@@ -13055,7 +13055,7 @@ const JACKIECHAN_OPTIONS: &[HackOption] = &[
         label: "Jackie's attacks limited to 4:3",
         label_fr: "Attaques de Jackie limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The pass ahead takes a slot only when two of the nine enemy slots are free (`$301D` bit 1).
     HackOption {
@@ -13121,7 +13121,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies (the previews of the right margin) drawn in grey, Kirby's key and bit:
     // their sprites of the second page flagged (`$5401 + 4n` bit 0).
@@ -13130,7 +13130,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The objects the game makes at its screen's edge (the water generator's Cheep Cheeps, a
     // frenzy's Bullet Bills, Bowser's flames) made at the wide picture's edge, so that they come
@@ -13152,7 +13152,7 @@ const SMB1_OPTIONS: &[HackOption] = &[
         label: "Mario's attacks limited to 4:3",
         label_fr: "Attaques de Mario limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -13208,7 +13208,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies drawn in grey (the console page's flags, `$5101 + 4n` bit 0).
     HackOption {
@@ -13216,7 +13216,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Mario's fireballs and hammers kept to the game's screen, as in the game: off by default (as
     // SMB1's key), they fly to the wide view's edges and hit the margins' enemies.
@@ -13225,7 +13225,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
         label: "Mario's attacks limited to 4:3",
         label_fr: "Attaques de Mario limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The Spike Cheeps and Parabeetles made at the wide view's edges; read at `$501D`.
     HackOption {
@@ -13253,7 +13253,7 @@ const SMB3_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot",
         label_fr: "Ennemis figés sans case",
         bit: 10,
-        default: true,
+        default: false,
     },
 ];
 
@@ -13311,7 +13311,7 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // Their sprites' grey flag (`$5101 + 4n` bit 0).
     HackOption {
@@ -13319,7 +13319,7 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Off, Mario's fireballs (bank 27 `$BB0A`) and hammers (3Mix's 16-bit test, `$BACE`) fly
     // to the wide view's edges and hit the margins' enemies (bank 27 `$BE0B`).
@@ -13328,7 +13328,7 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         label: "Mario's attacks limited to 4:3",
         label_fr: "Attaques de Mario limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The Spike Cheeps (bank 5 `$BB99`) and Parabeetles (`$BC04`) made at the wide view's edges;
     // read at `$501D`.
@@ -13354,7 +13354,7 @@ const SMB3MIX_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies take no slot",
         label_fr: "Ennemis figés sans case",
         bit: 10,
-        default: true,
+        default: false,
     },
 ];
 
@@ -13401,7 +13401,7 @@ const MEGAMAN4_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -13409,7 +13409,7 @@ const MEGAMAN4_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -13418,7 +13418,7 @@ const MEGAMAN4_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -13464,7 +13464,7 @@ const MEGAMAN5_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -13472,7 +13472,7 @@ const MEGAMAN5_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -13481,7 +13481,7 @@ const MEGAMAN5_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
 ];
 
@@ -13527,7 +13527,7 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The dormant enemies drawn in grey (`$5101 + 4n` / `$5401 + 4n` bit 0).
     HackOption {
@@ -13535,7 +13535,7 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // Mega Man's weapons kept to the original screen, as in the game: off by default, they fly
     // on into the margins and hit the enemies there (Mega Man's touch never).
@@ -13544,7 +13544,7 @@ const MEGAMAN6_OPTIONS: &[HackOption] = &[
         label: "Mega Man's attacks limited to 4:3",
         label_fr: "Attaques de Mega Man limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The reserve (8 entries out of the game's slots): asleep enemies wait there; awake, the
     // farthest margin enemy sleeps there when a spawn finds the 14 slots full. Read at `$501D`
@@ -13612,7 +13612,7 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep objects drawn in grey (`$3101 + 4n` bit 0).
     HackOption {
@@ -13620,7 +13620,7 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // The player's shots (the `$0700` objects) removed at the original screen's sides, as in the
     // game; off, they fly on through the margins and hit what is awake there.
@@ -13629,7 +13629,7 @@ const SHATTERHAND_OPTIONS: &[HackOption] = &[
         label: "Shatterhand's attacks limited to 4:3",
         label_fr: "Attaques de Shatterhand limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The objects that wrap round the screen (bank 3 `$A19A`: past one side, back on the other)
     // wrap round the wide view, awake; read at `$501D` bit 0.
@@ -13703,7 +13703,7 @@ const CASTLEVANIA_OPTIONS: &[HackOption] = &[
         label: "Simon's attacks limited to 4:3",
         label_fr: "Attaques de Simon limitées au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The spawners' enemies (zombies, bats, Medusa heads...) made at the margins' edges instead of
     // the screen's; read at `$501D`.
@@ -13823,7 +13823,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
         label: "Enemies asleep in the margins",
         label_fr: "Ennemis figés dans les marges",
         bit: 5,
-        default: true,
+        default: false,
     },
     // The asleep enemies drawn in grey (the console page's flags, `$5101 + 4n` bit 0).
     HackOption {
@@ -13831,7 +13831,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
         label: "Asleep enemies in grey",
         label_fr: "Ennemis figés en gris",
         bit: 6,
-        default: true,
+        default: false,
     },
     // What the player throws kept to the game's own bounds (48 pixels past the screen's edges):
     // off by default, as Kirby's, a vegetable reaches the margins' enemies.
@@ -13840,7 +13840,7 @@ const SMB2_OPTIONS: &[HackOption] = &[
         label: "Throws limited to 4:3",
         label_fr: "Lancers limités au 4:3",
         bit: 7,
-        default: true,
+        default: false,
     },
     // The swarms' enemies (Albatoss, Beezo) made at the wide view's edges; read at `$501D`.
     HackOption {
@@ -13869,10 +13869,11 @@ pub const COMMON_OPTIONS: [(&str, bool); 7] = [
     ("no_slowdown", true),
     ("invincible", false),
     ("level_select", false),
-    // Kirby's margin behaviour, meant for other games too (owner, 2026-11-18).
+    // Kirby's margin behaviour, meant for other games too (owner, 2026-11-18). The enemies of
+    // the margins move by default, none asleep (owner, 2026-12-31).
     ("margin_enemies", true),
-    ("margin_freeze", true),
-    ("margin_freeze_tint", true),
+    ("margin_freeze", false),
+    ("margin_freeze_tint", false),
     // The objects a game makes at its screen's edge made at the wide picture's edge (owner,
     // 2026-12-21: for every widescreen hack, as each one gets it).
     ("margin_edge_spawns", true),
