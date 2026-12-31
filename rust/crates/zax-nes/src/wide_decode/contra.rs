@@ -221,6 +221,45 @@ impl MarginDecoder for Contra {
     }
 }
 
+/// Whether screen column `column` of the nametables holds world tile column `world`, not an older
+/// column of the ring: `megaman::column_is_current`, but for two things of this game.
+///
+/// * Only the layout's 28 rows are compared: the two rows under the super-tiles (`tile_at` gives
+///   none there) are not the level's, and counted as differences they made every column look
+///   older than itself.
+/// * A column the game drew before a state was loaded has its matching rows written "never"
+///   (0): it is still this place's when every row that differs was written since. A weapon box
+///   shot to pieces after the load, its rows of rock newer than the rest, came back whole in the
+///   left margin from the layout (the owner's movie mv2 of 2026-12-31, started from a state).
+///   An older column of the ring has rows that differ written with the ones that match.
+fn column_is_current(
+    memory: &DecoderMemory<'_>,
+    row: BackgroundRow,
+    column: i32,
+    world: i32,
+    tile_at: &dyn Fn(i32, i32) -> Option<(u8, u8)>,
+) -> bool {
+    let mut newest_match = 0u32;
+    let mut oldest_difference = u32::MAX;
+    let mut matching = 0;
+    for tile_row in 0i32..28 {
+        let Some((tile, _)) = tile_at(world, tile_row) else {
+            continue;
+        };
+        #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)] // 0..28.
+        let v = (row.v & !0x03E0) | ((tile_row as u16) << 5);
+        let address = megaman::nametable_address(BackgroundRow { v, ..row }, column);
+        let written = (memory.nametable_written)(address);
+        if (memory.nametable)(address) == tile {
+            matching += 1;
+            newest_match = newest_match.max(written);
+        } else {
+            oldest_difference = oldest_difference.min(written);
+        }
+    }
+    matching >= 4 && oldest_difference > newest_match
+}
+
 /// How many of the centre's 32 columns must show the level for a row to be decoded: the bridges
 /// of the first level blow up into the background (16 columns of a row at most), and the title
 /// and the screens between levels hide the margins anyway (the hack's extents at 0).
@@ -261,7 +300,7 @@ fn decode(
         // A column the nametables hold for this very place shows what the game drew there (a
         // bridge blown up); its colours are the level's.
         let layout = tile_at(world, coarse_y);
-        let decoded = if megaman::column_is_current(memory, row, column, world, &tile_at) {
+        let decoded = if column_is_current(memory, row, column, world, &tile_at) {
             let (tile, palette) = megaman::nametable_tile(memory, row, column);
             Some((tile, layout.map_or(palette, |(_, palette)| palette)))
         } else if 8 * world < camera {
@@ -298,6 +337,82 @@ mod tests {
         assert_eq!(&screen[48..], &[1, 2, 9, 9, 9, 9, 9, 9]);
         // A screen that runs off the bank is none.
         assert_eq!(unpack(&bank, 0xBFFF), None);
+    }
+
+    #[test]
+    fn a_column_drawn_before_a_state_load_is_current_once_overwritten_since() {
+        // The layout: tile 0x40 + row in every row; the nametables hold it but rows 16-19 (a box
+        // shot to pieces), with the write frames each case gives.
+        let layout = |_: i32, tile_row: i32| {
+            (0..28)
+                .contains(&tile_row)
+                .then(|| (0x40 + u8::try_from(tile_row).unwrap(), 0u8))
+        };
+        let row = BackgroundRow {
+            line: 0,
+            v: 0,
+            fine_x: 0,
+        };
+        let check = |differs: &dyn Fn(u16) -> bool, written: &dyn Fn(u16) -> u32| {
+            let nametable = |address: u16| {
+                let tile_row = u8::try_from((address >> 5) & 0x1F).unwrap();
+                if differs(address) {
+                    0x08
+                } else {
+                    0x40 + tile_row
+                }
+            };
+            let memory = DecoderMemory {
+                ram: &[],
+                prg_ram: &[],
+                prg_rom: &[],
+                nametable: &nametable,
+                nametable_written: written,
+            };
+            column_is_current(&memory, row, 3, 100, &layout)
+        };
+        let box_rows = |address: u16| (16..20).contains(&((address >> 5) & 0x1F));
+        let after_load = |address: u16| -> u32 {
+            if box_rows(address) {
+                5
+            } else {
+                0
+            }
+        };
+        let both_since = |address: u16| -> u32 {
+            if box_rows(address) {
+                9
+            } else {
+                4
+            }
+        };
+        let before = |address: u16| -> u32 {
+            if box_rows(address) {
+                4
+            } else {
+                9
+            }
+        };
+        let never = |_: u16| 0u32;
+        assert!(
+            check(&box_rows, &after_load),
+            "drawn before the load, shot since"
+        );
+        assert!(
+            check(&box_rows, &both_since),
+            "drawn and shot since the load"
+        );
+        assert!(
+            !check(&box_rows, &never),
+            "an older column, all before the load"
+        );
+        assert!(
+            !check(&box_rows, &before),
+            "an older column, its differences older"
+        );
+        // The two rows under the super-tiles count for nothing, whenever they were written.
+        let under = |address: u16| box_rows(address) || ((address >> 5) & 0x1F) >= 28;
+        assert!(check(&under, &both_since));
     }
 
     #[test]
