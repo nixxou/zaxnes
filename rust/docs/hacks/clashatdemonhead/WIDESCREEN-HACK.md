@@ -22,7 +22,7 @@ with the probes in `clashatdemonheadwide/probes` (`zz_new.rs`, with the accessor
 | Source data (iNES header excluded) | CRC-32 `82AFA828` |
 | Packs | `clashatdemonhead-widescreen.zxpk` (format 2, NTSC, MMC1); `clashatdemonhead-japan-widescreen.zxpk` for *Dengeki - Big Bang! (Japan)* (`23BF0507`, NTSC) |
 | Other builds | *Dengeki - Big Bang! (Japan)*: banks 4 and 5 identical, the fixed bank's code the hack uses at the same places, bank 6's play loop 330 bytes on, the route map (bank 2) and the new game (bank 3) moved; built with `-D JAPAN` and `JAPAN_PLACES` (`tools/build.py`), the decoder the USA's (same map, same tables, same RAM). *Dengeki - Big Bang! (Japan) (Beta)* (`0C462638`), a prototype whose eight banks all differ (3758 to 15726 bytes each), the same code shifted with its RAM the same: built with `-D BETA` (the other game addresses of `src/wide.s`) and `BETA_PLACES` (every hook's place found by its code), the decoder its own bank 1 tables (`CLASH_AT_DEMONHEAD_BETA`: the records at `$95BB`, the event tiles' tables `$24` bytes lower). Not done: the fan hacks and translation of the Hackset (map edit, SRAM saving, Spanish), other CRCs that no pack accepts |
-| Changes | new code in the zone fantome (`$2000`-`$3FFF`, 8 KiB, run with the machine held; the extension's registers and RAM at `$5000`-`$5FFF`), hooks in the fixed bank and in banks 1 to 6; nothing in the game's free space, the ROM keeps its size |
+| Changes | new code in the zone fantome (`$2000`-`$3FFF`, 8 KiB shown, run with the machine held: the resident 2 KiB and page 0 for everything but Bang's attacks, which are in page 1, `$500B` = `$81`, its 6 KiB at `$2800`-`$3FFF` from code offset `$2000`; the extension's registers and RAM at `$5000`-`$5FFF`), hooks in the fixed bank and in banks 1 to 6; nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
 
@@ -61,8 +61,23 @@ with the probes in `clashatdemonheadwide/probes` (`zz_new.rs`, with the accessor
   `$8449`; fewer than 4, `$843F`; the entries last made `$045B`/`$045C`). No code makes an enemy
   at the screen's edge from nothing: no generators. Emitters (kind `$47`) make their shots (kind
   `$30`) at their own place.
-- **The player's shots**: 4 sprites from `$04F6`, moved by bank 6 `$8974`, removed at x >= `$F8`
-  (`$897E`); they hit only shown objects (`$F5D7`, `$FCB0`, `BMI`).
+- **Bang's attacks**: the weapon `$053D` picks one of five handlers (bank 6 `$88E5`, table
+  `$88F7`): 0 the gun (`$8901`: two shots, x + speed `$053F,X`, removed at x >= `$F8`, `$897E`),
+  1 the wave (`$8A4A`: its x Bang's plus an offset, removed `$70` to his right or `$60` to his
+  left, `$8B8E`), 2 the arc (`$8BBB`, removed at x >= `$F8`, `$8CA9`), 3 the beam (`$8CF1`: four
+  sprites in a column sharing one x, set by `$8E02`, removed at x >= `$F8`, `$8DCE`), 4 the bar
+  (`$9008`, a weapon of rooms `$61` and `$73` only, `$BB3D`: four records x, x + 8, x + 16,
+  x + 24, removed when the last reaches `$F8` going right, `$907D`, or the first is below 8 going
+  left, `$9085`). Their sprites are four records in OAM format at `$04F6` (y, tile, flags, x;
+  y `$F8` free), laid out by bank 6 `$9166` at OAM byte `$0214 + $0529`. A gun's or arc's shot
+  stopped by a wall (its terrain probes `$0496 + $0A` + shot, the arc's lower `$0C` + shot; a
+  tile below `$37` is solid, `$30` a breakable block whose tile `$47` the next vblank writes,
+  `$BA0F`) leaves a spark in the record 2 further (`$8A04`). `$E855` (called by `$E7D3` at the
+  objects' loop's start) works out the hit points `$0445 + 2k` (y + 4, x + 4 of record k; the
+  beam's y range `$0445`-`$0447` at x `$0446`), which the objects' handlers compare with their
+  boxes in screen pixels (`$EF9B`, the beam's `$F055`), for shown objects only (`$F5D7`, `$FCB0`,
+  `BMI`); a hit removes the shot (`$EFEA`) and makes a spark object (kind `$5D`, `$E64B`) at its
+  place. No other routine removes a shot at the screen's edge.
 - **The damage**: the energy `$9F`; `$C4F9` takes it (unless `$B4`), called from bank 2 `$A585`
   and bank 6 `$846D`, `$956A`, `$960F`, `$ACAF`, `$AD2D`, `$AD62`, `$AD89`; bank 5 `$907F` empties
   it at once (pits).
@@ -72,6 +87,32 @@ with the probes in `clashatdemonheadwide/probes` (`zz_new.rs`, with the accessor
   `$05B8` in BCD, drawn by `$99C0` as two sprites; `$99AE` sets `$0342`). A new game enters route
   `$10` = 0 (bank 3 `$AE52`, then `JSR $CA04`). The far calls: `$E5B5` bank 0, `$E5C9` bank 4,
   `$E1BA` bank 1 (pushed `$E600`, popped `$E614`, which clobbers X; MMC1 writes `$E544`).
+
+## The contract (REQUIREMENTS.md A1-A13, REVIEW.md)
+
+Gone through on 2026-12-31 (branch `fix/cad-contract`): what the pack had, and what this round
+added.
+
+| # | Requirement | Here |
+|---|---|---|
+| A1 | margins from the game's data | had: the decoder from the map (`wide_decode/clashatdemonhead.rs`), self-checked |
+| A2 | enemies alive in the margins | had: `margin_enemies` (0), awake in the margins with `margin_freeze` off |
+| A3 | asleep enemies, grey | had: `margin_freeze` (5), `margin_freeze_tint` (6); woken at the game's own column |
+| A4 | Bang's attacks into the margins | **missing, added**: `bang_attacks_4_3` (7, off: they reach the margins and hit there; on: the game's 4:3 limits) |
+| A5 | generators pushed to the wide edge | not here: the game has no generators (below, "Not here, for this game") |
+| A6 | reserve, slotless | had: `margin_reserve` (9), `margin_freeze_slotless` (10) |
+| A7 | invincible | had: `invincible` (1) |
+| A8 | no slowdown | had: `no_slowdown` (2) |
+| A9 | smooth scrolling | had: `smooth_scroll` (3) |
+| A10 | level select | had: `level_select` (4), on the route map |
+| A11 | margin 0, options off: the original | had, checked again with the new hooks (5) |
+| A12 | every build | had: Japan and its Beta; the new hooks built for both (the Japanese build's places the USA's, the Beta's 12 bytes lower) |
+| A13 | disassembly, doc, probes | had (`disasm/zaxnes-local`, this doc, `probes/`) |
+
+REVIEW.md: point 1 (each option's label against its code: the new bit gates only the weapons'
+tests and what follows them), point 2 (the spawns are unchanged by this round), point 3 (the
+decoder is unchanged; the shots' probes in a margin are answered by `probes_pass`, the margins'
+objects' own reader of the map), point 4 (section 5).
 
 ## 3. The hack
 
@@ -131,11 +172,54 @@ with the probes in `clashatdemonheadwide/probes` (`zz_new.rs`, with the accessor
   `$81C1` still sees the original's slots alone: the objects only the margins keep are taken out
   of `$034D` while it runs and put back after the original's (`spawn_hidden`; with a full table
   the last of them leaves, its entry free again).
-- **Attacks limited to 4:3**: the game's own rule. The player's shots are removed at x >= `$F8`
-  (`$897E`, 8-bit screen x) and hit only shown objects (`$F5D7`, `$FCB0`); the margins' enemies
-  are hidden objects or pictures. No option: there is nothing to limit. Letting shots reach the
-  margins would take 16-bit shots and hits on hidden objects in the game's code.
-- **Edge spawns**: not applicable, the game has no generators (2).
+- **Bang's attacks into the margins** (`bang_attacks_4_3`, bit 7, off: they reach the margins;
+  its bit read by the code, in the `margin_enemies` component; on, margin 0 or an area up and
+  down: every test is the game's own, on its own cycles). The code is in the zone's page 1
+  (`$500B` = `$81`), entered through stubs in the resident 2 KiB (`P1HOOK`: the hold, page 1,
+  the body; `p1_exit`: page 0 again, the game's A, X, Y and flags, on to the game's way after the
+  test) and from page 0 through `p1_call`.
+  - Each record's x is followed on 16 bits (`true_x`: its last x `WS_LX` and the signed 8-bit
+    move since give the high byte `WS_HI`; a record not followed, or moved by more than 32 pixels,
+    the game reusing the records for its death scenes, starts on the screen; `track_all` at the
+    weapons' dispatch, the objects' loop's start and after the split; a spark born at the place
+    of a shot stopped in a margin takes its high byte). Persistent at `$5F0`-`$5FB`, past the gone
+    pictures (the slots' records take `$600`-`$6B3`, `$700`-`$7B3`, `$F00`-`$FB3`).
+  - The weapons' tests of the screen's edge (bank 6) see the wide view's: removed below -OM or
+    at 256 + OM - 8 and past (`out_of_view`, OM the objects' margin): the gun `$897B`
+    (`STA $04F9,Y / CMP #$F8 / BCS`, `b_t0`), the arc `$8CA6` (the same, `b_t2`), the beam
+    `$8DCB` (`JSR $8E02 / CMP #$F8 / BCC`: `$8E02`'s three stores done there on their cycles, its
+    return address `$8DCD` left on the stack as the JSR leaves it; the four records take the
+    first's high byte, `b_t3`), the bar `$907A` (going right: the first record's x and the
+    fixed offset of the last, which is no sprite, `b_t4r`) and `$9082` (going left, `b_t4l`),
+    the wave `$8B8E` (its distance from Bang on 16 bits, and the wide view's edges, `b_t1`).
+  - The records of a margin are drawn on the console's page with their high byte
+    (`WIDE_SPRHI` + `$0529` + `$14` + 4k, written after the split, before `$90C8` lays the
+    player's sprites out; not when it skips them, `$B9` b7).
+  - Their terrain: the gun's and the arc's probes in a margin (`$0A`, `$0B`, `$0C`, `$0D`) are
+    marked for `probes_pass` with their true x (`mark_probe`) and answered from the map as the
+    margins' objects' are; the answers go over the vblank's reads at the weapons' dispatch
+    (`$88E5`, `b_disp`), before the weapon reads them; a breakable block (`$30`) there is a wall,
+    its tile being written only into the screen's nametable. Past the area: blank, solid.
+  - Their hits: at the objects' loop's start (`shots_loop_start`, after `$E7D3`) the hit points
+    of the records in a margin are set aside (`WS_PT`, `WS_PH`) and their y made `$FC`, which no
+    screen object's box reaches (the beam's first point alone; `$F055` skips a `$0445` of `$F0`
+    or more); for each awake object of the margins, `run_moved` gives them back as its moved
+    camera sees them (`shots_moved_in`, 16 bits, held to 0-255), with every record's x
+    (the spark of a hit made at its true place, `$EFCB`; the kinds that watch the shots, `$82E6`),
+    and puts them back after its handler (`shots_moved_out`).
+  - Asleep enemies (`margin_freeze` on) are pictures or objects whose handler does not run: the
+    shots fly over them, as Castlevania II's asleep enemies cannot be hit (REQUIREMENTS C4); they
+    wake at the game's own column.
+- **Not here, for this game**: `margin_edge_spawns` (A5). The game has no generators: every
+  object it makes was read in ROM. The makers (every `INC $034D`): the area's list (bank 4
+  `$81DC`, its entries' columns, at the screen's edge columns `$82B1`/`$82E2`, which
+  `margin_enemies` already moves to the wide view's edge: the margins' entries are made, or drawn
+  asleep, as soon as their column is in the wide view); fixed world places of events (bank 4
+  `$8161` kind `$22` at x `$2A0`, `$819E` kind `$53` at `$2C0`; bank 5 `$802C` kind `$3B` at
+  `$2C8`); and children of an object at its own place (`$E64B`, `$E6A1`, `$E6CE`, `$F456`, bank 5
+  `$8F95`, `$933D`, `$940C`, `$9567`, `$A23E`, `$A6F2`, `$A7FE`, `$B620`). No code reads the
+  camera to place an object (`$E64B`'s `ADC $29` turns its parent's screen place into the world).
+  Listing it would gate the list's read-ahead, `margin_enemies`' (REVIEW 1).
 - **Awake enemies in the margins** (`margin_freeze` off): every object of the margins acts as on
   the screen. The game's handlers move and test only the objects it shows (a hidden one mostly
   stands still), from their 8-bit screen x `$0352`. So:
@@ -182,10 +266,11 @@ with the probes in `clashatdemonheadwide/probes` (`zz_new.rs`, with the accessor
 | `no_slowdown` | 2 | on | overclock 255 each frame: no lag frame |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |
 | `level_select` | 4 | off | the route chosen on the route map |
-| `margin_freeze` | 5 | on | the margins' entries asleep until the game makes them at its column; off, every object of the margins acts as on the screen |
-| `margin_freeze_tint` | 6 | on | the asleep ones in grey |
+| `margin_freeze` | 5 | off | the margins' entries asleep until the game makes them at its column; off, every object of the margins acts as on the screen |
+| `margin_freeze_tint` | 6 | off | the asleep ones in grey |
+| `bang_attacks_4_3` | 7 | off | on: Bang's shots removed at the screen's edge, as in the game; off: they fly on into the margins, hit their enemies and stop at their walls |
 | `margin_reserve` | 9 | on | the margins' objects leave when the game makes its own |
-| `margin_freeze_slotless` | 10 | on | the asleep ones are pictures: no object slot |
+| `margin_freeze_slotless` | 10 | off | the asleep ones are pictures: no object slot |
 
 - **CPU time.** The hack's code runs in the zone with the machine held (`$5007` bit 6): it takes
   none of the game's frame time. The game's routines it calls for the margins (the list's scan,
@@ -201,7 +286,13 @@ with the probes in `clashatdemonheadwide/probes` (`zz_new.rs`, with the accessor
   instructions of exactly 6 cycles: `$FF09` (`LDA #0` / `STA $2003`, inside the NMI, where no
   interrupt can come: the game has no IRQ source) and bank 3 `$AE52` (`LDA #0` / `STA $10`, the
   route map's new game, `$5020` 3). No hook's bytes but its first are a branch's or a jump's
-  target (`probes`' scan of the disassembly).
+  target (`probes`' scan of the disassembly). The weapons' hooks (all `JMP`s) stand for the
+  first 3 cycles of an instruction of 4 or more (`STA $04F9,Y`, `LDA abs`, `LDA abs,Y`,
+  `JSR $8E02`) and charge the rest per instruction on the path the game takes: the store's dummy
+  read and write (`CK 1`, `CW 1`), the compare, the branch taken or not; the wave's distances on
+  the path its 8-bit values take; the beam's `JSR` pushes (`$5024` `$82`), its last read, the three
+  `STA abs,Y` of `$8E02` (`CK 4`, `CW 1`) and its `RTS` (`CR 6`). With the option on or margin 0
+  the decisions are the game's, so are the cycles.
   Every hook starts with `HOLD_IN`: a state made without the pack leaves `$5007` bit 6 off, so
   the hook sets it and gives back the 20 cycles that ran before it as a debt. The NMI's hook,
   the first to run after such a load, sets it in 12 cycles (`BIT`, `BVS`, `LDA`, `STA`) and gives
@@ -298,6 +389,35 @@ portable: a state made without the pack goes on with it (and the reverse) to the
   original's but the stack (900 frames, margin 128).
 - The parity, lag, smooth scrolling, invincibility and level select measures above (`probes`:
   `parity1.ps1`, `parity.ps1`, `lag.ps1`, `births.ps1`, `ramdiv.ps1`, `smoothan.py`).
+- Bang's attacks (2026-12-31, `zax-harness render` with `--hack-options`, `--trace-ram`,
+  `--png-nes`, `--poke`; scripts in `probes/attacks/`): from a state on the first route (Bang at
+  x `$90`, an emitter pair on the screen, a kind `$21` walker coming in from the right margin,
+  held at y `$50` by a poke so that the gun's shots cross it), options `205` (hex, the defaults)
+  at margin 128: the shots fly on past the screen's edge (x `$F8`, `$00`, `$10`, … with their high
+  byte 1), drawn in the right margin, and are removed at 376 (256 + 128 - 8); two of them hit the
+  walker in the margin at x 336 and 280 (shot removed, its spark kind `$5D` made there, the
+  walker pushed back). With `285` (`bang_attacks_4_3` on) every shot is removed at the screen's
+  edge, as the original's (the same records frame by frame as the ROM without the pack from that
+  state), and the walker in the margin is never hit. Left side: shots fly to -128, removed at
+  -130; a walker poked into the left margin hit at -58 and -54. The beam (weapon 3, a walker at
+  y `$38`): it hits the walker in the margin (its `$0359` `$2E`, hurt), stops at 376; the arc to
+  373, the bar (weapon 4, room `$61` poked) to 376 going right (its last record) and -130 going
+  left; the wave stays within its reach of Bang. A margin's walls stop the shots: in the first
+  route's right margin the cliff at x 272 stops shots at y `$69`, `$8B`, `$70`, `$81` (answers 02,
+  06, 06, 02, the map's tiles), the spark there with the shot's high byte. The records unwrapped
+  over 6000 frames of play (`unwrap.py`) stay within [-128, 374] at `205` (USA, Japan, Beta) and
+  [0, 256] at `285`.
+- Margin 0 against the ROM without the pack (a state at frame 1 with every option off, then
+  6000 frames of play loaded with and without `--no-builtin-patches`, CPU RAM each frame): options
+  0 equal on every frame, stack included; `1`, `201`, `81`, `281`, `661`, `6E1` equal but the
+  stack's bytes of the hooks' calls (`$01EB`-`$01FB`), as before this round; the same with each
+  weapon held by pokes (1-3, and 4 with room `$61`), options `1` and `281`. Japan and Beta: `0`
+  equal, `1`, `281`, `6E1` and the four weapons at `281` the stack only.
+- No regression: the pack before this round against this one at margin 128, options `285` and
+  `6E1` (attacks on: the game's limits), `9B` and `29B` (invincible, smooth scrolling, level
+  select, at 0 and 128): the same RAM frame by frame but the stack. Level select on the route
+  map (Select presses): route 10 shown, route `$09` entered, as before. Invincible: the energy
+  stays `$10` over 6000 frames (`$00` without).
 
 Not checked: every route of the game to its end; the areas up and down at length; every kind
 awake in a margin. The bosses: bank 4's lists give three candidates, area `$1A` (kind `$18`
@@ -527,6 +647,32 @@ WV_PXS          = EXT + $6E8    ; $0442-$044C kept (11, every other byte)
 WV_SHOW         = EXT + $6E5    ; $04: the margins' pass built the second page this frame
 WV_PMANY        = EXT + $6F4    ; not 0: probes queued from a margin this frame
 WV_DIRTY        = EXT + $6E7    ; 1 once next_frame marked slots (next_frame_narrow clears them)
+; Bang's attacks into the margins (bang_attacks_4_3 off; page 1 of the zone).
+OPT_ATTACKS     = $80           ; bit 7: bang_attacks_4_3 (on: the game's own 4:3 limits)
+; (The slots' records take $600-$6B3, $700-$7B3, $F00-$FB3, and a new list clears $600-$6FF:
+; what lasts from frame to frame is at $5F0-$5FB, past the gone pictures.)
+WS_HI           = EXT + $5F0    ; per record k ($04F6 + 4k, 0-3): the high byte of its x (0 the screen)
+WS_LX           = EXT + $5F4    ; its x when last followed
+WS_LIVE         = EXT + $5F8    ; 1 while followed (alive since then)
+WS_T1           = EXT + $5FC    ; scratch
+WS_T2           = EXT + $5FD
+WS_CX           = EXT + $5FE    ; p1_call: X and Y kept
+WS_CY           = EXT + $5FF
+WS_VEC          = EXT + $6B4    ; p1_call's routine (2)
+WS_RET          = EXT + $6B6    ; p1_exit's way back into the game (2)
+WS_A            = EXT + $6B8    ; a hook's A, then the game's A at its way back
+WS_X            = EXT + $6B9    ; a hook's X and Y kept
+WS_Y            = EXT + $6BA
+WS_TL           = EXT + $6BB    ; a record's x on 16 bits (true_x)
+WS_TH           = EXT + $6BC
+WS_OM           = EXT + $6BD    ; the margin the attacks reach, OM - 8, 256 - OM (ws_active)
+WS_OMN8         = EXT + $6BE
+WS_OML          = EXT + $6BF
+WS_ON           = EXT + $7EF    ; 1: the attacks reach the margins this frame
+WS_PT           = EXT + $7F8    ; per hit point k: its y and x set aside through the objects' loop (8)
+WS_PH           = EXT + $25B    ; per hit point k ($0445 + 2k): its x's high byte while so (0 none) (4)
+WS_RX           = EXT + $27B    ; per record: its x kept while a margin's handler sees it moved (4)
+WS_TR           = EXT + $29B    ; per record: 1 while so (4)
 PAD_SELECT      = $04           ; the game's pad bits ($26 held): A 1, B 2, Select 4, Start 8, Up $10, Down $20, Left $40, Right $80
 ; The places of the Japanese build (Dengeki - Big Bang!, -D JAPAN) that moved: the play loop
 ; (bank 6) and the route map's number (bank 2); the rest of the code the hack uses is in place.
@@ -610,6 +756,28 @@ SPAWN           = $81C1         ; bank 4: an entry made (Y its offset; $03 the s
 SPAWN_RECORD    = $045B         ; the entries last made right and left ($81C1 writes them)
 BANK4_RETURN    = $E645         ; the fixed bank's end of the bank 4 call of $E635
 BANK4           = $E5C9         ; the fixed bank's switch to bank 4
+; The weapons (bank 6, $053D): the ways on after the hooks' tests of the screen's edge (the
+; Japanese build's at the same places; its prototype's 12 bytes lower, WEAPONS_SHIFT).
+WEAPON          = $053D
+.ifdef BETA
+WEAPONS_SHIFT   = $0C
+.else
+WEAPONS_SHIFT   = 0
+.endif
+T0_KEEP         = $8982 - WEAPONS_SHIFT ; the gun: the shot goes on (its probe), or is removed
+T0_GONE         = $898F - WEAPONS_SHIFT
+T1_KEEPR        = $8BA9 - WEAPONS_SHIFT ; the wave: in reach (an RTS, right or left of Bang), or
+T1_KEEPL        = $8BA1 - WEAPONS_SHIFT ; removed
+T1_GONE         = $8B7D - WEAPONS_SHIFT
+T2_KEEP         = $8CAD - WEAPONS_SHIFT ; the arc
+T2_GONE         = $8C92 - WEAPONS_SHIFT
+T3_KEEP         = $8DDD - WEAPONS_SHIFT ; the beam (its records' x set by $8E02, called from $8DCB)
+T3_GONE         = $8DD2 - WEAPONS_SHIFT
+T3_RETURN       = $8DCD - WEAPONS_SHIFT ; the return address its JSR $8E02 pushes
+T4_KEEPR        = $9081 - WEAPONS_SHIFT ; the bar: on (an RTS), or removed
+T4_KEEPL        = $9089 - WEAPONS_SHIFT
+T4_GONE         = $908A - WEAPONS_SHIFT
+DISPATCH_RET    = $88E8 - WEAPONS_SHIFT ; the weapons' dispatch after its LDA $053D
 .segment "CODE"
 .org $2000
 
@@ -668,7 +836,63 @@ BANK4           = $E5C9         ; the fixed bank's switch to bank 4
     PLP
 .endmacro
 
-; The per-instruction charges (CR, CK, CW). A and the flags kept.
+; The zone's page 1 ($500B = $81: its 6 KiB at $2800-$3FFF, code offset $2000): Bang's attacks
+; into the margins. Its code calls only the resident 2 KiB ($2000-$27FF: these switches, the
+; hooks' entries, the charges, hold_in) and never the game's routines. From page 0: P1 routine
+; (A and the flags lost, X and Y kept). A hook's entry is its stub here (P1HOOK: the hold on, A
+; kept in WS_A), its end p1_exit: page 0 again, A from WS_A, the flags as the routine left them,
+; on to the game at WS_RET.
+WIDE_ZONE       = EXT + $00B
+ZONE_P0         = $80
+ZONE_P1         = $81
+.macro P1 r
+    LDA      #<r
+    STA      WS_VEC
+    LDA      #>r
+    STA      WS_VEC + 1
+    JSR      p1_call
+.endmacro
+.macro P1HOOK r
+    JSR      hold_in
+    STA      WS_A
+    LDA      #ZONE_P1
+    STA      WIDE_ZONE
+    JMP      r
+.endmacro
+p1_call:
+    STX      WS_CX
+    STY      WS_CY
+    LDA      #ZONE_P1
+    STA      WIDE_ZONE
+    JSR      @go
+    LDA      #ZONE_P0
+    STA      WIDE_ZONE
+    LDX      WS_CX
+    LDY      WS_CY
+    RTS
+@go:
+    JMP      (WS_VEC)
+p1_exit:
+    PHP
+    LDA      #ZONE_P0
+    STA      WIDE_ZONE
+    LDA      WS_A
+    PLP
+    JMP      (WS_RET)
+att_t0:
+    P1HOOK   b_t0
+att_t1:
+    P1HOOK   b_t1
+att_t2:
+    P1HOOK   b_t2
+att_t3:
+    P1HOOK   b_t3
+att_t4r:
+    P1HOOK   b_t4r
+att_t4l:
+    P1HOOK   b_t4l
+att_disp:
+    P1HOOK   b_disp
 
 ; The per-instruction charges (CR, CK, CW). A and the flags kept.
 cr_0:
@@ -1002,6 +1226,7 @@ wide_after_split:
     LDA      AXIS
     BMI      @narrow
     JSR      spawns_far
+    P1       shots_after_split      ; Bang's attacks: their probes and sprites in a margin
     JSR      probes_pass
     JSR      draw_far
     JSR      next_frame
@@ -2655,7 +2880,8 @@ gate_restore:
 ; (WV_N), as the original does: ($E9 + 1) mod it. 16 cycles, 17 when it wraps, less the JMP's 3.
 wide_loop_start:
     HOLD_IN
-    JSR      unpark                 ; (a loop left without its end: never seen, kept safe)
+    P1       shots_loop_start       ; Bang's hit points in a margin set aside (their y $FC)
+    JSR      unpark                ; (a loop left without its end: never seen, kept safe)
     JSR      partition
     LDA      #$00
     STA      WV_MOI
@@ -3857,6 +4083,7 @@ run_moved:
     DEX
     DEX
     BPL      :-
+    P1       shots_moved_in         ; Bang's attacks as seen from it, those of the margins too
     LDA      OBJ_COUNT
     STA      WV_C0
     LDX      WV_X2
@@ -3879,6 +4106,7 @@ run_moved:
     DEX
     DEX
     BPL      :-
+    P1       shots_moved_out
     LDA      WV_CAM                 ; the camera and its bands back
     STA      SCROLL_X
     LDA      WV_CAM + 1
@@ -4642,6 +4870,738 @@ wide_start_route:
     RTS
 
 wide_end:
+
+; =============================================================================================
+; The zone's page 1 ($500B = $81, its code at $2800-$3FFF): Bang's attacks into the margins
+; (bang_attacks_4_3 off, an area across, a margin of 16 or more).
+;
+; The weapons keep their sprites at $04F6 (4 records of 4 bytes, OAM format: y, tile, flags, x),
+; moved in screen pixels by bank 6 and removed at the screen's edge (8-bit x >= $F8, or < 8 for
+; the bar going left); the hit points ($0445 + 2k: y, x; worked out by $E855 from the records,
+; +4 each, the beam's from its first) are compared by the objects' handlers with their boxes
+; ($EF9B, $F055) in screen pixels. The hack follows each record's x on 16 bits (true_x: its last
+; x and the 8-bit move since, WS_HI the high byte), lets the weapons' tests see the wide view's
+; edge (the records go on in the margins, removed past -OM or 256 + OM - 8), draws the records of
+; a margin with their high byte (the console's page: WIDE_SPRHI, before the player's sprites are
+; laid out at bank 6 $90C8), answers their terrain probes from the map ($0496 + $0A to $0D, the
+; gun's and the arc's, as the margins' objects' are: probes_pass; a breakable block's $30 a wall
+; there, its tile being written only to the screen's nametable), sets their hit points aside for
+; the screen's objects (y $FC: no box reaches it) and gives them, with every record's x, to each
+; awake object of the margins as its moved camera sees them (run_moved). With the option on, or
+; margin 0, every test is the game's own on its own cycles.
+
+.segment "PAGE1"
+.org $2800
+
+; WS_ON (and A, Z clear) when the attacks reach the margins this frame; WS_OM, WS_OMN8, WS_OML.
+ws_active:
+    LDA      AXIS
+    BMI      @off
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS
+    BNE      @off
+    LDA      WIDE_HOST
+    CMP      #OM_MAX
+    BCC      :+
+    LDA      #OM_MAX
+:   AND      #$F0
+    BEQ      @off
+    STA      WS_OM
+    SEC
+    SBC      #$08
+    STA      WS_OMN8
+    LDA      WS_OM
+    EOR      #$FF
+    CLC
+    ADC      #$01
+    STA      WS_OML
+    LDA      #$01
+    STA      WS_ON
+    RTS
+@off:
+    LDA      #$00
+    STA      WS_ON
+    RTS
+
+; Record X (0-3) now at the 8-bit x A: its x on 16 bits (WS_TH:WS_TL), from its last one and the
+; signed move since (a record not followed yet starts on the screen); kept as its last. Keeps X, Y.
+true_x:
+    STA      WS_TL
+    LDA      WS_LIVE,X
+    BNE      @live
+    LDA      #$00
+    BEQ      @set
+@live:
+    LDA      WS_TL
+    SEC
+    SBC      WS_LX,X
+    STA      WS_T1
+    CLC                             ; a move of more than 32 pixels: the record taken anew (the
+    ADC      #$20                   ; game's death and its scenes reuse the records), on the screen
+    CMP      #$41
+    LDA      #$00
+    BCS      @set
+    BIT      WS_T1
+    BPL      :+
+    LDA      #$FF
+:   STA      WS_T2
+    LDA      WS_LX,X
+    CLC
+    ADC      WS_T1
+    LDA      WS_HI,X
+    ADC      WS_T2
+@set:
+    STA      WS_TH
+    STA      WS_HI,X
+    LDA      WS_TL
+    STA      WS_LX,X
+    LDA      #$01
+    STA      WS_LIVE,X
+    RTS
+
+; C set when the x WS_TH:WS_TL is out of the wide view: below -OM, or at 256 + OM - 8 or past.
+out_of_view:
+    LDA      WS_TH
+    BEQ      @in
+    CMP      #$01
+    BEQ      @right
+    CMP      #$FF
+    BNE      @out
+    LDA      WS_TL
+    CMP      WS_OML
+    BCC      @out
+@in:
+    CLC
+    RTS
+@right:
+    LDA      WS_TL
+    CMP      WS_OMN8
+    RTS
+@out:
+    SEC
+    RTS
+
+; Record X no longer followed; kill_all: the four.
+kill_k:
+    LDA      #$00
+    STA      WS_LIVE,X
+    STA      WS_HI,X
+    RTS
+kill_all:
+    LDX      #$03
+:   JSR      kill_k
+    DEX
+    BPL      :-
+    RTS
+
+; A test of the screen's right edge, record X at the x A (CMP #$F8 / BCS removes): C set to remove.
+; The game's own test while the attacks stay in 4:3, else past the wide view.
+edge_test:
+    PHA
+    JSR      ws_active
+    BNE      @wide
+    PLA
+    CMP      #$F8
+    RTS
+@wide:
+    PLA
+    JSR      true_x
+    JMP      out_of_view
+
+.macro SETRET addr
+    LDA      #<addr
+    STA      WS_RET
+    LDA      #>addr
+    STA      WS_RET + 1
+.endmacro
+
+; The gun (bank 6 $897B, in place of STA $04F9,Y / CMP #$F8 / BCS $898F; A the shot's new x, Y
+; its record x 4): the store, then the test, per instruction (the JMP the store's first 3 cycles).
+b_t0:
+    LDA      WS_A
+    STA      $04F9,Y
+    JSR      ck_1                   ; STA abs,Y: its dummy read, then its write
+    JSR      cw_1
+    JSR      cr_2                   ; CMP #$F8
+    STX      WS_X
+    STY      WS_Y
+    TYA
+    LSR
+    LSR
+    TAX
+    LDA      WS_A
+    JSR      edge_test
+    BCS      @gone
+    JSR      cr_2                   ; BCS not taken
+    SETRET   T0_KEEP
+    JMP      t_back_c0
+@gone:
+    JSR      kill_k
+    JSR      cr_3                   ; BCS taken
+    SETRET   T0_GONE
+    JMP      t_back
+; The arc (bank 6 $8CA6, the same instructions; on to $8CAD or $8C92).
+b_t2:
+    LDA      WS_A
+    STA      $04F9,Y
+    JSR      ck_1
+    JSR      cw_1
+    JSR      cr_2
+    STX      WS_X
+    STY      WS_Y
+    TYA
+    LSR
+    LSR
+    TAX
+    LDA      WS_A
+    JSR      edge_test
+    BCS      @gone
+    JSR      cr_2
+    SETRET   T2_KEEP
+    JMP      t_back_c0
+@gone:
+    JSR      kill_k
+    JSR      cr_3
+    SETRET   T2_GONE
+    JMP      t_back
+; The ways back into the game: X and Y the game's, A from WS_A; carry clear, or as it is.
+t_back_c0:
+    LDX      WS_X
+    LDY      WS_Y
+    CLC
+    JMP      p1_exit
+t_back:
+    LDX      WS_X
+    LDY      WS_Y
+    JMP      p1_exit
+
+; The beam (bank 6 $8DCB, in place of JSR $8E02 / CMP #$F8 / BCC $8DDD; A the beam's new x, Y 3):
+; $8E02's three stores of the x (records 1-3) done here on its cycles (the JMP the JSR's first 3,
+; its pushes, its last read, three STA abs,Y, the RTS), its return address left on the stack as
+; the JSR leaves it; then the test. The four records share the x: followed as the first.
+b_t3:
+    LDA      #$82                   ; the JSR's two pushes, its last read
+    STA      WIDE_GOON
+    JSR      cr_1
+    LDA      WS_A
+    STA      $04FA,Y
+    STA      $04FE,Y
+    STA      $0502,Y
+    JSR      ck_4                   ; STA abs,Y three times
+    JSR      cw_1
+    JSR      ck_4
+    JSR      cw_1
+    JSR      ck_4
+    JSR      cw_1
+    JSR      cr_6                   ; RTS
+    JSR      cr_2                   ; CMP #$F8
+    STX      WS_X
+    STY      WS_Y
+    LDX      #$00
+    LDA      WS_A
+    JSR      edge_test
+    BCS      @gone
+    LDX      #$03
+:   LDA      WS_HI
+    STA      WS_HI,X
+    LDA      WS_LX
+    STA      WS_LX,X
+    LDA      WS_LIVE
+    STA      WS_LIVE,X
+    DEX
+    BNE      :-
+    JSR      cr_3                   ; BCC taken
+    SETRET   T3_KEEP
+    JMP      @stack
+@gone:
+    JSR      kill_all
+    JSR      cr_2                   ; BCC not taken
+    SETRET   T3_GONE
+@stack:
+    TSX                             ; the JSR's return address, where it pushed it
+    LDA      #>T3_RETURN
+    STA      $0100,X
+    LDA      #<T3_RETURN
+    STA      a:$00FF,X              ; (absolute: past $FF into the stack's page)
+    LDX      WS_X
+    LDY      WS_Y
+    LDA      WS_A
+    CMP      #$F8                   ; the flags of the game's CMP
+    JMP      p1_exit
+
+; The bar going right (bank 6 $907A, in place of LDA $0505 / CMP #$F8 / BCS $908A): its last
+; record's x against the right edge.
+b_t4r:
+    JSR      cr_1                   ; LDA abs: its last read
+    JSR      cr_2                   ; CMP #$F8
+    STX      WS_X
+    STY      WS_Y
+    LDA      $0505                  ; (the fourth record is no sprite, y $F8: its place is the first
+    STA      WS_A                   ; record's, followed, and their 8-bit offset, 24)
+    JSR      ws_active
+    BNE      @wide
+    LDA      WS_A
+    CMP      #$F8
+    BCS      @gone
+    BCC      @keep
+@wide:
+    LDX      #$00
+    LDA      $04F9
+    JSR      true_x
+    LDA      WS_A
+    SEC
+    SBC      $04F9
+    CLC
+    ADC      WS_TL
+    STA      WS_TL
+    BCC      :+
+    INC      WS_TH
+:   JSR      out_of_view
+    BCS      @gone
+@keep:
+    JSR      cr_2                   ; BCS not taken: on (an RTS)
+    SETRET   T4_KEEPR
+    LDA      WS_A
+    CMP      #$F8
+    JMP      t_back_c0
+@gone:
+    JSR      kill_all
+    JSR      cr_3
+    SETRET   T4_GONE
+    JMP      t_back
+; The bar going left (bank 6 $9082, in place of LDA $04F9 / CMP #8 / BCC $908A): its first
+; record's x against the left edge (the game's: below 8).
+b_t4l:
+    JSR      cr_1
+    JSR      cr_2                   ; CMP #8
+    STX      WS_X
+    STY      WS_Y
+    LDA      $04F9
+    STA      WS_A
+    JSR      ws_active
+    BNE      @wide
+    LDA      WS_A
+    CMP      #$08
+    BCC      @gone
+    BCS      @keep
+@wide:
+    LDX      #$00
+    LDA      WS_A
+    JSR      true_x
+    JSR      out_of_view
+    BCS      @gone
+@keep:
+    JSR      cr_2                   ; BCC not taken: on (an RTS)
+    SETRET   T4_KEEPL
+    LDA      WS_A
+    CMP      #$08
+    JMP      t_back
+@gone:
+    JSR      kill_all
+    JSR      cr_3                   ; BCC taken
+    SETRET   T4_GONE
+    JMP      t_back
+
+; The wave's reach (bank 6 $8B8E, in place of LDA $04F9,Y; then CMP $0303 / BCS and Bang's
+; distance, more than $70 on the right or $60 on the left removes it): the game's instructions
+; charged on the path its 8-bit values take; the decision on 16 bits in the wide view (its
+; distance from Bang, and the wide view's edges).
+b_t1:
+    JSR      cr_1                   ; LDA abs,Y: its last read
+    STX      WS_X
+    STY      WS_Y
+    JSR      cr_4                   ; CMP $0303
+    LDA      $04F9,Y
+    CMP      $0303
+    BCS      @right
+    JSR      cr_2                   ; BCS not taken
+    JSR      cr_4                   ; LDA $0303
+    JSR      cr_2                   ; SEC
+    JSR      cr_4                   ; SBC $04F9,Y
+    JSR      cr_2                   ; CMP #$60
+    LDA      $0303
+    SEC
+    SBC      $04F9,Y
+    STA      WS_A
+    CMP      #$60
+    PHP
+    SETRET   T1_KEEPL
+    JMP      @decide
+@right:
+    JSR      cr_3                   ; BCS taken
+    JSR      cr_4                   ; SBC $0303
+    JSR      cr_2                   ; CMP #$70
+    SBC      $0303
+    STA      WS_A
+    CMP      #$70
+    PHP
+    SETRET   T1_KEEPR
+@decide:
+    JSR      ws_active
+    BNE      @wide
+    PLP                             ; the game's decision
+    JMP      @branch
+@wide:
+    PLP
+    TYA
+    LSR
+    LSR
+    TAX
+    LDA      $04F9,Y
+    JSR      true_x
+    JSR      out_of_view
+    BCS      @branch
+    LDA      WS_TL                  ; its distance from Bang on 16 bits
+    SEC
+    SBC      $0303
+    STA      WS_T1
+    LDA      WS_TH
+    SBC      #$00
+    BMI      @left
+    BNE      @far
+    LDA      WS_T1
+    CMP      #$70
+    JMP      @branch
+@left:
+    CMP      #$FF
+    BNE      @far
+    LDA      WS_T1                  ; -d >= $60: d <= $A0
+    CMP      #$A1
+    BCC      @far
+    CLC
+    BCC      @branch
+@far:
+    SEC
+@branch:
+    BCS      @gone
+    JSR      cr_2                   ; BCS not taken: in reach (an RTS)
+    JMP      t_back
+@gone:
+    LDX      WS_X                   ; (X the game's: kill_k takes the record)
+    TYA
+    LSR
+    LSR
+    TAX
+    JSR      kill_k
+    JSR      cr_3                   ; BCS taken
+    SETRET   T1_GONE
+    JMP      t_back
+
+; The weapons' dispatch (bank 6 $88E5, in place of LDA $053D): the records followed, the terrain
+; probes of those of a margin answered from the map (the vblank read the screen's nametable at
+; their 8-bit place); then the game's load.
+b_disp:
+    JSR      cr_1                   ; LDA abs: its last read
+    STX      WS_X
+    STY      WS_Y
+    JSR      track_all
+    LDY      #$0A
+@probe:
+    LDA      WV_PM,Y
+    BPL      @next
+    LDA      WV_PRES,Y
+    CMP      #$30                   ; a breakable block: a wall (its tile goes to the screen only)
+    BNE      :+
+    LDA      #$00
+:   STA      $0496,Y
+    LDA      #$00
+    STA      WV_PM,Y
+@next:
+    INY
+    CPY      #$0E
+    BCC      @probe
+    SETRET   DISPATCH_RET
+    LDX      WS_X
+    LDY      WS_Y
+    LDA      WEAPON
+    STA      WS_A
+    JMP      p1_exit
+
+; Every record followed (WS_ON), or none (a record still in a margin then removed: the game's
+; tests take it as on the screen). A spark born where a shot of a margin was stopped ($8A04: the
+; shot's record + 2, at its last x) takes its high byte. Keeps nothing.
+track_all:
+    JSR      ws_active
+    BNE      @on
+    LDX      #$03
+@off:
+    LDA      WS_HI,X
+    BEQ      :+
+    TXA
+    ASL
+    ASL
+    TAY
+    LDA      #$F8
+    STA      $04F6,Y
+:   JSR      kill_k
+    DEX
+    BPL      @off
+    RTS
+@on:
+    LDX      #$03
+@one:
+    TXA
+    ASL
+    ASL
+    TAY
+    LDA      $04F6,Y
+    CMP      #$F0
+    BCC      @alive
+    JSR      kill_k
+    JMP      @next
+@alive:
+    LDA      WS_LIVE,X
+    BNE      @track
+    CPX      #$02
+    BCC      @track
+    LDA      WS_LIVE - 2,X          ; a spark: its shot followed, now gone, at its x
+    BEQ      @track
+    LDA      $04F6 - 8,Y
+    CMP      #$F0
+    BCC      @track
+    LDA      $04F9,Y
+    CMP      WS_LX - 2,X
+    BNE      @track
+    STA      WS_LX,X
+    LDA      WS_HI - 2,X
+    STA      WS_HI,X
+    LDA      #$01
+    STA      WS_LIVE,X
+    BNE      @next
+@track:
+    LDA      $04F9,Y
+    JSR      true_x
+@next:
+    DEX
+    BPL      @one
+    RTS
+
+; After the split (from wide_after_split, an area across, OM not 0): the records followed; the
+; probes of the gun's and the arc's shots in a margin marked for probes_pass (their true x: the
+; record's and the probe's 8-bit offset from it; $0A + shot, the arc's lower $0C + shot); the
+; high bytes of the records in a margin for the player's sprites laid out next (bank 6 $90C8,
+; from $0214 + $0529: record k at OAM byte $0529 + $14 + 4k), unless the game skips them ($B9 b7).
+shots_after_split:
+    JSR      track_all
+    LDA      WS_ON
+    BEQ      @out
+    LDA      WEAPON
+    BEQ      @probes
+    CMP      #$02
+    BNE      @high
+@probes:
+    LDX      #$01
+@shot:
+    LDA      WS_LIVE,X
+    BEQ      @nshot
+    TXA
+    CLC
+    ADC      #$0A
+    TAY
+    JSR      mark_probe
+    LDA      WEAPON
+    CMP      #$02
+    BNE      @nshot
+    INY
+    INY
+    JSR      mark_probe
+@nshot:
+    DEX
+    BPL      @shot
+@high:
+    LDA      $B9
+    BMI      @out
+    LDX      #$03
+@hi:
+    LDA      WS_HI,X
+    BEQ      @nhi
+    STA      WS_T1
+    TXA
+    ASL
+    ASL
+    CLC
+    ADC      $0529
+    CLC
+    ADC      #$14
+    TAY
+    LDA      WS_T1
+    STA      WIDE_SPRHI,Y
+@nhi:
+    DEX
+    BPL      @hi
+@out:
+    RTS
+
+; Probe Y of record X: its true x, the record's and the probe's signed 8-bit offset from it; in a
+; margin, marked for probes_pass (WV_PF its 8-bit x, so that probes_blocks takes the true one).
+mark_probe:
+    LDA      $047B,Y
+    SEC
+    SBC      WS_LX,X
+    STA      WS_T1
+    LDA      #$00
+    BIT      WS_T1
+    BPL      :+
+    LDA      #$FF
+:   STA      WS_T2
+    LDA      WS_LX,X
+    CLC
+    ADC      WS_T1
+    STA      WS_TL
+    LDA      WS_HI,X
+    ADC      WS_T2
+    BEQ      @out
+    STA      WV_PXH,Y
+    LDA      WS_TL
+    STA      WV_PXL,Y
+    LDA      $047B,Y
+    STA      WV_PF,Y
+    LDA      #$80
+    STA      WV_PM,Y
+    STA      WV_PMANY
+@out:
+    RTS
+
+; The objects' loop's start (from wide_loop_start, after the game's hit points, $E7D3): the
+; records followed; the hit points of the records in a margin (their x + 4 past the screen's
+; edge) set aside (WS_PT, WS_PH) and their y made $FC, which no screen object's box reaches;
+; the beam's (weapon 3) its first point alone (its y range $0445-$0447, x $0446; $F055 skips a
+; $0445 of $F0 or more).
+shots_loop_start:
+    JSR      track_all
+    LDX      #$03
+    LDA      #$00
+:   STA      WS_PH,X
+    DEX
+    BPL      :-
+    LDA      WS_ON
+    BEQ      @out
+    LDX      #$03
+    LDA      WEAPON
+    CMP      #$03
+    BNE      @one
+    LDX      #$00
+@one:
+    TXA
+    ASL
+    ASL
+    TAY
+    LDA      $04F6,Y
+    CMP      #$F0
+    BCS      @next
+    LDA      WS_LIVE,X
+    BEQ      @next
+    LDA      WS_LX,X
+    CLC
+    ADC      #$04
+    LDA      WS_HI,X
+    ADC      #$00
+    BEQ      @next
+    STA      WS_PH,X
+    TXA
+    ASL
+    TAY
+    LDA      $0445,Y
+    STA      WS_PT,Y
+    LDA      $0446,Y
+    STA      WS_PT + 1,Y
+    LDA      #$FC
+    STA      $0445,Y
+@next:
+    DEX
+    BPL      @one
+@out:
+    RTS
+
+; An awake object of the margins about to run under its moved camera (run_moved, WV_DH:WV_DL the
+; move): the hit points set aside given back as it sees them, and every record's x as it sees
+; it (its hits, the spark it makes there, its tests of the shots: $82E6), kept to be put back.
+shots_moved_in:
+    LDX      #$03
+@pt:
+    LDA      WS_PH,X
+    BEQ      @npt
+    STA      WS_T2
+    TXA
+    ASL
+    TAY
+    LDA      WS_PT,Y
+    STA      $0445,Y
+    LDA      WS_PT + 1,Y
+    JSR      seen16
+    STA      $0446,Y
+@npt:
+    DEX
+    BPL      @pt
+    LDX      #$03
+@rec:
+    LDA      #$00
+    STA      WS_TR,X
+    TXA
+    ASL
+    ASL
+    TAY
+    LDA      $04F6,Y
+    CMP      #$F0
+    BCS      @nrec
+    LDA      #$01
+    STA      WS_TR,X
+    LDA      $04F9,Y
+    STA      WS_RX,X
+    PHA
+    LDA      WS_HI,X
+    STA      WS_T2
+    PLA
+    JSR      seen16
+    STA      $04F9,Y
+@nrec:
+    DEX
+    BPL      @rec
+    RTS
+; Its handler done: the records' x and the points' y put back.
+shots_moved_out:
+    LDX      #$03
+@rec:
+    LDA      WS_TR,X
+    BEQ      @nrec
+    TXA
+    ASL
+    ASL
+    TAY
+    LDA      WS_RX,X
+    STA      $04F9,Y
+@nrec:
+    LDA      WS_PH,X
+    BEQ      @npt
+    TXA
+    ASL
+    TAY
+    LDA      #$FC
+    STA      $0445,Y
+@npt:
+    DEX
+    BPL      @rec
+    RTS
+
+; A = the x WS_T2:A as seen from the moved camera (less WV_DH:WV_DL), held to 0-255. Keeps X, Y.
+seen16:
+    SEC
+    SBC      WV_DL
+    STA      WS_T1
+    LDA      WS_T2
+    SBC      WV_DH
+    BEQ      @in
+    BMI      @low
+    LDA      #$FF
+    RTS
+@low:
+    LDA      #$00
+    RTS
+@in:
+    LDA      WS_T1
+    RTS
+
+page1_end:
 ```
 
 ### B. `tools/build.py`
@@ -4688,6 +5648,10 @@ BETA_PLACES = {
     (5, 0x807C): ((5, 0x807C), 'ae 51 04 bd 89 bf aa'), (0, 0xB021): ((0, 0xB021), 'ae 52 04 bd df bf aa'),
     (0, 0xB055): ((0, 0xB055), '20 4f b1'),
     (0, 0xB000): ((0, 0xB000), 'ad 4d 03 d0 05 a2 fc 4c 51 b1'),
+    # the weapons' code (bank 6), 12 bytes lower; the beam's JSR to its $8E02 there
+    (6, 0x897B): (6, 0x896F), (6, 0x8B8E): (6, 0x8B82), (6, 0x8CA6): (6, 0x8C9A),
+    (6, 0x8DCB): ((6, 0x8DBF), '20 f6 8d c9 f8 90 0b'), (6, 0x907A): (6, 0x906E),
+    (6, 0x9082): (6, 0x9076), (6, 0x88E5): (6, 0x88D9), (6, 0x8E02): (6, 0x8DF6),
 }
 BUILDS = {
     0x82AFA828: (NAME, 'ntsc', {}, ()),
@@ -4748,11 +5712,28 @@ HOOKS = [
     ((0, 0xB042), 'ee 52 04 ad 52 04 cd 4d 03 90 d4 a9 00 8d 52 04 4c 21 b0', lambda s: jmp(s['wide_spr_wrap'])),
     ((0, 0xB03C), 'a5 06 c9 60', lambda s: jmp(s['wide_spr_next']) + bytes([NOP])),
     ((0, 0xB055), '20 2c b1', lambda s: jsr(s['wide_spr_end'])),
+    # Bang's attacks into the margins (bang_attacks_4_3 off, its bit 7 read by the code; on, or
+    # margin 0, or an area up and down: the game's tests): the weapons' tests of the screen's
+    # edge (bank 6, $053D the weapon): 0 the gun's shot (STA $04F9,Y / CMP #$F8 / BCS), 1 the
+    # wave's reach from Bang (LDA $04F9,Y, then its 8-bit distances), 2 the arc
+    # (STA $04F9,Y / CMP #$F8 / BCS), 3 the beam (JSR $8E02 / CMP #$F8 / BCC), 4 the bar
+    # (right: LDA $0505 / CMP #$F8 / BCS; left: LDA $04F9 / CMP #8 / BCC); the weapons'
+    # dispatch (LDA $053D): the shots' high bytes followed and their terrain probes answered
+    # from the map in a margin (src/wide.s, page 1).
+    ((6, 0x897B), '99 f9 04 c9 f8 b0 0d', lambda s: jmp(s['att_t0'])),
+    ((6, 0x8B8E), 'b9 f9 04', lambda s: jmp(s['att_t1'])),
+    ((6, 0x8CA6), '99 f9 04 c9 f8 b0 e5', lambda s: jmp(s['att_t2'])),
+    ((6, 0x8DCB), '20 02 8e c9 f8 90 0b', lambda s: jmp(s['att_t3'])),
+    ((6, 0x907A), 'ad 05 05 c9 f8 b0 09', lambda s: jmp(s['att_t4r'])),
+    ((6, 0x9082), 'ad f9 04 c9 08 90 01', lambda s: jmp(s['att_t4l'])),
+    ((6, 0x88E5), 'ad 3d 05', lambda s: jmp(s['att_disp'])),
 ]
 # The game's code the hack relies on: (place, length): the reset, the NMI's DMA, the far calls to
 # banks 0 and 4 and their return, the play loop's wait, the route map's number drawing (bank 2).
 CHECKS = [(0xC100, 0x10), (0xFF0E, 0x07), (0xE5B5, 0x05), (0xE5C9, 0x05), (0xE600, 0x15), (0xE614, 0x10),
-          ((6, 0xB69F), 0x03), ((2, 0x99C0), 0x20)]
+          ((6, 0xB69F), 0x03), ((2, 0x99C0), 0x20),
+          # the beam's $8E02, done by the hack on its cycles (bank 6)
+          ((6, 0x8E02), 0x0A)]
 # The other widescreen options applied as components (their hooks cost nothing while off):
 # (component, label, label_fr, hooks).
 OPTIONS = []
@@ -4846,10 +5827,13 @@ def assemble(defines=()):
     build = os.path.join(ROOT, 'build')
     os.makedirs(build, exist_ok=True)
     cfg = os.path.join(build, 'wide.cfg')
+    # The zone (widescreen fantome): the resident 2 KiB and page 0 at $2000-$3FFF (code offsets
+    # 0 to $1FFF), page 1 at $2800-$3FFF from code offset $2000 ($800 + 1 x $1800).
     open(cfg, 'w', newline='\n').write(
         f'MEMORY {{ CODE: start = ${PACK_START:04X}, size = ${PACK_SIZE:04X}, '
-        'fill = yes, fillval = $FF, file = %O; }\n'
-        'SEGMENTS { CODE: load = CODE, type = ro; }\n')
+        'fill = yes, fillval = $FF, file = %O;\n'
+        '         PAGE1: start = $2800, size = $1800, fill = yes, fillval = $FF, file = %O; }\n'
+        'SEGMENTS { CODE: load = CODE, type = ro; PAGE1: load = PAGE1, type = ro; }\n')
     obj = os.path.join(build, 'wide.o')
     binary = os.path.join(build, 'wide.bin')
     labels = os.path.join(build, 'wide.labels')
@@ -4873,7 +5857,13 @@ def pack(data, out):
     import hackpack
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     code, sym = assemble(extra + list(BUILD[3]))
-    used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
+    assert sym['wide_end'] <= 0x4000 and sym['page1_end'] <= 0x4000, 'a page is full'
+    # page 1's code calls only the resident 2 KiB ($2000-$27FF) or itself: the page switches,
+    # the hooks' entries, the charges
+    for name in ('p1_call', 'p1_exit', 'hold_in', 'cr_6', 'ck_4', 'cw_2', 'att_disp'):
+        assert sym[name] < 0x2800, f'{name} is not resident'
+    print(f"page 0 ends at ${sym['wide_end']:04X}, page 1 at ${sym['page1_end']:04X}")
+    used = 0x2000 + ((sym['page1_end'] - 0x2800 + 0xFF) & ~0xFF)
     name, region, moved, _ = BUILD
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 

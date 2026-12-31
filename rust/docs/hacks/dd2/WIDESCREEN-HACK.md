@@ -18,7 +18,7 @@ its bytes).
 | Source ROM | *Double Dragon II - The Revenge (USA)*, MMC3, 128 KiB PRG, 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `13C774DD` |
 | Pack | `dd2-widescreen.zxpk` (format 2, NTSC, MMC3) |
-| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), one hook in the fixed bank (`$E000`); nothing in the game's free space, the ROM keeps its size |
+| Changes | new code in the zone fantome (`$2000`; the extension's registers and RAM at `$3000`-`$3FFF`), hooks in the fixed bank and in banks 5, 9 and 14 (8 KiB banks); nothing in the game's free space, the ROM keeps its size |
 
 ## 2. The game
 
@@ -66,19 +66,74 @@ its bytes).
     way first;
   - `wide_band` (bank 5 `$A319`; `$A433` in the Japanese disassembly; in place of `LDA $29 / SEC
     / SBC #$60 / LDA $2A / SBC #$00`): a weapon or a thrown thing is removed 96 pixels past the
-    margin instead of past the screen, so none vanishes in a margin.
+    margin instead of past the screen, so none vanishes in a margin. The removal loop (bank 5
+    `$A2A9`, objects 4-6) asks four times, past the left edge (`JSR $A319` at `$A2D1`), the right
+    (`$A2E7`), the top (`$A2F9`) and the bottom (`$A30D`); the picture has no margin above or
+    below, so the last two keep the game's 96: `wide_band` tells them by the low byte of the
+    return address on the stack (`$FB`, `$0F`; the Japanese build's `$15`, `$29`, its calls at
+    `$A413`, `$A427`; the four values are distinct from the horizontal calls' `$D3`, `$E9`, `$ED`,
+    `$03` of both builds).
 
   The game's logic is untouched: the collisions and the enemies' moves are of the 16-bit
-  positions already, as in the original. Not here, for this game: asleep enemies (nothing is made
-  ahead: an enemy acts off the screen in the original too), edge spawns (no generators: the
-  enemies come from the mission's lists), extra slots (two enemies at once by the game's design,
-  both drawn wherever they are), the players' attacks into the margins (the players stay on the
-  screen, the camera bounds them).
+  positions already, as in the original (the hit and hurt boxes' test, bank 5 `$B210`: the
+  difference of two 16-bit positions, its high byte 0 or no hit; the hitbox test at `$867B` of
+  bank 12 the same).
+- **The players' thrown weapons** (`billy_attacks_4_3`, bit 7, off). A player picks up a knife, a
+  grenade, a boomerang or a baton and throws it: the throw (bank 4 `$9062`, `TXA / STA $044A,Y`;
+  `$9070` in the disassembly) writes the thrower (0 or 1 for the players, 2 or 3 for the enemies)
+  in the weapon's `$044A,X` and gives it a flying state (`tbl_90AF` of the disassembly: `$6D`
+  knife, `$6E` grenade, `$74` boomerang, `$77` baton; `$65` once on the ground). Off, the
+  players' thrown weapons fly on into the margins, are removed 96 pixels past the margin, and hit
+  the enemies there (the 16-bit tests above). On, `wide_band` removes a weapon thrown by a player
+  and still flying (its `$044A,X` below 2, its state `$6D`, `$6E`, `$74` or `$77`) 16 pixels past
+  the 4:3 screen: it leaves the 4:3 picture whole and hits nothing in the margins. The enemies'
+  thrown weapons and the weapons on the ground keep the margin's band. The players' punches and
+  kicks need no option: the players stay inside the screen (`$82F5` of bank 12 holds their x
+  between camera + 16 and camera + 239), so their blows reach only what they reach in the original.
+- **The edge spawns** (`margin_edge_spawns`, bit 8, on). Most of the mission's enemies are not
+  placed: a wave script sends them as the enemy slots free (bank 12 `$8A02`, `$8B12`; the wave's
+  counter `$0425`), each placed by bank 9 `$BEC7` at the screen's edge, at camera + 256 + d on
+  the right (`$BF76`) or camera - d on the left (`$BF86`), d = `$2B` = 16 for object 2 and 40 for
+  object 3 (`$BF16`); below camera `$40` all come from the right (`$BF21`). In a margin of 128
+  they appeared from nothing inside the margin (a margin is wider than 16 or 40). The hack
+  (`wide_edge_r`, `wide_edge_l`, in place of the two places' `LDA $D0 / CLC / ADC $2B / STA
+  $79,X / LDA $D1 / ADC #$01 / STA $82,X` and the same with `SEC / SBC`) places them as the game,
+  then pushes them out by the objects' margin, never farther than the game itself sends an
+  enemy under the camera's limits of the moment (`$04A8`-`$04AB`, which the wave scripts set and
+  `$DD8D` holds the camera within): on the right at most camera max + 256 + d, on the left at
+  least the larger of camera min and `$40`, less d. The cap keeps every enemy on ground the game's
+  own enemies walk: an enemy stuck beyond a wall would never die and the wave (`$8B25` waits for
+  both enemy slots to be empty) would never end. The enemies placed by a wave's data (positions
+  in the script) and those of the doors are left as the game places them. Off, the game's places.
+- **Not here, for this game, with the reasons checked in its code:**
+  - *Asleep enemies* (`margin_freeze`, `margin_freeze_tint`): nothing is made ahead. The game's
+    enemies are made by its wave scripts when an enemy slot is free (`sub_8B47`, called at
+    `$8A02`, `$8A3A`, `$8A4E`, `$888A`, `$8E01` of bank 12), never from a list read ahead of the
+    camera; the scripts lock the camera between the wave's limits (`$04A8`-`$04AB`, held at
+    `$DD8D`) until `$8B25` finds both enemy slots empty; the door enemies come out only when the
+    door is within the screen's band (`$8A6E`: camera + 32 to camera + 223), the door being drawn
+    open by the game in the nametables, which the margins (drawn from the mission's data) do not
+    show. The pack moves no spawn test: an enemy exists at the frame the original makes it, and it
+    acts off the screen in the original too (its AI walks it back, `sub_A597` at `$A4E9` of bank
+    9: more than 129 pixels from the screen's centre, it heads back). An enemy put to sleep in a
+    margin would not move, so it could never reach the screen in a locked wave, and the wave would
+    never end. The edge spawns above place the enemies farther but not earlier, and awake.
+  - *The reserve* (`margin_reserve`, `margin_freeze_slotless`): the margins make no enemy the game
+    does not make. There are two enemy slots (objects 2 and 3) by the game's design, the waves
+    wait for a free one (`sub_8B47`), and an enemy standing in a margin stands off the screen in
+    the original as well, holding its slot there too: no enemy of the game is ever denied a slot
+    by the margins, and with no enemy asleep there is no picture to keep out of a slot. A reserve
+    would add enemies the game never fields at once.
 - **Invincible** (component `invincible`): a hit's and a decrease's damage (bank 5 `$AEAC` and
   `$AEC8`, `LDA $041E,X / SEC / SBC $2B`) is none for a player (objects 0 and 1); the pits, the
   water and the falls stay deadly.
 - **Smooth scrolling** (component `smooth_scroll`): where the frame's scroll is copied for the
-  NMI (`$D9C3`, in place of `LDA $E7 / STA $0662`) the camera across (`$D1:$D0`) is reported.
+  NMI (`$D9C3`, in place of `LDA $E7 / STA $0662`) the camera across (`$D1:$D0`) is reported,
+  and down: the camera's y (`$D3:$D2`) negated, the game counting it up from the mission's bottom
+  (`sub_DEDA`), and, with the usual raster split (`$F4` = 0), the status bar's first line `$B8`
+  (the split's first IRQ latch, `$EC28`; the playfield's last line 183 in the pictures, street
+  and ladder alike). Status `$15` (across, down, the playfield's bottom), `$05` in the other
+  splits (the choppers, the tractor).
 - **Level select** (component `level_select`): the title's wait for Start, A or B (`$F006`, in
   place of `LDA $E0 / AND #$D0`): Select moves the starting mission on, through the game's ten
   checkpoints (Into the Turf, At the Heliport, Battle in the Chopper, Undersea Base, Forest of
@@ -90,14 +145,21 @@ its bytes).
 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
-| `margin_enemies` | 0 | on | the objects off the screen drawn in the margins; thrown things removed past the margin |
+| `margin_enemies` | 0 | on | the objects off the screen drawn in the margins; thrown things removed past the margin (across) |
 | `invincible` | 1 | off | no damage to the players from hits |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |
 | `level_select` | 4 | off | Select on the title: the next starting mission |
+| `billy_attacks_4_3` | 7 | off | the players' thrown weapons removed 16 pixels past the 4:3 screen |
+| `margin_edge_spawns` | 8 | on | the enemies sent in at the screen's edge sent in past the margin (needs `margin_enemies`) |
 
-With a margin of 0, or `margin_enemies` off, the game is the original (RAM, PRG-RAM and
-nametables the same after a played run).
+`billy_attacks_4_3` and `margin_edge_spawns` act with the objects' margin only (a margin and
+`margin_enemies`). With a margin of 0, or `margin_enemies` off, the game is the original (timing
+differences only, from the hack's own code; section 8).
+
+The contract's other options are not listed, with their reasons in section 3: `margin_freeze`
+(5), `margin_freeze_tint` (6), `margin_reserve` (9), `margin_freeze_slotless` (10).
+
 ## 5. Checks
 
 - The model against the nametables (the game's own drawing), mission 1 at camera x `$E8`: every
@@ -191,8 +253,86 @@ nametables the same after a played run).
   margin 0 with the pack against no pack (3000 frames, Start into mission 1, walking and
   fighting): the CPU RAM the same on every frame. Zaxnes' core tests (`zax-nes --lib`): 265
   passed. The requirements: nothing of the pack changed (hooks, options, aids the same bytes).
-- **Left as it was.** The smooth scrolling reports the camera across only (status 1), as before:
-  a climb is not smoothed (REQUIREMENTS C10 would want y too, with the status bar's line).
+- **Left as it was then.** The smooth scrolling reported the camera across only (status 1); the
+  camera down and the status bar's line are reported since section 8.
+
+## 8. The contract, item by item (2026-12-31)
+
+The owner found the pack short of options. Against REQUIREMENTS.md (A1-A13) and REVIEW.md, the
+pack had A1, A2, A7-A12; A4, A5 and the camera down of A9 were missing; A3 and A6 were waived in
+one line each, without addresses; A13 had no probes. Now:
+
+| # | Item | State |
+|---|---|---|
+| A1 | margins from the game's data | done (decoder `wide_decode/dd2.rs`, sections 3, 6, 7) |
+| A2 | objects in the margins, 16-bit | done (`margin_enemies`; thrown things' band across only, section 3) |
+| A3 | asleep enemies, tint | waived, reasons in section 3 (nothing made ahead; a sleeper would stall a locked wave) |
+| A4 | attacks limited to 4:3 | done: `billy_attacks_4_3` (bit 7, off) |
+| A5 | edge spawns | done: `margin_edge_spawns` (bit 8, on); the game's edge placement `$BEC7` is what the requirement calls a generator |
+| A6 | reserve, slotless | waived, reasons in section 3 (two slots by design, no enemy made by the margins) |
+| A7 | invincible | done (aid) |
+| A8 | no slowdown | done (`no_slowdown`, overclock 255; off: 4 lines while the objects' margin is on) |
+| A9 | smooth scrolling | done: across, and now down with the status bar's first line |
+| A10 | level select | done (Select on the title) |
+| A11 | margin 0 / options off: the original | checked below |
+| A12 | every build | USA, USA Rev 1 (the USA pack), Europe (PAL pack), Japan (its pack): built, run |
+| A13 | disassembly, doc, probes | `disasm/`, this doc, `probes/` (the scripts of the checks below) |
+
+REVIEW.md: point 1, each option's code is named in section 3 and in the catalogue comments; the
+two new labels say what they do in this game. Point 2: the edge spawns move no spawn test, only
+the place of an enemy made when the game makes it; every enemy of the runs below was made, the
+same kinds in the same waves, with and without the option. Point 3: the decoder is unchanged.
+Point 4: below.
+
+**Checks** (USA, the prebuilt harness, a played script from power-on: `probes/press.py`, Right
+held with A and B taps; `probes/tr.py`, `births.py`, `obj.py`, `subs.py`, `cmp.py` read the RAM
+traces). The harness cannot set the options' bits 8-15 (`--hack-options` is the low byte), so the
+edge spawns were run from a build with `-D EDGE_ALWAYS` (the bit read as set; the shipped packs
+read it from `$501D`); the shipped build, bit 8 clear, gave the edge spawns off.
+
+- Edge spawns, margin 128, mission 1, 12000 frames: on, wave 3 (Roper) made object 2 at x
+  `$020F` (camera `$B0`: 351 past the camera, the camera max `$FF` + 256 + 16, the cap) and
+  object 3 at x `$0018` (152 before the camera: the floor `$40` - 40), the third Roper at camera
+  `$E4` at 299; wave 7 (camera `$02FF`, limits `$0200`-`$02FF`) at 144 and 168 before the camera
+  (16 + 128, 40 + 128). Off: 272 and 40 past the edges, as the game. The pictures at the spawn
+  (frame 3895): off, the two Ropers drawn in the margins at once; on, one at the right margin's
+  far end (the cap), the other out of the picture, both walking in. The same enemies were made in
+  both runs (the same waves, kinds and counts), and every wave ended: the mission's steps 0.1 to
+  0.9 reached in both runs (step 0.4 at frame 5217 with the option, 5503 without, the fights
+  going otherwise; 0.7 at 8923 and 8911; 0.8 at 10317 and 10029).
+- Thrown weapons (a knife put in object 4 at frame 6000, flying, its thrower 0): 40 pixels past
+  the right edge, kept with the option off (removed at 96 + 128), removed the next frame with it
+  on; 8 pixels past, kept with it on; at margin 0 with it on, kept (the game's 96); thrown by an
+  enemy (thrower 2), kept with it on; 40 pixels past the left edge, removed with it on. The up
+  and down tests: with a probe build (`-D TEST_VERT_KEEP`: never removed up or down) a knife far
+  below the camera was kept while one 40 pixels past the right edge was removed: the vertical
+  calls reach the game's branch, the horizontal ones the margin's. A real throw hitting an enemy
+  in a margin was not scripted; the hit is the game's 16-bit test (section 3), unchanged.
+- Smooth scrolling (the owner's movie mv2, the ladder of mission 1; a probe build,
+  `-D TEST_REPORT_COPY`, copying the report to unused stack bytes for the RAM trace): status
+  `$15`, x `$0287`, y `$FFFF`, `$FFB4`, `$FF70`, `$FF20` for camera y 1, `$4C`, `$90`, `$E0`,
+  bottom 184, every 100 frames to 1200.
+- Level select (bit 4): Select three times on the title (frames 2000-2021), Start, Start on the
+  mode menu: `$0422` = 3 (the Undersea Base) from frame 4609; without the option 0. The same with
+  the previous pack.
+- Invincible: the life `$041E` 127 throughout with bit 1 (6000 frames), 127 down to 92 without.
+- No regression: the new pack against the previous one (same script, 6000 frames): margin 128
+  with options 7 (the new options off), margin 128 with options 4 (`margin_enemies` off), margin
+  0 with options 5 and 135 (the new options on, no effect at margin 0): the game's RAM the same on
+  every frame, only the stack page differing (the hooks' return addresses); the pictures at frame
+  6000 the same bytes.
+- Margin 0 and the original: the harness' `--no-builtin-patches` leaves a power-on run patched
+  (invincible still worked with it), so the baseline is a pack with no hook
+  (`probes/nullpack.py`). Margin 0, every option off: the game's RAM differs from the untouched
+  game in timing only: the objects' x in 316 of 6000 frames from frame 629 (the game runs its
+  logic every second frame, and the hack's code, the per-sprite `wide_spx` above all, moves the
+  end of a busy frame), the mission's steps at the same frames; the previous pack gives the same
+  numbers (it was compared frame by frame with the probe's no-pack run, section 7, with the
+  default options). With `no_slowdown` (the default) neither has lag.
+- Builds: USA Rev 1 (the USA pack, the same bytes) and Japan (its pack, `-D EDGE_ALWAYS`) played
+  to mission 1's wave 3 with the edge spawns placed as above (Japan: `$020F` and `$0018` at
+  camera `$B1`); Europe (its PAL pack) into mission 1's first fight, the margins drawn (the script
+  does not win that fight at PAL timing).
 
 ### A. `src/wide.s`
 
@@ -216,15 +356,21 @@ nametables the same after a played run).
 ; Here (margin_enemies) a sprite in a margin is placed there with its high byte (the second
 ; sprite page's); the game's reversal of the sprite page when objects crowd ($D0E2) takes the
 ; high bytes along. The weapons and the thrown things are removed 96 pixels past the screen
-; ($A319 of bank 5; $A433 in the disassembly); here past the margin.
+; ($A319 of bank 5; $A433 in the disassembly); here past the margin, but a player's thrown
+; thing in flight at the 4:3 edge with billy_attacks_4_3. The enemies the game sends in at the
+; screen's edges (camera + 256 + d or camera - d, $BF76 and $BF86 of bank 9) are sent in past
+; the margin with margin_edge_spawns, within the game's own range under the camera's limits.
 
 EXT             = $3000
 WIDE_HOST       = EXT + $002    ; R: margin the host offers on each side
 WIDE_REQ        = EXT + $003    ; W: margin asked for
 WIDE_OVERCLOCK  = EXT + $006    ; W: extra CPU time each frame, in scanlines
 WIDE_OPTIONS    = EXT + $00A    ; R: the options' bits 0-7
+WIDE_OPTIONS_HI = EXT + $01D    ; R: the options' bits 8-15
 OPT_ENEMIES     = $01           ; margin_enemies
 OPT_NO_SLOWDOWN = $04           ; no_slowdown
+OPT_ATTACKS     = $80           ; billy_attacks_4_3 (bit 7)
+OPT_EDGE_HI     = $01           ; margin_edge_spawns (bit 8, in WIDE_OPTIONS_HI)
 WIDE_SPRHI      = EXT + $100    ; W: + 4 n: high byte of the x of sprite n
 REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 
@@ -235,7 +381,13 @@ WV_LOL          = EXT + $202    ; 256 - M: a sprite left of the screen is shown 
 WV_BANDL        = EXT + $203    ; the thrown things' removal past the screen: 96 + the margin
 WV_BANDH        = EXT + $204
 WV_START        = EXT + $205    ; the level select's starting mission, 0-9
-WV_HIGH         = EXT + $400    ; a copy of the sprites' high bytes (+ 4 n), the page reversal's
+WV_EDGE         = EXT + $206    ; the edge spawns' push: the objects' margin, or 0
+WV_ATK          = EXT + $207    ; 1: the players' thrown things removed at the 4:3 edge
+WV_T            = EXT + $208    ; scratch
+WV_T1           = EXT + $209
+WV_T2           = EXT + $20A
+WV_TX           = EXT + $20B
+WV_HIGH        = EXT + $400    ; a copy of the sprites' high bytes (+ 4 n), the page reversal's
 OBJECT_LINES    = 4             ; the time the objects' extra code takes
 
 .ifndef MAX_MARGIN
@@ -259,6 +411,18 @@ BTNS_START      = $D0           ; Start, A, B: the title's start
 MISSION         = $0422
 HP              = $041E         ; the life of an object ($041E,X)
 DAMAGE          = $2B
+CAMERA_Y        = $D2           ; the camera up ($D3:$D2), counted up from the mission's bottom
+IRQ_HANDLER     = $F4           ; the frame's raster split: 0 the status bar under the playfield
+STATUS_TOP      = $B8           ; its first line (the split's first IRQ, latch $B8 at $EC28)
+OBJ_STATE       = $43           ; an object's state ($43,X, bit 7 its first frame done)
+OBJ_THROWER     = $044A         ; a thrown thing's thrower ($044A,X, set by the throw: TXA /
+                                ; STA $044A,Y at $9062 of bank 4; the disassembly's $9070)
+ENEMY_X         = $79           ; an enemy's x ($79,X low, $82,X high; X = 0 or 1 for objects 2-3)
+ENEMY_XH        = $82
+EDGE_DIST       = $2B           ; the game's distance of an edge spawn past the screen ($10, $28)
+CAM_MIN_X       = $04A8         ; the camera's limits across ($04A9 high), inclusive ($DD8D)
+CAM_MAX_X       = $04AA         ; ($04AB high)
+GAME_LEFT_MIN   = $40           ; below this camera the game sends every enemy from the right ($BF21)
 
 .segment "CODE"
 .org $2000
@@ -297,6 +461,27 @@ wide_nmi:
     ADC      #$00
     STA      WV_BANDH
 @objects_set:
+    ; With the objects' margin: the players' thrown things kept to the 4:3 screen
+    ; (billy_attacks_4_3), the edge spawns pushed out by it (margin_edge_spawns).
+    LDA      #$00
+    STA      WV_ATK
+    STA      WV_EDGE
+    LDA      WV_MO
+    BEQ      @wide_set
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS
+    BEQ      @attacks_set
+    LDA      #$01
+    STA      WV_ATK
+@attacks_set:
+.ifndef EDGE_ALWAYS
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_EDGE_HI
+    BEQ      @wide_set
+.endif
+    LDA      WV_MO
+    STA      WV_EDGE
+@wide_set:
     LDA      WIDE_OPTIONS
     AND      #OPT_NO_SLOWDOWN
     BEQ      @normal
@@ -377,13 +562,155 @@ wide_reverse:
     RTS
 
 ; A thrown thing's distance past the screen ($A319 of bank 5, in place of LDA $29 / SEC /
-; SBC #$60 / LDA $2A / SBC #$00; the BCC after it): carry set, it is removed.
+; SBC #$60 / LDA $2A / SBC #$00; the BCC after it): carry set, it is removed. Its loop ($A2A9,
+; X the object 4-6) asks four times: past the left edge, the right, the top, the bottom. Only the
+; first two move out with the margin: the caller is told by the low byte of its return address
+; ($A2D3 and $A2E9 across, $A2FB and $A30F up and down; the Japanese build's $A3ED, $A403,
+; $A415, $A429), the picture having no margin above or below. A player's thrown thing in flight
+; (its thrower $044A,X 0 or 1, its state a throw's: $6D knife, $6E grenade, $74 boomerang, $77
+; baton: the Japanese disassembly's tbl_90AF) is removed 16 pixels past the 4:3 screen with billy_attacks_4_3.
 wide_band:
-    LDA      BAND_LO
+    STX      WV_TX
+    TSX
+    LDA      $0103,X                ; the caller's return address, low byte
+    LDX      WV_TX
+    CMP      #$FB
+    BEQ      @game
+    CMP      #$0F
+    BEQ      @game
+    CMP      #$15
+    BEQ      @game
+    CMP      #$29
+    BEQ      @game
+    LDA      WV_ATK
+    BEQ      @wide
+    LDA      OBJ_THROWER,X
+    CMP      #$02
+    BCS      @wide
+    LDA      OBJ_STATE,X
+    AND      #$7F
+    CMP      #$6D
+    BEQ      @screen
+    CMP      #$6E
+    BEQ      @screen
+    CMP      #$74
+    BEQ      @screen
+    CMP      #$77
+    BNE      @wide
+@screen:
+    LDA      BAND_LO                ; the 4:3 screen
+    SEC
+    SBC      #$10
+    LDA      BAND_HI
+    SBC      #$00
+    RTS
+@wide:
+    LDA      BAND_LO                ; past the margin (96 when the objects' margin is 0)
     SEC
     SBC      WV_BANDL
     LDA      BAND_HI
     SBC      WV_BANDH
+    RTS
+@game:
+.ifdef TEST_VERT_KEEP
+    CLC                             ; a probe's build: never removed up or down
+    RTS
+.endif
+    LDA      BAND_LO                ; up and down: the game's 96
+    SEC
+    SBC      #$60
+    LDA      BAND_HI
+    SBC      #$00
+    RTS
+
+; An edge spawn's place ($BF76 of bank 9, the right edge, in place of LDA $D0 / CLC / ADC $2B /
+; STA $79,X / LDA $D1 / ADC #$01 / STA $82,X; $BF86 the left, the same with SEC / SBC): the
+; game's camera + 256 + d or camera - d (d = $2B, $10 for object 2, $28 for object 3), then with
+; margin_edge_spawns pushed out by the objects' margin, never farther than the game itself
+; sends an enemy under the camera's limits: on the right camera max + 256 + d, on the left the
+; larger of camera min and $40 (the game sends from the right below it), less d.
+wide_edge_r:
+    LDA      CAMERA_X
+    CLC
+    ADC      EDGE_DIST
+    STA      ENEMY_X,X
+    LDA      CAMERA_XH
+    ADC      #$01
+    STA      ENEMY_XH,X
+    LDA      WV_EDGE
+    BEQ      @done
+    STA      WV_T
+    LDA      CAM_MAX_X              ; the room: camera max less camera
+    SEC
+    SBC      CAMERA_X
+    STA      WV_T1
+    LDA      CAM_MAX_X + 1
+    SBC      CAMERA_XH
+    BCC      @done
+    BNE      @push
+    LDA      WV_T1
+    CMP      WV_T
+    BCS      @push
+    STA      WV_T
+@push:
+    LDA      ENEMY_X,X
+    CLC
+    ADC      WV_T
+    STA      ENEMY_X,X
+    LDA      ENEMY_XH,X
+    ADC      #$00
+    STA      ENEMY_XH,X
+@done:
+    RTS
+
+wide_edge_l:
+    LDA      CAMERA_X
+    SEC
+    SBC      EDGE_DIST
+    STA      ENEMY_X,X
+    LDA      CAMERA_XH
+    SBC      #$00
+    STA      ENEMY_XH,X
+    LDA      WV_EDGE
+    BEQ      @done
+    STA      WV_T
+    LDA      CAM_MIN_X + 1          ; the floor: the larger of camera min and $40
+    BNE      @min
+    LDA      CAM_MIN_X
+    CMP      #GAME_LEFT_MIN
+    BCS      @min
+    LDA      #GAME_LEFT_MIN
+    STA      WV_T1
+    LDA      #$00
+    STA      WV_T2
+    BEQ      @room
+@min:
+    LDA      CAM_MIN_X
+    STA      WV_T1
+    LDA      CAM_MIN_X + 1
+    STA      WV_T2
+@room:
+    LDA      CAMERA_X               ; the room: camera less the floor
+    SEC
+    SBC      WV_T1
+    STA      WV_T1
+    LDA      CAMERA_XH
+    SBC      WV_T2
+    BCC      @done
+    BNE      @push
+    LDA      WV_T1
+    CMP      WV_T
+    BCS      @push
+    STA      WV_T
+@push:
+    LDA      ENEMY_X,X
+    SEC
+    SBC      WV_T
+    STA      ENEMY_X,X
+    LDA      ENEMY_XH,X
+    SBC      #$00
+    STA      ENEMY_XH,X
+@done:
     RTS
 
 ; Invincible (the component invincible): a hit's and a decrease's damage ($AEAC and $AEC8 of
@@ -406,8 +733,37 @@ wide_smooth:
     STA      REPORT + 1
     LDA      CAMERA_XH
     STA      REPORT + 2
-    LDA      #$01
+    LDA      #$00                   ; down: the camera up negated (the game counts it up)
+    SEC
+    SBC      CAMERA_Y
+    STA      REPORT + 4
+    LDA      #$00
+    SBC      CAMERA_Y + 1
+    STA      REPORT + 5
+    LDA      IRQ_HANDLER            ; the status bar under the playfield: its first line
+    BNE      @no_bottom
+    LDA      #STATUS_TOP
+    STA      REPORT + 7
+    LDA      #$15                   ; across, down, the playfield's bottom
+    BNE      @status
+@no_bottom:
+    LDA      #$05                   ; across, down
+@status:
     STA      REPORT
+.ifdef TEST_REPORT_COPY
+    LDA      REPORT                 ; a probe's build: the report copied where a RAM trace
+    STA      $0100                  ; sees it ($0100-$0102, $0108-$010A: bytes the game's
+    LDA      REPORT + 1             ; stack never reaches), the core clearing $37F0 after
+    STA      $0101                  ; each frame
+    LDA      REPORT + 2
+    STA      $0102
+    LDA      REPORT + 4
+    STA      $0108
+    LDA      REPORT + 5
+    STA      $0109
+    LDA      REPORT + 7
+    STA      $010A
+.endif
     LDA      SCROLL_X
     STA      SCROLL_X_NMI
     RTS
@@ -499,7 +855,9 @@ BUILDS = {
     0x8A640AEF: (NAME, 'ntsc', {}),
     0xAEB2D754: ('Double Dragon II: The Revenge (Europe) widescreen', 'pal', {}),
     0xA66596D9: ('Sou Setsu Ryuu II: The Revenge (Japan) widescreen', 'ntsc',
-                 {(0x05, 0xA319): (0x05, 0xA433), (0x05, 0xA322): (0x05, 0xA43C)}),
+                 {(0x05, 0xA319): (0x05, 0xA433), (0x05, 0xA322): (0x05, 0xA43C),
+                  (0x05, 0xA2D1): (0x05, 0xA3EB), (0x05, 0xA2E7): (0x05, 0xA401),
+                  (0x05, 0xA2F9): (0x05, 0xA413), (0x05, 0xA30D): (0x05, 0xA427)}),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (4,)
@@ -518,11 +876,19 @@ HOOKS = [
      lambda s: jsr(s['wide_spx']) + bytes([0xB0, 0x63]) + jmp(0xEABD)),
     ((0x0E, 0xD0E2), 'a9 20 85 19', lambda s: jsr(s['wide_reverse'])),
     ((0x05, 0xA319), 'a5 29 38 e9 60 a5 2a e9 00', lambda s: jsr(s['wide_band'])),
+    # The edge spawns (margin_edge_spawns, and billy_attacks_4_3 in wide_band, their bits read by
+    # the code): an enemy sent in at the screen's right edge, then its left (bank 9).
+    ((0x09, 0xBF76), 'a5 d0 18 65 2b 95 79 a5 d1 69 01 95 82',
+     lambda s: jsr(s['wide_edge_r']) + jmp(0xBF93)),
+    ((0x09, 0xBF86), 'a5 d0 38 e5 2b 95 79 a5 d1 e9 00 95 82', lambda s: jsr(s['wide_edge_l'])),
 ]
 # The game's code the hack relies on: (place, length): the routine the NMI's hook goes on to,
-# the sprites' build after the x and its "left out", the reversal's loop, the removal's BCC.
+# the sprites' build after the x and its "left out", the reversal's loop, the removal's BCC, the
+# removal loop's four calls (their return addresses tell wide_band across from up and down), the
+# edge spawn's next step.
 CHECKS = [((0x0E, 0xD0A0), 0x04), (0xEABD, 0x08), (0xEB17, 0x02), ((0x0E, 0xD0E6), 0x08),
-          ((0x05, 0xA322), 0x02)]
+          ((0x05, 0xA322), 0x02), ((0x05, 0xA2D1), 0x03), ((0x05, 0xA2E7), 0x03),
+          ((0x05, 0xA2F9), 0x03), ((0x05, 0xA30D), 0x03), ((0x09, 0xBF93), 0x04)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Invincible: a hit's and a decrease's damage (bank 5, LDA $041E,X / SEC / SBC $2B) is none

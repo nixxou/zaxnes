@@ -111,9 +111,9 @@ fn the_options_keep_their_bits_and_their_defaults() {
         ("no_slowdown", 2, true),
         ("smooth_scroll", 3, false),
         ("margin_enemies", 4, true),
-        ("margin_freeze", 5, true),
-        ("margin_freeze_tint", 6, true),
-        ("kirby_attacks_4_3", 7, true),
+        ("margin_freeze", 5, false),
+        ("margin_freeze_tint", 6, false),
+        ("kirby_attacks_4_3", 7, false),
     ];
     for name in KIRBY_PATCHES {
         let patch = patch(name);
@@ -147,20 +147,20 @@ fn the_options_keep_their_bits_and_their_defaults() {
     }
 }
 
-/// The enemies asleep in the margins and their grey tint are **on** by default (owner,
-/// 2026-12-24, reversing `da13ef77`: fewer surprises in the margins); the player can still turn
-/// them off.
+/// The enemies asleep in the margins and their grey tint are **off** by default, and Kirby's
+/// attacks reach the margins: the common defaults of every widescreen hack (owner, 2026-12-31,
+/// after those of 2026-12-24); the player can still turn them on.
 #[test]
-fn the_asleep_enemies_and_their_tint_are_on_by_default() {
+fn the_asleep_enemies_and_their_tint_are_off_by_default() {
     for name in KIRBY_PATCHES {
         let patch = patch(name);
-        for key in ["margin_freeze", "margin_freeze_tint"] {
+        for key in ["margin_freeze", "margin_freeze_tint", "kirby_attacks_4_3"] {
             let option = patch
                 .options
                 .iter()
                 .find(|option| option.key == key)
                 .unwrap_or_else(|| panic!("{name}: no option {key}"));
-            assert!(option.default, "{name}/{key} must be on by default");
+            assert!(!option.default, "{name}/{key} must be off by default");
         }
     }
 }

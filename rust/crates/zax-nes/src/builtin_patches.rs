@@ -1216,8 +1216,8 @@ pub const DD2_USA: &str = "Double Dragon II: The Revenge (USA) widescreen";
 const DD2_USA_OPTIONS: &[HackOption] = &[
     // The objects past the screen (the game keeps them, enemies walk out and back) drawn in the
     // margins with 16-bit sprite x ($EAAF, the page reversal $D0E2 taking the high bytes
-    // along); the thrown things removed past the margin instead of 96 pixels out. Off: the
-    // original screen.
+    // along); the thrown things removed past the margin across instead of 96 pixels out, up and
+    // down the game's 96. Off: the original screen.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
@@ -1242,7 +1242,8 @@ const DD2_USA_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera ($D1:) reported where the frame's scroll is copied for the NMI ($D9C3).
+    // The camera across ($D1:) and down ($D3:$D2 negated), with the status bar's first line $B8,
+    // reported where the frame's scroll is copied for the NMI ($D9C3).
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
@@ -1258,6 +1259,27 @@ const DD2_USA_OPTIONS: &[HackOption] = &[
         label_fr: "S\u{e9}lecteur de niveau (Select sur le titre : mission de d\u{e9}part suivante)",
         bit: 4,
         default: false,
+    },
+    // On: a player's thrown knife, grenade, boomerang or baton in flight ($044A,X < 2) removed
+    // 16 pixels past the 4:3 screen (bank 5 $A319). Off: they fly on into the margins and hit
+    // there. The players themselves never leave the screen ($82F5): fists and kicks need nothing.
+    HackOption {
+        key: "billy_attacks_4_3",
+        label: "Billy's and Jimmy's thrown weapons limited to 4:3",
+        label_fr: "Armes lanc\u{e9}es de Billy et Jimmy limit\u{e9}es au 4:3",
+        bit: 7,
+        default: false,
+    },
+    // The enemies the game sends in at the screen's edge (bank 9 $BF76, $BF86) placed past the
+    // margin, within the game's own range under the camera limits ($04A8-$04AB); needs
+    // margin_enemies. No sleep in the margins nor extra slots: two enemy slots, made when one
+    // frees, and the camera locked for each wave (dd2wide's doc).
+    HackOption {
+        key: "margin_edge_spawns",
+        label: "Enemies walk in from the widescreen edge",
+        label_fr: "Ennemis entrant par le bord de l'\u{e9}cran \u{e9}largi",
+        bit: 8,
+        default: true,
     },
 ];
 
@@ -9452,6 +9474,18 @@ const CLASHATDEMONHEAD_USA_OPTIONS: &[HackOption] = &[
         label: "Invincible",
         label_fr: "Invincible",
         bit: 1,
+        default: false,
+    },
+    // On, Bang's shots are removed at the screen's edge as in the game; off, the weapons' edge
+    // tests (bank 6 $897B, $8B8E, $8CA6, $8DCB, $907A, $9082) see the wide view's: the shots fly
+    // into the margins, drawn there, stopped by their walls ($88E5), hitting the margins' awake
+    // enemies (src/wide.s page 1). The game makes no enemy at the screen's edge (its list, fixed
+    // places, parents): no generators to push.
+    HackOption {
+        key: "bang_attacks_4_3",
+        label: "Bang's attacks limited to 4:3",
+        label_fr: "Attaques de Bang limit\u{e9}es au 4:3",
+        bit: 7,
         default: false,
     },
     // On the game's own route map (bank 2), at a new game and at each route's end: Select or Up the
