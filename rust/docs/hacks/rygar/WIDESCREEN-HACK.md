@@ -145,6 +145,16 @@ margins show the area map's neighbouring cells, which the game never scrolls to.
   gives back the count of every sprite it leaves out (`INC $2C`). Checked: mv9 frame 626 and mv10
   frame 217 (the stale sprites gone, the margins' objects drawn in the margins), margin 0 RAM equal
   to the original on 2400 frames.
+  Owner's movies mv12/mv13 (2026-12-31): enemies still came and went at both sides. The objects'
+  margin was 88 (OM_MAX) in a margin of 128: they were made at 344 or -88 and removed there, inside
+  the view. OM_MAX is now 120: the kept band (the game's, widened by OM) is capped at KEEP_MAX, 252
+  halves, its excess taken as much off each side (the 9-bit x tells left from right over [-128,
+  384) only), so the walkers' band of -32 to 288 becomes [-124, 380): the game's slack past the
+  margin shrinks to 4 pixels, an object removed at the view's edge. The generator's push reaches
+  120 too; the decorations (the ropes) keep 88 (DECO_MAX). Checked: mv12 replayed, enemies made at
+  376 and -120 (or where the ground ends) and gone at 376/377 and -120, Rygar's x steady; margin 0
+  RAM equal to the original on 2400 frames but the stack byte `$01F6` (a return address of the
+  pack's code).
 - `wide_touch`, `wide_weapon` (bank 5 `$AD98`, `$AD0A`): an object past the original's band is
   left out of the touches (its low byte would match a place on the screen); with an objects'
   margin, any object off the screen (x page 1), now active there: the touch compares the low bytes
@@ -453,7 +463,11 @@ HACK_LINES_0    = 52            ; without one
 HACK_LINES_PIC  = 192           ; a frame that takes a sleeper's picture
 .endif
 WV_BIG          = EXT + $2E3    ; a picture taken this frame
-OM_MAX          = 88           ; the widest band, $A0 + OM / 2 x 2, stays below 256 halves
+OM_MAX          = 120          ; the objects' margin (owner's movies mv12/mv13 of 2026-12-31: at 88
+                                ; they came and went inside a margin of 128); the kept band capped
+                                ; below 256 halves (KEEP_MAX, wide_keep)
+KEEP_MAX        = 252           ; the widest kept band across, in halves: [-124, 380) at most
+DECO_MAX        = 88            ; the decorations' margin (the ropes), as before
 WV_OM           = EXT + $203    ; the objects' margin of this frame
 WV_OMH          = EXT + $204    ; its half
 WV_MPASS        = EXT + $215    ; the sprite build's pass: 0 the screen's, 1 the margins'
@@ -478,7 +492,10 @@ objects_margin:
 
 ; The band across (bank 5 $B107, in place of LDA $0001 / SBC $B17D,Y / CMP $B19E,Y; the SEC
 ; before it, the BCC after it): x / 2 less the band's start less OM / 2, against its width plus
-; OM; carry clear: kept. A kind without a band (width 0) is never kept, as in the game.
+; OM; carry clear: kept. A kind without a band (width 0) is never kept, as in the game. A band
+; wider than KEEP_MAX halves (the 9-bit x tells left from right over [-128, 384) only) is
+; narrowed to it, as much off each side: the game's slack past the margin shrinks (with OM 120,
+; the walkers' band of -32 to 288 becomes [-124, 380): removed 4 pixels from the view's edge).
 ; First, the frame's start of the slot: its routine has not hidden it yet (WV_HIDDEN, set by
 ; wide_hidden after this test).
 wide_keep:
@@ -491,17 +508,36 @@ wide_keep:
     SBC      BAND_X_LOW,Y
     CMP      #$00
     RTS
-:   LDA      BAND_X_LOW,Y
+:   CLC                             ; the width: the band's plus OM, at most KEEP_MAX; its
+    ADC      WV_OM                  ; excess, halved, moves the start in (WV_N)
+    BCS      @narrow
+    CMP      #KEEP_MAX + 1
+    BCC      @fits
+@narrow:
+    SEC
+    SBC      #KEEP_MAX
+    LSR      A
+    STA      WV_N
+    LDA      #KEEP_MAX
+    BNE      @width
+@fits:
+    PHA
+    LDA      #$00
+    STA      WV_N
+    PLA
+@width:
+    STA      WV_T
+    LDA      BAND_X_LOW,Y
     SEC
     SBC      WV_OMH
+    CLC
+    ADC      WV_N
     STA      WV_LO
     LDA      $01
     SEC
     SBC      WV_LO
     STA      WV_HI
-    LDA      BAND_X_WIDTH,Y
-    CLC
-    ADC      WV_OM
+    LDA      WV_T
     STA      WV_LO
     LDA      WV_HI
     CMP      WV_LO
@@ -2092,10 +2128,10 @@ deco_pass:
     .ifdef NO_DECO                  ; a test build: no pass
     RTS
     .endif
-    LDA      WIDE_HOST              ; the decorations' margin: the host's, at most OM_MAX
-    CMP      #OM_MAX
+    LDA      WIDE_HOST              ; the decorations' margin: the host's, at most DECO_MAX
+    CMP      #DECO_MAX
     BCC      :+
-    LDA      #OM_MAX
+    LDA      #DECO_MAX
 :   AND      #$F8
     STA      WV_DM
     BNE      :+
