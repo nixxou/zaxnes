@@ -954,16 +954,9 @@ impl ImguiFrontend {
     pub fn handle_host_event(&mut self, host: &mut AppHost, event: HostEvent) {
         let shown = self.console_shown();
         // On the desktop, the windows and dialogues a command asks for (the ROM to open, the
-        // options...) are the menu bar's, one interface (owner 2026-12-31); only the profile to
-        // choose for a game of the console's list stays on its screens.
-        let console_event = self.device
-            || matches!(
-                &event,
-                HostEvent::UiRequested {
-                    command: crate::emulation::commands::Command::ChooseProfile,
-                    ..
-                }
-            );
+        // profile it starts with, the options...) are the menu bar's, one interface (owner
+        // 2026-12-31): the console's profile page only sets a game of its list, it starts none.
+        let console_event = self.device;
         match (&mut self.handheld, event) {
             (Some(_), HostEvent::LanguageChanged(code)) if shown => self.ui.language_changed(&code),
             (Some(handheld), event) if shown && console_event => {
