@@ -30,11 +30,7 @@ here, and why, is in section 3, "Not here, for this game".
   `$1B`: `$8x` flying, `$81` no sends, `$82` the stage's own generator (the volcanoes), bit 4 the
   next stage (`$96CF`), bit 5 the ship's death.
 - A stage scrolls right by itself (`$98EE`: `$3D` += `$80`, the camera `$3F:$3E`) across the ring
-  of two nametables. The game draws the level in blocks of 32 pixels (`$9D8E`: the nametables'
-  columns and the collision ring together, over a few frames each), the next block while it
-  starts less than 128 pixels past the screen's right edge (`$9D96`-`$9DAD`, the pointer `$55:$54`
-  less the camera below `$0180`); the front of what is written is some 112 to 160 pixels past
-  that edge (traced: written blocks 112-121 pixels out at the earliest).
+  of two nametables. The game draws each column about 144 pixels past the screen's right edge.
   The status bar is nametable rows 27-29, after a sprite 0 split (`$8BC3`).
 - **The enemies**: 10 slots (21 tables at `$0100`-`$04E0` + 12 + slot, and two by slot, `$0460`
   and `$0496`, as `$A527` clears them); `$030C` is the handler (0: free; bit 7: it can be hit),
@@ -80,7 +76,6 @@ here, and why, is in section 3, "Not here, for this game".
 | `$A226` (`STA $0363,X` / `BCS` / `CMP #$F0`; its `BCS` kept after four NOPs) | the laser's right edge | `wide_shot2`: the same |
 | `$A1CD` (`STA $0363,X` / `BCS` / `CMP #$F8`; its `BCC` kept after four NOPs) | the missiles' right edge | `wide_shot3`: the same |
 | `$BFE2` (`LDX #$08` / `STX $A8`) | the shots' hit loop's start | `wide_ghits`: the margin shots moved, every shot tested against the records, then the game's two instructions |
-| `$9DA9` (`LDA $98` / `CMP #$80`; its `BCC` kept) | the level's block draw's bound (128 pixels past the edge) | `wide_ahead`: with margin shots, 128 + `M` - 64 |
 
 
 - **The margins** (A1) are the decoder's: the right one from the nametables (the columns ahead),
@@ -99,7 +94,7 @@ here, and why, is in section 3, "Not here, for this game".
   stands still while it runs, so the hack's own work takes none of the game's frame time and the
   game keeps its own lag frames. Each site gives back the cycles of the game's code it replaces,
   less its own: `$80A1`, `$9A64`, `$968E` and `$80B0` a `JSR` for a `JSR` (the game's routine
-  then run from the zone in its own time); `$ADB3`, `$8B8D`, `$96A5`, `$BFE2` and `$9DA9` a debt of 3 (5
+  then run from the zone in its own time); `$ADB3`, `$8B8D`, `$96A5` and `$BFE2` a debt of 3 (5
   cycles, the site's `JSR` 6 and the NOP after it 2); `$AEF1` and `$B253` a debt of 4 on the path that
   runs their two NOPs (12 cycles for 8), none on the other (9 for 9); `$C6C4` a charge of 10 (13, the
   site's `JMP` 3); `$A1FA` a debt of 3 on both paths (`JSR`, two NOPs, `BCC`: 12 or 13 for 9 or 10);
@@ -180,15 +175,9 @@ game's steps (7 straight, 12 the laser, 4 right and 4 up the double's, removed a
 wide view (x - 256 at `OM` + 16). They meet the terrain as the game's own: the game keeps the
 level's collision map in a ring of 512 pixels of the world (`$0500`-`$06FF`: page 5 or 6 by bit 8
 of the world x, 8 bytes per column of 8 pixels, 2 bits per cell of 8 lines), written with the
-nametables' columns by the block draw (section 2). The game's front, 112 pixels past the screen's
-edge at the earliest, is short of where a margin shot reads (its x up to 256 + `M` + 15, the test
-at x + 8, the laser's at x + 19: `M` + 34 = 154 pixels at `M` 120); past the front the ring holds
-the terrain of 512 pixels back. So with margin shots (an objects' margin, `vicviper_attacks_4_3`
-off) the game draws further ahead (`wide_ahead`, `$9DA9`: its bound 128 pixels made 128 + `M` -
-64, 184 at `M` 120; at `M` 64 and below, or the attacks 4:3, the game's own): its front is then
-some 168 pixels out at the earliest, past every read. The block draw is the game's own (its VRAM
-buffer test `$9D87` kept), so the nametables ahead are the level's too; it draws ahead in time,
-not more often (no more lag frames, below). The test is the game's own `$C3D3`, run with x 0 and the
+nametables' columns some 144 pixels past the screen's right edge, so it holds the right margin's
+120 pixels (checked: the ring's cells column by column against the nametables at margin 128, the
+mound ahead at screen x 336-392 in both). The test is the game's own `$C3D3`, run with x 0 and the
 camera moved by the shot's 16-bit x (the game's x + 8 + `$3E` loses the carry of x + 8 past `$F7`,
 a column 256 pixels short, which its own shots on the screen never reach). A missile, before each
 move, as `$A17C`-`$A1A2`: a cell under it (y + 4) and none 8 ahead and 8 up, it runs along the
@@ -342,9 +331,7 @@ All in Zaxnes' headless probe (`probes/zz_new.rs` of the engine) and harness, M 
   `probes/harness_cmp.py`, the sends lost `probes/lostsends.py`; the harness sets the options' bits
   0-7, bits 8-15 the catalogue's, so `margin_reserve` and `margin_freeze_slotless` were set by test
   builds, `WIDE_DEFINES=RESERVE_ALWAYS` or `SLOTLESS_ALWAYS`):
-    - `vicviper_attacks_4_3` on (`wide_ahead` keeping the game's bound): equal to the build before it
-    (613ade9a) outside the stack over 6000 frames at margin 128 (options 229), and at margin 0
-    with options 0 and 105; the RAM equal, frame by frame outside the stack (`$01C0`-`$01FF`), to
+  - `vicviper_attacks_4_3` on: the RAM equal, frame by frame outside the stack (`$01C0`-`$01FF`), to
     the previous pack (main `364befe2`): USA 6000 frames with the margins' enemies, freeze and grey
     (options 229 against 101), 9000 frames freeze off (197 against 69), 9000 frames through stage
     3's generator phase (camera `$0C00`, frames 6951-7719) with invincible and the level select (247
@@ -368,17 +355,6 @@ All in Zaxnes' headless probe (`probes/zz_new.rs` of the engine) and harness, M 
     `$154` (frame 2019), the first place the ring has a cell at its height (the volcano's slope).
     Pictures at frames 2016 and 2028: the missile on the ground at x 277 of the screen, then gone at
     the bushes. Before the fix the same missile fell through the ground (its move frozen at the edge).
-    - The ring's coverage (`probes/harness_stale.py`: for every frame in flight, every 8-pixel
-    column from 7 pixels left of the screen's right edge to 160 past it compared with the bytes the
-    column holds once 16 to 24 pixels inside the screen; a difference is a stale or not yet
-    written cell): stage 1, 9000 frames, the ship firing and its missiles on, options 7 (margin
-    shots): 0 stale column-frames of 158582 (to 200 pixels: the first at 177); the previous build
-    (the game's own bound) 6146, the nearest 121 pixels out. Through the stages by the level select
-    (30000 frames, options 23): none in flight but a block broken by a margin shot in stage 2 (a
-    real change) and the game's own catch-up at a stage's start, the same in the previous build.
-    Lag frames without `no_slowdown` (options 3, 9000 frames): 4, as the previous build. The
-    stage end (frame 9800, the boss) and the volcanoes' end (6420): the right margin shows the
-    level, empty past its last block as the game draws it.
   - `margin_reserve` off: at frame 940, 5 asleep records (the free slots) against 11 with it on, and
     11 with `margin_freeze_slotless`; sends lost to full slots over 9000 frames (freeze off,
     invincible, options 199): 3 with the reserve (frames 4903, 4935, 5287), 11 without it, 10 at margin 0.
@@ -403,8 +379,7 @@ and the game then sends them again (the hack's record of those sends is not in t
 ; (rust/docs/WIDESCREEN-EXTENSION.md).
 ;
 ; A stage scrolls right by itself ($98EE, half a pixel a frame) across the ring of two
-; nametables; the game draws the level in blocks of 32 pixels while the next starts less than 128
-; pixels past the screen's right edge (further with margin shots: wide_ahead). The
+; nametables; the game draws each column some 144 pixels past the screen's right edge. The
 ; margin decoder (wide_decode/gradius.rs) draws the right margin from the nametables and the left
 ; one from what the screen showed; the margin asked for is 120 pixels, which the columns ahead
 ; always cover.
@@ -457,7 +432,7 @@ REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 TIMELESS        = $40
 LAYOUT          = $04 | TIMELESS ; the second sprite page, the zone timeless
 
-MAX_MARGIN      = 120           ; the columns ahead: some 112-160 pixels past the screen's edge
+MAX_MARGIN      = 120           ; the columns ahead: 144 pixels past the screen's edge
 
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
@@ -2282,8 +2257,8 @@ shots_move:
 ; The terrain cell at WV_TX/WV_TXH (x of the screen, 16 bits) and $A5 (y): the game's own test
 ; ($C3D3) run with x 0 and the camera moved by x (16 bits: the game's x + 8 + $3E drops the carry
 ; of x + 8 past $F7, a column 256 pixels short), the ring $0500-$06FF holding 512
-; pixels of the world as the nametables do (written by the game's block draw, made to reach past
-; every margin shot's test by wide_ahead). A the cell, Z set when none. Keeps Y.
+; pixels of the world as the nametables do (the game writes both columns some 144 pixels past the
+; screen's right edge, beyond the margin's 120). A the cell, Z set when none. Keeps Y.
 terrain:
     LDA      CAMERA
     PHA
@@ -2580,28 +2555,6 @@ wide_smooth:
     STA      WV_SMOK
     JMP      NMI_END
 
-; The game's column draw ahead ($9DA9, in place of LDA $98 / CMP #$80, its BCC kept: the next
-; block of 32 pixels drawn, nametables and collision ring $0500, while it starts less than 128
-; pixels past the screen's right edge; 5 cycles, the site's JSR 6 and its NOP 2: a debt of 3).
-; With margin shots (an objects' margin, vicviper_attacks_4_3 off) the bound is 128 + M - 64: the
-; ring then holds the margin past where a margin shot's test reads (M + 16 + 19), never the stale
-; bytes of 512 pixels back. Else the game's bound. Uses Y (reloaded by the game after).
-wide_ahead:
-    HOLD_IN
-    DEBT     3
-    LDA      #$80
-    LDY      WV_OM
-    CPY      #$41
-    BCC      :+
-    BIT      WIDE_OPTIONS           ; bit 7: vicviper_attacks_4_3
-    BMI      :+
-    TYA
-    ADC      #$3F                   ; (carry set) $80 + M - $40
-:   STA      WV_T0
-    LDA      $98
-    CMP      WV_T0
-    RTS
-
 ; Level select (the component level_select): the gameplay state's test of the next stage ($96A5,
 ; in place of LDA #$10 / AND $1B, 5 cycles, the site's JSR 6 and its NOP 2: a debt of 3). Select while flying
 ; ($1B = $8x) sets $1B bit 4, as the stage's end after its boss does ($9926: $1B = $90): the next
@@ -2668,8 +2621,7 @@ HOOKS = [
 # draw's end (LDA $19; CMP #$04). The ship's attacks into the margins (vicviper_attacks_4_3
 # off, its bit 7 read by the code): the shots' right edge (straight and double: STA $0363,X;
 # CMP #$F8, its BCC kept; the laser: STA $0363,X; BCS; CMP #$F0, its BCS kept; the missiles:
-# STA $0363,X; BCS; CMP #$F8, its BCC kept), the hit loop's start (LDX #$08; STX $A8), the
-# column draw's bound (LDA $98; CMP #$80, its BCC kept: drawn further ahead for the margin shots).
+# STA $0363,X; BCS; CMP #$F8, its BCC kept), the hit loop's start (LDX #$08; STX $A8).
 MARGIN = [
     (0x9A64, lambda p, s: jsr(p(0xA2C0)), lambda p, s: jsr(s['wide_spawn'])),
     (0x968E, lambda p, s: jsr(p(0xA2C0)), lambda p, s: jsr(s['wide_spawn'])),
@@ -2686,7 +2638,6 @@ MARGIN = [
     (0xA1CD, '9d 63 03 b0 04 c9 f8 90 08',
      lambda p, s: jsr(s['wide_shot3']) + nops(4) + branch(0x90, p(0xA1D4), p(0xA1DE))),
     (0xBFE2, 'a2 08 86 a8', lambda p, s: jsr(s['wide_ghits'])),
-    (0x9DA9, 'a5 98 c9 80', lambda p, s: jsr(s['wide_ahead'])),
 ]
 # Spawns at the edge (margin_edge_spawns): the boss phase's generator's x (LDA #$F0; STA
 # $036C,X; RTS).
@@ -2733,7 +2684,7 @@ BUILDS = {
         0xAEF1: 0xAEEB, 0xAEF8: 0xAEF2, 0xC1BF: 0xC1B9, 0xC1D6: 0xC1D0, 0xC24B: 0xC245,
         0xC250: 0xC24A, 0xC290: 0xC28A, 0xC295: 0xC28F, 0xC2C1: 0xC2BB, 0xC2C4: 0xC2BE,
         0xC686: 0xC680, 0xC6C4: 0xC6BE, 0xED02: 0xECFC, 0xB253: 0xB24D,
-        0xA1CD: 0xA1C7, 0xBE93: 0xBE8D, 0x9DA9: 0x9DA3}, (0x8D91, 0x8E91)),
+        0xA1CD: 0xA1C7, 0xBE93: 0xBE8D}, (0x8D91, 0x8E91)),
     JAPAN_CRC: ('Gradius (Japan)', 'ntsc', {
         0x80A1: 0x80A1, 0x80B0: 0x80B0, 0x8641: 0x864A, 0x8AAC: 0x8AD2, 0x8B8D: 0x8BB3,
         0x968E: 0x9651, 0x96A5: 0x9668, 0x96A9: 0x966C, 0x96CF: 0x9692, 0x9A64: 0x9A27,
@@ -2741,7 +2692,7 @@ BUILDS = {
         0xAEF1: 0xAEB4, 0xAEF8: 0xAEBB, 0xC1BF: 0xC182, 0xC1D6: 0xC199, 0xC24B: 0xC20E,
         0xC250: 0xC213, 0xC290: 0xC253, 0xC295: 0xC258, 0xC2C1: 0xC284, 0xC2C4: 0xC287,
         0xC686: 0xC649, 0xC6C4: 0xC687, 0xED02: 0xED30, 0xB253: 0xB216,
-        0xA1CD: 0xA190, 0xBE93: 0xBE56, 0x9DA9: 0x9D6C}, (0x8D61, 0x8E61)),
+        0xA1CD: 0xA190, 0xBE93: 0xBE56}, (0x8D61, 0x8E61)),
 }
 
 
