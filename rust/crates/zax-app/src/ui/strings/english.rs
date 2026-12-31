@@ -31,9 +31,9 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     (keys::MENU_MOVIES, "Play a movie"),
     (keys::WINDOW_MOVIE_NOTE, "Note on this frame"),
     (keys::MOVIE_NOTE_WRITE, "Write"),
-    (keys::WINDOW_ROMS_FOLDER, "ROM folder of the console mode"),
+    (keys::WINDOW_ROMS_FOLDER, "ROM folder of the console list"),
     (keys::BUTTON_BROWSE, "Browse..."),
-    (keys::ROMS_FOLDER_HINT, "The games the console mode lists. Empty: {0}"),
+    (keys::ROMS_FOLDER_HINT, "The games the console list shows. Empty: {0}"),
     (keys::SLOT_QUICK, "Quick state"),
     (keys::SLOT_AUTO, "Auto save"),
     (keys::SLOT_PREFIX, "Slot"),
@@ -357,7 +357,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("cmd.ui.cancel_modal", "Close the modal window"),
     ("cmd.ui.toggle_debug_overlay", "Statistics panel"),
     ("cmd.ui.close_windows", "Close the windows"),
-    ("cmd.ui.toggle_console", "Console mode"),
+    ("cmd.ui.toggle_console", "Console menu"),
     ("cmd.ui.save_states", "Save a state…"),
     ("cmd.ui.load_states", "Load a state…"),
     // RO-2 part 1: the entry names the feature, the menu it is in no longer does.
@@ -1965,7 +1965,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ),
     (
         "detail.ui.roms_folder",
-        "Which folder the console mode lists games from. Empty means the roms folder beside your \
+        "Which folder the console list shows games from. Empty means the roms folder beside your \
          Zaxnes data, which is what the field shows in grey, and the --roms option on the command \
          line wins over both. It is written when you press Enter or leave the field; the button \
          beside it opens a folder picker. Nothing else in Zaxnes reads it.",
@@ -3188,7 +3188,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.handheld.hint.order", "Higher / lower"),
     ("controls.handheld.hint.copy", "Copy"),
     ("controls.handheld.window", "Controls window of the desktop..."),
-    ("controls.handheld.window.help", "Leaves the console mode for the Controls window: the keys of the keyboard, the test of a device, the search of a shortcut."),
+    ("controls.handheld.window.help", "Opens the Controls window of the menu bar: the keys of the keyboard, the test of a device, the search of a shortcut."),
     ("controls.handheld.pad_type", "Pad type"),
     ("controls.handheld.scope.help", "Every pad of the type, or one connected pad: what is changed for one pad is its exception."),
     ("controls.handheld.type_only", "Belongs to the type: set it for every pad of a type that has a mapping."),

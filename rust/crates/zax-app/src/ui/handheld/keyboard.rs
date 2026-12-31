@@ -73,6 +73,9 @@ pub struct KeyboardPad {
     /// While a text field of the list types (its filter, owner request): only the arrows and
     /// the pages press buttons, every other key types.
     text_entry: bool,
+    /// Whether Tab is the menu button: on a handheld; not on the desktop, where Tab is the
+    /// fast forward and F1 the menu (owner request, 2026-12-31).
+    menu_tab: bool,
 }
 
 impl KeyboardPad {
@@ -82,6 +85,21 @@ impl KeyboardPad {
         Self {
             held: [false; PadButton::ALL.len()],
             text_entry: false,
+            menu_tab: true,
+        }
+    }
+
+    /// Whether Tab is the menu button (true on a handheld, false on the desktop).
+    pub const fn set_menu_tab(&mut self, menu_tab: bool) {
+        self.menu_tab = menu_tab;
+    }
+
+    /// Takes the keyboard over as it is: the keys already held press nothing, until they are
+    /// let go and pressed again (the desktop's F1 that opened the menu must not close it, the
+    /// Enter that launched a game must not press A on the list).
+    pub fn take_over(&mut self, bindings: &InputBindings, keyboard: &dyn KeyboardDevice) {
+        for (index, button) in PadButton::ALL.into_iter().enumerate() {
+            self.held[index] = Self::is_down(button, bindings, keyboard, false, self.menu_tab);
         }
     }
 
@@ -126,9 +144,9 @@ impl KeyboardPad {
         for (index, button) in PadButton::ALL.into_iter().enumerate() {
             let down = if self.text_entry {
                 TEXT_ENTRY_BUTTONS.contains(&button)
-                    && Self::is_down(button, bindings, keyboard, true)
+                    && Self::is_down(button, bindings, keyboard, true, self.menu_tab)
             } else {
-                Self::is_down(button, bindings, keyboard, typing)
+                Self::is_down(button, bindings, keyboard, typing, self.menu_tab)
                     || PRINTED
                         .iter()
                         .any(|&(target, letter)| target == button && printed.contains(&letter))
@@ -156,12 +174,14 @@ impl KeyboardPad {
         bindings: &InputBindings,
         keyboard: &dyn KeyboardDevice,
         typing: bool,
+        menu_tab: bool,
     ) -> bool {
         let fixed = FIXED
             .iter()
             .filter(|(target, _)| *target == button)
             .flat_map(|(_, keys)| keys.iter())
             .filter(|key| !(typing && LETTERS.contains(key)))
+            .filter(|key| menu_tab || **key != Key::Tab)
             .any(|key| keyboard.is_down(*key as i32));
         fixed
             || CONFIGURED
@@ -229,6 +249,27 @@ mod tests {
         assert!(pad.is_held(PadButton::B) && pad.is_held(PadButton::Menu));
         keyboard_pad.release(&mut pad);
         assert!(!pad.is_held(PadButton::B));
+    }
+
+    /// Owner request (2026-12-31): taken over, the keys already held press nothing; on the
+    /// desktop, Tab is not the menu.
+    #[test]
+    fn a_take_over_presses_nothing_and_the_desktop_tab_is_no_menu() {
+        let (mut keyboard_pad, mut pad) = (KeyboardPad::new(), PadState::new());
+        let (bindings, keys) = (InputBindings::new(), Keys(RefCell::default()));
+        keys.hold(&[Key::F1, Key::Enter]);
+        keyboard_pad.take_over(&bindings, &keys);
+        keyboard_pad.update(&mut pad, &bindings, &keys, false);
+        assert!(!pad.is_held(PadButton::Menu) && !pad.is_held(PadButton::A));
+        keys.hold(&[]);
+        keyboard_pad.update(&mut pad, &bindings, &keys, false);
+        keyboard_pad.set_menu_tab(false);
+        keys.hold(&[Key::Tab]);
+        keyboard_pad.update(&mut pad, &bindings, &keys, false);
+        assert!(!pad.is_held(PadButton::Menu));
+        keys.hold(&[Key::F1]);
+        keyboard_pad.update(&mut pad, &bindings, &keys, false);
+        assert!(pad.was_pressed(PadButton::Menu));
     }
 
     /// Owner request: a letter of the pad presses nothing with Shift (it jumps on the list), and

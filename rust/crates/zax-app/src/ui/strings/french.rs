@@ -30,9 +30,9 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     (keys::MENU_MOVIES, "Lire un film"),
     (keys::WINDOW_MOVIE_NOTE, "Note sur cette frame"),
     (keys::MOVIE_NOTE_WRITE, "Écrire"),
-    (keys::WINDOW_ROMS_FOLDER, "Dossier des ROM du mode console"),
+    (keys::WINDOW_ROMS_FOLDER, "Dossier des ROM de la liste console"),
     (keys::BUTTON_BROWSE, "Parcourir…"),
-    (keys::ROMS_FOLDER_HINT, "Les jeux que liste le mode console. Vide : {0}"),
+    (keys::ROMS_FOLDER_HINT, "Les jeux que montre la liste console. Vide : {0}"),
     (keys::SLOT_QUICK, "État rapide"),
     (keys::SLOT_AUTO, "Sauvegarde auto"),
     (keys::SLOT_PREFIX, "Emplacement"),
@@ -307,7 +307,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("cmd.ui.cancel_modal", "Fermer la fenêtre modale"),
     ("cmd.ui.toggle_debug_overlay", "Panneau de statistiques"),
     ("cmd.ui.close_windows", "Fermer les fenêtres"),
-    ("cmd.ui.toggle_console", "Mode console"),
+    ("cmd.ui.toggle_console", "Menu console"),
     ("cmd.ui.save_states", "Sauvegarder un état…"),
     ("cmd.ui.load_states", "Charger un état…"),
     // RO-2 part 1 : l'entrée nomme la fonction, le menu qui la porte ne la nomme plus.
@@ -1953,7 +1953,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ),
     (
         "detail.ui.roms_folder",
-        "Dans quel dossier le mode console liste les jeux. Vide signifie le dossier roms à côté de \
+        "Dans quel dossier la liste console prend les jeux. Vide signifie le dossier roms à côté de \
          vos données Zaxnes, ce que le champ montre en gris, et l'option --roms de la ligne de \
          commande l'emporte sur les deux. Il est écrit quand vous appuyez sur Entrée ou quittez le \
          champ ; le bouton à côté ouvre un sélecteur de dossier. Rien d'autre dans Zaxnes ne le lit.",
@@ -3181,7 +3181,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.handheld.hint.order", "Monter / descendre"),
     ("controls.handheld.hint.copy", "Copier"),
     ("controls.handheld.window", "Fenêtre Contrôles du bureau..."),
-    ("controls.handheld.window.help", "Quitte le mode console pour la fenêtre Contrôles : les touches du clavier, le test d'un périphérique, la recherche d'un raccourci."),
+    ("controls.handheld.window.help", "Ouvre la fenêtre Contrôles de la barre de menus : les touches du clavier, le test d'un périphérique, la recherche d'un raccourci."),
     ("controls.handheld.pad_type", "Type de manette"),
     ("controls.handheld.scope.help", "Tous les pads du type, ou un pad branché : ce qui est changé pour un pad est son exception."),
     ("controls.handheld.type_only", "Appartient au type : à régler pour tous les pads d'un type qui a un mappage."),
