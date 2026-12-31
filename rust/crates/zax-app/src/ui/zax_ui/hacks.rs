@@ -8,7 +8,7 @@ use imgui::{Condition, StyleColor, Ui, WindowFlags};
 use super::{centre, ZaxUi};
 use crate::application::AppHost;
 use crate::ui::handheld::compat::Tone;
-use crate::ui::handheld::hacks::HackRow;
+use crate::ui::handheld::hacks::{HackRow, HacksModel};
 use crate::ui::{keys, strings};
 
 impl ZaxUi {
@@ -46,24 +46,27 @@ impl ZaxUi {
                     None => ui.text_wrapped(strings::get(keys::HACKS_NONE)),
                 }
             }
+            let mut last_group = None;
             for (index, row) in hacks.rows().into_iter().enumerate() {
                 let _id = ui.push_id_usize(index);
                 let label = hacks.label(row);
-                // The options of the patch come under those of the widescreen.
-                if matches!(row, HackRow::PatchOption(0)) {
-                    ui.separator();
+                // The options of the patch come under those of the widescreen, as the options
+                // window has them; the game's own ones under a line (owner, 2026-12-31).
+                if let Some(group) = hacks.group(row) {
+                    if last_group != Some(group) {
+                        ui.separator();
+                        last_group = Some(group);
+                    }
                 }
                 match row {
-                    HackRow::Force
-                    | HackRow::Widescreen
-                    | HackRow::Advanced
-                    | HackRow::PatchOption(_) => {
+                    HackRow::Force | HackRow::Widescreen | HackRow::Advanced => {
                         let mut on = hacks.is_on(row);
                         if ui.checkbox(&label, &mut on) {
                             hacks.step(row, 1);
                             changed = true;
                         }
                     }
+                    HackRow::PatchOption(_) => changed |= patch_option(ui, hacks, row, &label),
                     HackRow::Compatibility => {
                         // How the hack fits this ROM: the summary, the detail under it.
                         let header = format!("{label}: {}###compat", hacks.value_text(row));
@@ -110,4 +113,24 @@ impl ZaxUi {
             self.hacks = None;
         }
     }
+}
+
+/// An option of the patch: indented and greyed as the options window has it. Whether it changed.
+fn patch_option(ui: &Ui, hacks: &mut HacksModel, row: HackRow, label: &str) -> bool {
+    #[allow(clippy::cast_precision_loss)] // A few levels.
+    let indent = hacks.indent(row) as f32 * 20.0;
+    if indent > 0.0 {
+        ui.indent_by(indent);
+    }
+    let disabled = ui.begin_disabled(hacks.parent_off(row));
+    let mut on = hacks.is_on(row);
+    let changed = ui.checkbox(label, &mut on);
+    if changed {
+        hacks.step(row, 1);
+    }
+    drop(disabled);
+    if indent > 0.0 {
+        ui.unindent_by(indent);
+    }
+    changed
 }

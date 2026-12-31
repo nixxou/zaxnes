@@ -1132,7 +1132,8 @@ impl HandheldUi {
                     (false, _) => DIM,
                 };
                 RowSpec::Row {
-                    left: hacks.label(*row),
+                    // The indent of the options window (owner, 2026-12-31).
+                    left: format!("{}{}", "   ".repeat(hacks.indent(*row)), hacks.label(*row)),
                     badges: Vec::new(),
                     right: format!("< {} >", hacks.value_text(*row)),
                     colour,

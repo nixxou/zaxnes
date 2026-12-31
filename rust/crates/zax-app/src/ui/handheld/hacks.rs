@@ -45,6 +45,31 @@ pub enum HackRow {
 /// 16:9.
 const RATIOS: [i32; 4] = [1, 2, 3, 4];
 
+/// The widescreen's options the options window offers for every game, in its order, with its
+/// indent (the widescreen itself at 0).
+const WIDESCREEN_ORDER: [(&str, usize); 8] = [
+    ("margin_enemies", 1),
+    ("attacks_4_3", 2),
+    ("margin_freeze", 2),
+    ("margin_freeze_tint", 3),
+    ("margin_freeze_slotless", 3),
+    ("margin_edge_spawns", 1),
+    ("margin_reserve", 1),
+    ("no_slowdown", 1),
+];
+
+/// The hacks the options window offers for every game, in its order.
+const AID_ORDER: [(&str, usize); 3] = [("invincible", 0), ("level_select", 0), ("smooth_scroll", 0)];
+
+/// The key of the options window an option follows: one for every game's `<hero>_attacks_4_3`.
+fn option_common_key(key: &str) -> &str {
+    if key.ends_with("attacks_4_3") {
+        "attacks_4_3"
+    } else {
+        key
+    }
+}
+
 /// What the hacks screen shows (owner request: the widescreen and the hacks apart).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HacksView {
@@ -176,6 +201,67 @@ impl HacksModel {
             (Some(patch), Some((option, _))) => patch.is_aid(option.key),
             _ => false,
         }
+    }
+
+    /// Where option `index` of the patch goes (owner request, 2026-12-31): the options the
+    /// options window offers for every game first, in its order and with its indent, those of
+    /// the game alone under them. The group (the widescreen's, its extra ones, the hacks, their
+    /// extra ones), the order in the group and the indent.
+    #[must_use]
+    pub fn option_place(&self, index: usize) -> (u8, usize, usize) {
+        let Some((option, _)) = self.patch_options.get(index) else {
+            return (u8::MAX, index, 0);
+        };
+        let aid = self.is_aid_option(index);
+        let order: &[(&str, usize)] = if aid { &AID_ORDER } else { &WIDESCREEN_ORDER };
+        let known = order
+            .iter()
+            .position(|(key, _)| option_common_key(option.key) == *key);
+        match (aid, known) {
+            (false, Some(at)) => (0, at, order[at].1),
+            (false, None) => (1, index, 1),
+            (true, Some(at)) => (2, at, order[at].1),
+            (true, None) => (3, index, 0),
+        }
+    }
+
+    /// The indent of `row`: that of the options window for an option it offers.
+    #[must_use]
+    pub fn indent(&self, row: HackRow) -> usize {
+        match row {
+            HackRow::PatchOption(index) => self.option_place(index).2,
+            _ => 0,
+        }
+    }
+
+    /// The group of `row` (see [`Self::option_place`]); none for the rows of the widescreen
+    /// itself and the compatibility.
+    #[must_use]
+    pub fn group(&self, row: HackRow) -> Option<u8> {
+        match row {
+            HackRow::PatchOption(index) => Some(self.option_place(index).0),
+            _ => None,
+        }
+    }
+
+    /// Whether `row` hangs on an option that is off, as the options window greys it: the
+    /// attacks and the sleep on the margins' enemies, the grey and the slots on the sleep.
+    #[must_use]
+    pub fn parent_off(&self, row: HackRow) -> bool {
+        let HackRow::PatchOption(index) = row else {
+            return false;
+        };
+        let Some((option, _)) = self.patch_options.get(index) else {
+            return false;
+        };
+        let parent = match option_common_key(option.key) {
+            "attacks_4_3" | "margin_freeze" => "margin_enemies",
+            "margin_freeze_tint" | "margin_freeze_slotless" => "margin_freeze",
+            _ => return false,
+        };
+        self.patch_options
+            .iter()
+            .any(|(other, on)| other.key == parent && !on)
     }
 
     /// Whether the widescreen is on as one press puts it: on, in its advanced mode for a game
@@ -389,7 +475,12 @@ impl HacksModel {
             if self.view == HacksView::Widescreen {
                 return rows;
             }
-            rows.extend((0..self.patch_options.len()).map(HackRow::PatchOption));
+            let mut options: Vec<usize> = (0..self.patch_options.len()).collect();
+            options.sort_by_key(|&index| {
+                let (group, order, _) = self.option_place(index);
+                (group, order)
+            });
+            rows.extend(options.into_iter().map(HackRow::PatchOption));
             return rows;
         }
         if !self.capable {
@@ -421,16 +512,22 @@ impl HacksModel {
         // pack, which apply without it.
         let all = !advanced_patch || self.advanced_on();
         let patch = self.patch();
-        rows.extend(
-            self.patch_options
-                .iter()
-                .enumerate()
-                .filter(|(_, (option, _))| {
-                    let aid = patch.is_some_and(|patch| patch.is_aid(option.key));
-                    (all || aid) && if aid { fits(option.key) } else { widescreen }
-                })
-                .map(|(index, _)| HackRow::PatchOption(index)),
-        );
+        let mut options: Vec<usize> = self
+            .patch_options
+            .iter()
+            .enumerate()
+            .filter(|(_, (option, _))| {
+                let aid = patch.is_some_and(|patch| patch.is_aid(option.key));
+                (all || aid) && if aid { fits(option.key) } else { widescreen }
+            })
+            .map(|(index, _)| index)
+            .collect();
+        // In the order of the options window, the game's own options under them.
+        options.sort_by_key(|&index| {
+            let (group, order, _) = self.option_place(index);
+            (group, order)
+        });
+        rows.extend(options.into_iter().map(HackRow::PatchOption));
         rows.extend(self.compat.is_some().then_some(HackRow::Compatibility));
         // The widescreen or the hacks apart (owner request).
         let aid = |row: &HackRow| matches!(row, HackRow::PatchOption(index) if self.is_aid_option(*index));
@@ -963,18 +1060,49 @@ mod tests {
                 HackRow::Ratio,
                 HackRow::Margin,
                 HackRow::Advanced,
+                // In the options window's order (owner, 2026-12-31): the widescreen's, its
+                // extra ones, then the hacks.
                 HackRow::PatchOption(0),
-                HackRow::PatchOption(1),
-                HackRow::PatchOption(2),
-                HackRow::PatchOption(3),
+                HackRow::PatchOption(6),
                 HackRow::PatchOption(4),
                 HackRow::PatchOption(5),
-                HackRow::PatchOption(6),
+                HackRow::PatchOption(2),
+                HackRow::PatchOption(1),
+                HackRow::PatchOption(3),
                 HackRow::Compatibility,
             ]
             .as_slice(),
             hacks.rows().as_slice()
         );
+        let keys: Vec<_> = hacks
+            .rows()
+            .into_iter()
+            .filter_map(|row| match row {
+                HackRow::PatchOption(index) => Some(hacks.patch_options()[index].0.key),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            [
+                "margin_enemies",
+                "megaman_attacks_4_3",
+                "margin_freeze",
+                "margin_freeze_tint",
+                "no_slowdown",
+                "invincible",
+                "smooth_scroll"
+            ]
+            .as_slice(),
+            keys.as_slice()
+        );
+        // The options window's indent: the attacks and the sleep under the margins' enemies.
+        let indents: Vec<_> = hacks
+            .rows()
+            .into_iter()
+            .filter(|row| matches!(row, HackRow::PatchOption(_)))
+            .map(|row| hacks.indent(row))
+            .collect();
+        assert_eq!([1, 2, 2, 3, 1, 0, 0].as_slice(), indents.as_slice());
         assert!(!hacks.widescreen_on());
         assert_eq!(0, hacks.own().len());
         hacks.toggle_widescreen();
