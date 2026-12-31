@@ -67,6 +67,26 @@ const KIND_BREAKABLE: u8 = 4;
 /// How many of a row's 32 centre columns must show the map's tile with its palette.
 const CENTRE_MATCHES: usize = 24;
 
+/// The scene the interrupts draw (`$6A`): 7 is the jet flying over the ground at a stage's end
+/// (bank `$0C` `$87F8`), a band of its own scroll (`$071A`, from `$0791`, `$F927`) shown from
+/// nametable row 7 (`$F95C`) between the sky and the ground.
+const IRQ_SCENE: u16 = 0x006A;
+const SCENE_JET: u8 = 7;
+/// The jet's four tile rows in the band (`$2100`, bank `$0C` `$88E2`).
+const JET_FIRST_ROW: i32 = 8;
+/// The step of the stage's end (`$ED`, bank `$0C` `$87AC`): from step 4 on (`$897C`) the game
+/// blanks the jet's rows, one a frame, and leaves the scene.
+const END_STEP: u16 = 0x00ED;
+const END_STEP_BLANKED: u8 = 4;
+/// The jet's picture (bank `$0C`): for each of its 16 columns, the tile of each of its four rows
+/// (`$89D8`, `$89E8`, `$89F8`, `$8A08`, read at `$8919`); column 15 is blank.
+const JET_BANK: usize = 0x0C;
+const JET_TILES: [u16; 4] = [0x89D8, 0x89E8, 0x89F8, 0x8A08];
+const JET_COLUMNS: i32 = 15;
+/// The band's plane column `c` (signed, from the band's own scroll's) holds the jet's column
+/// `c + 4` (`$88FC`: the column `($0791 + $28) / 8` written at plane column `$0791 / 8 + 1`).
+const JET_COLUMN_SHIFT: i32 = 4;
+
 impl MarginDecoder for GiJoe {
     fn decode_row(
         &self,
@@ -117,6 +137,38 @@ impl MarginDecoder for GiJoe {
                     })
                     .count()
             };
+            // During the jet's scene the game moves the camera round within one screen (bank
+            // `$0C` `$87A6`: `$CB` and `$57` count on, `$CC` stays) and writes no column: the
+            // nametables (both the same) keep the 256 pixels of the map they held when it began
+            // (the second half of the camera's screen and the first of the next, at stage 1-1's
+            // end), shown round and round. A row is the playfield's when each of its centre
+            // columns shows the map at its place or a screen to either side, and its margins are
+            // that ring again, not the map around the camera.
+            if playfield && memory.ram(IRQ_SCENE) == SCENE_JET {
+                let left_column = near >> 3;
+                let shown = (0..32)
+                    .filter(|&column| {
+                        [-32, 0, 32].iter().any(|screen| {
+                            map.tile(memory, left_column + column + screen, tile_row, ring)
+                                .is_some_and(|(tile, palette)| {
+                                    (memory.nametable)(nametable_address(*row, column)) == tile
+                                        && attribute_of(memory, *row, column) == palette
+                                })
+                        })
+                    })
+                    .count();
+                if shown < CENTRE_MATCHES {
+                    continue;
+                }
+                for column in &mut *columns {
+                    out.push(DecodedTile {
+                        column,
+                        tile: (memory.nametable)(nametable_address(*row, column)),
+                        palette: attribute_of(memory, *row, column),
+                    });
+                }
+                return true;
+            }
             // The nametable bit of the scroll the game keeps (`$54`) is not always the one the
             // frame was drawn with as the camera crosses a 256-pixel boundary (the PPU's own
             // across the row, the RAM's a frame apart): the place one screen either side is
@@ -140,6 +192,7 @@ impl MarginDecoder for GiJoe {
             }
             return true;
         }
+        jet_band(memory, *row, columns, out);
         true
     }
 
@@ -155,6 +208,55 @@ impl MarginDecoder for GiJoe {
 
     fn redrawn_right_columns(&self) -> i32 {
         1
+    }
+}
+
+/// The jet's band (scene 7, see [`SCENE_JET`]): the game keeps it in one nametable's width, the
+/// jet's columns written one at a time as they pass the screen's left edge (bank `$0C` `$88C3`,
+/// one column of four tiles each time the band's scroll `$0791` crosses 8 pixels) and blanked
+/// there as the jet goes back (`$890C`, column 15), so that nothing of it comes round on the
+/// right. Past the left edge the nametable holds none of the jet, whose rear is an object drawn
+/// in the margin: the margin showed the object, then a black bar up to the 4:3 edge (owner's
+/// movie mv1, 2026-12-31). The jet's columns are drawn from the game's own picture at the place
+/// the game writes them, the band's scroll taken from the row (the game's sine swing, -72 to 88,
+/// signed); the band's other columns of the margins are empty (one rock, nothing round the
+/// ring), its centre columns the nametable's.
+fn jet_band(
+    memory: &DecoderMemory<'_>,
+    row: BackgroundRow,
+    columns: &mut dyn Iterator<Item = i32>,
+    out: &mut Vec<DecodedTile>,
+) {
+    let line = i32::from(row.coarse_y()) - JET_FIRST_ROW;
+    if memory.ram(IRQ_SCENE) != SCENE_JET
+        || memory.ram(END_STEP) >= END_STEP_BLANKED
+        || !(0..4).contains(&line)
+    {
+        return;
+    }
+    let scroll = row.ring_x() & 0xFF;
+    let scroll = if scroll >= 0x80 { scroll - 0x100 } else { scroll };
+    let first = scroll.div_euclid(8) + JET_COLUMN_SHIFT;
+    #[allow(clippy::cast_sign_loss)] // 0..4.
+    let table = usize::from(JET_TILES[line as usize] - 0x8000) + JET_BANK * 0x2000;
+    for column in columns {
+        let jet = first + column;
+        let tile = if (0..JET_COLUMNS).contains(&jet) {
+            #[allow(clippy::cast_sign_loss)] // 0..15.
+            let Some(&tile) = memory.prg_rom.get(table + jet as usize) else {
+                continue;
+            };
+            tile
+        } else if (0..32).contains(&column) {
+            (memory.nametable)(nametable_address(row, column))
+        } else {
+            continue;
+        };
+        out.push(DecodedTile {
+            column,
+            tile,
+            palette: attribute_of(memory, row, column),
+        });
     }
 }
 
