@@ -86,6 +86,9 @@ const EDGE_MATCHES: usize = 5;
 const SOLID_MIN: usize = 3;
 /// The tile of the sprites hiding the right edge's column.
 const MASK_TILE: u8 = 0x0F;
+/// The centre's first columns redrawn (`Tmnt::redrawn_left_columns`): the masked one and the
+/// three beside it, a 32-pixel cell of attribute bytes.
+const REDRAWN_LEFT: i32 = 4;
 
 /// One group of four drawn columns: their tiles on the 60 rows of the two screens down, and the
 /// group's attribute bytes on the 16 rows of 32-pixel cells.
@@ -198,11 +201,19 @@ impl MarginDecoder for Tmnt {
         } else {
             matching == edges.len()
         };
-        if !accepted {
-            return true;
-        }
+        // A row kept out (title, status bar, information screen) has empty margins. The centre's
+        // redrawn columns keep the nametable's tiles: the map's colours only where the map has
+        // the tile the nametable shows (not in a row kept out, nor on a transition's frame, the
+        // nametables half rewritten).
         for column in columns {
-            if let Some((tile, palette)) = tile_at(left + column) {
+            let decoded = accepted.then(|| tile_at(left + column)).flatten();
+            let tile = if (1..REDRAWN_LEFT).contains(&column) {
+                let own = shown(column);
+                Some(decoded.filter(|decoded| decoded.0 == own.0).unwrap_or(own))
+            } else {
+                decoded
+            };
+            if let Some((tile, palette)) = tile {
                 out.push(DecodedTile {
                     column,
                     tile,
@@ -216,6 +227,20 @@ impl MarginDecoder for Tmnt {
     /// The game hides its leftmost 8 pixels, where its ring keeps the column it draws next.
     fn decodes_masked_column(&self) -> bool {
         true
+    }
+
+    /// On the overworld the colours of a 16-pixel block go into the RAM copy `$05C0` of the
+    /// attribute bytes as each of its two columns is drawn, and the attribute bytes are sent
+    /// only with a column at a 16-pixel boundary (`$DB4A`): scrolling left, the column coming in
+    /// at the left edge shares its 32-pixel cell with the columns beside it, which show their
+    /// own tiles in the colours of the cell's byte as it stands, for a few frames (a grey wall in
+    /// the water's blue on the overworld of area 1, owner's movie mv5 of 2026-12-31, frames 861
+    /// to 866, the column at x 40 with the camera from x 36 down to x 30; the sewers show the
+    /// like, frames 1917 and 2394). The original shows it too, at the screen's left edge; in a
+    /// wide picture it stands between the left margin and the centre. Screen columns 0 to 3
+    /// (the cell) are redrawn: the map's colours where the map has the nametable's tile.
+    fn redrawn_left_columns(&self) -> i32 {
+        REDRAWN_LEFT
     }
 
     /// The game hides the column it draws at the screen's right edge under 15 sprites of tile
