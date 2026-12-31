@@ -180,7 +180,7 @@ frame run ahead already takes the latency.
 
 | Option | Choices |
 |---|---|
-| Widescreen (games with a widescreen hack) | enabled, disabled |
+| Widescreen (games with a widescreen hack) | disabled, enabled |
 | Widescreen ratio | 16:9, 16:10, 3:2, 21:9 |
 | Widescreen advanced mode | enabled, disabled |
 | Widescreen extra margin | 0% to 300%: the margins and the height that much larger, so that the 3D objects at the edges are whole |

@@ -26,7 +26,7 @@ the RG35XX family, on muOS, Knulli or ROCKNIX).
 
 And even without the 3D, it's a solid NES emulator:
 
-- **Widescreen.** About 20 games show more of the level past the edges of the screen, like
+- **Widescreen.** More than 80 games show more of the level past the edges of the screen, like
   *Super Mario Bros. 3*, *Zelda II*, *Metroid* and the six *Mega Man*. ([details](#widescreen))
 - **Accurate.** It's cycle accurate: compared cycle by cycle with a transistor-level simulation
   of the NES chips, its timing matches. Where the two still differ, tests made on real consoles
@@ -110,20 +110,72 @@ works in 2D and in 3D.
 
 Games supported so far:
 
-- *Adventure Island*
+- *Adventure Island, Adventure Island II*
+- *Batman*
+- *Battle of Olympus*
+- *Bionic Commando*
+- *Blades of Steel*
 - *Blaster Master*
-- *Castlevania*
+- *Bucky O'Hare*
+- *Castlevania, Castlevania II, Castlevania III*
+- *Chip 'n Dale Rescue Rangers*
+- *City Connection*
+- *Clash at Demonhead*
+- *Contra, Super C (and Probotector I and II)*
+- *Crystalis*
+- *Darkwing Duck*
+- *Destiny of an Emperor*
+- *Double Dragon, Double Dragon II*
+- *Dragon Warrior I to IV (Dragon Quest II to IV in Japanese)*
+- *DuckTales, DuckTales 2*
 - *Excitebike*
 - *Faxanadu*
+- *Felix the Cat*
 - *Final Fantasy*
+- *G.I. Joe*
+- *Gargoyle's Quest II*
+- *Gauntlet*
+- *Ghosts'n Goblins*
+- *Goonies, Goonies II*
+- *Gradius*
+- *Gremlins 2*
+- *Ice Hockey*
+- *Iron Sword: Wizards & Warriors II*
+- *Jackie Chan's Action Kung Fu*
+- *Journey to Silius*
+- *Kid Icarus*
 - *Kirby's Adventure*
-- *Mega Man*, *Mega Man 2*, *3*, *4*, *5* and *6*
+- *Kung-Fu*
+- *Legacy of the Wizard*
+- *Legend of Kage*
+- *Life Force, Salamander*
+- *Little Nemo*
+- *Little Samson*
+- *Maniac Mansion*
+- *Mega Man 1 to 6*
 - *Metal Force*
+- *Metal Gear*
+- *Metal Storm*
 - *Metroid*
-- *Ninja Gaiden III*
-- *Super Mario Bros.* and *Super Mario Bros. 3*
-- *Zelda II: The Adventure of Link*
-- *FlappyZaxNes* (the game that comes with Zaxnes)
+- *Mighty Final Fight*
+- *Ninja Gaiden I to III*
+- *Nova the Squirrel*
+- *Power Blade*
+- *R.C. Pro-Am*
+- *River City Ransom*
+- *Rygar*
+- *Shadow of the Ninja*
+- *Shatterhand*
+- *StarTropics*
+- *Super Dodge Ball*
+- *Super Mario Bros. 1 to 3, and the SMB3Mix hack*
+- *Tecmo Super Bowl*
+- *Teenage Mutant Ninja Turtles I to III*
+- *Vice: Project Doom*
+- *Willow*
+- *Wizards & Warriors*
+- *The Legend of Zelda, Zelda II*
+- *FlappyZaxNes*
 
 Here's how it works. It isn't a recompilation: the game still runs on the emulated NES. Two
 things make it work:
@@ -141,8 +193,9 @@ Some packs also offer **aids**, set per game or once for all of them in **Option
 Hacks**: no slowdown, invincibility, a level select, and what the enemies in the new margins do
 (move or wait until they're on the original screen, greyed while they wait).
 
-**It's still experimental.** It works through most of these games, but expect glitches here and
-there, mostly at the edges of the screen.
+**It's still experimental**, and off by default since 0.8: turn it on in **Options ? Widescreen &
+Hacks**, or for one game in its **Hacks** window. Expect glitches here and there, mostly at the
+edges of the screen.
 
 On the ROM list, the games that support it carry a **[W]**. **L1** (or the game's options) opens
 its widescreen settings.
