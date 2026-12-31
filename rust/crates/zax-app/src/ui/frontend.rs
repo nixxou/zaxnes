@@ -456,6 +456,10 @@ impl ImguiFrontend {
     /// Carries out what a shortcut, a binding or a menu entry asked of the console mode.
     fn follow_console_request(&mut self, host: &mut AppHost) {
         self.follow_desktop_request(host);
+        // The menu bar's Controls entry opens the desktop's window, over the console's screens
+        // as well (owner 2026-12-31: the bar's entries are the desktop's).
+        self.ui
+            .open_requested_controls(host.current_game_id().is_some());
         let Some(request) = self.ui.take_console_request() else {
             return;
         };
@@ -518,6 +522,29 @@ impl ImguiFrontend {
                 })
             {
                 self.toggle_game_menu(host);
+                return;
+            }
+            // The desktop's shortcuts work over the console's screens too (one interface, owner
+            // 2026-12-31): a key with Ctrl or Alt, and F2 to F12. Ctrl+F stays the list's filter.
+            let control = down(Key::ControlLeft) || down(Key::ControlRight);
+            let alt = down(Key::AltLeft) || down(Key::AltRight);
+            let shift = down(Key::ShiftLeft) || down(Key::ShiftRight);
+            let shortcuts: Vec<Key> = pressed
+                .iter()
+                .copied()
+                .filter(|key| ((control || alt) && *key != Key::F) || is_function_key(*key))
+                .collect();
+            if !binding_capture_active && !self.system_typing && !shortcuts.is_empty() {
+                let modifiers = ShortcutModifiers {
+                    control,
+                    shift,
+                    alt,
+                };
+                self.ui.handle_shortcuts(host, &shortcuts, modifiers);
+                self.follow_console_request(host);
+            }
+            // A combination with Ctrl or Alt is the desktop's, not a press of the pad.
+            if control || alt {
                 return;
             }
         }
@@ -926,9 +953,22 @@ impl ImguiFrontend {
     /// Takes one event of the host.
     pub fn handle_host_event(&mut self, host: &mut AppHost, event: HostEvent) {
         let shown = self.console_shown();
+        // On the desktop, the windows and dialogues a command asks for (the ROM to open, the
+        // options...) are the menu bar's, one interface (owner 2026-12-31); only the profile to
+        // choose for a game of the console's list stays on its screens.
+        let console_event = self.device
+            || matches!(
+                &event,
+                HostEvent::UiRequested {
+                    command: crate::emulation::commands::Command::ChooseProfile,
+                    ..
+                }
+            );
         match (&mut self.handheld, event) {
             (Some(_), HostEvent::LanguageChanged(code)) if shown => self.ui.language_changed(&code),
-            (Some(handheld), event) if shown => handheld.handle_host_event(host, event),
+            (Some(handheld), event) if shown && console_event => {
+                handheld.handle_host_event(host, event);
+            }
             (_, event) => self.ui.handle_host_event(host, event),
         }
     }
@@ -1065,6 +1105,24 @@ fn finger_on_scrollbar(
     *was_down = point.is_some();
     handheld.update_pointer(&input, frame);
     handheld.scroll_dragging()
+}
+
+/// F2 to F12: the function keys of the desktop's shortcuts (F1 is the console menu's).
+const fn is_function_key(key: Key) -> bool {
+    matches!(
+        key,
+        Key::F2
+            | Key::F3
+            | Key::F4
+            | Key::F5
+            | Key::F6
+            | Key::F7
+            | Key::F8
+            | Key::F9
+            | Key::F10
+            | Key::F11
+            | Key::F12
+    )
 }
 
 /// What the mouse did this frame, for the console mode of the desktop.

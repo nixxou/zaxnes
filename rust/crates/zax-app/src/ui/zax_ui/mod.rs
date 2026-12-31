@@ -598,6 +598,14 @@ impl ZaxUi {
         }
     }
 
+    /// Opens the Controls window if it was asked for (the menu bar's entry): at once, so that it
+    /// opens over the console's screens too, where the desktop's frame is not drawn.
+    pub fn open_requested_controls(&mut self, in_game: bool) {
+        if std::mem::take(&mut self.controls_requested) {
+            self.open_controls(in_game);
+        }
+    }
+
     /// Opens the Controls window: on "This game" from a game (`in_game`), on its overview
     /// otherwise (lot CONTROLLER).
     pub fn open_controls(&mut self, in_game: bool) {
