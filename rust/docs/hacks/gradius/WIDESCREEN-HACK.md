@@ -171,17 +171,30 @@ missiles (x `$F8`). With an objects' margin each shot going past that edge is ke
 of the hack (8, `SR_*`, a 16-bit x), the game's slot freed as the original frees it (the ship
 fires as often as in the original). At the hit loop's start (`$BFE2`) the margin shots move by the
 game's steps (7 straight, 12 the laser, 4 right and 4 up the double's, removed above y 16; a missile
-2 along the ground, or half a pixel while it falls 2, removed below y 200; the terrain of the margin
-is not tested, as the game tests it only from its own collision map) and are dropped past the wide
-view (x - 256 at `OM` + 16). Then every shot, the game's on the screen and the margin ones, is
+2 along the ground, or half a pixel while it falls 2, removed below y 200) and are dropped past the
+wide view (x - 256 at `OM` + 16). They meet the terrain as the game's own: the game keeps the
+level's collision map in a ring of 512 pixels of the world (`$0500`-`$06FF`: page 5 or 6 by bit 8
+of the world x, 8 bytes per column of 8 pixels, 2 bits per cell of 8 lines), written with the
+nametables' columns some 144 pixels past the screen's right edge, so it holds the right margin's
+120 pixels (checked: the ring's cells column by column against the nametables at margin 128, the
+mound ahead at screen x 336-392 in both). The test is the game's own `$C3D3`, run with x 0 and the
+camera moved by the shot's 16-bit x (the game's x + 8 + `$3E` loses the carry of x + 8 past `$F7`,
+a column 256 pixels short, which its own shots on the screen never reach). A missile, before each
+move, as `$A17C`-`$A1A2`: a cell under it (y + 4) and none 8 ahead and 8 up, it runs along the
+ground (picture 8); a cell there too, a wall, it is removed; no cell under it, it falls (picture
+`$0A`; stage 5, `$19` = 4, always). The straight, double and laser shots, after the hits, as
+`$C2C4`-`$C2EA` (`$C3AF`): the cell at the shot (the laser's x + 11) removes it, a breakable cell
+(2) is broken by the game's own `$C32F` (the ring's cell cleared, the tile written through the
+VRAM buffer, so the margin's decoder shows the hole) and the laser goes on; the game's stage rule
+kept (no test in stage 5, every other frame in stage 3, none while `$5C` is 2 or more). The
+margin shots do not test stage 5's composites' parts (`$BEF3`): those parts stand on the screen. Then every shot, the game's on the screen and the margin ones, is
 tested against every record whose handler can be hit (bit 7 of `$030C`) with the game's own box
 (`$BFED`-`$C02B`: the shot's x plus `$BFCE`,dir against the record's x below the width `$BFD2`,dir;
 its y plus `$BFD6`,dir less the record's y less one below `$BFDE`,height), the x on 16 bits. A hit
 runs the game's own hit (`$C055`: damage `$046C`, the score `$8463`, the explosion `$BE93` and its
 capsule count, the shot spent but the laser's) on the record lent the slot 9 (`$A9` and Y = 9),
 with `$A8` the shot's slot (a margin shot lent its slot back for the call, that slot's own bytes
-kept and put back; a missile's slot 6-8 doubles the damage as the game's `$C07E` does); the zero
-page's scratch (`$98`-`$9D`, `$A0`-`$A3`, `$A8`-`$AC`) kept. An asleep record hit wakes (A3) and its
+kept and put back; a missile's slot 6-8 doubles the damage as the game's `$C07E` does); the zero page's scratch (`$98`-`$AC`) kept. An asleep record hit wakes (A3) and its
 explosion runs in the margin; a record ended in a margin (killed) has the game's send it stands for
 undone when the game makes it (`seq_cancel`), so a killed enemy is not sent again at x 240. On
 (4:3): none of it, the shots removed at the screen's edge as in the original. The player and the
@@ -334,6 +347,14 @@ All in Zaxnes' headless probe (`probes/zz_new.rs` of the engine) and harness, M 
     Europe and Japan the same); the first frame the RAM differs from the run with it on is 960, a kill
     (the score). With A held at the height of a formation (frames 1030-1060) an enemy at x 262 of the
     screen, in the right margin, is killed and explodes.
+    - The terrain (stage 1, the ship low at the screen's right, A held, the missiles given by `$41` = 1,
+    options 103; the margin shots copied each frame to unused RAM by a test build for the trace): a
+    missile leaving the screen at x `$F9` (frame 2001) runs along the ground in the right margin, 2
+    pixels a frame, and is removed at x `$12D` (frame 2027) by a wall (the bushes), the frame and
+    place a replay of the game's rule on the ring predicts; a straight shot at y `$9A` is removed at x
+    `$154` (frame 2019), the first place the ring has a cell at its height (the volcano's slope).
+    Pictures at frames 2016 and 2028: the missile on the ground at x 277 of the screen, then gone at
+    the bushes. Before the fix the same missile fell through the ground (its move frozen at the edge).
   - `margin_reserve` off: at frame 940, 5 asleep records (the free slots) against 11 with it on, and
     11 with `margin_freeze_slotless`; sends lost to full slots over 9000 frames (freeze off,
     invincible, options 199): 3 with the reserve (frames 4903, 4935, 5287), 11 without it, 10 at margin 0.
@@ -465,7 +486,10 @@ PICS_LO         = $8D9E         ; the builder's pictures: pointers, below $80
 PICS_HI         = $8E9E         ; ... $80 and up
 SHOT_HIT        = $C055         ; a shot's hit on enemy slot Y ($A8 the shot, $A9 the enemy)
 SHOT_TABLES     = $BFCE         ; the shots' hit box by direction: +0 x, +4 width, +8 y; +16 the
-.endif                          ; enemies' heights by $0460
+                                ; enemies' heights by $0460
+TERRAIN         = $C3D3         ; the terrain cell at $A4 (x), $A5 (y) of the screen (the ring $0500)
+BREAK           = $C32F         ; a breakable cell broken (the laser's)
+.endif
 
 ; The ship's shots (9 slots: 0-2 the ship's and its options' first shots, 3-5 their second
 ; (double), 6-8 their missiles): $0123 the picture (0: none), $0163 the direction (0 straight,
@@ -566,11 +590,14 @@ WV_SY           = EXT + $79C
 WV_SW           = EXT + $79D
 WV_SSLOT        = EXT + $79E    ; its game slot
 WV_SREC         = EXT + $79F    ; its margin record ($FF: a game shot)
-WV_HZ           = EXT + $7A0    ; the zero page's scratch kept over a hit (15)
+WV_HZ           = EXT + $7C0    ; the zero page's scratch kept over a hit, $98-$AC (21)
 WV_HS           = EXT + $7B0    ; the game shot slot's own bytes kept over a margin shot's hit (3)
 WV_ROOM         = EXT + $7B3    ; the free game slots counted (margin_reserve off)
 WV_INSH         = EXT + $7B4    ; nonzero over the shadow's step (slot 9 then lent)
 WV_SPENT        = EXT + $7B5    ; the hit shot's picture after the hit (0: spent)
+WV_TX           = EXT + $7B6    ; the x of a terrain test (16 bits)
+WV_TXH          = EXT + $7B7
+WV_ZA           = EXT + $7B8    ; $A0-$A7 kept over the margin shots' terrain tests (8)
 WV_ZP           = EXT + $800    ; the zero page kept over a shadow record's first frame (256)
 WV_T600         = EXT + $900    ; $0600-$06BF kept over the shadow's send (192)
 LENT            = 9             ; the slot a record runs in (the sends try it first)
@@ -1999,8 +2026,10 @@ wide_gedge:
 ; margin ones) is tested against the records with the game's own hit box ($BFCE: x, width, y;
 ; $BFDE the enemy's height) on 16 bits; a hit runs the game's own hit ($C055: damage, score,
 ; explosion $BE93, the shot spent but the laser's) on the record lent the slot 9, the margin shot
-; lent its game slot. An asleep record hit wakes (the game's send of it then undone). On (4:3):
-; nothing of this, the original's removal.
+; lent its game slot. An asleep record hit wakes (the game's send of it then undone). The margin
+; shots meet the terrain as the game's (the collision ring $0500 covers the right margin):
+; missiles follow the ground and end at walls, the other shots end on a cell, the laser breaking
+; breakable cells. On (4:3): nothing of this, the original's removal.
 
 ; The straight and double shots' edge ($A1FA, in place of STA $0363,X / CMP #$F8, the site's JSR,
 ; two NOPs and the game's BCC: a debt of 3 on both paths).
@@ -2095,6 +2124,11 @@ wide_ghits:
     LDA      WIDE_OPTIONS
     AND      #OPT_ATTACKS_4_3
     BNE      @game
+    LDX      #$07
+:   LDA      $A0,X
+    STA      WV_ZA,X
+    DEX
+    BPL      :-
     JSR      shots_move
     LDX      #$08                   ; the game's shots
 @gs:
@@ -2135,6 +2169,12 @@ wide_ghits:
 @mn:
     DEY
     BPL      @ms
+    JSR      shots_terrain
+    LDX      #$07
+:   LDA      WV_ZA,X
+    STA      $A0,X
+    DEX
+    BPL      :-
 @game:
     LDX      #$08
     STX      $A8
@@ -2171,6 +2211,8 @@ shots_move:
     LDA      #$04
     BNE      @add
 @missile:
+    JSR      missile_ground
+    BCS      @drop
     LDA      SR_MODE,Y
     BNE      @ground
     LDA      SR_Y,Y
@@ -2208,7 +2250,166 @@ shots_move:
     STA      SR_USED,Y
 @n:
     DEY
-    BPL      @s
+    BMI      :+
+    JMP      @s
+:   RTS
+
+; The terrain cell at WV_TX/WV_TXH (x of the screen, 16 bits) and $A5 (y): the game's own test
+; ($C3D3) run with x 0 and the camera moved by x (16 bits: the game's x + 8 + $3E drops the carry
+; of x + 8 past $F7, a column 256 pixels short), the ring $0500-$06FF holding 512
+; pixels of the world as the nametables do (the game writes both columns some 144 pixels past the
+; screen's right edge, beyond the margin's 120). A the cell, Z set when none. Keeps Y.
+terrain:
+    LDA      CAMERA
+    PHA
+    CLC
+    ADC      WV_TX
+    STA      CAMERA
+    LDA      CAMERA + 1
+    PHA
+    ADC      WV_TXH
+    STA      CAMERA + 1
+    LDA      #$00
+    STA      $A4
+    STY      WV_T1
+    JSR      hold_on
+    JSR      TERRAIN
+    JSR      hold_off
+    STA      WV_T0
+    LDY      WV_T1
+    PLA
+    STA      CAMERA + 1
+    PLA
+    STA      CAMERA
+    LDA      WV_T0
+    RTS
+
+; The game's stage rule for the shots' terrain ($C2A5): none in stage 5 ($19 = 4), every other
+; frame in stage 3 ($19 = 2, $02 odd), none while $5C is 2 or more ($C04B). Carry set: no test.
+terrain_off:
+    LDA      $5C
+    CMP      #$02
+    BCS      @rts
+    LDA      STAGE
+    CMP      #$04
+    BEQ      @off
+    CMP      #$02
+    CLC
+    BNE      @rts
+    LDA      $02
+    LSR      A
+    BCS      @on
+@off:
+    SEC
+@rts:
+    RTS
+@on:
+    CLC
+    RTS
+
+; A margin missile's ground, before its move, as the game's ($A17C-$A1A2): below it ($A5 its
+; y + 4) no cell, it falls (picture $0A); a cell, then one 8 pixels ahead and 8 up: a wall, the
+; missile removed (carry set); none, it runs along the ground (picture 8). Stage 5: it falls.
+; Margin shot Y; keeps Y.
+missile_ground:
+    LDA      STAGE
+    CMP      #$04
+    BEQ      @fall
+    LDA      SR_Y,Y
+    CLC
+    ADC      #$04
+    STA      $A5
+    LDA      SR_XL,Y
+    STA      WV_TX
+    LDA      SR_XH,Y
+    STA      WV_TXH
+    JSR      terrain
+    BEQ      @fall
+    LDA      $A5
+    SEC
+    SBC      #$08
+    STA      $A5
+    LDA      WV_TX
+    CLC
+    ADC      #$08
+    STA      WV_TX
+    BCC      :+
+    INC      WV_TXH
+:   JSR      terrain
+    BNE      @wall
+    LDA      #$08
+    STA      SR_PIC,Y
+    LDA      #$01
+    BNE      @mode
+@fall:
+    LDA      #$0A
+    STA      SR_PIC,Y
+    LDA      #$00
+@mode:
+    STA      SR_MODE,Y
+    CLC
+    RTS
+@wall:
+    SEC
+    RTS
+
+; The straight, double and laser margin shots against the terrain, as the game tests its shots
+; after the hits ($C2C4-$C2EA, $C3AF): the cell at the shot (the laser's x + 11); a breakable one
+; (2) broken by the game's own routine ($C32F: the ring's cell cleared, the nametable's tile
+; written), the laser going on, another shot removed; any other cell removes the shot.
+shots_terrain:
+    JSR      terrain_off
+    BCS      @done
+    LDY      #SN - 1
+@t:
+    STY      WV_SREC
+    LDA      SR_USED,Y
+    BEQ      @tn
+    LDX      SR_DIR,Y
+    CPX      #$03
+    BEQ      @tn
+    LDA      SR_Y,Y
+    STA      $A5
+    LDA      SR_XL,Y
+    STA      WV_TX
+    LDA      SR_XH,Y
+    STA      WV_TXH
+    CPX      #$01
+    BNE      :+
+    LDA      WV_TX
+    CLC
+    ADC      #$0B
+    STA      WV_TX
+    BCC      :+
+    INC      WV_TXH
+:   JSR      terrain
+    BEQ      @tn
+    LDY      $A3
+@sh:
+    DEY
+    BMI      @cell
+    LSR      A
+    LSR      A
+    BNE      @sh
+@cell:
+    CMP      #$02
+    BNE      @kill
+    JSR      hold_on
+    JSR      BREAK
+    JSR      hold_off
+    LDY      WV_SREC
+    LDA      SR_DIR,Y
+    CMP      #$01
+    BEQ      @tn
+@kill:
+    LDY      WV_SREC
+    LDA      #$00
+    STA      SR_USED,Y
+@tn:
+    LDY      WV_SREC
+    DEY
+    BPL      @t
+@done:
     RTS
 
 ; The shot WV_SXL/WV_SXH (x), WV_SY (y), direction Y against every record that can be hit (its
@@ -2269,19 +2470,9 @@ rec_hit:
     BNE      :+
     LDA      #R_AWAKE
     STA      R_USED,Y
-:   LDX      #$05
+:   LDX      #$14
 :   LDA      $98,X
     STA      WV_HZ,X
-    DEX
-    BPL      :-
-    LDX      #$03
-:   LDA      $A0,X
-    STA      WV_HZ + 6,X
-    DEX
-    BPL      :-
-    LDX      #$04
-:   LDA      $A8,X
-    STA      WV_HZ + 10,X
     DEX
     BPL      :-
     JSR      lent_save
@@ -2326,19 +2517,9 @@ rec_hit:
 :   LDY      WV_ENTRY
     JSR      lent_keep
     JSR      lent_restore
-    LDX      #$05
+    LDX      #$14
 :   LDA      WV_HZ,X
     STA      $98,X
-    DEX
-    BPL      :-
-    LDX      #$03
-:   LDA      WV_HZ + 6,X
-    STA      $A0,X
-    DEX
-    BPL      :-
-    LDX      #$04
-:   LDA      WV_HZ + 10,X
-    STA      $A8,X
     DEX
     BPL      :-
     LDY      WV_ENTRY
@@ -2468,10 +2649,11 @@ EDGE = [
 # sends (their routine and helpers), the enemies' loop and update, the common end's removal, the
 # builder (the draw copies its reading of the pictures), the generator's path to its x, the
 # shots' hit boxes and hit (the margin shots' hit test reads the tables, runs the hit and its
-# explosion).
+# explosion), the terrain test and the block's breaking the margin shots run.
 CHECKS = [(0xED02, 0x06), (0x8641, 0x06), (0x96A9, 0x06), (0x96CF, 0x1D), (0xA2C0, 0xFF),
           (0xA3BF, 0xFF), (0xA4BE, 0x69), (0xADB7, 0x0A), (0xADE5, 0x06), (0xAEF8, 0x11),
-          (0x8AAC, 0x5A), (0xC686, 0x3E), (0xBFCE, 0x14), (0xC055, 0x72), (0xBE93, 0x57)]
+          (0x8AAC, 0x5A), (0xC686, 0x3E), (0xBFCE, 0x14), (0xC055, 0x72), (0xBE93, 0x57),
+          (0xC32F, 0x74), (0xC3D3, 0x3F)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Invincible: each touch that kills (an object $C1BF, an enemy's shot $C24B, an option's
@@ -2627,7 +2809,8 @@ def pack(data, out, crc, ntsc=False):
     defines = extra + [f'SPAWN=${place(0xA2C0):04X}', f'ENEMY_UPDATE=${place(0xADE5):04X}',
                        f'MUSIC=${place(0xED02):04X}', f'NMI_END=${place(0x8641):04X}',
                        f'PICS_LO=${pictures[0]:04X}', f'PICS_HI=${pictures[1]:04X}',
-                       f'SHOT_HIT=${place(0xC055):04X}', f'SHOT_TABLES=${place(0xBFCE):04X}']
+                       f'SHOT_HIT=${place(0xC055):04X}', f'SHOT_TABLES=${place(0xBFCE):04X}',
+                       f'TERRAIN=${place(0xC3D3):04X}', f'BREAK=${place(0xC32F):04X}']
     code, sym = assemble(defines)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     result = hackpack.Pack(name + ' widescreen', code[:used], region=region, mappers=MAPPERS)
