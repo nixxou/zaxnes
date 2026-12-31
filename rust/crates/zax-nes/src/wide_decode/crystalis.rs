@@ -141,17 +141,27 @@ impl MarginDecoder for Crystalis {
         true
     }
 
-    /// The column the game draws next (hidden at the left, or the 33rd past the right edge)
-    /// shares its attribute bytes with the visible column beside it: the game writes them for
-    /// the incoming metatiles, so column 1, or 31 at the other side, shows its own tiles in the
-    /// incoming column's colours (a red band down a yellow path, the owner's movie of
-    /// 2026-12-30). Both are redrawn: the map's colours where the game shows the map's tile.
+    /// The metatile the game draws next (16 pixels: screen columns 0-1, or -1-0, at the left;
+    /// 31-32 or 32-33 past the right edge, column 32 being column 0's nametable column) shares
+    /// its attribute byte with the metatile beside it, and the game writes the whole byte for the
+    /// incoming one: the other metatile shows its own tiles in the incoming one's colours (a red
+    /// band down a yellow path in Leaf, the owner's movies of 2026-12-30 and 2026-12-31). That
+    /// metatile is screen columns 1-2 or 2-3 at the left, 29-30 or 30-31 at the right, as the
+    /// camera's column modulo 4 has it (column 2 with the camera at x 239, movie of 2026-12-31,
+    /// frame 1481). Redrawn: the map's colours where the game shows the map's tile.
     fn redrawn_left_columns(&self) -> i32 {
-        2
+        4
     }
 
     fn redrawn_right_columns(&self) -> i32 {
-        1
+        3
+    }
+
+    /// The status bar's split comes 1 to 7 lines under the playfield's last row the PPU kept,
+    /// as the camera's height has it: those lines had no margins, a band beside the status bar
+    /// that filled and emptied as the camera went down (movie of 2026-12-31, frame 2120).
+    fn decodes_split_strips(&self) -> bool {
+        true
     }
 }
 
