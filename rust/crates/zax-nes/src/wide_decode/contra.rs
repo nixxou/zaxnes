@@ -260,6 +260,49 @@ fn column_is_current(
     matching >= 4 && oldest_difference > newest_match
 }
 
+/// Whether the colours of screen column `column` of `row` (a column the nametables hold for
+/// world tile column `world`) are the nametables' own: the column was redrawn in this super-tile
+/// row (a tile of its 4 rows differs from the level) and the attribute byte was not written since.
+///
+/// An enemy that writes the background (`$C536`) writes the attribute byte of its super-tile with
+/// its tiles, before them in the same buffer. A weapon box shot to pieces is redrawn as rock with
+/// the rock's colours: taken with the level's (the box's grey, white and red), its rock showed as
+/// debris in the left margin (the owner's movie mv2 of 2026-12-31, frames 892-1071). Columns
+/// as the level has them keep the level's colours: at the ring's oldest edge the game writes the
+/// next place's attribute byte (every 16 pixels, `$DF48`) before the last columns of the old
+/// place's super-tile are overwritten. Such an attribute is written after the redraw, so a redrawn
+/// column there keeps the level's colours too.
+fn redrawn_colours(
+    memory: &DecoderMemory<'_>,
+    row: BackgroundRow,
+    column: i32,
+    world: i32,
+    tile_at: &dyn Fn(i32, i32) -> Option<(u8, u8)>,
+) -> bool {
+    let top = i32::from(row.coarse_y()) & !3;
+    let mut redrawn = None;
+    let mut attribute = None;
+    for tile_row in top..top + 4 {
+        let Some((tile, _)) = tile_at(world, tile_row) else {
+            continue;
+        };
+        #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)] // 0..28.
+        let v = (row.v & !0x03E0) | ((tile_row as u16) << 5);
+        let address = megaman::nametable_address(BackgroundRow { v, ..row }, column);
+        attribute = Some(
+            (address & 0x2C00) | 0x03C0 | (((address >> 7) & 7) << 3) | ((address & 0x1F) >> 2),
+        );
+        if (memory.nametable)(address) != tile {
+            let written = (memory.nametable_written)(address);
+            redrawn = Some(redrawn.map_or(written, |newest: u32| newest.max(written)));
+        }
+    }
+    match (redrawn, attribute) {
+        (Some(redrawn), Some(attribute)) => (memory.nametable_written)(attribute) <= redrawn,
+        _ => false,
+    }
+}
+
 /// How many of the centre's 32 columns must show the level for a row to be decoded: the bridges
 /// of the first level blow up into the background (16 columns of a row at most), and the title
 /// and the screens between levels hide the margins anyway (the hack's extents at 0).
@@ -298,11 +341,17 @@ fn decode(
             continue;
         }
         // A column the nametables hold for this very place shows what the game drew there (a
-        // bridge blown up); its colours are the level's.
+        // bridge blown up, a weapon box shot to pieces); its colours are the level's but where
+        // the game redrew it with its own.
         let layout = tile_at(world, coarse_y);
         let decoded = if column_is_current(memory, row, column, world, &tile_at) {
             let (tile, palette) = megaman::nametable_tile(memory, row, column);
-            Some((tile, layout.map_or(palette, |(_, palette)| palette)))
+            let palette = if redrawn_colours(memory, row, column, world, &tile_at) {
+                palette
+            } else {
+                layout.map_or(palette, |(_, palette)| palette)
+            };
+            Some((tile, palette))
         } else if 8 * world < camera {
             // Behind the screen, past what the nametables hold: a bridge there has blown up (the
             // game does not scroll back).
@@ -413,6 +462,58 @@ mod tests {
         // The two rows under the super-tiles count for nothing, whenever they were written.
         let under = |address: u16| box_rows(address) || ((address >> 5) & 0x1F) >= 28;
         assert!(check(&under, &both_since));
+    }
+
+    #[test]
+    fn a_redrawn_column_keeps_the_colours_the_game_wrote() {
+        // The layout: tile 0x40 + row in every row; the nametables hold it but rows 16-19 (a box
+        // redrawn as rock), its attribute byte written at frame `attribute_at`.
+        let layout = |_: i32, tile_row: i32| {
+            (0..28)
+                .contains(&tile_row)
+                .then(|| (0x40 + u8::try_from(tile_row).unwrap(), 0u8))
+        };
+        let check = |coarse_y: u16, redrawn: bool, attribute_at: u32| {
+            let box_rows = |address: u16| (16..20).contains(&((address >> 5) & 0x1F));
+            let nametable = |address: u16| {
+                let tile_row = u8::try_from((address >> 5) & 0x1F).unwrap();
+                if redrawn && address & 0x03C0 != 0x03C0 && box_rows(address) {
+                    0x08
+                } else {
+                    0x40 + tile_row
+                }
+            };
+            let written = |address: u16| -> u32 {
+                if address & 0x03C0 == 0x03C0 {
+                    attribute_at
+                } else if box_rows(address) {
+                    5
+                } else {
+                    0
+                }
+            };
+            let memory = DecoderMemory {
+                ram: &[],
+                prg_ram: &[],
+                prg_rom: &[],
+                nametable: &nametable,
+                nametable_written: &written,
+            };
+            let row = BackgroundRow {
+                line: 0,
+                v: coarse_y << 5,
+                fine_x: 0,
+            };
+            redrawn_colours(&memory, row, 3, 100, &layout)
+        };
+        assert!(check(17, true, 5), "written with the redraw");
+        assert!(check(17, true, 0), "written before a state load");
+        assert!(
+            !check(17, true, 9),
+            "the next place's attribute, written since"
+        );
+        assert!(!check(12, true, 5), "another super-tile row");
+        assert!(!check(17, false, 5), "nothing redrawn");
     }
 
     #[test]
