@@ -186,6 +186,37 @@ column the nametables hold for its place, as the game drew it, is taken from the
 screen past them, a bridge of the first level (super-tiles `$03`, `$29`, `$37`) is drawn blown up,
 as the game redraws it (nothing but the edges of the banks): the game does not scroll back.
 
+**A column the nametables hold, after a state was loaded** (Zaxnes, `wide_decode/contra.rs`
+`column_is_current`, the owner's movie mv2 of 2026-12-31). A column is the nametables' own (not
+an older one of the ring) when its rows that differ from the level were all written after the
+rows that match it. Zaxnes counts the writes in frames since power-on or the last state load (0:
+not since). The movie starts from a state with the first level's weapon box (world x 320, tile
+columns 40-43, rows 16-19, super-tile `$3B`) on the screen: its columns were drawn before the
+load, so their matching rows read 0, and the decoder asked for a match written since. Shot to
+pieces at frame 277 (its rows redrawn as rock, super-tile `$51`'s tiles), the box was right on
+the screen, but once its columns reached the left margin (frames 892-1071, camera `$014A` to
+`$0160`) the decoder took them from the level's data: the box closed again, whole, in the margin
+(the owner's notes at 892 and 1014). Now a column whose differing rows are all newer than its
+matching ones is the nametables' even when those read 0; a column of the ring's other half has
+its differences written with its matches (or both 0) and stays the level's. The two rows under
+the super-tiles (28-29, no level there) are left out of the comparison: counted as differences,
+written with the column, they made a column drawn since the load look as old as itself. Nothing
+of the pack changes for it: only the decoder, which reads, never writes.
+
+Checked: the movie replayed with the 0.8.0 harness reproduces the notes (the closed box at the
+left edge at frame 892, whole at screen x -33 at 1014, camera `$0160`); the RAM at frame 1 shows
+the box (slot 12, type 2, x 134) already on the screen when the movie's state is loaded, the
+columns drawn before it; the level's layout decoded from bank 2/3 gives super-tile `$3B` (the
+box) at columns 40-43, rows 16-19, and super-tile `$51` (rock) around it. Margin 0 against the
+game without the pack, a run from power-on (Start, then Right and B held 1600 frames, four jumps,
+to the game over at the first bridge), CPU RAM traced each frame: 1800 frames equal (the decoder
+takes no part in the emulation, at margin 0 none at all). The pack is unchanged (rebuilt: the
+same bytes), so the requirement list is too. The decoder's rule has a unit test of its own
+(drawn before the load and shot since; drawn and shot since; an older column of the ring, all
+before the load or its differences older; the rows under the super-tiles ignored). Left to do
+when the drive has room for a build: run that test with `zax-nes`'s and replay the movie with the
+rebuilt harness (frames 892, 1014, 1071: rock in the left margin).
+
 **The group "enemies" applied or not.** A ROM whose code differs where the enemies' hooks or checks
 are takes the Base group alone: `wide_settings` reads the enemy loop's place (`$E624`) and keeps the
 enemies to the original screen unless the hack's `JMP` is there.

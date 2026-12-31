@@ -154,6 +154,21 @@ nametables the same after a played run, but for the hooks' return addresses on t
 - Crystalis (USA, Europe) (SNK 40th Anniversary Collection): one byte differs from the USA build
   (bank `$17`), nowhere the hack or the decoder reads: the USA pack; started with every hook found.
 
+- Owner's movie of 2026-12-31 (mv1, margin 128), three notes, all in the core's margin decoder
+  (`wide_decode/crystalis.rs`), none in the pack:
+  - Frame 1481, a red band down the yellow path at the 4:3 edge: the game writes the whole
+    attribute byte of the metatile it draws next, which recolours its neighbour, screen columns
+    1-3 at the left and 29-31 at the right as the camera's column modulo 4 has it (camera x 239:
+    column 2). The decoder redraws 4 columns at the left and 3 at the right now (were 2 and 1).
+    Checked on the replayed frame: the band is gone.
+  - Frame 2120, a band beside the status bar that filled and emptied: the 1-7 lines between the
+    playfield's last kept row and the status split had no margins; the decoder decodes those
+    strips now (as Kirby's). Checked on the replayed frame: the margins reach the status bar.
+  - Frame 304, the dialog box's rows have empty margins: NOT fixed. The dialog (mode `$51` = 1,
+    IRQ `$F4E5`, the other nametable's rows 0-8) leaves the map going on row for row under it,
+    but a first try drawing the map's tiles there showed wrong pictures (the dialog's rows use
+    other pattern tiles), so the margins stay empty beside the dialog.
+
 ### A. `src/wide.s`
 
 ```asm
