@@ -84,7 +84,13 @@ screen's two edges are the nametables', tile and palette both (title, map, infor
 status bar and transitions keep empty ones): 10 of the 12 edge columns and all but one of those
 whose tile is not the row's most common one (its blank: the sky, a wall's fill, a cleared
 nametable's tile), or all 12 for a row of that tile alone. Nothing past the area's first or last screen. The column 0 the game
-hides is redrawn; the 15 masking sprites at x 248 are dropped and their column redrawn.
+hides is redrawn; the 15 masking sprites at x 248 are dropped and their column redrawn. Screen
+columns 1 to 3 (the rest of the 32-pixel attribute cell at the left edge) take the map's colours
+where the map has the tile the nametable shows: scrolling left, the game draws the column coming
+in with the attribute bytes of its cell, the blocks beside it shown in those colours for a few
+frames (the overworld sends its attribute bytes only with a column at a 16-pixel boundary,
+`$DB4A`). The original shows it at its left edge; in the wide picture it stood between the
+margin and the centre (`redrawn_left_columns`, 4). The rows kept out keep their own columns.
 
 ### The structure: a reset hook and components
 
@@ -168,7 +174,11 @@ the margins are removed and all woken.
   game's sprite loop (`$C056`, slots 15 to 1, 64 sprites at most) leaves the objects of the
   margins out; they are drawn after it (`wide_pics`, `WV_DEFER`), with the sprites left, then the
   pictures: a sprite of a margin never takes the place of one on the screen, and the loop draws
-  the screen's objects as the original's would (it has no object in a margin).
+  the screen's objects as the original's would (it has no object in a margin). In play the game
+  builds its sprite page on even frames only (`$C017`-`$C020`: on an odd frame it rewrites its 15
+  masking sprites and leaves the rest), and the NMI sends the same page again: the page is
+  declared (`$500C`, its high bytes cleared) only on the frames the game builds it, so that the
+  high bytes go on with the sprites they were given for.
 - **Their terrain.** The collision ring is the screen's 256 pixels. For an object whose x plus the
   offset is off the screen, `terrain_core` asks the extension's terrain port: the decoder draws
   that column the game's way in its sandbox and hands back the ring's nibbles, 26 rows of 16
@@ -204,8 +214,10 @@ the band too: they fly on into the margins, where the boxes' overlap hits the en
 
 - `margin_reserve`: when every slot of a game's search (`$EED7`) is taken in its own pass (its
   list's entries, its spawners' objects), the slot of an object in a margin (one the original would
-  not have) is taken: the object is kept as a picture in hack RAM, its slot's 48 bytes
-  (`$0400`-`$06FF` by 16) saved, drawn still and moved with the camera, put back in its slot once
+  not have) is taken: the object is kept as a picture in hack RAM, its slot's bytes of the
+  object's arrays saved (the 27 its slot clear `$EF48` names: `$0400`-`$04F0`, `$0500`-`$0580`, `$0630`,
+  `$0640`; the rest of `$0500`-`$06FF` is the palette, the attribute copy and the lists' bytes),
+  drawn still and moved with the camera, put back in its slot once
   the slot is free again, or, once it reaches the screen ([0, 256)), in any free slot of the
   search that took it (removed when there is none): it is never drawn still on the screen. Off:
   that object is removed.
@@ -352,6 +364,36 @@ the band too: they fly on into the margins, where the boxes' overlap hits the en
   `margin_freeze_slotless`; before this, the left corner (out of the area) stopped the right one. Area 1's start: the area's entries placed at their own
   x (`$8634`) no longer jump into the left margin's page when they first move (they did: `XHI`
   `$FF` on screen x 227).
+
+- **The owner's movie mv5** (2026-12-31, margin 128, options `$20D`, 12 notes; its replay with
+  this pack holds the game's RAM of the old pack up to frame 2121):
+  - *ghosts* (notes at frames 0, 368, 1539, 1541, 1811, 1852, 3327, 3692, 3693): an enemy of a
+    margin also shown at its 8-bit x on the screen every other frame, blinking, passing through
+    the turtle (frame 368: slot 7 at x 352, `XHI` 1, its sprites at x 88 and 96). The page was
+    declared at `$C001` each frame, its high bytes cleared, while the game rebuilds it on even
+    frames only: on the odd frames the NMI sent the same page with no high bytes. Now declared
+    only when built: no sprite at the 8-bit x of an object of a margin in the pictures of the
+    notes' frames and their neighbours (3-5, 367-368, 1539-1541, 1811-1812, 1852-1853,
+    3327-3328, 3692-3693), the objects in their margins (slot 7 at wide x 480 at frame 368). Frames 1-2 still show the
+    movie's start state, saved with the old pack on an odd frame;
+  - *palette* (notes at frames 2481 and 4422): at frame 2121 a kept object (`margin_reserve`, slot
+    6 taken at 2041) was put back in slot 15 with the 48 bytes of slot 6's column: the palette's
+    `$059F` and `$05AF` (the background colour pink once the palette was sent, frame 4422), the
+    attribute copy's `$05CF`-`$05EF` (a cell of the sewer in the wrong colours by the left edge,
+    frame 2481). Now 27 bytes: the palette stays the area's from 1329 to 5655, slot 15 gets slot
+    6's arrays (x and the animation's counter aside), frames 2481 and 4422 drawn as the area is;
+  - *edges* (note at frame 860): a column of grey wall in the water's blue at the left 4:3 edge
+    of the overworld, frames 861-866 (the camera from x 36 to 30); the nametables (and PPU) equal
+    at margin 0 and 128 at frame 863: the game's own. Redrawn now (columns 1-3, section 3):
+    frames 861-866 drawn in the map's colours. Over the whole movie (every third frame, 1919
+    pictures, the decoder before and after) 69 pictures change: 418 tiles in columns 1-3 to the
+    map's colours (frames 396, 1917 and 2394 looked at: a wrong strip gone each time), and 12 tiles
+    of two transitions' frames (1329, 5655) read with the new CHR bank.
+- **Parity after these changes** (`lspress`-like route from power-on, 6000 frames): every option
+  off at margin 0 and 128 equal; the enemies alone at margin 0 the original but for `$45` (the
+  DMC phase above) and two scratch bytes once; this pack against the last one, every option off
+  equal, the defaults and the enemies alone equal but for a stack byte (`$01EC`, a hook's return
+  address). Europe and Japan built and run into the overworld of area 1 with margins.
 
 ## 6. Builds
 
@@ -702,7 +744,13 @@ rec_clear:
 ; Sprites.
 
 ; The sprite build's start ($C001, in place of LDA #$02 / JSR $CEA7): the page declared (its
-; high bytes start from 0), then the game's.
+; high bytes start from 0), then the game's. In play ($34 6, the information screen shut) the
+; game builds its page on even frames only ($C017-$C020: on an odd frame $1E bit 0 set, it
+; rewrites the 15 masking sprites and leaves the rest of the page as it was), and the NMI sends
+; that page again: the page is then not declared, so that the high bytes the last build gave its
+; sprites go on with them. Declared each frame, an object of a margin was shown at its 8-bit x on
+; the screen every other frame, a ghost the turtle went through (owner's movie mv5, frames 0,
+; 368, 1539, 1811, 3327, 3692).
 wide_spr_start:
     LDA      #$60                   ; bit 6: the hack's code takes no frame time
     STA      WIDE_LAYOUT
@@ -710,8 +758,19 @@ wide_spr_start:
     STA      WIDE_HOLD
     LDA      #$00
     STA      WV_MS
+    LDA      $35                    ; the game's own test of a build ($C010-$C020)
+    BNE      @built
+    LDA      PLAY_STATE
+    CMP      #$06
+    BNE      @built
+    LDA      $1E
+    LSR      A
+    BCS      @kept
+@built:
     LDA      #$02
     STA      WIDE_PAGE
+@kept:
+    LDA      #$02
     SKIP     2                      ; the game's LDA #$02 (2) before its JSR (the hook's)
     CHARGE   2
     JMP      CHR_BANK_PRG
@@ -1602,17 +1661,25 @@ pic_take:
     STA      PIC_XV,Y
     RTS
 
-; Slot X kept as picture Y of kind 2 (its 48 bytes $0400-$06FF by 16). X, Y kept.
+; Slot X kept as picture Y of kind 2: the game's arrays of an object, as its slot clear $EF48
+; names them, $0400-$04F0, $0500-$0580, $0630 and $0640 (27 bytes). The rest of $0500-$06FF is
+; not the slot's: the palette $059F-$05BE, the attribute bytes' copy $05C0-$05FF, the lists'
+; and groups' bytes from $0600 (until 2026-12-31 the whole of $0400-$06FF was kept and put back:
+; an object put back in another slot wrote its old column there, the background colour went pink
+; and the attribute copy wrong, owner's movie mv5, frames 2121 to 4422). X, Y kept.
 pic_save:
     STX      WV_T1
     STY      WV_T2
+    LDA      #$10                   ; rows left: 16 of $04x0, the first 9 of $05x0
+    STA      WV_C
 :   LDA      $0400,X
     STA      PIC_SAVE,Y
+    LDA      WV_C
+    CMP      #$08
+    BCC      :+
     LDA      $0500,X
     STA      PIC_SAVE + $100,Y
-    LDA      $0600,X
-    STA      PIC_SAVE + $200,Y
-    TXA
+:   TXA
     CLC
     ADC      #$10
     TAX
@@ -1620,9 +1687,14 @@ pic_save:
     CLC
     ADC      #$10
     TAY
-    BCC      :-
+    DEC      WV_C
+    BNE      :--
     LDX      WV_T1
     LDY      WV_T2
+    LDA      $0630,X
+    STA      PIC_SAVE + $230,Y
+    LDA      $0640,X
+    STA      PIC_SAVE + $240,Y
     RTS
 
 ; Picture Y of kind 2 (a slot's object kept, margin_reserve) within the objects' band: back in its
@@ -1662,17 +1734,20 @@ pic_sr_free:
     STA      REC_USED,X
 :   RTS
 
-; Picture Y of kind 2 put back in its slot X.
+; Picture Y of kind 2 put back in slot X: the same 27 bytes (pic_save).
 pic_restore:
     STX      WV_T1
     STY      WV_T2
+    LDA      #$10
+    STA      WV_C
 :   LDA      PIC_SAVE,Y
     STA      $0400,X
+    LDA      WV_C
+    CMP      #$08
+    BCC      :+
     LDA      PIC_SAVE + $100,Y
     STA      $0500,X
-    LDA      PIC_SAVE + $200,Y
-    STA      $0600,X
-    TXA
+:   TXA
     CLC
     ADC      #$10
     TAX
@@ -1680,9 +1755,14 @@ pic_restore:
     CLC
     ADC      #$10
     TAY
-    BCC      :-
+    DEC      WV_C
+    BNE      :--
     LDX      WV_T1
     LDY      WV_T2
+    LDA      PIC_SAVE + $230,Y
+    STA      $0630,X
+    LDA      PIC_SAVE + $240,Y
+    STA      $0640,X
     LDA      PIC_XL,Y
     STA      OBJ_X,X
     STA      LASTX,X
