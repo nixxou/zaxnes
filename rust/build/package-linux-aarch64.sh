@@ -69,10 +69,18 @@ mkdir -p "$port/licenses" "$port/profiles" "$port/roms"
 install -m 755 "$binary" "$port/zaxnes.aarch64"
 cp "$root_dir/LICENSE" "$root_dir/THIRD-PARTY-NOTICES.md" "$root_dir/ASSETS-LICENSES.md" \
     "$port/licenses/"
-# GPL: the corresponding source of the FCEUX fork linked into the binary, at the commit built.
+# GPL: the corresponding source of the FCEUX fork linked into the binary is the commit built, on
+# its public repository, named in licenses/FCEUX-SOURCE.txt (owner decision 2026-12-31: a link,
+# not a zip in the package); the commit must be published there already.
 if [[ -n "${ZAX_FCEUX_DIR:-}" ]]; then
-    git -C "$ZAX_FCEUX_DIR" archive --format=zip --prefix=fceux-zax/ \
-        -o "$port/licenses/fceux-zax-source.zip" HEAD
+    fceux_commit="$(git -C "$ZAX_FCEUX_DIR" rev-parse HEAD)"
+    git -C "$ZAX_FCEUX_DIR" fetch -q --all
+    if [[ -z "$(git -C "$ZAX_FCEUX_DIR" branch -r --contains "$fceux_commit")" ]]; then
+        echo "error: the FCEUX fork's commit $fceux_commit is on no remote branch: push it first" >&2
+        exit 1
+    fi
+    printf '%s\n' "The FCEUX engine is a fork of FCEUX under the GPL v2. Its source, at the commit built:" \
+        "https://github.com/nixxou/fceux-zax/tree/$fceux_commit" > "$port/licenses/FCEUX-SOURCE.txt"
 fi
 if grep -q $'\r' "$script_dir/portmaster/Zaxnes.sh"; then
     echo "error: Zaxnes.sh has CRLF line ends; the firmware's bash needs LF" >&2

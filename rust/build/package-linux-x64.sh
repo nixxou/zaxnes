@@ -28,7 +28,8 @@ version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$rust_dir/Cargo.toml" | head -n 
 export SDL2_TOOLCHAIN="${SDL2_TOOLCHAIN:-$script_dir/x86_64-sdl2-zig.cmake}"
 # The FCEUX engine is built in (owner decision, 2026-11-12), from the fork built with zig for the
 # same glibc (`sh zax/build-linux-zig.sh` in the fork). ZAX_FCEUX_DIR names the fork's root; its
-# sources ship in the package (GPL), as fceux-zax-source.zip.
+# sources are the commit built, on the fork's public repository, which README.txt names (GPL;
+# owner decision 2026-12-31: a link, not a zip in the package).
 : "${ZAX_FCEUX_DIR:?set ZAX_FCEUX_DIR to the root of the fceux-zax fork}"
 export ZAX_FCEUX_LIB="${ZAX_FCEUX_LIB:-$ZAX_FCEUX_DIR/build-linux-zig}"
 (cd "$rust_dir" && cargo zigbuild --locked --release -p zax-app \
@@ -66,8 +67,15 @@ install -m 755 "$binary" "$dir/zaxnes"
 install -m 755 "$harness" "$dir/zax-harness"
 install -m 644 "$root_dir/LICENSE" "$root_dir/THIRD-PARTY-NOTICES.md" "$root_dir/ASSETS-LICENSES.md" \
     "$root_dir/HOWTO-RUN.md" "$dir/"
-# GPL: the corresponding source of the FCEUX fork linked into zaxnes, at the commit built.
-git -C "$ZAX_FCEUX_DIR" archive --format=zip --prefix=fceux-zax/ -o "$dir/fceux-zax-source.zip" HEAD
+# GPL: the corresponding source of the FCEUX fork linked into zaxnes is the commit built, on its
+# public repository; the commit must be published there already.
+fceux_commit="$(git -C "$ZAX_FCEUX_DIR" rev-parse HEAD)"
+git -C "$ZAX_FCEUX_DIR" fetch -q --all
+if [[ -z "$(git -C "$ZAX_FCEUX_DIR" branch -r --contains "$fceux_commit")" ]]; then
+    echo "error: the FCEUX fork's commit $fceux_commit is on no remote branch: push it first" >&2
+    exit 1
+fi
+fceux_source="https://github.com/nixxou/fceux-zax/tree/$fceux_commit"
 printf '%s\n' "Déposez ici vos profils .3dn ; ils sont chargés au démarrage. Aucun profil n'est fourni." \
     > "$dir/profiles/README.txt"
 cat > "$dir/README.txt" <<EOF
@@ -81,11 +89,14 @@ intégrés au programme et installés au premier lancement.
     ./zaxnes
     ./zaxnes --rom "jeu.nes" --profile "3D par défaut (sans profil)"
     ./zaxnes --list-profiles
+
+Licence : GNU GPL v3 (LICENSE). Le moteur FCEUX est un fork de FCEUX sous GPL v2 ; ses sources,
+au commit compilé, sont sur $fceux_source
 EOF
 
 # The package holds the binary, the documents and profiles/README.txt, and nothing else.
 shipped="$(cd "$dir" && find . -type f | sort | tr '\n' ' ')"
-expected="./ASSETS-LICENSES.md ./HOWTO-RUN.md ./LICENSE ./README.txt ./THIRD-PARTY-NOTICES.md ./fceux-zax-source.zip ./profiles/README.txt ./zax-harness ./zaxnes "
+expected="./ASSETS-LICENSES.md ./HOWTO-RUN.md ./LICENSE ./README.txt ./THIRD-PARTY-NOTICES.md ./profiles/README.txt ./zax-harness ./zaxnes "
 if [[ "$shipped" != "$expected" ]]; then
     echo "error: unexpected package contents: $shipped" >&2
     exit 1
