@@ -98,6 +98,10 @@ pub struct NesCore {
     camera_fraction: Option<u8>,
     camera_read: Option<(i32, u8)>,
     camera_decoupled: bool,
+    /// The last report's camera across is where the picture is to be seen, whole pixels
+    /// included ([`crate::wide::CameraReport::x_whole`]): the shift is its difference from the
+    /// scroll the PPU drew the picture with.
+    camera_whole: bool,
     picture_shift: Option<(f32, i32, i32)>,
     /// With the option `smooth_scroll_120`, how far the camera moves from the picture just made
     /// to the next one, in pixels (the RAM is a frame ahead of the picture: it is known now).
@@ -235,6 +239,7 @@ impl NesCore {
             camera_fraction: None,
             camera_read: None,
             camera_decoupled: false,
+            camera_whole: false,
             picture_shift: None,
             picture_motion: None,
             picture_camera: None,
@@ -3065,6 +3070,7 @@ impl NesCore {
             self.camera_read = None;
             self.camera_before = None;
             self.report_age = None;
+            self.camera_whole = false;
             self.picture_shift = None;
             self.steady_sprites.clear();
             return;
@@ -3083,16 +3089,40 @@ impl NesCore {
             .and_then(|report| report.end)
             .or_else(|| band.map(|(_, _, end)| end))
             .or_else(|| self.bus.ppu().playfield_end());
+        // A camera reported with its whole pixels (bit 5): the picture shifted by its difference
+        // from the scroll it was drawn with, held to 8 pixels (a jump is no scroll).
+        let whole = if self.camera_whole {
+            self.camera_read
+                .zip(band)
+                .map_or(0, |((pixels, _), (scroll, _, _))| {
+                    let behind = (pixels - scroll).rem_euclid(256);
+                    let behind = if behind >= 128 { behind - 256 } else { behind };
+                    if behind.abs() > 8 { 0 } else { behind }
+                })
+        } else {
+            0
+        };
+        #[allow(clippy::cast_precision_loss)] // -8 to 8.
+        let whole_pixels = whole as f32;
         self.picture_shift = self.camera_fraction.zip(end).map(|(fraction, end)| {
             (
-                f32::from(fraction) / 256.0,
+                f32::from(fraction) / 256.0 + whole_pixels,
                 i32::from(start),
                 i32::from(end),
             )
         });
-        self.find_steady_sprites(self.camera_read.map(|(pixels, _)| pixels));
+        // The sprites that move with the camera, found from the camera's moves: with a camera of
+        // whole pixels, the moves of the picture's own scroll (that camera moves every frame,
+        // the picture only when the game scrolls).
+        let moves = if self.camera_whole {
+            band.map(|(scroll, _, _)| scroll)
+        } else {
+            self.camera_read.map(|(pixels, _)| pixels)
+        };
+        self.find_steady_sprites(moves);
         let read = if let Some(report) = report {
             self.report_age = Some(0);
+            self.camera_whole = report.x_whole;
             report.x
         } else if let Some(age) = self.report_age.filter(|age| *age < 2) {
             // A frame the game ran late reports nothing: its camera did not move.
@@ -3100,6 +3130,7 @@ impl NesCore {
             self.camera_read
         } else {
             self.report_age = None;
+            self.camera_whole = false;
             let previous = [self.camera_read.map(|(pixels, _)| pixels), self.camera_before];
             let (ram, _, cartridge) = self.bus.decoder_parts();
             decoder.zip(cartridge).and_then(|(decoder, cartridge)| {
@@ -3128,7 +3159,7 @@ impl NesCore {
         // (Not for a camera reader, whose fraction is the beat's: Former Dawn's goes from 0 to
         // two thirds with the pixels still on every step right, and is 0 at rest.)
         match self.camera_read {
-            _ if camera_aid => self.camera_decoupled = false,
+            _ if camera_aid || self.camera_whole => self.camera_decoupled = false,
             Some((last, _)) if last != pixels => self.camera_decoupled = false,
             Some((_, last)) if fraction.abs_diff(last) > 128 => self.camera_decoupled = true,
             None => self.camera_decoupled = false,

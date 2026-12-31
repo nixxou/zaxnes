@@ -176,7 +176,12 @@ Details:
   writes the camera of the picture the next frame shows: `$57F1`-`$57F2` across in pixels,
   `$57F3` its fraction in 256ths, `$57F4`-`$57F6` the same down, `$57F7` the first screen line
   under the scrolled playfield (a status bar's top), then the status `$57F0`, last: bit 0 across,
-  bit 1 its fraction, bit 2 down, bit 3 its fraction, bit 4 the playfield's bottom. Every part is
+  bit 1 its fraction, bit 2 down, bit 3 its fraction, bit 4 the playfield's bottom, bit 5 the
+  camera across given with its whole pixels: the place the picture is to be seen at, which may be
+  a few pixels from the scroll the PPU draws it with, the picture shifted by the whole difference
+  (held to 8 pixels; a game that scrolls 3 pixels every third frame reports a camera moving a
+  pixel a frame, Ghosts'n Goblins, `ghostsngoblinswide`; the sprites that move with the camera are
+  then found from the moves of the picture's own scroll). Every part is
   optional, and how the hack finds them is its own business (one variable, a camera worked out,
   several display modes): a game reports only where it knows, and a frame without a report is not
   smoothed (but for the two after a report, the frames a game runs late, its camera taken as

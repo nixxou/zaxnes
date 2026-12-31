@@ -205,6 +205,7 @@ const REPORT_X_FRACTION: u8 = 0x02;
 const REPORT_Y: u8 = 0x04;
 const REPORT_Y_FRACTION: u8 = 0x08;
 const REPORT_END: u8 = 0x10;
+const REPORT_X_WHOLE: u8 = 0x20;
 
 /// What a hack's code reported of the game's camera in the frame just run, for the smooth
 /// scrolling: how the game keeps it is the hack's business (one variable, several modes, a
@@ -213,7 +214,7 @@ const REPORT_END: u8 = 0x10;
 ///
 /// | Address | Contents |
 /// |---|---|
-/// | `$57F0` | status, written last: bit 0 the camera across, bit 1 its fraction, bit 2 the camera down, bit 3 its fraction, bit 4 the playfield's bottom |
+/// | `$57F0` | status, written last: bit 0 the camera across, bit 1 its fraction, bit 2 the camera down, bit 3 its fraction, bit 4 the playfield's bottom, bit 5 the camera across is where the picture is to be seen, whole pixels included (below) |
 /// | `$57F1`-`$57F2` | the camera across, in pixels (low, high) |
 /// | `$57F3` | its fraction of a pixel, in 256ths |
 /// | `$57F4`-`$57F5` | the camera down, in pixels (low, high) |
@@ -222,6 +223,12 @@ const REPORT_END: u8 = 0x10;
 ///
 /// The camera is the one of the picture the next frame shows (written during the game's logic,
 /// after it moved the camera and before the frame is drawn).
+///
+/// With bit 5 the camera across is the place the hack wants the picture seen at, which may be a
+/// few whole pixels from the scroll the PPU draws it with: a game that scrolls in steps of several
+/// pixels a few frames apart (Ghosts'n Goblins, 3 pixels every third frame) reports a camera
+/// moving a little every frame, and the picture is shifted by the whole difference (held to 8
+/// pixels), not by the fraction alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CameraReport {
     /// The camera across, in pixels, and its fraction (0 when not reported).
@@ -230,6 +237,8 @@ pub struct CameraReport {
     pub y: Option<(i32, u8)>,
     /// The first screen line under the scrolled playfield.
     pub end: Option<i16>,
+    /// The camera across is where the picture is to be seen, whole pixels included (bit 5).
+    pub x_whole: bool,
 }
 const EXTRA_HIGH: u16 = 0x5400;
 
@@ -849,6 +858,7 @@ impl WideExtension {
             x: coordinate(REPORT_X, REPORT_X_FRACTION, 1),
             y: coordinate(REPORT_Y, REPORT_Y_FRACTION, 4),
             end: (status & REPORT_END != 0).then(|| i16::from(report[7])),
+            x_whole: status & REPORT_X_WHOLE != 0,
         })
     }
 
