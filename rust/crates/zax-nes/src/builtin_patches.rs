@@ -597,14 +597,41 @@ const GRADIUS_USA_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: false,
     },
-    // The boss phase's fighters ($C686) sent from the wide view's right edge, three at a time
-    // at most (read at $501D); off, from the screen's edge.
+    // The ship's shots past the screen's right edge go on into the margin and hit its enemies
+    // with the game's own hit ($A1FA, $A226, $A1CD, $BFE2); on, removed at the 4:3 edge.
+    HackOption {
+        key: "vicviper_attacks_4_3",
+        label: "Vic Viper's shots limited to 4:3",
+        label_fr: "Tirs du Vic Viper limit\u{e9}s au 4:3",
+        bit: 7,
+        default: false,
+    },
+    // The generators' fighters ($C686: stage 3's $1B = $82 phase and the boss phases) sent from
+    // the wide view's right edge, three at a time at most (read at $501D); off, from the screen's
+    // edge. Stage 5's generator ($C653) keeps the game's x 240 (gradiuswide's doc).
     HackOption {
         key: "margin_edge_spawns",
-        label: "Boss fighters from the wide edge",
-        label_fr: "Chasseurs du boss depuis le bord large",
+        label: "Generators' fighters from the wide edge",
+        label_fr: "Chasseurs des g\u{e9}n\u{e9}rateurs depuis le bord large",
         bit: 8,
         default: true,
+    },
+    // The margins' enemies are the hack's 16 records, a game slot kept free when one reaches
+    // the screen; off, they count against the game's free slots (read at $501D).
+    HackOption {
+        key: "margin_reserve",
+        label: "Extra slots for the margins' enemies",
+        label_fr: "Cases en plus pour les ennemis des marges",
+        bit: 9,
+        default: true,
+    },
+    // With margin_reserve off, the asleep records are not counted against the free slots.
+    HackOption {
+        key: "margin_freeze_slotless",
+        label: "Asleep enemies take no slot (pictures until the screen's edge)",
+        label_fr: "Ennemis fig\u{e9}s sans case (images jusqu'au bord de l'\u{e9}cran)",
+        bit: 10,
+        default: false,
     },
 ];
 

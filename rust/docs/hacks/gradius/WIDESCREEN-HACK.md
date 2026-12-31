@@ -71,7 +71,12 @@ here, and why, is in section 3, "Not here, for this game".
 | `$AEF1` (`LDA $036C,X` / `CMP #$08`; its `BCS` kept) | the common end's removal below 8 | `wide_gtail`: an enemy leaving the left edge made a record; over a record's run nothing removed |
 | `$B253` (`LDA $036C,X` / `CMP #$04`; its `BCC` kept) | the flyers' end's removal below 4 (handlers `$B106`, `$B1EE`, `$B2B8`, `$B4E1`, `$B518`, `$B566`) | `wide_gtail2`: the same below 4 |
 | `$8B8D` (`LDA $19` / `CMP #$04`) | the objects' draw's end | `wide_gdraw`: the records drawn on the second sprite page, then the game's two instructions |
-| `$C6C4` (`LDA #$F0` / `STA $036C,X` / `RTS`) | the boss phase's fighter's x | `wide_gedge` (`margin_edge_spawns`): the fighter made a record at the wide edge |
+| `$C6C4` (`LDA #$F0` / `STA $036C,X` / `RTS`) | the fighters' generator's x (stage 3's `$1B` = `$82` phase, the boss phases) | `wide_gedge` (`margin_edge_spawns`): the fighter made a record at the wide edge |
+| `$A1FA` (`STA $0363,X` / `CMP #$F8`; its `BCC` kept after two NOPs) | the straight and double shots' right edge | `wide_shot1` (`margin_enemies`, `vicviper_attacks_4_3` off): a shot past the edge made a margin shot |
+| `$A226` (`STA $0363,X` / `BCS` / `CMP #$F0`; its `BCS` kept after four NOPs) | the laser's right edge | `wide_shot2`: the same |
+| `$A1CD` (`STA $0363,X` / `BCS` / `CMP #$F8`; its `BCC` kept after four NOPs) | the missiles' right edge | `wide_shot3`: the same |
+| `$BFE2` (`LDX #$08` / `STX $A8`) | the shots' hit loop's start | `wide_ghits`: the margin shots moved, every shot tested against the records, then the game's two instructions |
+
 
 - **The margins** (A1) are the decoder's: the right one from the nametables (the columns ahead),
   the left one from what the screen showed (`history.rs`: each frame the screen's tiles recorded
@@ -89,14 +94,15 @@ here, and why, is in section 3, "Not here, for this game".
   stands still while it runs, so the hack's own work takes none of the game's frame time and the
   game keeps its own lag frames. Each site gives back the cycles of the game's code it replaces,
   less its own: `$80A1`, `$9A64`, `$968E` and `$80B0` a `JSR` for a `JSR` (the game's routine
-  then run from the zone in its own time); `$ADB3`, `$8B8D` and `$96A5` a debt of 3 (5 cycles, the
-  site's `JSR` 6 and the NOP after it 2); `$AEF1` and `$B253` a debt of 4 on the path that runs their
-  two NOPs (12 cycles for 8), none on the other (9 for 9); `$C6C4` a charge of 10 (13, the site's
-  `JMP` 3). The game's
+  then run from the zone in its own time); `$ADB3`, `$8B8D`, `$96A5` and `$BFE2` a debt of 3 (5
+  cycles, the site's `JSR` 6 and the NOP after it 2); `$AEF1` and `$B253` a debt of 4 on the path that
+  runs their two NOPs (12 cycles for 8), none on the other (9 for 9); `$C6C4` a charge of 10 (13, the
+  site's `JMP` 3); `$A1FA` a debt of 3 on both paths (`JSR`, two NOPs, `BCC`: 12 or 13 for 9 or 10);
+  `$A226` and `$A1CD` a debt of 5 (`JSR`, four NOPs and the branch: 16 or 17 for 11 or 12). The game's
   code the hack runs for its records (the sends on the lent slot, the handlers) runs with the hold
   kept through it (`$501F` bit 0): the original never runs it. The first hook to run after a state
-  made without the pack makes the zone timeless and starts the hack's RAM again (`HOLD_IN`,
-  `session_fresh`).
+  made without the pack makes the zone timeless and starts the hack's RAM again (`hold_in`,
+  `session_fresh`; the 30 cycles it ran before, its `JSR` included, given back as a debt).
 
 **The enemies in the margins** (A2, `margin_enemies`, on). A slot's x is a screen x of 8 bits, and
 the game's collisions compare those x on 8 bits; so the margins' enemies are records of the hack:
@@ -114,9 +120,9 @@ stands for), never in the game's slots.
   entry taken, or a formation's next member: `list_sent`), so each record knows the game's send
   it stands for; the shadow starts again from the game's state at a new stage, a jump of the camera
   (a death's restart) or when the sends stop (`$60` = 0), and pauses in the boss phases.
-- *Asleep* (A3, `margin_freeze`, on): the record scrolls with the stage (its place in the stage
-  less the camera), greyed (A3, `margin_freeze_tint`, on: `$3401 + 4n` bit 0), its handler not run:
-  it cannot touch the ship, be hit or fire. When the game makes the enemy itself (its send counted)
+- *Asleep* (A3, `margin_freeze`, off by default): the record scrolls with the stage (its place in the stage
+  less the camera), greyed (A3, `margin_freeze_tint`: `$3401 + 4n` bit 0), its handler not run:
+  it cannot touch the ship or fire, and a shot that hits it wakes it (the attacks below). When the game makes the enemy itself (its send counted)
   the record is dropped: the enemy then appears at x 240 as in the original. So the game's sends,
   its slots, its timing and its RAM are the original's (checked: section 5).
 - *Awake* (`margin_freeze` off): the record runs its own handler in the margin; when it reaches the
@@ -131,8 +137,12 @@ stands for), never in the game's slots.
   the edge. The game removed it, so it stays the hack's own object (rule 33): it never takes a game
   slot again, even when its handler brings it back over the 4:3 screen; it stays a record, drawn,
   until its handler ends it or it leaves the wide view (the game's slots and sends stay the
-  original's: section 5). Back over the 4:3 screen it is only drawn: the player's shots and the
-  player go through it (the game had removed it). Records full: the game removes it as it does.
+  original: section 5). Back over the 4:3 screen it is drawn and the player goes through it (the
+game had removed it); the ship's shots hit it (the attacks below), unless `vicviper_attacks_4_3`.
+Records full (or no room, `margin_reserve` off: below), the game removes it as it does. A composite
+(stage 5's bodies, whose parts are a row of `$0600` keyed by the body's slot, `$A50C`, moved and hit
+in screen x by `$CB91`/`$BEF3`) is never made a record: the game removes it as it does (`composite`),
+and the shadow does not read such a send ahead (a row of `$0600` taken by the send).
 - *A record's run* (`wide_greserve`): its fields put in the lent slot (the slot's own kept and put
   back), its x seen as its handler expects (8 to 240: past them a handler takes itself for
   gone, `$AEF1` below 8, `$B253` below 4 or past `$F3`), the enemies' fire blocked (`$5D`); the
@@ -145,10 +155,47 @@ stands for), never in the game's slots.
   bytes and grey flags at `$3400 + 4n`); a sprite out of the wide view left out; the page's rest
   hidden. The game's own sprite page is untouched.
 
-**Spawns at the edge** (A5, `margin_edge_spawns`, on): the boss phases' fighters (`$C686`, made at
-x 240) are made records at the wide view's edge (x 240 + `OM`, awake), at most three at a time
-(`EDGE_MAX`), the game's slot freed; they fly in by their own handlers and take a slot at the
-screen's edge. Beyond three, or with no free record, the game's x 240.
+**Spawns at the edge** (A5, `margin_edge_spawns`, on): the fighters' generator (`$C686`, made at
+x 240: stage 3's `$1B` = `$82` phase, `$C413` by the stage `$19` = 2, and every boss phase, `$3A`
+set, `$A2C4`) has its fighters made records at the wide view's edge (x 240 + `OM`, awake), at most
+three at a time (`EDGE_MAX`), the game's slot freed; they fly in by their own handlers and take a
+slot at the screen's edge. Beyond three, or with no free record (no room with `margin_reserve`
+off), the game's x 240. The game's other generators are listed with why they stay (below).
+
+**The ship's attacks into the margins** (A4, `vicviper_attacks_4_3`, off; its bit read by the
+code, the hooks the `margin_enemies` component's). The game's shots (9 slots: 0-2 the ship's and
+its options' first shots, 3-5 the double's second, 6-8 the missiles; `$0123` picture, `$0163`
+direction, `$0363` x, `$0323` y) are screen x of 8 bits, moved by `$A16F`-`$A234` and removed at
+the right edge: `$A1FD` straight and double (x `$F8`), `$A22D` the laser (x `$F0`), `$A1D4` the
+missiles (x `$F8`). With an objects' margin each shot going past that edge is kept as a margin shot
+of the hack (8, `SR_*`, a 16-bit x), the game's slot freed as the original frees it (the ship
+fires as often as in the original). At the hit loop's start (`$BFE2`) the margin shots move by the
+game's steps (7 straight, 12 the laser, 4 right and 4 up the double's, removed above y 16; a missile
+2 along the ground, or half a pixel while it falls 2, removed below y 200; the terrain of the margin
+is not tested, as the game tests it only from its own collision map) and are dropped past the wide
+view (x - 256 at `OM` + 16). Then every shot, the game's on the screen and the margin ones, is
+tested against every record whose handler can be hit (bit 7 of `$030C`) with the game's own box
+(`$BFED`-`$C02B`: the shot's x plus `$BFCE`,dir against the record's x below the width `$BFD2`,dir;
+its y plus `$BFD6`,dir less the record's y less one below `$BFDE`,height), the x on 16 bits. A hit
+runs the game's own hit (`$C055`: damage `$046C`, the score `$8463`, the explosion `$BE93` and its
+capsule count, the shot spent but the laser's) on the record lent the slot 9 (`$A9` and Y = 9),
+with `$A8` the shot's slot (a margin shot lent its slot back for the call, that slot's own bytes
+kept and put back; a missile's slot 6-8 doubles the damage as the game's `$C07E` does); the zero
+page's scratch (`$98`-`$9D`, `$A0`-`$A3`, `$A8`-`$AC`) kept. An asleep record hit wakes (A3) and its
+explosion runs in the margin; a record ended in a margin (killed) has the game's send it stands for
+undone when the game makes it (`seq_cancel`), so a killed enemy is not sent again at x 240. On
+(4:3): none of it, the shots removed at the screen's edge as in the original. The player and the
+margins' enemies never touch (the player's collisions `$C0C7` read the game's slots only).
+
+**The reserve** (A6, `margin_reserve`, on, bit 9 read by the code): the margins' enemies are the
+hack's 16 records, out of the game's 10 slots (a slot cannot hold a margin's x), and one reaching
+the screen takes a game slot only while another stays free for the game's own sends (`slot_spare`).
+Off, there is no room of the hack's own: a record is made (read ahead, from the left edge, an edge
+fighter) only while the records counted are fewer than the game's free slots (`rec_room`), and one
+reaching the screen may take the last free slot (`slot_free`); so the game loses more sends to full
+slots (section 5). **`margin_freeze_slotless`** (A6, off, bit 10): with the reserve off, the asleep
+records are not counted (pictures of what the game will send, taking no room); with it on, the
+asleep records never take a slot anyway (they are never in the game's slots).
 
 **No slowdown** (A8, `no_slowdown`, on): `wide_nmi` asks 255 scanlines of overclock. Off, none: the
 hack's work takes no time (the zone timeless), so the game lags as the original (section 5).
@@ -165,25 +212,48 @@ it, the shield kept.
 Select while flying sets `$1B` bit 4, as the stage's end after its boss does: the next stage.
 
 Not here, for this game:
-- **The ship's attacks into the margins** (A4, `<hero>_attacks_4_3`): the ship's shots hit only the
-  game's slots, by 8-bit screen distances (`$C000`: `$A0 - $036C,Y` against a width), and the
-  margins' enemies are records outside those slots. Reaching them would take a second hit test of
-  the shots against the records in 16 bits, the shots kept past the screen's edge (their removal
-  at `$C047`), and a hit record made a game enemy to take the hit (its death, score and capsule
-  being the game's code for a slot). The attacks stay in 4:3, as in the original; the margins'
-  enemies cannot be hit nor touch the ship there.
-- **`margin_reserve` and `margin_freeze_slotless`** (A6): the records are the reserve, out of the
-  game's slots by design (a slot cannot hold a margin's x): the margins' enemies never take a game
-  slot while they are in a margin, asleep or awake; a record that reaches the screen takes one only
-  while the game keeps another free for its own sends (`slot_spare`). What the two options guard
-  is always so; there is nothing to turn off.
 - **Enemies sent from behind read ahead into the left margin**: the game places them at x 16 of
   the screen when the camera reaches their entry (`$A3CE`: they then fly in from the left); before
   that moment the place they are sent at is on the 4:3 screen, not in the left margin, and nothing
   of them exists in the stage to show earlier. They appear as in the original; once they leave the
   screen's left edge again they go on in the left margin like the others.
-- **The stage's own generator** (`$1B` = `$82`, `$C413`): its objects come at fixed places of the
-  screen (the volcanoes' mouths), not at its edge; nothing to push to the wide edge.
+- **The stages' own generators other than the fighters'** (`$1B` = `$82`, `$C413`, by the stage
+  `$19`, its table at `$C439`): stage 1 (`$C486`) and stage 4 (`$C5AD`) throw the volcanoes' rocks
+  from the two mouths (x `$38` or `$B8` of the screen, `$C4F4`/`$C601`, y `$90` or `$2C`); stage 2
+  (`$C546`) makes its objects at 16 fixed places scattered over the screen (`$C56D`, x and y pairs
+  such as `$20,$30`, `$80,$50`, `$E0,$B0`); stage 6 (`$C6DE`) fires bullets (`$0136`) from two fixed
+  places (`$C750`: x `$84` or `$42`, y `$98`); stage 7 has none (`$C429`, an `RTS`). None of them is at
+  the screen's edge, so none has a wide edge to be pushed to. Stage 5's (`$C653`) sends a composite
+  every 40 steps through `$A4A6` at x 240: its body is a slot and its parts a row of `$0600` (the
+  body's slot number at `$0600`,row, `$A50C`; six parts' x and y at `$0618`/`$0620`,row), moved by
+  `$CB91`/`$CC33` and hit by the shots through `$BEF3`, all in 8-bit screen x and keyed by the
+  body's slot. A record holds a slot's 23 fields and a 16-bit x, not a row of parts: pushed to the
+  wide edge, the body would be a record in the margin while its parts, placed from the x its run
+  sees (240), would stand and be hit at the screen's edge, and the row would point at a slot the
+  game then gives to another enemy. Pushing it would need records of six parts each with 16-bit x,
+  a lent row, and a second draw and hit test of the parts: that generator keeps the game's x 240.
+
+### The contract (REQUIREMENTS.md A1-A13) and the review (REVIEW.md), item by item
+
+| # | In this pack |
+|---|---|
+| A1 margins | done: the decoder (`gradius.rs`, `history.rs`), the right margin from the columns the game writes ahead, the left one from what the screen showed |
+| A2 enemies | done: records with a 16-bit x, the list read ahead (right), the enemies leaving the screen (left) |
+| A3 asleep, grey | done: `margin_freeze`, `margin_freeze_tint`; woken when the game makes the enemy (its band, x 240) or, new, when a shot hits it |
+| A4 attacks | done (new): `vicviper_attacks_4_3`, the shots fly on into the right margin and hit its records with the game's own hit |
+| A5 generators | done: the fighters' generator (stage 3's phase and the boss phases), `margin_edge_spawns`; the stages' other generators are not at the screen's edge (volcanoes' mouths, fixed places), and stage 5's composite keeps x 240: reasons below |
+| A6 reserve | done (new): `margin_reserve` (the records' room, a slot kept free) and `margin_freeze_slotless` (asleep records not counted, reserve off) |
+| A7 invincible | done: the four killing touches (object, enemy shot, option's, terrain); Gradius has no pit |
+| A8 no slowdown | done |
+| A9 smooth scrolling | done (`$80B0`, the last NMI's camera) |
+| A10 level select | done (Select while flying: the next stage) |
+| A11 parity | done: section 5 |
+| A12 builds | done: Europe (PAL, and its NTSC twin), Japan |
+| A13 files | done: `disasm/`, this doc, `probes/` |
+| REVIEW 1 | each option's code: section 4's table and the paragraphs above |
+| REVIEW 2 | asleep (freeze on): the game's sends, slots and RAM the original's (section 5); awake: a record takes a slot at the screen's edge and the game's send of it is undone, no more sends lost than the original with the reserve; a record killed in a margin has its send undone (it was shot); composites and the enemies from behind are never records |
+| REVIEW 3 | the decoder reads the nametables and its own history only (section 3, the margins) |
+| REVIEW 4 | section 5 |
 
 ## 4. Options
 
@@ -194,9 +264,12 @@ Not here, for this game:
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera of the last NMI reported at the NMI's last step (`$80B0`) |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | Select while flying: the next stage (`$96A5`) |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | the enemies read ahead sleep until the game makes them; off, they fly in the margin |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | asleep enemies drawn grey |
-| 8 | `margin_edge_spawns` | Boss fighters from the wide edge / Chasseurs du boss depuis le bord large | on | the boss phases' fighters sent from the wide edge, three at a time (`$C6C4`) |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | the enemies read ahead sleep until the game makes them (or a shot wakes them); off, they fly in the margin |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | asleep enemies drawn grey |
+| 7 | `vicviper_attacks_4_3` | Vic Viper's shots limited to 4:3 / Tirs du Vic Viper limités au 4:3 | off | on: the shots removed at the screen's edge as in the original; off, they fly on into the right margin and hit its enemies (`$A1FA`, `$A226`, `$A1CD`, `$BFE2`) |
+| 8 | `margin_edge_spawns` | Generators' fighters from the wide edge / Chasseurs des générateurs depuis le bord large | on | the fighters' generator (stage 3's phase, the boss phases) sent from the wide edge, three at a time (`$C6C4`) |
+| 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the margins' enemies kept in the hack's 16 records, a slot kept free when one reaches the screen; off, they count against the game's free slots |
+| 10 | `margin_freeze_slotless` | Asleep enemies take no slot (pictures until the screen's edge) / Ennemis figés sans case (images jusqu'au bord de l'écran) | off | with the reserve off, the asleep enemies not counted against the free slots |
 
 Zaxnes idles the game in its main loop (`$8067`-`$806A`, the same in the three builds).
 
@@ -240,6 +313,34 @@ All in Zaxnes' headless probe (`probes/zz_new.rs` of the engine) and harness, M 
   played 1300 frames from power-on with the margins' enemies at M = 120: records in the right margin,
   enemies in the left one.
 
+- **The new parts, in the harness** (`zax-harness render` of Zaxnes, `--widescreen 128`, the pack's
+  margin 120; the presses `probes/harness_press.py`, the comparison of `--trace-ram` frame by frame
+  `probes/harness_cmp.py`, the sends lost `probes/lostsends.py`; the harness sets the options' bits
+  0-7, bits 8-15 the catalogue's, so `margin_reserve` and `margin_freeze_slotless` were set by test
+  builds, `WIDE_DEFINES=RESERVE_ALWAYS` or `SLOTLESS_ALWAYS`):
+  - `vicviper_attacks_4_3` on: the RAM equal, frame by frame outside the stack (`$01C0`-`$01FF`), to
+    the previous pack (main `364befe2`): USA 6000 frames with the margins' enemies, freeze and grey
+    (options 229 against 101), 9000 frames freeze off (197 against 69), 9000 frames through stage
+    3's generator phase (camera `$0C00`, frames 6951-7719) with invincible and the level select (247
+    against 119); Europe and Japan 4000 frames (229 against 101).
+  - Margin 0: options 0, 105 (enemies, smooth, freeze, grey, attacks reaching) and 233 equal to the
+    previous pack at options 0 outside the stack over 6000 frames (the stack: the hooks' own pushes,
+    `hold_in`'s `JSR`, below the stack pointer). The harness cannot run the original itself the way
+    the probe's `PATCH=0` did: without the pack in the packs folder the run differs from frame 3 for
+    the previous pack too (the zone's boot), and `--no-builtin-patches` leaves the pack on for a run
+    from power-on (the margins still shown); the original is the previous pack's check below.
+  - `vicviper_attacks_4_3` off: at frame 940 (stage 1) the shots shown at x 322 and 377 of the screen,
+    in the right margin, none with it on; the score at frame 3000 4500 against 4100 with it on (USA,
+    Europe and Japan the same); the first frame the RAM differs from the run with it on is 960, a kill
+    (the score). With A held at the height of a formation (frames 1030-1060) an enemy at x 262 of the
+    screen, in the right margin, is killed and explodes.
+  - `margin_reserve` off: at frame 940, 5 asleep records (the free slots) against 11 with it on, and
+    11 with `margin_freeze_slotless`; sends lost to full slots over 9000 frames (freeze off,
+    invincible, options 199): 3 with the reserve (frames 4903, 4935, 5287), 11 without it, 10 at margin 0.
+  - No hang: every stage, 16000 frames, the default options with invincible and the level select
+    (options 23); stages 0 to 7 with freeze, grey, invincible and the level select (119); the default
+    options 9000 frames.
+
 Not checked: a full playthrough of every stage with each option; the European and Japanese builds
 beyond stage 1; the parity runs of the European and Japanese builds. Known: with `margin_freeze`
 off, a state saved with the pack and loaded without it keeps the enemies that took a slot early,
@@ -275,8 +376,14 @@ and the game then sends them again (the hack's record of those sends is not in t
 ;     takes a game slot when it reaches the screen (the game's own send of it then undone);
 ;   - the left margin: an enemy leaving the screen's left edge goes on there as a record, run by
 ;     its own handler, until M + 16 pixels out, given back to a free slot if it comes back;
-;   - the boss phases' generator ($C686, the fighters at x 240) sends at the margin's edge
-;     (margin_edge_spawns), its fighters records until they reach the screen.
+;   - the fighters' generator ($C686, the fighters at x 240: stage 3's phase, the boss phases)
+;     sends at the margin's edge (margin_edge_spawns), its fighters records until they reach the
+;     screen;
+;   - the ship's shots past the screen's right edge fly on in the margin and hit the records with
+;     the game's own hit (vicviper_attacks_4_3 off);
+;   - margin_reserve (on): the records are the margins' own room, a slot kept free when one
+;     reaches the screen; off, they count against the game's free slots (the asleep ones not with
+;     margin_freeze_slotless).
 ; Records are drawn on the extension's second sprite page with their high bytes.
 ;
 ; The CPU time: the zone's code runs held ($5007 bit 6, the zone timeless): the machine stands
@@ -310,7 +417,28 @@ OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
 OPT_FREEZE      = $20           ; bit 5: margin_freeze
 OPT_TINT        = $40           ; bit 6: margin_freeze_tint
+OPT_ATTACKS_4_3 = $80           ; bit 7: vicviper_attacks_4_3 (on: the shots end at the 4:3 edge)
 OPT_EDGE        = $01           ; bit 8 (second byte): margin_edge_spawns
+OPT_RESERVE     = $02           ; bit 9 (second byte): margin_reserve
+OPT_SLOTLESS    = $04           ; bit 10 (second byte): margin_freeze_slotless
+
+; Test builds (-D): the second byte's bits forced on (the harness sets bits 0-7 only).
+.macro RESERVE_BIT              ; Z clear: margin_reserve on
+.ifdef RESERVE_ALWAYS
+    LDA      #OPT_RESERVE
+.else
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_RESERVE
+.endif
+.endmacro
+.macro SLOTLESS_BIT             ; Z clear: margin_freeze_slotless on
+.ifdef SLOTLESS_ALWAYS
+    LDA      #OPT_SLOTLESS
+.else
+    LDA      WIDE_OPTIONS_HI
+    AND      #OPT_SLOTLESS
+.endif
+.endmacro
 
 ; The game (the disassembly's x and y names are swapped: the draw puts $0320 + n in the sprites'
 ; y and $0360 + n in their x).
@@ -335,7 +463,21 @@ MUSIC           = $ED02
 NMI_END         = $8641
 PICS_LO         = $8D9E         ; the builder's pictures: pointers, below $80
 PICS_HI         = $8E9E         ; ... $80 and up
-.endif
+SHOT_HIT        = $C055         ; a shot's hit on enemy slot Y ($A8 the shot, $A9 the enemy)
+SHOT_TABLES     = $BFCE         ; the shots' hit box by direction: +0 x, +4 width, +8 y; +16 the
+.endif                          ; enemies' heights by $0460
+
+; The ship's shots (9 slots: 0-2 the ship's and its options' first shots, 3-5 their second
+; (double), 6-8 their missiles): $0123 the picture (0: none), $0163 the direction (0 straight,
+; 1 laser, 2 the double's up shot, 3 missile), $0363 x, $0323 y, $0383 x's fraction, $0183 the
+; attributes.
+SHOT_PIC        = $0123
+SHOT_DIR        = $0163
+SHOT_FLAG       = $0103
+SHOT_X          = $0363
+SHOT_Y          = $0323
+SHOT_FRAC       = $0383
+SHOT_ATTR       = $0183
 
 ; The hack's RAM ($3200 up; $3300-$34FF is the second sprite page).
 WV_M            = EXT + $200    ; the margin in use
@@ -389,20 +531,46 @@ WV_SMH          = EXT + $2F1
 WV_SMF          = EXT + $2F2
 WV_SMOK         = EXT + $2F3
 
-; The records: field f of record e at REC + 16 f + e (the game's 23 fields of a slot).
+; The records: field f of record e at REC + 17 f + e (the game's 23 fields of a slot); entry 16
+; (RN) keeps the lent slot's own fields over a run.
 RN              = 16
-REC             = EXT + $500
-R_USED          = EXT + $670    ; 0 free, 1 asleep, 2 awake
-R_HI            = EXT + $680    ; the x's high byte (x low in field 8)
-R_SEQ           = EXT + $690    ; the send it stands for (0: none)
-R_ANL           = EXT + $6A0    ; an asleep record's place in the stage (16 bits)
-R_ANH           = EXT + $6B0
-R_EDGE          = EXT + $6C0    ; where it came from: 0 the list read ahead, R_FROM_EDGE, R_FROM_LEFT
+RS              = 17
+REC             = EXT + $500    ; to $3686
+R_USED          = EXT + $690    ; 0 free, 1 asleep, 2 awake
+R_HI            = EXT + $6A0    ; the x's high byte (x low in field 8)
+R_SEQ           = EXT + $6B0    ; the send it stands for (0: none)
+R_ANL           = EXT + $6C0    ; an asleep record's place in the stage (16 bits)
+R_ANH           = EXT + $6D0
+R_EDGE          = EXT + $6E0    ; where it came from: 0 the list read ahead, R_FROM_EDGE, R_FROM_LEFT
 R_FROM_EDGE     = 1             ; an edge spawn (counted in WV_EDGES)
 R_FROM_LEFT     = 2             ; an enemy the game removed at the screen's left edge
-SAVE9           = EXT + $6D0    ; the lent slot's own fields over a run (23)
 SH              = EXT + $6F0    ; the shadow's list state (17, as SPAWN_VARS)
 CANCEL          = EXT + $710    ; the sends to undo: their records took a slot before (16)
+; The ship's shots in the right margin (vicviper_attacks_4_3 off): 8, each with a 16-bit x.
+SN              = 8
+SR_USED         = EXT + $740    ; 0 free, 1 flying, 2 made this frame (not moved again)
+SR_XL           = EXT + $748
+SR_XH           = EXT + $750
+SR_Y            = EXT + $758
+SR_DIR          = EXT + $760    ; the game's direction (0-3)
+SR_PIC          = EXT + $768
+SR_ATTR         = EXT + $770
+SR_SLOT         = EXT + $778    ; the game's shot slot it came from (the hit's damage: 6-8 missiles)
+SR_FR           = EXT + $780    ; x's fraction (missiles)
+SR_MODE         = EXT + $788    ; a missile's move: 0 falling, 1 along the ground
+WV_KX           = EXT + $798    ; registers kept by the lent slot's moves
+WV_KY           = EXT + $799
+WV_SXL          = EXT + $79A    ; the shot tested: its hit box's x (16 bits), its y, its width
+WV_SXH          = EXT + $79B
+WV_SY           = EXT + $79C
+WV_SW           = EXT + $79D
+WV_SSLOT        = EXT + $79E    ; its game slot
+WV_SREC         = EXT + $79F    ; its margin record ($FF: a game shot)
+WV_HZ           = EXT + $7A0    ; the zero page's scratch kept over a hit (15)
+WV_HS           = EXT + $7B0    ; the game shot slot's own bytes kept over a margin shot's hit (3)
+WV_ROOM         = EXT + $7B3    ; the free game slots counted (margin_reserve off)
+WV_INSH         = EXT + $7B4    ; nonzero over the shadow's step (slot 9 then lent)
+WV_SPENT        = EXT + $7B5    ; the hit shot's picture after the hit (0: spent)
 WV_ZP           = EXT + $800    ; the zero page kept over a shadow record's first frame (256)
 WV_T600         = EXT + $900    ; $0600-$06BF kept over the shadow's send (192)
 LENT            = 9             ; the slot a record runs in (the sends try it first)
@@ -431,25 +599,11 @@ SEEN_LEFT       = $08           ; a left margin record's (the handlers' removals
     PLP
 .endmacro
 ; A hook that may be the first of the zone's code to run (a state made without the pack): the
-; zone made timeless if it is not yet, the 24 cycles this ran before (PHP 3, PHA 3, LDA 4, AND 2,
-; BNE 2, LDA 4, ORA 2, STA 4) given back as a debt, the hack's RAM started again
-; (session_fresh); once timeless it costs nothing.
+; zone made timeless if it is not yet (hold_in), the 30 cycles this ran before (JSR 6, PHP 3,
+; PHA 3, LDA 4, AND 2, BNE 2, LDA 4, ORA 2, STA 4) given back as a debt, the hack's RAM started
+; again (session_fresh); once timeless it costs nothing.
 .macro HOLD_IN
-    .local held
-    PHP
-    PHA
-    LDA      WIDE_LAYOUT
-    AND      #TIMELESS
-    BNE      held
-    LDA      WIDE_LAYOUT
-    ORA      #TIMELESS
-    STA      WIDE_LAYOUT
-    LDA      #24
-    STA      WIDE_DEBT
-    JSR      session_fresh
-held:
-    PLA
-    PLP
+    JSR      hold_in
 .endmacro
 
 ; A slot's 23 fields (the 21 tables at $0100 + 12 + slot that $A527 clears, and the two by slot).
@@ -483,30 +637,15 @@ F_ATTR          = 4
 F_STATE         = 5
 F_Y             = 6
 F_X             = 8
+F_W             = 21                ; $0460: the enemy's height's index ($BFDE)
 
 .macro F_TAKE addr, fld         ; slot X -> record Y
     LDA      addr,x
-    STA      REC + RN * fld,y
+    STA      REC + RS * fld,y
 .endmacro
 .macro F_GIVE addr, fld         ; record Y -> slot X
-    LDA      REC + RN * fld,y
+    LDA      REC + RS * fld,y
     STA      addr,x
-.endmacro
-.macro F_SAVE addr, fld         ; the lent slot's own kept
-    LDA      addr + LENT
-    STA      SAVE9 + fld
-.endmacro
-.macro F_REST addr, fld         ; the lent slot's own put back
-    LDA      SAVE9 + fld
-    STA      addr + LENT
-.endmacro
-.macro F_PUT addr, fld          ; record Y into the lent slot
-    LDA      REC + RN * fld,y
-    STA      addr + LENT
-.endmacro
-.macro F_KEEP addr, fld         ; the lent slot into record Y
-    LDA      addr + LENT
-    STA      REC + RN * fld,y
 .endmacro
 
 ; The shadow's list state: the game's own bytes of the sends, swapped with the shadow's.
@@ -617,6 +756,22 @@ wide_nmi:
 :   STA      WIDE_OVERCLOCK
     JMP      MUSIC
 
+hold_in:
+    PHP
+    PHA
+    LDA      WIDE_LAYOUT
+    AND      #TIMELESS
+    BNE      :+
+    LDA      WIDE_LAYOUT
+    ORA      #TIMELESS
+    STA      WIDE_LAYOUT
+    LDA      #30
+    STA      WIDE_DEBT
+    JSR      session_fresh
+:   PLA
+    PLP
+    RTS
+
 ; A new session (the zone just made timeless: a state made without the pack, or another
 ; session's hack RAM): no records, the shadow started again, no holds. Keeps X and Y.
 session_fresh:
@@ -636,6 +791,10 @@ records_clear:
     LDX      #RN - 1
     LDA      #$00
 :   STA      R_USED,X
+    DEX
+    BPL      :-
+    LDX      #SN - 1
+:   STA      SR_USED,X
     DEX
     BPL      :-
     PLA
@@ -677,17 +836,34 @@ rec_take:                           ; slot X -> record Y
 rec_give:                           ; record Y -> slot X
     FIELDS   F_GIVE
     RTS
+; The lent slot's moves (keep X and Y): its own fields kept in entry RN and put back; record Y
+; put in it; it kept into record Y.
 lent_save:
-    FIELDS   F_SAVE
-    RTS
+    JSR      xy_keep
+    LDY      #RN
+    BNE      lent_take
+lent_keep:
+    JSR      xy_keep
+lent_take:
+    LDX      #LENT
+    JSR      rec_take
+    JMP      xy_back
 lent_restore:
-    FIELDS   F_REST
+    JSR      xy_keep
+    LDY      #RN
+    BNE      lent_give
+lent_put:
+    JSR      xy_keep
+lent_give:
+    LDX      #LENT
+    JSR      rec_give
+xy_back:
+    LDX      WV_KX
+    LDY      WV_KY
     RTS
-lent_put:                           ; record Y into the lent slot
-    FIELDS   F_PUT
-    RTS
-lent_keep:                          ; the lent slot into record Y
-    FIELDS   F_KEEP
+xy_keep:
+    STX      WV_KX
+    STY      WV_KY
     RTS
 
 ; A free record in Y (carry set), or none (carry clear).
@@ -713,6 +889,84 @@ slot_free:
     RTS
 :   SEC
     RTS
+
+; A free record in Y (carry set) when the margins have room for one more, else carry clear.
+; margin_reserve on: the records are the margins' own room (16, out of the game's slots). Off:
+; the margins' enemies count against the game's free slots: the awake records (and the asleep
+; ones, unless margin_freeze_slotless) fewer than the free slots. rec_room1 counts slot X free
+; (the game frees it as the record is made). Over the shadow's step slot 9's own handler is the
+; one kept in entry RN. Keeps X.
+rec_room1:
+    LDA      #$01
+    BNE      rec_room_n
+rec_room:
+    LDA      #$00
+rec_room_n:
+    STA      WV_ROOM
+    RESERVE_BIT
+    BNE      rec_free
+    LDY      #LENT
+@slots:
+    CPY      #LENT
+    BNE      @game
+    LDA      WV_INSH
+    BEQ      @game
+    LDA      REC + RS * F_STATE + RN
+    JMP      @test
+@game:
+    LDA      STATE,Y
+@test:
+    BNE      :+
+    INC      WV_ROOM
+:   DEY
+    BPL      @slots
+    LDY      #RN - 1
+@recs:
+    LDA      R_USED,Y
+    BEQ      @next
+    CMP      #R_ASLEEP
+    BNE      @count
+    SLOTLESS_BIT
+    BNE      @next
+@count:
+    DEC      WV_ROOM
+@next:
+    DEY
+    BPL      @recs
+    LDA      WV_ROOM
+    BEQ      @none
+    BMI      @none
+    JMP      rec_free
+@none:
+    CLC
+    RTS
+
+; Carry set: slot X is the body of a composite (stage 5's: its parts a row of $0600, the row's
+; first byte its slot, $A50C), which a record cannot carry. Keeps X and Y.
+composite:
+    TXA
+    BEQ      @no
+    CMP      $0600
+    BEQ      @yes
+    CMP      $0630
+    BEQ      @yes
+    CMP      $0660
+    BEQ      @yes
+    CMP      $0690
+    BEQ      @yes
+@no:
+    CLC
+    RTS
+@yes:
+    SEC
+    RTS
+
+; The free slot a record reaching the screen takes, in X (carry set), or none (carry clear):
+; with margin_reserve, only while another stays free for the game's own sends.
+slot_take:
+    RESERVE_BIT
+    BNE      slot_spare
+    JMP      slot_free
 
 ; A free game slot in X with another free besides (carry set), or not (carry clear): a record
 ; takes a slot only when the game keeps one for its own sends.
@@ -742,6 +996,18 @@ slot_clear:
     STA      $014C,X
     STA      $016C,X
     RTS
+
+; The game's send record Y stands for (if any) to be undone when the game makes it: the record
+; took a slot, or ended in a margin. Keeps Y.
+seq_cancel:
+    LDA      R_SEQ,Y
+    BEQ      :+
+    LDX      WV_NCANCEL
+    CPX      #RN
+    BCS      :+
+    STA      CANCEL,X
+    INC      WV_NCANCEL
+:   RTS
 
 ; Record Y dropped (an edge record counted out).
 rec_drop:
@@ -1072,12 +1338,17 @@ shadow_start:
     BPL      @rec
     RTS
 
+; The game's bytes of the sends swapped with the shadow's.
+shadow_swap:
+    SPAWN_VARS V_SWAP
+    RTS
+
 ; One step of the shadow, held: the game's list state, scratch, $5D and camera swapped for the
 ; shadow's, the lent slot made free, $0600-$06BF kept (the capsules' table, which a send may
 ; write), the send run, its enemy (if any) made a record; everything put back.
 shadow_once:
     JSR      hold_on
-    SPAWN_VARS V_SWAP
+    JSR      shadow_swap
     SCRATCH  S_KEEP
     LDA      CAMERA_FRAC
     STA      WV_GC
@@ -1112,7 +1383,19 @@ shadow_once:
     LDA      ENEMY_X + LENT
     CMP      #$F0
     BNE      @put                   ; (from the left, x 16: not ahead)
+    LDX      #$90                   ; a composite (a row of $0600 taken, stage 5): its parts in
+:   LDA      $0600,X                ; screen x, not read ahead
+    CMP      WV_T600,X
+    BNE      @put
+    TXA
+    SEC
+    SBC      #$30
+    TAX
+    BCS      :-
+    INC      WV_INSH
     JSR      shadow_record
+    LDA      #$00
+    STA      WV_INSH
 @put:
     LDX      #$BF
 :   LDA      WV_T600,X
@@ -1128,7 +1411,7 @@ shadow_once:
     LDA      WV_GC + 2
     STA      CAMERA + 1
     SCRATCH  S_BACK
-    SPAWN_VARS V_SWAP
+    JSR      shadow_swap
     JSR      hold_off
     RTS
 
@@ -1136,7 +1419,7 @@ shadow_once:
 ; frame run by its handler for its picture (the zero page kept and put back), its fields kept, its
 ; place in the stage (asleep) or its x (awake) M pixels ahead of the game's camera.
 shadow_record:
-    JSR      rec_free
+    JSR      rec_room
     BCS      :+
     RTS
 :   STY      WV_ENTRY
@@ -1210,10 +1493,10 @@ shadow_record:
     RTS
     ; Awake: its x now, its x in the shadow's frame plus M (the lead, plus the frames run to
     ; catch up: half a pixel each).
-:   LDA      REC + RN * F_X,Y
+:   LDA      REC + RS * F_X,Y
     CLC
     ADC      WV_OM
-    STA      REC + RN * F_X,Y
+    STA      REC + RS * F_X,Y
     LDA      #$00
     ADC      #$00
     STA      R_HI,Y
@@ -1278,8 +1561,10 @@ tail_take:
     BNE      @kept
     LDA      WV_OM
     BEQ      @removed
+    JSR      composite
+    BCS      @removed
     STY      WV_SAVEY
-    JSR      rec_free
+    JSR      rec_room1
     BCC      @full
     JSR      rec_take
     LDA      #R_AWAKE
@@ -1325,13 +1610,13 @@ wide_greserve:
     LDA      R_ANL,Y
     SEC
     SBC      CAMERA
-    STA      REC + RN * F_X,Y
+    STA      REC + RS * F_X,Y
     LDA      R_ANH,Y
     SBC      CAMERA + 1
     STA      R_HI,Y
     BMI      @asleep_drop
     BNE      @still
-    LDA      REC + RN * F_X,Y
+    LDA      REC + RS * F_X,Y
     CMP      #$E8
     BCS      @still
 @asleep_drop:
@@ -1343,7 +1628,7 @@ wide_greserve:
     JSR      lent_save
     JSR      lent_put
     LDY      WV_ENTRY
-    LDA      REC + RN * F_X,Y
+    LDA      REC + RS * F_X,Y
     STA      WV_XLO
     LDA      R_HI,Y
     STA      WV_XHI
@@ -1403,7 +1688,8 @@ wide_greserve:
     LDY      WV_ENTRY
     LDA      STATE + LENT
     BNE      :+
-    JMP      @drop                  ; its handler ended it
+    JSR      seq_cancel             ; its handler ended it (killed in a margin): the game's send
+    JMP      @drop                  ; of it undone
 :   ; The move: the x now less the x seen, added to the 16-bit x.
     LDA      ENEMY_X + LENT
     SEC
@@ -1450,7 +1736,7 @@ wide_greserve:
     LDA      R_EDGE,Y
     CMP      #R_FROM_LEFT
     BEQ      @keep
-    JSR      slot_spare
+    JSR      slot_take
     BCS      @back
     LDA      WV_XLO                 ; none: a right one waits at the edge
     CMP      #$80
@@ -1470,14 +1756,8 @@ wide_greserve:
     LDY      WV_ENTRY
     LDX      WV_T1
     JSR      rec_give
-    LDA      R_SEQ,Y                ; a send ahead: the game's own of it to be undone
-    BEQ      :+
-    LDX      WV_NCANCEL
-    CPX      #RN
-    BCS      :+
-    STA      CANCEL,X
-    INC      WV_NCANCEL
-:   JSR      rec_drop
+    JSR      seq_cancel             ; a send ahead: the game's own of it to be undone
+    JSR      rec_drop
     JMP      @next
 @drop:
     JSR      lent_restore
@@ -1512,15 +1792,13 @@ wide_gdraw:
     LDA      #$00
     STA      WV_P2N
     LDA      WV_OM
-    BNE      :+
-    JMP      @hide
-:   LDY      #RN - 1
+    BEQ      @hide
+    LDY      #RN - 1
 @entry:
     STY      WV_ENTRY
     LDA      R_USED,Y
-    BNE      :+
-    JMP      @next
-:   LDX      #$00
+    BEQ      @next
+    LDX      #$00
     CMP      #R_ASLEEP
     BNE      :+
     LDA      WIDE_OPTIONS
@@ -1528,17 +1806,68 @@ wide_gdraw:
     BEQ      :+
     LDX      #$01
 :   STX      WV_FLAGS
-    LDA      REC + RN * F_ATTR,Y
+    LDA      REC + RS * F_ATTR,Y
     STA      WV_ATTR
-    LDA      REC + RN * F_Y,Y
+    LDA      REC + RS * F_Y,Y
     STA      WV_Y
-    LDA      REC + RN * F_X,Y
+    LDA      REC + RS * F_X,Y
     STA      WV_XLO
     LDA      R_HI,Y
     STA      WV_XHI
-    LDA      REC + RN * F_PICTURE,Y
+    LDA      REC + RS * F_PICTURE,Y
+    JSR      draw_pic
+@next:
+    LDY      WV_ENTRY
+    DEY
+    BPL      @entry
+    ; The ship's shots in the right margin, with their own pictures and attributes.
+    LDY      #SN - 1
+@shot:
+    STY      WV_ENTRY
+    LDA      SR_USED,Y
+    BEQ      :+
+    LDA      #$00
+    STA      WV_FLAGS
+    LDA      SR_ATTR,Y
+    STA      WV_ATTR
+    LDA      SR_Y,Y
+    STA      WV_Y
+    LDA      SR_XL,Y
+    STA      WV_XLO
+    LDA      SR_XH,Y
+    STA      WV_XHI
+    LDA      SR_PIC,Y
+    JSR      draw_pic
+:   LDY      WV_ENTRY
+    DEY
+    BPL      @shot
+@hide:
+    LDX      WV_P2N                 ; the page's rest hidden
+:   LDA      #$F8
+    STA      PAGE2,X
+    INX
+    INX
+    INX
+    INX
+    BNE      :-
+    LDA      WV_T0                  ; the builder's pointer, the registers put back
+    STA      $A0
+    LDA      WV_T1
+    STA      $A1
+    LDX      WV_SAVEX
+    LDY      WV_SAVEY
+    LDA      $19
+    CMP      #$04
+    RTS
+
+; One picture (A, 0: none) on the second page at WV_XLO/WV_XHI, WV_Y, with WV_ATTR and the
+; flags WV_FLAGS: each sprite as the game's builder ($8AAC) places it (the ROM's tables: y, tile,
+; attributes with the object's, x offset signed), its high byte, a sprite out of the wide view
+; left out. Uses $A0/$A1.
+draw_pic:
+    CMP      #$00
     BNE      :+
-    JMP      @next
+    RTS
 :   ASL      A
     TAY
     BCS      :+
@@ -1555,13 +1884,15 @@ wide_gdraw:
     LDY      #$00
     LDA      ($A0),Y
     BNE      :+
-    JMP      @next
+    RTS
 :   STA      WV_SPN
     INY
 @sprite:
     LDX      WV_P2N
     CPX      #$FC
-    BCS      @full
+    BCC      :+
+    RTS
+:
     LDA      ($A0),Y                ; y
     INY
     CLC
@@ -1615,29 +1946,7 @@ wide_gdraw:
 @out:
     DEC      WV_SPN
     BNE      @sprite
-@full:
-@next:
-    LDY      WV_ENTRY
-    DEY
-    BMI      @hide
-    JMP      @entry
-@hide:
-    LDX      WV_P2N                 ; the page's rest hidden
-:   LDA      #$F8
-    STA      PAGE2,X
-    INX
-    INX
-    INX
-    INX
-    BNE      :-
-    LDA      WV_T0                  ; the builder's pointer, the registers put back
-    STA      $A0
-    LDA      WV_T1
-    STA      $A1
-    LDX      WV_SAVEX
-    LDY      WV_SAVEY
-    LDA      $19
-    CMP      #$04
+@done:
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1658,7 +1967,7 @@ wide_gedge:
     LDA      WV_EDGES
     CMP      #EDGE_MAX
     BCS      @rts
-    JSR      rec_free
+    JSR      rec_room1
     BCC      @rts
     LDA      #$F0
     CLC
@@ -1677,6 +1986,364 @@ wide_gedge:
     INC      WV_EDGES
     JSR      slot_clear
 @rts:
+    RTS
+
+; ---------------------------------------------------------------------------------------------
+; The ship's attacks into the margins (vicviper_attacks_4_3 off, its bit read here; a part of the
+; margin_enemies component). The game's shots are screen x of 8 bits, removed at the screen's
+; right edge ($A1FD straight and the double's, $A22D the laser, $A1D4 the missiles); with an
+; objects' margin each one going past that edge goes on as a margin shot of the hack (16-bit x,
+; its move the game's: 7 straight, 12 the laser, 4 and 4 up the double's, 2 a missile along the
+; ground or half a pixel falling 2), the game's slot freed as the original frees it. At the hit
+; loop's start ($BFE2) the margin shots move, then every shot (the game's on the screen and the
+; margin ones) is tested against the records with the game's own hit box ($BFCE: x, width, y;
+; $BFDE the enemy's height) on 16 bits; a hit runs the game's own hit ($C055: damage, score,
+; explosion $BE93, the shot spent but the laser's) on the record lent the slot 9, the margin shot
+; lent its game slot. An asleep record hit wakes (the game's send of it then undone). On (4:3):
+; nothing of this, the original's removal.
+
+; The straight and double shots' edge ($A1FA, in place of STA $0363,X / CMP #$F8, the site's JSR,
+; two NOPs and the game's BCC: a debt of 3 on both paths).
+wide_shot1:
+    HOLD_IN
+    DEBT     3
+    STA      SHOT_X,X
+    CMP      #$F8
+    BCC      :+
+    JSR      shot_take
+    LDA      SHOT_X,X
+    CMP      #$F8
+:   RTS
+
+; The laser's edge ($A226, in place of STA $0363,X / BCS $A201 / CMP #$F0, the site's JSR, four
+; NOPs and the game's BCS: a debt of 5).
+wide_shot2:
+    HOLD_IN
+    DEBT     5
+    STA      SHOT_X,X
+    BCS      :+
+    CMP      #$F0
+    BCC      :+
+    JSR      shot_take
+    LDA      SHOT_X,X
+    CMP      #$F0
+:   RTS
+
+; The missiles' edge ($A1CD, in place of STA $0363,X / BCS $A1D6 / CMP #$F8, the site's JSR, four
+; NOPs and the game's BCC: a debt of 5; Y the move's index, 0 falling, 1 along the ground).
+wide_shot3:
+    HOLD_IN
+    DEBT     5
+    STA      SHOT_X,X
+    BCS      :+
+    CMP      #$F8
+    BCC      :+
+    JSR      shot_take
+    LDA      SHOT_X,X
+    CMP      #$F8
+:   RTS
+
+; Shot X, at the screen's right edge, made a margin shot when there is an objects' margin, the
+; attacks reach the margins and a margin shot is free. Keeps X and Y.
+shot_take:
+    LDA      WV_OM
+    BEQ      @rts
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS_4_3
+    BNE      @rts
+    STY      WV_T1
+    LDY      #SN - 1
+:   LDA      SR_USED,Y
+    BEQ      @free
+    DEY
+    BPL      :-
+    BMI      @back
+@free:
+    LDA      #$02
+    STA      SR_USED,Y
+    LDA      SHOT_X,X
+    STA      SR_XL,Y
+    LDA      #$00
+    STA      SR_XH,Y
+    LDA      SHOT_Y,X
+    STA      SR_Y,Y
+    LDA      SHOT_DIR,X
+    STA      SR_DIR,Y
+    LDA      SHOT_PIC,X
+    STA      SR_PIC,Y
+    LDA      SHOT_ATTR,X
+    STA      SR_ATTR,Y
+    LDA      SHOT_FRAC,X
+    STA      SR_FR,Y
+    TXA
+    STA      SR_SLOT,Y
+    LDA      WV_T1
+    STA      SR_MODE,Y
+@back:
+    LDY      WV_T1
+@rts:
+    RTS
+
+; The hit loop's start ($BFE2, in place of LDX #$08 / STX $A8, the site's JSR and its NOP: a debt
+; of 3): the margin shots moved, every shot tested against the records, then the game's two
+; instructions.
+wide_ghits:
+    HOLD_IN
+    DEBT     3
+    LDA      WV_OM
+    BEQ      @game
+    LDA      WIDE_OPTIONS
+    AND      #OPT_ATTACKS_4_3
+    BNE      @game
+    JSR      shots_move
+    LDX      #$08                   ; the game's shots
+@gs:
+    LDA      SHOT_PIC,X
+    BEQ      @gn
+    STX      WV_SSLOT
+    LDA      #$FF
+    STA      WV_SREC
+    LDA      SHOT_X,X
+    STA      WV_SXL
+    LDA      #$00
+    STA      WV_SXH
+    LDA      SHOT_Y,X
+    STA      WV_SY
+    LDY      SHOT_DIR,X
+    JSR      shot_hits
+    LDX      WV_SSLOT
+@gn:
+    DEX
+    BPL      @gs
+    LDY      #SN - 1                ; the margin shots
+@ms:
+    LDA      SR_USED,Y
+    BEQ      @mn
+    STY      WV_SREC
+    LDA      SR_SLOT,Y
+    STA      WV_SSLOT
+    LDA      SR_XL,Y
+    STA      WV_SXL
+    LDA      SR_XH,Y
+    STA      WV_SXH
+    LDA      SR_Y,Y
+    STA      WV_SY
+    LDA      SR_DIR,Y
+    TAY
+    JSR      shot_hits
+    LDY      WV_SREC
+@mn:
+    DEY
+    BPL      @ms
+@game:
+    LDX      #$08
+    STX      $A8
+    RTS
+
+; The margin shots' move (those made this frame were moved by the game), each dropped past the
+; wide view (x - 256 at M + 16) or, as the game drops them, the double's above y 16 and a falling
+; missile below y 200.
+shots_move:
+    LDY      #SN - 1
+@s:
+    LDA      SR_USED,Y
+    BEQ      @n
+    CMP      #$02
+    BNE      :+
+    LDA      #$01
+    STA      SR_USED,Y
+    BNE      @edge
+:   LDX      SR_DIR,Y
+    LDA      #$07
+    CPX      #$00
+    BEQ      @add
+    LDA      #$0C
+    CPX      #$01
+    BEQ      @add
+    CPX      #$02
+    BNE      @missile
+    LDA      SR_Y,Y
+    SEC
+    SBC      #$04
+    STA      SR_Y,Y
+    CMP      #$10
+    BCC      @drop
+    LDA      #$04
+    BNE      @add
+@missile:
+    LDA      SR_MODE,Y
+    BNE      @ground
+    LDA      SR_Y,Y
+    CLC
+    ADC      #$02
+    STA      SR_Y,Y
+    CMP      #$C8
+    BCS      @drop
+    LDA      SR_FR,Y
+    CLC
+    ADC      #$80
+    STA      SR_FR,Y
+    LDA      #$00
+    BEQ      @addc
+@ground:
+    LDA      #$02
+@add:
+    CLC
+@addc:
+    ADC      SR_XL,Y
+    STA      SR_XL,Y
+    LDA      SR_XH,Y
+    ADC      #$00
+    STA      SR_XH,Y
+@edge:
+    LDA      SR_XH,Y
+    BEQ      @n
+    CMP      #$01
+    BNE      @drop
+    LDA      SR_XL,Y
+    CMP      WV_SPAN
+    BCC      @n
+@drop:
+    LDA      #$00
+    STA      SR_USED,Y
+@n:
+    DEY
+    BPL      @s
+    RTS
+
+; The shot WV_SXL/WV_SXH (x), WV_SY (y), direction Y against every record that can be hit (its
+; handler's bit 7), as the game tests a slot ($BFED-$C02B) on 16 bits: the box's x less the
+; record's below the width, then its y less the record's, less one, below the record's height;
+; a hit then given (rec_hit), the loop left when the shot is spent.
+shot_hits:
+    LDA      WV_SXL
+    CLC
+    ADC      SHOT_TABLES,Y
+    STA      WV_SXL
+    BCC      :+
+    INC      WV_SXH
+:   LDA      SHOT_TABLES + 4,Y
+    STA      WV_SW
+    LDA      WV_SY
+    CLC
+    ADC      SHOT_TABLES + 8,Y
+    STA      WV_SY
+    LDY      #RN - 1
+@rec:
+    STY      WV_ENTRY
+    LDA      R_USED,Y
+    BEQ      @next
+    LDA      REC + RS * F_STATE,Y
+    BPL      @next
+    LDA      WV_SXL
+    SEC
+    SBC      REC + RS * F_X,Y
+    STA      WV_T0
+    LDA      WV_SXH
+    SBC      R_HI,Y
+    BNE      @next
+    LDA      WV_T0
+    CMP      WV_SW
+    BCS      @next
+    LDX      REC + RS * F_W,Y       ; (carry clear, as the game's SBC takes it)
+    LDA      WV_SY
+    SBC      REC + RS * F_Y,Y
+    CMP      SHOT_TABLES + 16,X
+    BCS      @next
+    JSR      rec_hit
+    BCS      @stop
+@next:
+    LDY      WV_ENTRY
+    DEY
+    BPL      @rec
+@stop:
+    RTS
+
+; Record WV_ENTRY hit by the shot of game slot WV_SSLOT (WV_SREC: its margin shot, $FF the game's
+; own): woken if asleep, lent the slot 9 and the game's hit run on it ($A8 the shot, $A9 and Y
+; the enemy), held; a margin shot lent its game slot (that slot's own bytes kept). The zero
+; page's scratch kept. Carry set when the shot is spent.
+rec_hit:
+    LDA      R_USED,Y
+    CMP      #R_ASLEEP
+    BNE      :+
+    LDA      #R_AWAKE
+    STA      R_USED,Y
+:   LDX      #$05
+:   LDA      $98,X
+    STA      WV_HZ,X
+    DEX
+    BPL      :-
+    LDX      #$03
+:   LDA      $A0,X
+    STA      WV_HZ + 6,X
+    DEX
+    BPL      :-
+    LDX      #$04
+:   LDA      $A8,X
+    STA      WV_HZ + 10,X
+    DEX
+    BPL      :-
+    JSR      lent_save
+    JSR      lent_put
+    LDX      WV_SSLOT
+    LDA      WV_SREC
+    BMI      :+
+    LDA      SHOT_PIC,X
+    STA      WV_HS
+    LDA      SHOT_DIR,X
+    STA      WV_HS + 1
+    LDA      SHOT_FLAG,X
+    STA      WV_HS + 2
+    LDY      WV_SREC
+    LDA      SR_PIC,Y
+    STA      SHOT_PIC,X
+    LDA      SR_DIR,Y
+    STA      SHOT_DIR,X
+    LDA      #$00
+    STA      SHOT_FLAG,X
+:   STX      $A8
+    LDY      #LENT
+    STY      $A9
+    JSR      hold_on
+    JSR      SHOT_HIT
+    JSR      hold_off
+    LDX      WV_SSLOT
+    LDA      SHOT_PIC,X
+    STA      WV_SPENT               ; 0: the shot spent
+    LDA      WV_SREC
+    BMI      :+
+    LDA      WV_HS
+    STA      SHOT_PIC,X
+    LDA      WV_HS + 1
+    STA      SHOT_DIR,X
+    LDA      WV_HS + 2
+    STA      SHOT_FLAG,X
+    LDA      WV_SPENT
+    BNE      :+
+    LDY      WV_SREC
+    STA      SR_USED,Y
+:   LDY      WV_ENTRY
+    JSR      lent_keep
+    JSR      lent_restore
+    LDX      #$05
+:   LDA      WV_HZ,X
+    STA      $98,X
+    DEX
+    BPL      :-
+    LDX      #$03
+:   LDA      WV_HZ + 6,X
+    STA      $A0,X
+    DEX
+    BPL      :-
+    LDX      #$04
+:   LDA      WV_HZ + 10,X
+    STA      $A8,X
+    DEX
+    BPL      :-
+    LDY      WV_ENTRY
+    LDA      #$00
+    CMP      WV_SPENT               ; carry set: spent
     RTS
 
 ; ---------------------------------------------------------------------------------------------
@@ -1770,7 +2437,10 @@ HOOKS = [
 # $A2C0, in flight and while the ship dies), the enemies' update's start (LDX #$09; STX $A8), the
 # handlers' common end's removal below 8 (LDA $036C,X; CMP #$08; its BCS kept), the flyers'
 # end's removal below 4 (LDA $036C,X; CMP #$04; its BCC kept), the objects'
-# draw's end (LDA $19; CMP #$04).
+# draw's end (LDA $19; CMP #$04). The ship's attacks into the margins (vicviper_attacks_4_3
+# off, its bit 7 read by the code): the shots' right edge (straight and double: STA $0363,X;
+# CMP #$F8, its BCC kept; the laser: STA $0363,X; BCS; CMP #$F0, its BCS kept; the missiles:
+# STA $0363,X; BCS; CMP #$F8, its BCC kept), the hit loop's start (LDX #$08; STX $A8).
 MARGIN = [
     (0x9A64, lambda p, s: jsr(p(0xA2C0)), lambda p, s: jsr(s['wide_spawn'])),
     (0x968E, lambda p, s: jsr(p(0xA2C0)), lambda p, s: jsr(s['wide_spawn'])),
@@ -1780,6 +2450,13 @@ MARGIN = [
     (0xB253, 'bd 6c 03 c9 04 90 0f',
      lambda p, s: jsr(s['wide_gtail2']) + branch(0x90, p(0xB256), p(0xB269))),
     (0x8B8D, 'a5 19 c9 04', lambda p, s: jsr(s['wide_gdraw'])),
+    (0xA1FA, '9d 63 03 c9 f8 90 2e',
+     lambda p, s: jsr(s['wide_shot1']) + nops(2) + branch(0x90, p(0xA1FF), p(0xA22F))),
+    (0xA226, '9d 63 03 b0 d6 c9 f0 b0 d2',
+     lambda p, s: jsr(s['wide_shot2']) + nops(4) + branch(0xB0, p(0xA22D), p(0xA201))),
+    (0xA1CD, '9d 63 03 b0 04 c9 f8 90 08',
+     lambda p, s: jsr(s['wide_shot3']) + nops(4) + branch(0x90, p(0xA1D4), p(0xA1DE))),
+    (0xBFE2, 'a2 08 86 a8', lambda p, s: jsr(s['wide_ghits'])),
 ]
 # Spawns at the edge (margin_edge_spawns): the boss phase's generator's x (LDA #$F0; STA
 # $036C,X; RTS).
@@ -1789,10 +2466,12 @@ EDGE = [
 # The game's code the hack's code relies on: (USA address, length): the music and the NMI's end
 # the hooks go on to, the stage's end test after the level select, the stage ends' table, the
 # sends (their routine and helpers), the enemies' loop and update, the common end's removal, the
-# builder (the draw copies its reading of the pictures), the generator's path to its x.
+# builder (the draw copies its reading of the pictures), the generator's path to its x, the
+# shots' hit boxes and hit (the margin shots' hit test reads the tables, runs the hit and its
+# explosion).
 CHECKS = [(0xED02, 0x06), (0x8641, 0x06), (0x96A9, 0x06), (0x96CF, 0x1D), (0xA2C0, 0xFF),
           (0xA3BF, 0xFF), (0xA4BE, 0x69), (0xADB7, 0x0A), (0xADE5, 0x06), (0xAEF8, 0x11),
-          (0x8AAC, 0x5A), (0xC686, 0x3E)]
+          (0x8AAC, 0x5A), (0xC686, 0x3E), (0xBFCE, 0x14), (0xC055, 0x72), (0xBE93, 0x57)]
 # The aids: (component, label, label_fr, hooks).
 AIDS = [
     # Invincible: each touch that kills (an object $C1BF, an enemy's shot $C24B, an option's
@@ -1822,14 +2501,16 @@ BUILDS = {
         0xA2C0: 0xA2BA, 0xA4BE: 0xA4B8, 0xADB3: 0xADAD, 0xADB7: 0xADB1, 0xADE5: 0xADDF,
         0xAEF1: 0xAEEB, 0xAEF8: 0xAEF2, 0xC1BF: 0xC1B9, 0xC1D6: 0xC1D0, 0xC24B: 0xC245,
         0xC250: 0xC24A, 0xC290: 0xC28A, 0xC295: 0xC28F, 0xC2C1: 0xC2BB, 0xC2C4: 0xC2BE,
-        0xC686: 0xC680, 0xC6C4: 0xC6BE, 0xED02: 0xECFC, 0xB253: 0xB24D}, (0x8D91, 0x8E91)),
+        0xC686: 0xC680, 0xC6C4: 0xC6BE, 0xED02: 0xECFC, 0xB253: 0xB24D,
+        0xA1CD: 0xA1C7, 0xBE93: 0xBE8D}, (0x8D91, 0x8E91)),
     JAPAN_CRC: ('Gradius (Japan)', 'ntsc', {
         0x80A1: 0x80A1, 0x80B0: 0x80B0, 0x8641: 0x864A, 0x8AAC: 0x8AD2, 0x8B8D: 0x8BB3,
         0x968E: 0x9651, 0x96A5: 0x9668, 0x96A9: 0x966C, 0x96CF: 0x9692, 0x9A64: 0x9A27,
         0xA2C0: 0xA283, 0xA4BE: 0xA481, 0xADB3: 0xAD76, 0xADB7: 0xAD7A, 0xADE5: 0xADA8,
         0xAEF1: 0xAEB4, 0xAEF8: 0xAEBB, 0xC1BF: 0xC182, 0xC1D6: 0xC199, 0xC24B: 0xC20E,
         0xC250: 0xC213, 0xC290: 0xC253, 0xC295: 0xC258, 0xC2C1: 0xC284, 0xC2C4: 0xC287,
-        0xC686: 0xC649, 0xC6C4: 0xC687, 0xED02: 0xED30, 0xB253: 0xB216}, (0x8D61, 0x8E61)),
+        0xC686: 0xC649, 0xC6C4: 0xC687, 0xED02: 0xED30, 0xB253: 0xB216,
+        0xA1CD: 0xA190, 0xBE93: 0xBE56}, (0x8D61, 0x8E61)),
 }
 
 
@@ -1865,6 +2546,10 @@ NOP = 0xEA
 
 def jsr(target):
     return bytes([0x20, target & 0xFF, target >> 8])
+
+
+def nops(n):
+    return bytes([NOP]) * n
 
 
 def jmp(target):
@@ -1941,7 +2626,8 @@ def pack(data, out, crc, ntsc=False):
     extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     defines = extra + [f'SPAWN=${place(0xA2C0):04X}', f'ENEMY_UPDATE=${place(0xADE5):04X}',
                        f'MUSIC=${place(0xED02):04X}', f'NMI_END=${place(0x8641):04X}',
-                       f'PICS_LO=${pictures[0]:04X}', f'PICS_HI=${pictures[1]:04X}']
+                       f'PICS_LO=${pictures[0]:04X}', f'PICS_HI=${pictures[1]:04X}',
+                       f'SHOT_HIT=${place(0xC055):04X}', f'SHOT_TABLES=${place(0xBFCE):04X}']
     code, sym = assemble(defines)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
     result = hackpack.Pack(name + ' widescreen', code[:used], region=region, mappers=MAPPERS)
