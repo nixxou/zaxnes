@@ -11592,6 +11592,42 @@ const FORMER_DAWN_OPTIONS: &[HackOption] = &[
         bit: 6,
         default: false,
     },
+    // Nearly a frame more of CPU time (overclock 255), from the NMI ($E73E): no lag frames.
+    HackOption {
+        key: "no_slowdown",
+        label: "No slowdown",
+        label_fr: "Sans ralentissements",
+        bit: 2,
+        default: true,
+    },
+    // The camera ($8B:$8A, $8D:$8C) reported at the NMI's call that writes the scroll ($E7CB),
+    // its fraction from the walk's three-frame beat ($05E4), in the field only.
+    HackOption {
+        key: "smooth_scroll",
+        label: "Smooth scrolling (from game RAM)",
+        label_fr: "D\u{e9}filement liss\u{e9} (RAM du jeu)",
+        bit: 3,
+        default: false,
+    },
+    // The damage of a hit taken (bank 496 $C503, bank 494 $A206) leaves the player's life; the
+    // turn-based fights' own battle engine is left as the game's.
+    HackOption {
+        key: "invincible",
+        label: "Invincible (real-time combat)",
+        label_fr: "Invincible (combat en temps r\u{e9}el)",
+        bit: 1,
+        default: false,
+    },
+    // Up held and Select pressed in the field ($F79A) takes the player out of the map the way an
+    // exit does, to the next of the demo's outdoor places (the town, the world map, the maps
+    // west and east); the press changes no weapon.
+    HackOption {
+        key: "level_select",
+        label: "Level select (hold Up, press Select in the field: next place)",
+        label_fr: "Choix du niveau (Haut tenu, Select sur le terrain : lieu suivant)",
+        bit: 4,
+        default: false,
+    },
 ];
 
 /// The hack of the host made for the ROM whose data CRC is `crc`, if any.
