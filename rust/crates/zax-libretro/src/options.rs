@@ -813,7 +813,8 @@ pub fn declarations(hacks: &[HackOption]) -> Vec<Declaration> {
             "Widens the games Zaxnes has a widescreen hack for; the others keep their 4:3 \
              picture.",
         )
-        .switch(true),
+        // Off by default (owner, 2026-12-31: too many packs still have problems to start wide).
+        .switch(false),
         Declaration::new(
             RATIO,
             "Widescreen ratio",

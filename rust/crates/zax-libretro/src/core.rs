@@ -133,7 +133,8 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            widescreen: true,
+            // Off by default, as the option's declaration (owner, 2026-12-31).
+            widescreen: false,
             ratio: 16.0 / 9.0,
             advanced: true,
             region: RegionChoice::Auto,

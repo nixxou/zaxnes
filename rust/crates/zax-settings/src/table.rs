@@ -2916,9 +2916,9 @@ fn video_rust_only(out: &mut Vec<SettingDescriptor>) {
         SettingDescriptor::new(
             SettingId::VideoWidescreen,
             SettingKind::Enum,
-            // On (the view's ratio) by default, as the libretro core already was (owner,
-            // 2026-12-22): a game with a widescreen hack starts wide.
-            SettingValue::Enum(1),
+            // Off by default again (owner, 2026-12-31: too many packs still have problems to
+            // start wide); it was on from 2026-12-22, the libretro core too.
+            SettingValue::Enum(0),
             SettingScope::User,
             SettingEffect::Immediate,
             SettingTheme::Video,

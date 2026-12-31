@@ -2911,8 +2911,7 @@ fn load_settings(options: &AppOptions, paths: &UserDataPaths) -> (SettingsStore,
     if cfg!(target_os = "emscripten") {
         handheld::defaults::apply_fastest(&mut model);
         model.set_environment_default(SettingId::EmuRealtimeInput, SettingValue::Bool(false));
-        // The widescreen on by default (owner request): the ROMs made for it fill the page.
-        model.set_environment_default(SettingId::VideoWidescreen, SettingValue::Enum(1));
+        // The widescreen is off by default here too (owner, 2026-12-31), as everywhere.
     }
     // Rust-only (owner request): the region comes from the ROM header unless the user turned the
     // automatic mode off, so a European dump runs at 50 Hz (`emu.auto_tv_mode` is off in C#).
