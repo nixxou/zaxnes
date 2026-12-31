@@ -65,7 +65,13 @@ project's, which rebuilds the ROM bank by bank (16 KiB PRG banks, the fixed code
   at the 4:3 edge (a red band down a yellow path in the owner's movies of 2026-12-30 and
   2026-12-31, Leaf). The decoder redraws those columns: the map's tile and palette where the game
   shows the map's tile, else the game's own tile in its own colours (a dialog, the status bar,
-  past the area's edge).
+  past the area's edge). The nametable being 32 columns wide, the metatile the NMI's write queue
+  (`$C67D`, a `$6200` entry with bit 6 of its address' high byte: a column, `$2000` bit 2) puts
+  in past one edge lands in the ring's columns at the other edge, which show it: columns 1-2 at
+  the left show columns 33-34 (scrolling right), columns 30-31 at the right show columns -2 to -1
+  (scrolling left). Where those columns show the map's tile of the column 32 away, the decoder
+  gives the map's own tile.
+- **The camera's x** (`$07D8`) is signed: it stops at -1 (`$FFFF`) at an area's left edge.
 - **The status bar's split** (`decodes_split_strips`, `ends_rows_at_splits`): the IRQ on line 191
   (`$F55B`, `$2006` = `$2B00`) shows the status bar's first row from its fine Y 2, six lines
   (191-196, the box's top frame) of which the PPU keeps no row (it keeps a row on its fine Y 1
@@ -208,6 +214,44 @@ nametables the same after a played run, but for the hooks' return addresses on t
   - the other decoders (Kirby, Ninja Gaiden III, Super Mario Bros. 3) are not touched: the rows
     end at the splits only for a decoder that asks; the core's library tests and the tile,
     rendering, smooth scrolling and state tests pass.
+
+- Owner's movie of 2026-12-31 (mv5, margin 128, options 13, Leaf), four notes at frames 676,
+  680, 684 and 708: a wrong band at the left 4:3 edge, a stripe of orange path and tree trunk down
+  the grass, then brick and roof pieces cutting through a house's roof, following the camera. In
+  the core's decoder (`wide_decode/crystalis.rs`; Zaxnes commit `768d20e7`), none in the pack
+  (rebuilt, byte for byte the same).
+  - Cause: the nametable is 32 columns wide, so screen column 1 and column 33 are one nametable
+    column. Walking right, the NMI's write queue (`$C67D`, a column entry of `$6200`) puts in the
+    metatile of columns 32-33, the path and the tree beside Leaf's right edge, which column 1
+    then shows at the left (the original game shows it too, in the overscan; column 0 is masked).
+    Column 1 is one of the redrawn columns (4 at the left since the attribute fix): the map's
+    tile there was not the shown one, so the decoder kept the game's own tile, the stripe. The
+    same at the right walking left: columns 30-31 show the incoming columns -2 to -1.
+  - Fixed: a redrawn column 1-2 that shows the map's tile of the column 32 to its right (30-31:
+    32 to its left) gets the map's own tile and palette. The other cases keep the game's tile
+    (a dialog, the status bar, past the area's edge).
+  - Found on the way, walking left to Leaf's left edge: the camera's x stops at -1 (`$FFFF`); the
+    decoder read it unsigned and the margins went empty on both sides until the camera left the
+    edge (from the frame the camera reached -1). Read signed now, as its screen down already was.
+  - Checked, the wide flat picture (`--png-nes`) against the original's (the same state, margin
+    0) at the notes' frames: the centre the same in columns 3-28 but for the sprites' lines;
+    columns 1-2 differ only where the original shows the incoming column (and the attribute fix's
+    colours); the margins and columns 0-3 go on with the map (the roof whole at frame 708, no
+    stripe at 676-684). mv1 frame 1481: no red band down the path (kept); frames 304 and 2120: the
+    status bar and the dialog the same as before.
+  - Checked, the margins' continuity: each wide picture against the next (2 frames later, aligned
+    by the camera's shift), mismatches counted at the left edge (-16 to 24) and the right edge
+    (232 to 272) against the inside: mv5 whole, left edge 37690 pixels before, 12991 after (the
+    rest an NPC walking at the left edge); Leaf (from mv1's frame 1480, 150 frames left then 150
+    right) right edge 5793 before (the empty margins at the camera's -1), 0 after; the Valley of
+    Wind (mv1's frame 2300, right, left, right) right edge 2230 before, 396 after (a slime walking
+    there). mv1 every 6th frame: only the overscan's last lines differ (237-239, the same ring
+    columns).
+  - Checked, the game: CPU RAM after every frame the same with the decoder before and after the
+    fix (mv5 whole, 776 frames; Leaf 700 frames, margin 128). Margin 0 from mv1's frame 1480,
+    700 frames walking down, right, up, left, against the ROM without the patches: the same every
+    frame but the stack and two bytes, `$0243` and `$0247`, the x of hidden sprites (y 240) the
+    hack does not write (as documented above). The core's library tests pass; no clippy warning.
 
 ### A. `src/wide.s`
 
