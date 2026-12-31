@@ -118,6 +118,31 @@ impl MarginDecoder for GargoylesQuest2 {
     fn decodes_masked_column(&self) -> bool {
         true
     }
+
+    /// A side map's status bar split (the IRQ `$C15E`: `$2006` = `$2B00`, the second nametable's
+    /// row 24 from its fine Y 2, written at the end of line 191) is on line 192, while the
+    /// playfield's last row the PPU kept starts on any line from 182 to 189, as the camera's
+    /// height has it: a row from 182 or 183 left the lines down to the split without margins, the
+    /// margins' ground ending above the status bar by a band that grew and shrank as the camera
+    /// moved (owner's movie mv2 of 2026-12-31, frame 145).
+    fn decodes_split_strips(&self) -> bool {
+        true
+    }
+
+    /// The split's first row (row 24 from its fine Y 2, the box's top frame) has no row the PPU
+    /// kept: a last row from 185 on and its margins went on over its six lines, down to line 196
+    /// (movie mv2, frames 55-180). The rows end at the split, as the centre does; its six lines
+    /// keep the PPU's centre and empty margins.
+    fn ends_rows_at_splits(&self) -> bool {
+        true
+    }
+
+    /// The camera's height shows the screen's top row from any fine Y: up to 7 lines above the
+    /// first row the PPU kept, with no margins, a band at the top that grew and shrank with the
+    /// camera as the one under the playfield did (movie mv2, frames 55-180).
+    fn decodes_top_strip(&self) -> bool {
+        true
+    }
 }
 
 fn word(memory: &DecoderMemory<'_>, low: u16, high: u16) -> i32 {

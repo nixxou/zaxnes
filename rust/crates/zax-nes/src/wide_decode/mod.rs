@@ -376,6 +376,15 @@ pub trait MarginDecoder: Sync {
         false
     }
 
+    /// Whether the decoder, which also reads the split strips
+    /// ([`MarginDecoder::decodes_split_strips`]), reads the screen's top row when it shows from a
+    /// fine Y past 1, a few lines above the first row the PPU kept: read on one tile row up with
+    /// that row's scroll. Without it those lines keep empty margins. Off by default: no other
+    /// decoder was checked with it.
+    fn decodes_top_strip(&self) -> bool {
+        false
+    }
+
     /// The fewest rows of a frame the decoder must place for any of them to get margins: a
     /// screen that is not the game's (an intro, with the last room played still in the battery
     /// RAM) can have a blank row or two that happen to match that room, while a room shown has

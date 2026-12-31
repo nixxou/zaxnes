@@ -457,7 +457,8 @@ impl Ppu2C02 {
         let row_ends = self.row_ends();
         self.playfield_end = None;
         let strips = decoder.decodes_split_strips();
-        for (row_index, ref captured, strip) in self.rows_to_decode() {
+        let top_strip = strips && decoder.decodes_top_strip();
+        for (row_index, ref captured, strip) in self.rows_to_decode(top_strip) {
             if strip && (!strips || decoded_above != Some(row_index)) {
                 continue; // A strip goes with the row above it (its number), once decoded.
             }
@@ -611,7 +612,7 @@ impl Ppu2C02 {
         let row_ends = self.row_ends();
         let mut tiles = Vec::new();
         let mut placed = 0;
-        for (row_index, ref captured, strip) in self.rows_to_decode() {
+        for (row_index, ref captured, strip) in self.rows_to_decode(false) {
             if strip {
                 continue;
             }
@@ -721,14 +722,33 @@ impl Ppu2C02 {
         Some((i32::from(x), (i32::from(y) + 1 - line).rem_euclid(480)))
     }
 
-    fn rows_to_decode(&self) -> Vec<(usize, CapturedRow, bool)> {
+    fn rows_to_decode(&self, top_strip: bool) -> Vec<(usize, CapturedRow, bool)> {
         let mut rows = Vec::with_capacity(32);
         let row_ends = self.row_ends();
+        let mut first = true;
         for (index, captured) in self.captured_rows.iter().enumerate() {
             let Some(captured) = *captured else {
                 continue;
             };
             rows.push((index, captured, false));
+            // The screen's top row, shown from a fine Y past 1 (a few lines above the first row
+            // kept), read on one tile row up with that row's scroll, for a decoder that asks
+            // ([`MarginDecoder::decodes_top_strip`]): after its row, whose number it takes.
+            if std::mem::take(&mut first) && top_strip && captured.y > 0 {
+                let v = captured.row.v;
+                let v = match (v >> 5) & 0x1F {
+                    0 => (v | (29 << 5)) ^ 0x0800,
+                    30 | 31 => (v & !0x03E0) | (29 << 5),
+                    _ => v - 0x20,
+                };
+                let row = BackgroundRow {
+                    line: captured.row.line - 8,
+                    v,
+                    ..captured.row
+                };
+                let y = captured.y - 8;
+                rows.push((index, CapturedRow { row, y, ..captured }, true));
+            }
             let Some(next_y) = self.captured_rows[index + 1..]
                 .iter()
                 .flatten()
@@ -738,7 +758,11 @@ impl Ppu2C02 {
                 continue;
             };
             let strip = captured.y + 8;
-            if next_y <= strip || next_y >= strip + 8 {
+            // A whole row under it (the next row kept 16 lines down) is no strip, unless a split
+            // ends the playfield within it ([`Ppu2C02::row_breaks`]): Gargoyle's Quest II's
+            // status bar shows from line 192, its first row uncaptured, the next kept row on 198,
+            // and a last row of the playfield on 182 left lines 190 and 191 without margins.
+            if next_y <= strip || (next_y >= strip + 8 && row_ends[index] >= strip + 8) {
                 continue;
             }
             if row_ends[index] <= strip {
@@ -1955,9 +1979,17 @@ impl Ppu2C02 {
             let Some(&(from, to)) = centres.get(row) else {
                 continue;
             };
+            // Past a split ([`Ppu2C02::row_breaks`]) a background row ends on the screen too: a
+            // redrawn column left of a centre from 8 (a game hiding its first column) would show
+            // the row above's tile under the split, which the PPU hides (Gargoyle's Quest II's
+            // column 0 beside its status bar's top, lines 192 to 198).
+            let cut = py >= lines && (record.background && self.row_breaks != [0; 4]);
             for px in 0..8i32 {
                 let x = left + px;
-                if (from..to).contains(&x) || (py >= lines && !(0..SCREEN_WIDTH_I32).contains(&x)) {
+                if (from..to).contains(&x)
+                    || (cut && (0..SCREEN_WIDTH_I32).contains(&x))
+                    || (py >= lines && !(0..SCREEN_WIDTH_I32).contains(&x))
+                {
                     continue;
                 }
                 let Ok(column) = usize::try_from(x + self.frame_margin) else {
