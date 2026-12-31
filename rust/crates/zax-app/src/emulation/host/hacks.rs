@@ -348,6 +348,23 @@ impl<C: GameCatalog, V: GameView> EmulationHost<C, V> {
             .collect()
     }
 
+    /// The options of `patch` as a game with no choice of its own has them: the options window's
+    /// common defaults, else the pack's own (the widescreen at one press puts them back so,
+    /// owner 2026-12-31).
+    #[must_use]
+    pub fn default_patch_options(&self, patch: &BuiltinPatch) -> Vec<(HackOption, bool)> {
+        let stored = self.settings.get(SettingId::EmuHackOptions);
+        patch
+            .options
+            .iter()
+            .map(|option| {
+                // No patch is called "": only the common defaults and the pack's are read.
+                let on = is_on_or(stored.as_text(), "", option.key, self.option_default(option));
+                (*option, on)
+            })
+            .collect()
+    }
+
     /// Turns option `key` of `patch` on or off; it is told to the core at the next frame when
     /// that game plays.
     pub fn set_patch_option(&mut self, patch: &BuiltinPatch, key: &str, on: bool) {

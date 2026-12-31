@@ -962,7 +962,8 @@ impl HandheldUi {
             return;
         }
         let mut hacks = HacksModel::for_rom(host, &hold.rom, hold.title.as_deref());
-        hacks.toggle_widescreen_all();
+        let defaults = hacks.default_options(host);
+        hacks.toggle_widescreen_all(&defaults);
         hacks.apply(host);
         self.note_widescreen(&hold.rom, hacks.widescreen_on());
         // The options of the game are read again, with the widescreen as it is now.

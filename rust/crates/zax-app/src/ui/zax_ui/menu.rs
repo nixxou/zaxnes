@@ -346,7 +346,8 @@ fn draw_widescreen(ui: &Ui, host: &mut AppHost, hacks: &mut HacksModel) -> bool 
             .selected(hacks.widescreen_all_on())
             .build()
     {
-        hacks.toggle_widescreen_all();
+        let defaults = hacks.default_options(host);
+        hacks.toggle_widescreen_all(&defaults);
         hacks.apply(host);
     }
     ui.menu_item(strings::get(keys::MENU_WIDESCREEN_SETTINGS))

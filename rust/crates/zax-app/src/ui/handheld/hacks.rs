@@ -272,9 +272,10 @@ impl HacksModel {
             && (self.advanced_on() || !self.patch().is_some_and(|patch| patch.advanced))
     }
 
-    /// The widescreen at one press (owner request): on with its advanced mode and every option
-    /// of it, or off.
-    pub fn toggle_widescreen_all(&mut self) {
+    /// The widescreen at one press (owner request): on with its advanced mode and its options as
+    /// `defaults` has them (the player's common defaults, owner 2026-12-31: they were all turned
+    /// on, whatever the defaults said), or off.
+    pub fn toggle_widescreen_all(&mut self, defaults: &[(HackOption, bool)]) {
         if self.widescreen_all_on() {
             self.set(SettingId::VideoWidescreen, SettingValue::Enum(0));
             return;
@@ -287,11 +288,24 @@ impl HacksModel {
         }
         for index in 0..self.patch_options.len() {
             if !self.is_aid_option(index) {
-                if let Some((_, on)) = self.patch_options.get_mut(index) {
-                    *on = true;
+                if let Some((option, on)) = self.patch_options.get_mut(index) {
+                    if let Some((_, default)) =
+                        defaults.iter().find(|(known, _)| known.key == option.key)
+                    {
+                        *on = *default;
+                    }
                 }
             }
         }
+    }
+
+    /// The defaults [`Self::toggle_widescreen_all`] puts the options back to, as `host` has
+    /// them for the game's patch (none without one).
+    #[must_use]
+    pub fn default_options(&self, host: &AppHost) -> Vec<(HackOption, bool)> {
+        self.patch()
+            .map(|patch| host.default_patch_options(patch))
+            .unwrap_or_default()
     }
 
     /// The hacks of the game in `rom`, whose 3D profile is called `title` if it has one, as the
