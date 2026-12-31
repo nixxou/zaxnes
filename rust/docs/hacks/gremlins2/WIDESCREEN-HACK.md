@@ -128,7 +128,10 @@ Sunsoft FME-7) and the USA beta are done (section 4).
     within 64 pixels of an edge, where its sprites may cross it. The metasprite routine's x test
     (`wide_sx`, `$C24F`) places an anchored object's sprites on 16 bits: on the screen the game's
     x, in a margin kept aside, past it left out (the game's own test for every other sprite:
-    Gizmo, his shots, the hearts). At the build's end (`wide_spr_end`, the main loop's call of
+    Gizmo, his shots, the hearts). A sprite on the screen of an object drawn in a held span (a margin
+    draw's, an enemy made ahead) goes to the margins' sprites too, high byte 0: the span's end puts
+    the zero page back, the page's place `$EF` with it, so a sprite put in the page there would be
+    overwritten by the next object or hidden by the fill (the owner's movie mv3, section 5). At the build's end (`wide_spr_end`, the main loop's call of
     `$C108`) the margins' sprites go in the page's places the screen's left, with their high bytes
     in `WIDE_SPRHI` (`$5007` bit 5, the page declared at `$500C` at the build's start,
     `wide_spr_start`), from a first one turned each frame so that a full page drops other ones each
@@ -432,6 +435,31 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   in Zaxnes' core, see section 6. The pack is unchanged (rebuilt byte for byte the same,
   `gremlins2-widescreen.zxpk` SHA-256 `BDC022AF...4407`), so margin 0 and the requirement list
   are as checked above.
+- **Objects across the screen's right edge** (the owner's movie mv3 of 2026-12-31, options `20D`:
+  freeze off, notes at its frames 0 and 65, "tomate a moitie disparu": a bouncing tomato in the
+  right margin, its part over the screen missing, its shadow too). The tomato is a game-made object
+  the original finds off the screen (`$DC21`'s `$20` not 0), so its drawing branch runs held
+  (`margin_draw`, up to the loop's next slot `$E0D9`, `margin_join`), where the whole zero page is
+  put back, `$EF` (the sprite page's next place) and `$51` with it. `wide_sx` (`$C24F`) placed the
+  sprites in a margin in the buffer, but those on the screen (high byte 0) in the page at `$EF`:
+  after the join `$EF` is the original's again, so the next object wrote over them, or the
+  fill (`$C108`) hid them. The same held the sprites on the screen of an enemy made ahead
+  (`wide_ai`, its handler held, the zero page put back at `wide_next`). Fix in the pack: in a held
+  span (`WV_HELD` or `WV_MJ`) a sprite on the screen goes to the margins' buffer too, high byte 0,
+  and `buf_put` takes a high byte 0 (also for an asleep picture's and a record's sprites over the
+  screen, before left out); `wide_spr_end` puts them in the page's places the fill hides, as the
+  margins' (the game's own sprites never pushed out). The ghosts' run keeps `$EF` and is
+  unchanged. Checked: the movie at frames 2, 30, 65 and 100 (harness `--png-nes`), the tomato and
+  its shadow whole across the edge (before: cut at the screen's edge on frames 2 and 65); the
+  movie's 119 frames at margin 128, CPU RAM old pack against new frame by frame: only the sprite
+  page `$0200`-`$02FF` and three free stack bytes below the pointer (`$01F1`, `$01F2`, `$01F9`:
+  the zone's return addresses, its code 8 bytes longer). Margin 0, options `20D`, 3000 frames
+  from power-on into stage 1 (Start presses then the pad): RAM equal to the pack before the fix
+  but the same free stack bytes, and against the game without the pack the same differences as
+  the pack before the fix (from frame 732 the free stack bytes and `$9D`, the NMI's saved Y),
+  nothing else. Margin 128, default options and `20D`, the same 3000 frames: RAM equal but the
+  free stack bytes. Europe, Japan, the USA beta and the Europe beta rebuilt and run 3000 frames
+  into stage 1 at margin 128.
 - **Options**: invincible: invincible: hearts 6 kept over 3600 frames that take three
   without it; level select: `$F2` `$00`, `$02`, `$04` ... `$16`.
 
@@ -1214,6 +1242,9 @@ wide_sx:
 :   LDX      WV_OX
     LDA      WV_SHI
     BNE      @margin
+    LDA      WV_HELD                ; on the screen in a held span (a margin draw's, an enemy
+    ORA      WV_MJ                  ; made ahead): the zero page, the page's place $EF with it,
+    BNE      @margin                ; is put back at its end, so kept for the build's end too
     LDA      WV_SLO                 ; on the screen
     STA      OAM + 3,X
     JMP      sx_put                 ; N clear: put
@@ -1266,9 +1297,12 @@ sx_time:
     RTS
 
 ; Keeps a margin sprite: x WV_SHI:WV_LO, y WV_K, tile Y, attributes WV_N, flags WV_FLAG; past
-; the margins (or the buffer full) left out.
+; the margins (or the buffer full) left out. A sprite on the screen (high byte 0) of an object
+; the hack draws (a held span, an asleep picture, a record) is kept too: an object across the
+; screen's edge is drawn whole (the owner's movie mv3).
 buf_put:
     LDA      WV_SHI
+    BEQ      @in
     CMP      #$01
     BEQ      @right
     CMP      #$FF
