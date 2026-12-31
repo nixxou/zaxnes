@@ -20,7 +20,7 @@ from the wide view's edges, the players' shots with the option `superc_attacks_4
 | Source ROM | *Super C (USA)*, MMC3 (mapper 4), 128 KiB PRG (16 banks of 8 KiB, PRG mode 0: banks 14 and 15 fixed at `$C000` and `$E000`), 128 KiB CHR-ROM |
 | Source data (iNES header excluded) | CRC-32 `305B4E62` |
 | Pack | `superc-usa-widescreen.zxpk` (`python -I tools/build.py <rom> --pack <out.zxpk>`, `ZAXNES_TOOLS` set to Zaxnes' `rust/tools`), format 2, NTSC, MMC3 |
-| Code | in the extension's execution zone at `$2000` (the zone fantôme, shown to instruction fetches only, from power-on), 4058 bytes in page 0 (the resident 2 KiB and page 0's 2 KiB) and 414 in page 1 (file `$2000`, shown at `$2800`-`$2FFF` while `$500B` is `$C1`: the routines called once a level, on a change or once a frame's settings, `wide_mode_change`, `wide_reset_tables`, `wide_level_tables`, `wide_game_owns`, `wide_options`, the kinds' pictures' seed, through resident calls that switch the page and back); its registers and RAM at `$3000`-`$3FFF` (widescreen MMC5); the ROM keeps its size |
+| Code | in the extension's execution zone at `$2000` (the zone fantôme, shown to instruction fetches only, from power-on), 4070 bytes in page 0 (the resident 2 KiB and page 0's 2 KiB) and 443 in page 1 (file `$2000`, shown at `$2800`-`$2FFF` while `$500B` is `$C1`: the routines called once a level, on a change or once a frame's settings, `wide_mode_change`, `wide_reset_tables`, `wide_level_tables`, `wide_game_owns`, `wide_options`, `wide_mark`, the kinds' pictures' seed, through resident calls that switch the page and back); its registers and RAM at `$3000`-`$3FFF` (widescreen MMC5); the ROM keeps its size |
 | Catalogue | `SUPERC_USA` in `rust/crates/zax-nes/src/builtin_patches.rs`, options `SUPERC_USA_OPTIONS`, idle loop `$FB5C`-`$FB66` |
 | Other builds | *Super C (World) (Contra Anniversary Collection)* (`6CA0B45C`, entry `SUPERC_WORLD`) and *Super C (World) (Konami Collector's Series)* (`69603DB7`, entry `SUPERC_WORLD_KCS`) by the USA pack's signatures: the same code, only bank 0's title graphics differ (38 and 111 bytes), nowhere the hack hooks, checks, or the decoder reads. *Probotector II: Return of the Evil Forces (Europe)* (`37A5EB52`, PAL) its own pack `probotector2-europe-widescreen.zxpk` (`-D PROBOTECTOR`, entry `PROBOTECTOR2_EUROPE`), which *(World) (Contra Anniversary Collection)* (`54BCF00C`, `PROBOTECTOR2_WORLD`, 19 bytes of bank 0's title differ) takes by its signatures; *Super Contra (Japan)* (`B1250D0C`) its own pack `supercontra-japan-widescreen.zxpk` (`-D JAPAN`, `SUPERCONTRA_JAPAN`). The decoder registered for every CRC, with each build's place of `level_graphic_bank_tbl` (section 9) |
 
@@ -101,11 +101,11 @@ finds them unset (`WV_MAGIC`, a state made without it).
 |---|---|---|
 | the reset vector (`$FFFC`, widescreen) | `$FACA` | `wide_boot`: the game's CLD / SEI, the margin asked for, then the game's reset at `$FACC` (14 cycles more: two polls of its wait, which ends on the same cycle) |
 | the frame's logic (`$FBBC`, `JSR $E3B9`; component `margin_enemies` from here on) | | `wide_frame`: the extension's settings, then the game's |
-| enemy loop (bank 3 `$A22C`) | each enemy's routine, then its touches | `wide_enemies`: the same, each enemy's 16-bit x worked out before and after its routine; an enemy asleep in a margin moved by the scroll only; no touch outside the original screen (the shots' with them in the margins, moved, below). With no enemy in the margins (`MOBJ = 0`) the game's own loop |
+| enemy loop (bank 3 `$A22C`) | each enemy's routine, then its touches | `wide_enemies`: the same, each enemy's 16-bit x worked out before and after its routine; an enemy asleep in a margin moved by the scroll only; no touch outside the original screen (the shots' with them in the margins, moved, below). The flying capsule's first frame (type `$01`, routine 1) runs from mid-screen (`PL` `$80`, `PH` 0): the screen's x it sets (8, or 248) taken as it is. With no enemy in the margins (`MOBJ = 0`) the game's own loop |
 | new enemy (`$F742`) | routine 1 | the same; its 16-bit x starts at its maker's (an enemy's routine making it: its bullet, its part), at x 256 for the game's own read of the list (it makes them at x 0 of the 8-bit screen, the right edge plus one), or on the screen; awake |
 | slot search (`$F713`) | the last free slot, none: `$FF` | the same; none free, a margin's enemy (one past the left edge first, then the right, never the one running) gives its slot to the game's own: only a list entry the hack made (unmarked, the game makes it again at its own column) or an enemy that has been on the original screen; never a part or a shot an enemy made, nor an enemy that made one, nor a soldier the generator pushed to the wide edge, nor the game's own still right of the screen (`FL_GAME`; `FLAGS`, `$35F0` + slot). The game's spawns are not refused for the margins while such a victim exists |
 | movers' removal (bank 3 `$A6C0`, `$A702`) | below x 6 (and past 255, wrapped) | past the wide view's edges: `x < 6 - MOBJ` or `x >= 256 + MOBJ` |
-| level's list (bank 4 `$9150`) | read at the screen's right edge | `wide_spawn` (horizontal levels): the records moved first, then the list read ahead to the camera + 248 + `MOBJ` (two 16-pixel columns a frame at most, every column passed since the last read), the enemy made at its true place in the right margin, 16-bit (`column x 16 + 8 - camera`, up to 384), its entry marked made; the game's own read then skips the marked entries (`$9257`, `wide_list_entry`), and from then on that enemy is the game's own (`FL_GAME`, `p1_game_owns`: still right of the screen, an enemy that does not follow the scroll, it is put at 256, where the original makes it). An entry the hack cannot make (no slot to spare, not in the game's vertical window then) is made by the game at its own column, as the original does |
+| level's list (bank 4 `$9150`) | read at the screen's right edge | `wide_spawn` (horizontal levels): the records moved first, then the list read ahead to the camera + 248 + `MOBJ` (two 16-pixel columns a frame at most, every column passed since the last read), the enemy made at its true place in the right margin, 16-bit (`column x 16 + 8 - camera`, up to 384), its entry marked made; the game's own read then skips the marked entries (`$9257`, `wide_list_entry`), and from then on that enemy is the game's own (`FL_GAME`, `p1_game_owns`: still right of the screen, an enemy that does not follow the scroll, it is put at 256, where the original makes it). An entry the hack cannot make (no slot to spare, not in the game's vertical window then) is made by the game at its own column, as the original does; the flying capsule (type `$01`) is always left to the game's read |
 | the generator (`$E91A`, bank 0 `$95BF`, `$958E`, `$9517`) | from the screen's edges | from the wide view's edges (`margin_edge_spawns`: `MEDGE = MOBJ` on the right, `min(MEDGE, 208 - MOBJ)` on the left, where the collision map still holds the level, below), the ground looked for there, the side kept, the place 16-bit |
 | the game's columns of supertiles (bank 0 set_level_scroll_screen `$9CC8`, its test of the camera against `SCREENS_DRAWN:X_SCROLL_DRAW_POINT`) | a 32-pixel column drawn when the camera reaches the draw point, 288 pixels past it | `wide_draw_ahead`: the camera taken `MOBJ - 32` ahead (none under a stomping ceiling): the nametables and their collision map `BG_COLLISION_DATA` hold the level from about `MOBJ - 224` to `256 + MOBJ` instead of -192 to 320 |
 | the rows of the vertical scroll (`prep_y_scroll_write` `$EE43`) | the tiles past the screen: 8 when the level scrolls across | `wide_row_lead`: `8 + (MOBJ - 32) / 8`, as far as the columns drawn ahead |
@@ -545,6 +545,63 @@ their sides.
   * Other builds: Probotector II and Super Contra built (the same code) and played into level 1
     at margin 128, `783` (2000 frames from power-on).
 
+* **The owner's movies mv5 and mv8** (2026-12-31, the 0.8.0 app, pack `CB8CC6A5`, margin 128,
+  options 783 decimal (`30F`: the margins' enemies, invincible, no slowdown, smooth scrolling,
+  the shots off 4:3, the edge spawns, the reserve)).
+  * *mv5, one note at level 1's boss (frame 210 of 210, "the margins with the boss"): a copy of
+    the helicopter in the left margin, cut at the 4:3 edge.* The helicopter (scanline IRQ set 1,
+    `IRQ_TYPE` `$27`) is drawn in the nametables and moved by `X_SCROLL`/`Y_SCROLL` (`$FD`/`$FC`
+    run from `$DF`/`$48` to `$9E`/`$31` across the movie while the camera's screen stays `$0C`);
+    the floor below the split is shown with the screen's own scroll. The decoder (Zaxnes
+    `wide_decode/superc.rs`) tried the helicopter's rows 12 to 26 against the level (0 of 32
+    columns match: they are not the level) and the floor's rows only as the screen `Y_SCREEN`
+    (they match 32 of 32 as the next one, `Y_SCREEN + 1`, the split's), handed both back, and the
+    core showed the captured nametables in the margins: copies of the helicopter left and right
+    and of the floor. *Fix (core):* a row that does not match its expected screen is tried as the
+    other one (the floor decoded, the level's); on a boss's screen (`IRQ_TYPE` 1, 4, 5, 7 to 13,
+    15) a row that is not the level's has its margins empty, as the original shows nothing past
+    the screen; elsewhere (level 4's elevator 2, level 8's stomping ceiling 6) it is handed back as
+    before. *Check:* the movie's replay, frames 30, 120 and 210: no helicopter in the margins, the
+    helicopter cut at the 4:3 edges, the floor continuous in both margins (a test build's trace of
+    the decoder: rows 12-26 of the helicopter 0 of 32, the floor's rows 32 of 32 as `Y_SCREEN +
+    1`). The original's own picture (`--no-builtin-patches`, margin 0) shows the helicopter's mast
+    in its first column; the wide picture shows it there too (the fine scroll's first tile).
+    Level 5's boss (`lv5end`, scanline set 11, 1600 frames, Right, fire, jump): the floor decoded,
+    nothing in the margins at the boss's rows; past the level's last screen the right margin empty
+    as the layout says.
+  * *mv8, one note at level 1's start (frame 108 of 108, "this flying bonus appears right here; it
+    should appear further back"): the flying capsule in the right margin, near the top.* The
+    capsule (type `$01`, bank 3 `flying_capsule_routine_00`) sets its x in its first frame: 8 (the
+    screen's left edge, flying right; 248 for the right to left path of levels 2 and 6), whatever x
+    it was made at. Made by the game's read at x 0 of the 8-bit screen (256, `PH` 1), the hack
+    unwrapped the 8 to 264 and the moved frame (D22, `PH` not 0) added 17: born at 282 in the right
+    margin (the movie's replay: x low byte 26 at frame 105 against the original's 9); made by the
+    lead 128 pixels early (x 384), it flew in from there a screen early or was lost (the old pack,
+    every option: none of level 3's four capsules and one of level 8's five born). *Fix (pack):*
+    `wide_enemy` runs the capsule's first frame from mid-screen (`PL` `$80`, `PH` 0, so not moved
+    for its aim): the x it sets is the screen's; `wide_column` leaves the capsule's entries to the
+    game's own read (its first step puts it on the screen's edge, on the original's path). Page 0
+    being full, `wide_mark` moved to page 1 (`p1_mark`, through a resident call). *Check:* the
+    movie's replay: the capsule born at frame 105 at x 9, 10, 11 as the original's
+    (`--no-builtin-patches`, margin 0); every capsule's birth (frame, camera, x, y) from the probes'
+    level states (Right held, firing, 2400 frames) equal to the original's (margin 0, invincible):
+    level 1 two (frames 47 and 319, x 9), level 3 four, level 4 one, level 8 five, at `783`
+    (hex), `30F` and `7E7` (level 3's last two at the same cameras four frames earlier, level 4's one frame
+    later: the plays differ before them).
+  * *Margin 0.* Every option off, 3000 frames from level 1's state (Right, fire): the RAM equal to
+    the previous pack's (and core's) on every frame; against `--no-builtin-patches` the random
+    number `$23` and what follows from it, as the previous pack (section 7, mv4). `783` (hex) at
+    margin 0 against the previous pack: `$23` only until the plays part (the hooks' own cycles
+    moved with the code, D11).
+  * Lag frames (`77B`, no slowdown off, margin 128, 2400 frames, Right, fire): levels 1, 3, 4, 8
+    0, 0, 0, 0 with the previous pack, 0, 1, 0, 0 with this one (the capsules now made, the plays
+    differ). Core tests (`cargo test -p zax-nes --lib`): 268 passed.
+  * Other builds: Probotector II and Super Contra built from the same source (page 0 4081 and
+    4070 bytes); not replayed.
+  * Not checked: level 3's fortress, level 4's chandelier, level 7's and 8's bosses, level 8's
+    stomping ceiling (not reached by the scripted runs); the boss screens' rule covers the
+    first five, the ceiling keeps the previous behaviour.
+
 ---
 
 ## 8. Limits
@@ -565,10 +622,10 @@ their sides.
 * Pits and crushing walls still kill with "Invincible" (they go through `kill_player`, not the
   touch).
 * The overclock removes lag frames, so a replay of the original's inputs may drift.
-* Level 1's boss: the helicopter is drawn in the nametables and moved by the split scroll; its
-  rows do not match the level, so the decoder hands them back (`decode_row` false) and the core
-  shows the captured nametables in the margins: copies of the helicopter left and right. A core
-  change (the decoder keeping such rows empty in play) would clear them; the pack cannot.
+* The bosses drawn in the nametables (level 1's helicopter and the others with a scanline split)
+  are cut at the 4:3 edges: the margins are empty at their rows (the original shows nothing past
+  the screen). Level 4's elevator and level 8's stomping ceiling, when a row is not the level's,
+  still show the captured nametables (not checked).
 * Not checked: level 5's smooth y (the scripted play did not move the player there; levels 2, 6 and
   7 checked), two players, every boss's screen with the enemies of the margins, the hardware look of
   the grey tint (the extension's flag is write-only; seen in the probe's pictures), the ports' later
@@ -807,6 +864,7 @@ ENEMY_X         = $053C
 ENEMY_SATTR     = $0556
 ENEMY_ROUTINE   = $0668
 ENEMY_TYPE      = $06D8
+CAPSULE         = $01           ; the flying capsule's enemy type
 ENEMY_COLL      = $073A
 BULLET_X        = $0588
 BULLET_STATE    = $05A8
@@ -927,6 +985,10 @@ wide_game_owns:
 wide_options:
     JSR     wide_page1
     JSR     p1_options
+    JMP     wide_page0
+wide_mark:
+    JSR     wide_page1
+    JSR     p1_mark
     JMP     wide_page0
 wide_page1:
     LDA     #ZONE_PAGE1
@@ -1306,6 +1368,17 @@ wide_enemy:
 @run:
     LDA     WV_MOBJ
     BEQ     @call
+    LDY     ENEMY_ROUTINE,x             ; the flying capsule's first step (bank 3
+    DEY                                 ; flying_capsule_routine_00) puts it at a place of the
+    BNE     @shift                      ; screen (x 8, or 248 for the right to left path), whatever
+    LDA     ENEMY_TYPE,x                ; x it was made at: its 16-bit x taken from mid-screen, so
+    CMP     #CAPSULE                    ; that the new x is the screen's (from 256 it unwrapped to
+    BNE     @shift                      ; 264, in the right margin, and the moved frame put it at
+    TYA                                 ; 282: the owner's movie mv8, "it should appear further
+    STA     PH,x                        ; back"); on the screen, it is never moved for its aim
+    LDA     #$80
+    STA     PL,x
+@shift:
     JSR     wide_shift_on
     LDA     #$01
 @call:
@@ -1941,6 +2014,13 @@ wide_column:
     AND     #$0F
     CMP     WV_T0
     BNE     @skip
+    INY                                 ; its type: the flying capsule is left to the game's own
+    INY                                 ; read (its first step puts it at the screen's left edge,
+    LDA     ($0A),y                     ; on the original's path; made 128 pixels early it flew
+    DEY                                 ; in a screen early, owner's movie mv8)
+    DEY
+    CMP     #CAPSULE
+    BEQ     @skip
     JSR     wide_make
     LDA     WV_WAIT
     BNE     @rts
@@ -2069,21 +2149,6 @@ wide_is_made:
     RTS
 @found:
     SEC
-    RTS
-
-; The entry made, in the made list (the oldest replaced). X kept.
-wide_mark:
-    STX     WV_X
-    LDX     WV_MADEN
-    LDA     WV_SCR
-    STA     MADE_S,x
-    LDA     WV_Y
-    STA     MADE_O,x
-    INX
-    TXA
-    AND     #$1F
-    STA     WV_MADEN
-    LDX     WV_X
     RTS
 
 ; The list's entry made by the game (create_lvl_defined_enemy $9257, in place of LDA ($0A),Y /
@@ -3422,6 +3487,21 @@ p1_seen_seed:
     STY     SEEN_SPR + $03
     RTS
 
+
+; The entry made, in the made list (the oldest replaced). X kept (page 1, through wide_mark: A not kept).
+p1_mark:
+    STX     WV_X
+    LDX     WV_MADEN
+    LDA     WV_SCR
+    STA     MADE_S,x
+    LDA     WV_Y
+    STA     MADE_O,x
+    INX
+    TXA
+    AND     #$1F
+    STA     WV_MADEN
+    LDX     WV_X
+    RTS
 
 p1_end:
 ```

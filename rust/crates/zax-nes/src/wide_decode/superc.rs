@@ -21,9 +21,9 @@
 //! (the screen above or below as the scroll goes): both are tried against the centre.
 //!
 //! The decoder checks itself against the PPU (half of the centre must show the level: title,
-//! menus, the screens between levels and the boss screens' split scrolls keep their margins
-//! empty) and keeps the columns the nametables still hold for their place as the game drew them
-//! (a turret destroyed into its rubble).
+//! menus, the screens between levels and, on a boss's screen, the boss drawn in the nametables
+//! keep their margins empty) and keeps the columns the nametables still hold for their place as
+//! the game drew them (a turret destroyed into its rubble).
 
 use super::{megaman, resolve_ring, BackgroundRow, DecodedTile, DecoderMemory, MarginDecoder};
 
@@ -59,6 +59,14 @@ const LEVEL: u16 = 0x0050;
 /// `$18`: 4 in a game; `$38`: 3 in play.
 const GAME_ROUTINE: u16 = 0x0018;
 const LEVEL_ROUTINE: u16 = 0x0038;
+/// `$27`: the scanline IRQ's handlers, one set per split screen (`irq_handler_ptr_tbl`).
+const IRQ_TYPE: u16 = 0x0027;
+/// Its bosses' screens: level 1's helicopter, level 4's laser chandelier, level 3's fortress wall,
+/// level 7's Temple of Terror, level 5's Krypto-Crustacean, level 2's boss, level 8's final boss,
+/// level 6's miniboss and boss.
+const BOSS_IRQS: [u8; 11] = [
+    0x01, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0F,
+];
 const X_SCREEN: u16 = 0x0063;
 const Y_SCREEN: u16 = 0x0082;
 const HEIGHT: u16 = 0x0088;
@@ -178,13 +186,23 @@ impl MarginDecoder for SuperC {
                 })
                 .count()
         };
-        let Some((screen_y, _)) = candidates
-            .iter()
-            .map(|&offset| (y_screen + offset, matching(y_screen + offset)))
-            .filter(|&(_, count)| count >= CENTRE_MATCHES)
-            .max_by_key(|&(_, count)| count)
-        else {
-            return false;
+        let best = |offsets: &[i32]| {
+            offsets
+                .iter()
+                .map(|&offset| (y_screen + offset, matching(y_screen + offset)))
+                .filter(|&(_, count)| count >= CENTRE_MATCHES)
+                .max_by_key(|&(_, count)| count)
+        };
+        // Below a split (level 1's boss: the helicopter's rows scrolled by `Y_SCROLL`, the floor
+        // under them by the screen's own), a row that is not the expected screen's is tried as
+        // the other one.
+        let Some((screen_y, _)) = best(candidates).or_else(|| best(&[0, 1])) else {
+            // On a boss's screen, a row that is not the level's is the boss the game draws in the
+            // nametables (level 1's helicopter, moved by its split scroll): its margins empty, as
+            // the original shows nothing past the screen. Handed back, the core showed the
+            // captured nametables there, copies of the boss left and right (the owner's movie
+            // mv5). Elsewhere (level 4's elevator, level 8's stomping ceiling) handed back.
+            return BOSS_IRQS.contains(&memory.ram(IRQ_TYPE));
         };
         let tile_at = |world: i32, nametable_row: i32| {
             // Rows of the same screen as the decoded one, for the ring's check.
