@@ -11566,14 +11566,31 @@ static HOST_HACKS: [BuiltinPatch; 0] = [];
 /// The options of the Former Dawn pack (`formerdawnwide`).
 const FORMER_DAWN_OPTIONS: &[HackOption] = &[
     // The map's entities in the margins (the culling of bank 498 $AAF8 widened by the objects'
-    // margin, at most 128): drawn there after the game's own, as the original's off the screen
-    // otherwise. Its hooks are a pack component.
+    // margin, at most 128): drawn there after the game's own, their handlers run ($FA91) unless
+    // margin_freeze is on; they collide as the original's off the screen (not at all). Its hooks
+    // are a pack component.
     HackOption {
         key: "margin_enemies",
         label: "Enemies in the margins",
         label_fr: "Ennemis dans les marges",
         bit: 0,
         default: true,
+    },
+    // The game's own sleep off the screen ($FA67 runs only the entities with +$B5 clear) kept in
+    // the margins: their entities drawn still, their handlers not run.
+    HackOption {
+        key: "margin_freeze",
+        label: "Enemies asleep in the margins (as off the screen)",
+        label_fr: "Ennemis endormis dans les marges (comme hors de l'\u{e9}cran)",
+        bit: 5,
+        default: false,
+    },
+    HackOption {
+        key: "margin_freeze_tint",
+        label: "Asleep enemies in grey",
+        label_fr: "Ennemis endormis en gris",
+        bit: 6,
+        default: false,
     },
 ];
 
