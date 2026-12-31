@@ -77,7 +77,15 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   row is kept when its 31 visible columns (column 0 is where the game draws the next column) show
   the map's tiles and colours: all of them (a row of sky), or 12 non-blank ones with 3 misses at
   most (sprites never count; a dialog box, the menus, the title and the status bar differ). The
-  margins go up to 248 pixels.
+  margins go up to 248 pixels. A side map's status bar is a split: the IRQ (latch `$BF`, `$DB25`;
+  handler `$C15E`) writes `$2006` = `$2B00` at the end of line 191, the second nametable's row 24
+  from its fine Y 2, so lines 192-197 (the box's top frame) are a row the PPU keeps none of, and
+  the playfield's last row kept starts anywhere from line 182 to 189 as the camera's height has
+  it. The decoder asks the core (`wide_decode/gargoylesquest2.rs`, owner's movie mv2) to end its
+  rows at that split and read the strip between the last row and the split
+  (`ends_rows_at_splits`, `decodes_split_strips`, as Crystalis), and the screen's top row shown
+  from a fine Y past 1 (`decodes_top_strip`): the margins' playfield reaches line 191 exactly as
+  the centre's, from line 0 when the PPU shows the map there.
 - **The core**: the reset vector only (`wide_boot`): the zone's hold on, the margin asked once,
   then the game's reset (`$FDD2`) on the game's own cycle (a debt of 2). With every option off the
   hack runs no other code (no NMI hook, no overclock request).
@@ -442,6 +450,26 @@ The probe (`probes/`, accessors `tools/zaxnes-probe-accessors.patch`), the USA b
   power-on runs of the pack, the previous one too, with every option off, part from its
   `--no-builtin-patches` run at frame 15, `$E8` 2 or 4 bytes apart: the NMI one instruction
   apart; not studied in this lot.)
+
+- **The owner's movie mv2 (2026-12-31, map 3, the castle's graveyard, margin 128, options
+  `525`; note at frame 145: the line between the ground and the black under it moves frame by
+  frame)**, replayed with `zax-harness render --movie`, the wide picture (`-2d.png`, what the app
+  composes) of frames 1-188 with the core before and after (Zaxnes `fix/gq2m2-core`, the pack
+  unchanged): the status bar's split is on line 192 (`$2006` = `$2B00` at the end of line 191,
+  dots 258-264, every frame); before, the right margin's ground ended on line 189 to 196 as the
+  camera's height had it (8 different lines in 139 frames, over the box's top frame in 72 frames),
+  while the 4:3 picture's ends on 191 in every frame; after, the margins end on 191 in every frame
+  (but where the map's own last line is black there, as in the centre), the status bar's lines
+  192-197 have empty margins in every frame, and column 0 (the masked column the decoder draws)
+  shows no map past the split. The pictures differ from before only on lines 190-196 of the right
+  margin and column 0, and at the top (lines 0-7) where the screen's top row is the map's: the
+  margins now start on line 0 with the centre (in frames where the PPU shows another row there,
+  the game's own top line hidden by a TV, the margins stay empty as before). Maps 3 to 8 and the
+  castle (map 2, top-down, no split) through the level select, 24 pictures: the same, the castle
+  unchanged. Margin 0 (the movie's header margin set to 0): the CPU RAM trace equal at every frame
+  to the core before, and the picture equal; at margin 128 the RAM trace equal too (the decoder
+  draws, it changes no emulation). The three packs rebuilt from `src/wide.s`: byte for byte the
+  same as `packs/` (`2C149F78`, `92B8073D`, `5B9B2E3A`).
 
 **Not checked**: a shot's hit and a block's break in a margin in unstaged play (the game's camera
 keeps Firebrand near the screen's middle and his shots' range is short, so neither happens without
