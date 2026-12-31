@@ -85,6 +85,26 @@ fan translations and trainers get the same pack (section 5).
   whose centre shows the map taken. The 4:3 edges' columns are redrawn from the map (the game
   writes them late): one on the right, two on the left, where the second column shows a stale
   tile on the frames the game's new metatile column lands there (every 16 pixels of scroll).
+- **The jet at a stage's end** (the scene the interrupts draw as 7, `$6A`, set at bank `$0C`
+  `$87F8`; the decoder's part). The jet flies over the ground in a band of its own scroll
+  (`$071A`, from `$0791`, the IRQ `$F932` showing nametable row 7 from `$F95C`), its rear an object
+  drawn in sprites, its front four rows of background tiles (`$2100`). The game keeps the band in
+  one nametable's width and writes a jet column only as it passes the screen's left edge (bank
+  `$0C` `$88C3`: column `($0791 + $28) / 8` of the picture `$89D8`/`$89E8`/`$89F8`/`$8A08` at
+  plane column `$0791 / 8 + 1`), blanking it there as the jet goes back (`$890C`), so that nothing
+  of it comes round on the right. The margin then showed the rear object and a black bar up to
+  the 4:3 edge: the band's rows match no layer of the map and lost the two redrawn left columns,
+  and the jet's columns past the edge were never in the nametable. The decoder draws them from the
+  game's picture at the place the game writes them (band column `c`, signed from the row's own
+  scroll, holds the jet's column `c + 4`), the band's other margin columns empty (one rock, nothing
+  round the ring), its centre columns the nametable's; not from step 4 of the stage's end (`$ED`,
+  `$897C`), where the game blanks the jet's rows. In the same scene the camera goes round within
+  one screen (`$87A6`: `$CB` and `$57` count on, `$CC` stays) and no column is written: the
+  nametables (both the same) keep the 256 pixels of the map they held when it began (at stage
+  1-1's end the second half of screen `$0B` and the first of `$0C`), shown round and round. A row
+  whose centre columns each show the map at its place or a screen to either side is the
+  playfield's, and its margins are that ring again (before: the map's screens around the camera,
+  the bush and the trees of screen `$0A` in the left margin over the water).
 - **The margin** is asked for at the reset: the reset vector (`$FFFC`) points to `wide_boot`, which
   does the game's `SEI` and `CLD`, asks for 248 and goes on to `$EED4`, 14 cycles later (two of the
   waits' polls of `$2002`, 7 cycles each: the wait ends on the same cycle). Each play frame's page
@@ -372,6 +392,18 @@ pack may lose sync after many busy frames.
   USA's code and maps: every part of the pack is found in each, the decoder takes their CRCs and
   stage 1-1's margins are the USA's (French, Indonesian and `t3` looked at). The mapper 238 pirate
   (`contra_fighter_unl`) is refused.
+- The owner's movie `mv1` (2026-12-31, stage 1-1's end, margin 128, options `781`): its two notes
+  (frames 0 and 144: "a kind of black bar over the plane's flight") show the jet's rear in the
+  left margin, then nothing up to the 4:3 edge, and the bush of the screen before the loop under
+  the ground. Found with the rows' scrolls: the band's rows (screen lines 72-103 at frame 144) at
+  their own scroll 251, no map layer matched, decoded with no tile; their nametable held only the
+  jet's front (`0b 0f ... 2d` at plane columns 0-9, column 31 blank). Now (pictures at frames 1,
+  20, 40, 80, 100, 144, 145, 165): the jet whole, its background columns meeting its rear object;
+  the grass, the water and the trees of the margins continuous with the centre on both sides
+  through the camera's turn (`$0BFF` to `$0B00`, frames 18-20). The change is the decoder's alone:
+  the CPU RAM over the movie's 165 frames and 735 more is the same, byte for byte, frame by frame,
+  as with the previous Zaxnes at margins 0 and 128, so the parity below holds unchanged. Zaxnes'
+  `zax-nes` library tests pass (265).
 - Open points:
   - Fixed: one sprite of an asleep record's picture (a soldier's leg, the jet's tiles `$7D` and
     `$6F`) at screen x 256 or 384. The picture's draw hook (`$C636`, `wide_draw_rec`) kept the
@@ -395,7 +427,8 @@ pack may lose sync after many busy frames.
     test when that byte is below 8 (marked then, as the others). When the wrapped byte is 8 or
     more the original keeps a shot on the far side of the screen that the pack does not have
     (the camera must move 9 pixels or more in a frame).
-- Not checked in play: every stage past mission 2's first (the probe's path stops there), the
+- Not checked in play: the jet's scene past step 2 (the movie ends there; steps 3 and 4 by the
+  code only), every stage past mission 2's first (the probe's path stops there), the
   kind `$39` fliers made by the game itself (only by RAM), a shot hitting an enemy in the left
   margin (the probe's runs face right; the code is the right's, signed), the crush in an
   auto-scrolling stage with Invincible, the smooth scrolling's y in a vertical stage, the second
