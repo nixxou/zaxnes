@@ -74,7 +74,8 @@ cp "$root_dir/LICENSE" "$root_dir/THIRD-PARTY-NOTICES.md" "$root_dir/ASSETS-LICE
 # not a zip in the package); the commit must be published there already.
 if [[ -n "${ZAX_FCEUX_DIR:-}" ]]; then
     fceux_commit="$(git -C "$ZAX_FCEUX_DIR" rev-parse HEAD)"
-    git -C "$ZAX_FCEUX_DIR" fetch -q --all
+    # A remote this host cannot reach (a Windows path seen from WSL) must not stop the build.
+    git -C "$ZAX_FCEUX_DIR" fetch -q --all 2>/dev/null || true
     if [[ -z "$(git -C "$ZAX_FCEUX_DIR" branch -r --contains "$fceux_commit")" ]]; then
         echo "error: the FCEUX fork's commit $fceux_commit is on no remote branch: push it first" >&2
         exit 1
