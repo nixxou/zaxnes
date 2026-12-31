@@ -2624,10 +2624,11 @@ impl Cartridge {
         &self,
         address: u16,
         tile: u8,
+        lap: i32,
         pattern_table: u16,
     ) -> Option<[[u8; 3]; 8]> {
         self.board
-            .captured_background_rows(&self.memory, address, tile, pattern_table)
+            .captured_background_rows(&self.memory, address, tile, lap, pattern_table)
     }
 
     /// Writes a nametable byte the cartridge serves itself.

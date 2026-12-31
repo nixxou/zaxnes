@@ -391,7 +391,12 @@ impl Ppu2C02 {
                 // MXM-1) gives the tile's eight rows itself, a record per palette they use.
                 let tile = self.read_nametable_inner::<K>(nametable_address, cart.as_deref());
                 if let Some(rows) = cart.as_deref().and_then(|cartridge| {
-                    cartridge.captured_background_rows(nametable_address, tile, pattern_table)
+                    cartridge.captured_background_rows(
+                        nametable_address,
+                        tile,
+                        (i32::from(coarse_x) + k).div_euclid(64),
+                        pattern_table,
+                    )
                 }) {
                     let attribute_address =
                         0x23C0 | (table << 10) | ((coarse_y & 0x1C) << 1) | (column >> 2);
@@ -462,6 +467,8 @@ impl Ppu2C02 {
     fn add_row_records(&mut self, rows: &[[u8; 3]; 8], attribute: u8, x: i16, y: i16, index: i32) {
         let palette_of = |row: &[u8; 3]| if row[2] == 0xFF { attribute } else { row[2] & 0x03 };
         let mut done = 0u8;
+        let mut parts = [TileRecord::default(); 8];
+        let mut count = 0;
         for first in 0..8 {
             if done & (1 << first) != 0 {
                 continue;
@@ -475,10 +482,15 @@ impl Ppu2C02 {
                     plane1 |= u64::from(row[1]) << (8 * r);
                 }
             }
-            self.tiles.add(TileRecord::new(
-                plane0, plane1, x, y, index, false, false, false, palette, true,
-            ));
+            // A part with no pixel adds nothing to the picture (its tile keeps its first).
+            if count > 0 && plane0 | plane1 == 0 {
+                continue;
+            }
+            parts[count] =
+                TileRecord::new(plane0, plane1, x, y, index, false, false, false, palette, true);
+            count += 1;
         }
+        self.tiles.add_tile_parts(&parts[..count]);
     }
 
     /// Replaces the margins of the frame just captured with the tiles `decoder` reads from the

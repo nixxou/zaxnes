@@ -142,6 +142,28 @@ impl TileBuffer {
 
         self.records.push(record);
     }
+
+    /// Appends the records of one background tile drawn with several palettes, a record each
+    /// (lot WAG-FORMERDAWN: the MXM-1's palettes per pixel row): the tile counts once against
+    /// the background limit, its further records are kept while the buffer has room for them.
+    pub fn add_tile_parts(&mut self, parts: &[TileRecord]) {
+        let Some((first, rest)) = parts.split_first() else {
+            return;
+        };
+        let before = self.background_count;
+        self.add(*first);
+        if self.background_count == before {
+            self.dropped_background += rest.len();
+            return;
+        }
+        for record in rest {
+            if self.records.len() + Self::MAX_SPRITES >= Self::CAPACITY {
+                self.dropped_background += 1;
+                continue;
+            }
+            self.records.push(*record);
+        }
+    }
 }
 
 impl TileBuffer {

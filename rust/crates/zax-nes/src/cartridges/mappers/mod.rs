@@ -946,6 +946,7 @@ pub trait Mapper {
         _memory: &CartridgeMemory,
         _address: u16,
         _tile: u8,
+        _lap: i32,
         _pattern_table: u16,
     ) -> Option<[[u8; 3]; 8]> {
         None

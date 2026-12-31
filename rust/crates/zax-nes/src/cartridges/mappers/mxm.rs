@@ -1408,11 +1408,21 @@ impl Mxm {
     /// fetch state (lot WAG-FORMERDAWN). The fetch takes the row from its own line count
     /// (`vertical_position`), which follows the PPU's fine y while no remap is on: the rows are
     /// those of fine y 0 to 7. `None` with the remap on, or neither mode: the capture's own read.
+    ///
+    /// `lap` is the number of 512-pixel planes the tile's column is past the plane the PPU
+    /// reads (the widescreen's margins may reach past the two nametables across). The
+    /// descriptors' nametables are windows on a world held in memory, a page a screen and the
+    /// screens at a constant step (Former Dawn keeps its world in CHR-ROM, the windows moved
+    /// as the camera crosses screens): a tile one lap off reads the screen past the other
+    /// table, its window's page and descriptor bank stepped on twice the distance between the
+    /// two tables across, as the game would set them. Metatiles have no such windows: blank
+    /// off the plane.
     fn background_rows(
         &self,
         memory: &CartridgeMemory,
         address: u16,
         tile: u8,
+        lap: i32,
         pattern_table: u16,
     ) -> Option<[[u8; 3]; 8]> {
         if self.remap_enabled || self.read_inhibit != 0 {
@@ -1420,6 +1430,9 @@ impl Mxm {
         }
         let mut rows = [[0u8; 3]; 8];
         if self.metatile_enabled {
+            if lap != 0 {
+                return Some(rows);
+            }
             for (fine_y, row) in (0u8..).zip(rows.iter_mut()) {
                 *row = self.metatile_row(memory, address, fine_y);
             }
@@ -1429,16 +1442,43 @@ impl Mxm {
             return None;
         }
         let table = nametable_slot(address);
+        let other = table ^ 1;
         let offset = address & 0x03FF;
+        let step = |banks: &[u16; 4]| -> usize {
+            let here = i64::from(banks[usize::from(table)]);
+            let page = if lap == 0 {
+                here
+            } else {
+                here + 2 * (i64::from(banks[usize::from(other)]) - here)
+            };
+            usize::try_from(page.max(0)).unwrap_or(0)
+        };
+        let descriptors =
+            step(&self.descriptor_banks) * DESCRIPTOR_BANK + usize::from(offset) * 2;
+        let tile = if lap == 0 {
+            tile
+        } else {
+            let window = self.nt_windows[usize::from(table)];
+            if window.source == Source::None {
+                return Some(rows);
+            }
+            self.read_wrapped(
+                memory,
+                window.source,
+                step(&self.nt_banks) * NT_BANK + usize::from(offset),
+                0,
+            )
+        };
         let pattern = pattern_table | (u16::from(tile) << 4);
         for (fine_y, row) in (0u8..).zip(rows.iter_mut()) {
             let palette = if self.attribute_mode == ATTR_PATTERN_ONLY {
                 0xFF
             } else {
-                self.row_palette(memory, table, offset, fine_y) & 0x03
+                self.row_palette(memory, table, descriptors, fine_y) & 0x03
             };
-            let low = self.row_pattern(memory, table, offset, pattern | u16::from(fine_y));
-            let high = self.row_pattern(memory, table, offset, pattern | 8 | u16::from(fine_y));
+            let low = self.row_pattern(memory, table, descriptors, pattern | u16::from(fine_y));
+            let high =
+                self.row_pattern(memory, table, descriptors, pattern | 8 | u16::from(fine_y));
             *row = [low, high, palette];
         }
         Some(rows)
@@ -1487,10 +1527,10 @@ impl Mxm {
         ]
     }
 
-    /// [`Mxm::fetch_attribute`] for the tile at `table`/`offset` and pixel row `fine_y`.
-    fn row_palette(&self, memory: &CartridgeMemory, table: u8, offset: u16, fine_y: u8) -> u8 {
-        let mut base = usize::from(self.descriptor_banks[usize::from(table)]) * DESCRIPTOR_BANK
-            + usize::from(offset) * 2;
+    /// [`Mxm::fetch_attribute`] for the tile whose descriptor is at `descriptors` (its table
+    /// `table`) and pixel row `fine_y`.
+    fn row_palette(&self, memory: &CartridgeMemory, table: u8, descriptors: usize, fine_y: u8) -> u8 {
+        let mut base = descriptors;
         let ram = self.descriptor_ram[usize::from(table)];
         let byte = |at: usize| self.read_wrapped(memory, Self::pattern_source(ram), at, 0);
         match self.attribute_mode {
@@ -1512,10 +1552,10 @@ impl Mxm {
         }
     }
 
-    /// [`Mxm::fetch_pattern`] for the tile at `table`/`offset` and the pattern address `address`.
-    fn row_pattern(&self, memory: &CartridgeMemory, table: u8, offset: u16, address: u16) -> u8 {
-        let base = usize::from(self.descriptor_banks[usize::from(table)]) * DESCRIPTOR_BANK
-            + usize::from(offset) * 2;
+    /// [`Mxm::fetch_pattern`] for the tile whose descriptor is at `descriptors` (its table
+    /// `table`) and the pattern address `address`.
+    fn row_pattern(&self, memory: &CartridgeMemory, table: u8, descriptors: usize, address: u16) -> u8 {
+        let base = descriptors;
         let ram = self.descriptor_ram[usize::from(table)];
         let byte = |at: usize| self.read_wrapped(memory, Self::pattern_source(ram), at, 0);
         let descriptor = (u16::from(byte(base)) << 8) | u16::from(byte(base + 1));
@@ -2004,9 +2044,10 @@ impl Mapper for Mxm {
         memory: &CartridgeMemory,
         address: u16,
         tile: u8,
+        lap: i32,
         pattern_table: u16,
     ) -> Option<[[u8; 3]; 8]> {
-        self.background_rows(memory, address & 0x3FFF, tile, pattern_table)
+        self.background_rows(memory, address & 0x3FFF, tile, lap, pattern_table)
     }
 
     fn read_nametable(&self, memory: &CartridgeMemory, address: u16) -> u8 {

@@ -768,15 +768,16 @@ impl Mapper for Board {
         memory: &CartridgeMemory,
         address: u16,
         tile: u8,
+        lap: i32,
         pattern_table: u16,
     ) -> Option<[[u8; 3]; 8]> {
         match self {
             #[cfg(feature = "board-mxm")]
             Board::IrqBoard(IrqBoard::Mxm(board)) => {
-                board.captured_background_rows(memory, address, tile, pattern_table)
+                board.captured_background_rows(memory, address, tile, lap, pattern_table)
             }
             _ => {
-                let _ = (memory, address, tile, pattern_table);
+                let _ = (memory, address, tile, lap, pattern_table);
                 None
             }
         }
