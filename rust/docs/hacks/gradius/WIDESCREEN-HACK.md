@@ -30,7 +30,12 @@ here, and why, is in section 3, "Not here, for this game".
   `$1B`: `$8x` flying, `$81` no sends, `$82` the stage's own generator (the volcanoes), bit 4 the
   next stage (`$96CF`), bit 5 the ship's death.
 - A stage scrolls right by itself (`$98EE`: `$3D` += `$80`, the camera `$3F:$3E`) across the ring
-  of two nametables. The game draws each column about 144 pixels past the screen's right edge.
+  of two nametables. The game draws the level in blocks of 128 pixels (`$9D8E`, the nametables'
+  columns and the collision ring together): a block is started while its x (`$55:$54`) is less
+  than 128 pixels past the screen's right edge (`$9D96`-`$9DAD`), then drawn a band of 32 lines of
+  a 32-pixel column group each frame (`$58`: bits 5-6 the group, bits 0-2 the band), `$54` moved on
+  by 128 at its end (`$9FAA`). What is written for this pass ends at `$55:$54` plus the groups
+  done: traced, 121 to 228 pixels past the screen's edge.
   The status bar is nametable rows 27-29, after a sprite 0 split (`$8BC3`).
 - **The enemies**: 10 slots (21 tables at `$0100`-`$04E0` + 12 + slot, and two by slot, `$0460`
   and `$0496`, as `$A527` clears them); `$030C` is the handler (0: free; bit 7: it can be hit),
@@ -174,10 +179,15 @@ game's steps (7 straight, 12 the laser, 4 right and 4 up the double's, removed a
 2 along the ground, or half a pixel while it falls 2, removed below y 200) and are dropped past the
 wide view (x - 256 at `OM` + 16). They meet the terrain as the game's own: the game keeps the
 level's collision map in a ring of 512 pixels of the world (`$0500`-`$06FF`: page 5 or 6 by bit 8
-of the world x, 8 bytes per column of 8 pixels, 2 bits per cell of 8 lines), written with the
-nametables' columns some 144 pixels past the screen's right edge, so it holds the right margin's
-120 pixels (checked: the ring's cells column by column against the nametables at margin 128, the
-mound ahead at screen x 336-392 in both). The test is the game's own `$C3D3`, run with x 0 and the
+of the world x, 8 bytes per column of 8 pixels, 2 bits per cell of 8 lines), written by the game's
+block draw (section 2). Past its front (`$55:$54` plus the column groups done, `$58` & `$E0`) the
+ring still holds the terrain of 512 pixels back, and the front is at times short of the margin's
+end (121 pixels past the screen's edge at the earliest, a shot reading up to `M` + 34). So a margin
+shot reads the ring only before that front, known exactly from the game's draw state: a test whose
+column is at the front or past it is not made and the shot (or missile) is removed there, as if it
+left the screen (`terrain`, carry set). The game's drawing is not changed. (A first try drew the
+level further ahead; its blocks of 128 pixels then wrapped onto the screen's left edge in the
+512-pixel ring: dropped.) The test is the game's own `$C3D3`, run with x 0 and the
 camera moved by the shot's 16-bit x (the game's x + 8 + `$3E` loses the carry of x + 8 past `$F7`,
 a column 256 pixels short, which its own shots on the screen never reach). A missile, before each
 move, as `$A17C`-`$A1A2`: a cell under it (y + 4) and none 8 ahead and 8 up, it runs along the
@@ -331,6 +341,9 @@ All in Zaxnes' headless probe (`probes/zz_new.rs` of the engine) and harness, M 
   `probes/harness_cmp.py`, the sends lost `probes/lostsends.py`; the harness sets the options' bits
   0-7, bits 8-15 the catalogue's, so `margin_reserve` and `margin_freeze_slotless` were set by test
   builds, `WIDE_DEFINES=RESERVE_ALWAYS` or `SLOTLESS_ALWAYS`):
+    - Against the build before the front test (613ade9a), outside the stack over 6000 frames: equal
+    at margin 128 with `vicviper_attacks_4_3` on (options 229), and at margin 0 with options 0
+    (stack included) and 105.
   - `vicviper_attacks_4_3` on: the RAM equal, frame by frame outside the stack (`$01C0`-`$01FF`), to
     the previous pack (main `364befe2`): USA 6000 frames with the margins' enemies, freeze and grey
     (options 229 against 101), 9000 frames freeze off (197 against 69), 9000 frames through stage
@@ -355,6 +368,19 @@ All in Zaxnes' headless probe (`probes/zz_new.rs` of the engine) and harness, M 
     `$154` (frame 2019), the first place the ring has a cell at its height (the volcano's slope).
     Pictures at frames 2016 and 2028: the missile on the ground at x 277 of the screen, then gone at
     the bushes. Before the fix the same missile fell through the ground (its move frozen at the edge).
+    - The ring's front (`probes/harness_front.py`: for every frame in flight, every 8-pixel column
+    from the screen's right edge to 160 pixels past it compared with the bytes it holds once 16-24
+    pixels inside the screen, on either side of the front computed from `$54`, `$55`, `$58`): stage 1,
+    9000 frames, margin shots on (options 7): 148322 column-frames before the front, 0 stale; 10260
+    at or past it, 6146 stale (so a read there would have been wrong). Through the stages by the
+    level select (30000 frames, options 23): before the front only the 192 column-frames of two
+    blocks a margin shot broke in stage 2 (a real change), none stale; at a stage's start the front
+    is behind the screen's edge while the game draws, nothing read.
+  - The ring's writes (`probes/harness_ringwrites.py`: every byte of `$0500`-`$06FF` that changes
+    from one frame to the next): in the 128-pixel block the game is drawing, 430 (stage 1) and 973
+    (the stages), elsewhere none but the two cells cleared by the breaks (`$068D`, `$0695`, at 86
+    and 84 pixels past the edge, before the front). Lag frames without `no_slowdown` (options 3,
+    9000 frames): 4, as before.
   - `margin_reserve` off: at frame 940, 5 asleep records (the free slots) against 11 with it on, and
     11 with `margin_freeze_slotless`; sends lost to full slots over 9000 frames (freeze off,
     invincible, options 199): 3 with the reserve (frames 4903, 4935, 5287), 11 without it, 10 at margin 0.
@@ -379,7 +405,8 @@ and the game then sends them again (the hack's record of those sends is not in t
 ; (rust/docs/WIDESCREEN-EXTENSION.md).
 ;
 ; A stage scrolls right by itself ($98EE, half a pixel a frame) across the ring of two
-; nametables; the game draws each column some 144 pixels past the screen's right edge. The
+; nametables; the game draws the level in blocks of 128 pixels, one started while it is less than
+; 128 pixels past the screen's right edge (written 121 to 228 pixels out). The
 ; margin decoder (wide_decode/gradius.rs) draws the right margin from the nametables and the left
 ; one from what the screen showed; the margin asked for is 120 pixels, which the columns ahead
 ; always cover.
@@ -401,7 +428,8 @@ and the game then sends them again (the hack's record of those sends is not in t
 ;     sends at the margin's edge (margin_edge_spawns), its fighters records until they reach the
 ;     screen;
 ;   - the ship's shots past the screen's right edge fly on in the margin and hit the records with
-;     the game's own hit (vicviper_attacks_4_3 off);
+;     the game's own hit (vicviper_attacks_4_3 off), the terrain read only where the game's ring
+;     holds this pass (removed at its written front);
 ;   - margin_reserve (on): the records are the margins' own room, a slot kept free when one
 ;     reaches the screen; off, they count against the game's free slots (the asleep ones not with
 ;     margin_freeze_slotless).
@@ -432,7 +460,7 @@ REPORT          = EXT + $7F0    ; the camera report of the smooth scrolling
 TIMELESS        = $40
 LAYOUT          = $04 | TIMELESS ; the second sprite page, the zone timeless
 
-MAX_MARGIN      = 120           ; the columns ahead: 144 pixels past the screen's edge
+MAX_MARGIN      = 120           ; the columns ahead: 121-228 pixels past the screen's edge
 
 OPT_ENEMIES     = $01           ; bit 0: margin_enemies
 OPT_NO_SLOWDOWN = $04           ; bit 2: no_slowdown
@@ -591,6 +619,9 @@ WV_SW           = EXT + $79D
 WV_SSLOT        = EXT + $79E    ; its game slot
 WV_SREC         = EXT + $79F    ; its margin record ($FF: a game shot)
 WV_HZ           = EXT + $7C0    ; the zero page's scratch kept over a hit, $98-$AC (21)
+WV_FL           = EXT + $7D5    ; the ring's written front (16 bits) and a column read's x
+WV_FH           = EXT + $7D6
+WV_WL           = EXT + $7D7
 WV_HS           = EXT + $7B0    ; the game shot slot's own bytes kept over a margin shot's hit (3)
 WV_ROOM         = EXT + $7B3    ; the free game slots counted (margin_reserve off)
 WV_INSH         = EXT + $7B4    ; nonzero over the shadow's step (slot 9 then lent)
@@ -2027,7 +2058,7 @@ wide_gedge:
 ; $BFDE the enemy's height) on 16 bits; a hit runs the game's own hit ($C055: damage, score,
 ; explosion $BE93, the shot spent but the laser's) on the record lent the slot 9, the margin shot
 ; lent its game slot. An asleep record hit wakes (the game's send of it then undone). The margin
-; shots meet the terrain as the game's (the collision ring $0500 covers the right margin):
+; shots meet the terrain as the game's, read from the ring $0500 only before its front:
 ; missiles follow the ground and end at walls, the other shots end on a cell, the laser breaking
 ; breakable cells. On (4:3): nothing of this, the original's removal.
 
@@ -2038,11 +2069,7 @@ wide_shot1:
     DEBT     3
     STA      SHOT_X,X
     CMP      #$F8
-    BCC      :+
-    JSR      shot_take
-    LDA      SHOT_X,X
-    CMP      #$F8
-:   RTS
+    JMP      shot_edge
 
 ; The laser's edge ($A226, in place of STA $0363,X / BCS $A201 / CMP #$F0, the site's JSR, four
 ; NOPs and the game's BCS: a debt of 5).
@@ -2050,13 +2077,9 @@ wide_shot2:
     HOLD_IN
     DEBT     5
     STA      SHOT_X,X
-    BCS      :+
+    BCS      shot_rts
     CMP      #$F0
-    BCC      :+
-    JSR      shot_take
-    LDA      SHOT_X,X
-    CMP      #$F0
-:   RTS
+    JMP      shot_edge
 
 ; The missiles' edge ($A1CD, in place of STA $0363,X / BCS $A1D6 / CMP #$F8, the site's JSR, four
 ; NOPs and the game's BCC: a debt of 5; Y the move's index, 0 falling, 1 along the ground).
@@ -2064,13 +2087,16 @@ wide_shot3:
     HOLD_IN
     DEBT     5
     STA      SHOT_X,X
-    BCS      :+
+    BCS      shot_rts
     CMP      #$F8
-    BCC      :+
+; The edges' end: carry set (past the edge) the shot made a margin shot, the carry kept for the
+; game's branch (the sites read the carry only).
+shot_edge:
+    BCC      shot_rts
     JSR      shot_take
-    LDA      SHOT_X,X
-    CMP      #$F8
-:   RTS
+    SEC
+shot_rts:
+    RTS
 
 ; Shot X, at the screen's right edge, made a margin shot when there is an objects' margin, the
 ; attacks reach the margins and a margin shot is free. Keeps X and Y.
@@ -2256,9 +2282,12 @@ shots_move:
 
 ; The terrain cell at WV_TX/WV_TXH (x of the screen, 16 bits) and $A5 (y): the game's own test
 ; ($C3D3) run with x 0 and the camera moved by x (16 bits: the game's x + 8 + $3E drops the carry
-; of x + 8 past $F7, a column 256 pixels short), the ring $0500-$06FF holding 512
-; pixels of the world as the nametables do (the game writes both columns some 144 pixels past the
-; screen's right edge, beyond the margin's 120). A the cell, Z set when none. Keeps Y.
+; of x + 8 past $F7, a column 256 pixels short). The ring $0500-$06FF holds 512 pixels of the
+; world, written by the game's block draw ($9D8E: blocks of 128 pixels from $55:$54, 32-pixel
+; column groups in $58 bits 5-6, each band of 32 lines a frame) while a block starts less than
+; 128 pixels past the screen's edge: columns from the block's start plus its finished groups on
+; hold the terrain of 512 pixels back. Such a column (its x at that front or past it) is not read:
+; carry set, the shot to be removed there. Else carry clear, A the cell, Z set when none. Keeps Y.
 terrain:
     LDA      CAMERA
     PHA
@@ -2269,6 +2298,26 @@ terrain:
     PHA
     ADC      WV_TXH
     STA      CAMERA + 1
+    LDA      $58                    ; the front: the next block ($55:$54) and its column
+    AND      #$E0                   ; groups drawn ($58 bits 5-6)
+    CLC
+    ADC      $54
+    STA      WV_FL
+    LDA      $55
+    ADC      #$00
+    STA      WV_FH
+    LDA      CAMERA                 ; the column read: the camera moved, plus 8
+    CLC
+    ADC      #$08
+    STA      WV_WL
+    LDA      CAMERA + 1
+    ADC      #$00
+    TAX
+    LDA      WV_WL
+    CMP      WV_FL
+    TXA
+    SBC      WV_FH
+    BCS      @back                  ; at the front or past it: not written for this pass
     LDA      #$00
     STA      $A4
     STY      WV_T1
@@ -2277,6 +2326,8 @@ terrain:
     JSR      hold_off
     STA      WV_T0
     LDY      WV_T1
+    CLC
+@back:
     PLA
     STA      CAMERA + 1
     PLA
@@ -2324,6 +2375,7 @@ missile_ground:
     LDA      SR_XH,Y
     STA      WV_TXH
     JSR      terrain
+    BCS      @wall
     BEQ      @fall
     LDA      $A5
     SEC
@@ -2336,6 +2388,7 @@ missile_ground:
     BCC      :+
     INC      WV_TXH
 :   JSR      terrain
+    BCS      @wall
     BNE      @wall
     LDA      #$08
     STA      SR_PIC,Y
@@ -2383,6 +2436,7 @@ shots_terrain:
     BCC      :+
     INC      WV_TXH
 :   JSR      terrain
+    BCS      @kill
     BEQ      @tn
     LDY      $A3
 @sh:
