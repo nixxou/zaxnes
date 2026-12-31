@@ -7468,7 +7468,7 @@ const CATALOGUE: [BuiltinPatch; 290] = [
         boot_window_keeps_prg_ram: false,
         boot_zone: true,
         zone_data: true,
-        idle_loop: None,
+        idle_loop: Some((0xF77C, 0xF77F)),
     },
     // FORMERDAWN_ENTRY_END
 ];
