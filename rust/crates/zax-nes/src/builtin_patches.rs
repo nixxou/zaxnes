@@ -13905,7 +13905,36 @@ impl HackOption {
     #[must_use]
     pub fn is_widescreen(&self) -> bool {
         const WIDESCREEN_BITS: u16 = 1 | (0x3F << 5);
+        // The testing aids are never the widescreen's, whatever bit their pack gave them: the
+        // level select sits on bit 0 in most packs, and was shown with the widescreen's options
+        // and held off while it did not run (owner, 2026-12-31).
+        if AID_KEYS.contains(&self.key) {
+            return false;
+        }
         WIDESCREEN_BITS & (1 << (self.bit & 15)) != 0 || self.key == "no_slowdown"
+    }
+}
+
+/// The keys of the testing aids, which work with or without the widescreen.
+const AID_KEYS: [&str; 3] = ["level_select", "invincible", "smooth_scroll"];
+
+#[cfg(test)]
+mod aid_key_tests {
+    use super::patches;
+
+    #[test]
+    fn the_testing_aids_are_never_widescreen_options() {
+        let mut level_selects = 0;
+        for patch in patches() {
+            for option in patch.options {
+                if super::AID_KEYS.contains(&option.key) {
+                    assert!(!option.is_widescreen(), "{} {}", patch.name, option.key);
+                    level_selects += usize::from(option.key == "level_select" && option.bit == 0);
+                }
+            }
+        }
+        // The packs whose level select is on bit 0 (SMB1, SMB3, Castlevania...).
+        assert!(level_selects > 0);
     }
 }
 
