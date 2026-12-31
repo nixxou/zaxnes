@@ -189,9 +189,9 @@ Zaxnes writes their bits at `$500A` every frame, the hack reads them there (`WID
 | 1 | `invincible` | Invincible | off | a testing aid: no enemy touch hurts Mega Man or knocks him back (pits and spikes still kill) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own (with or without the widescreen): the camera reported at the play loop's wait (`$DF47`, section 2) |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** (the common default) | on: an enemy of the list that spawns in a margin sleeps until it reaches the original screen (the hack's behaviour until 2026-12-23) |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **on** (the common default) | the sleeping enemies' sprites flagged (bit 0 at `$5101 + 4n`, `$5401 + 4n` on the second page): Zaxnes draws them grey |
-| 7 | `megaman_attacks_4_3` | Mega Man's attacks limited to 4:3 / Attaques de Mega Man limitées au 4:3 | **on** (the common default) | off: his weapons and helpers (slots 1-7) live within the margins and hit the enemies there (never Mega Man's touch); on, they keep the original limits |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **off** (the common default) | on: an enemy of the list that spawns in a margin sleeps until it reaches the original screen (the hack's behaviour until 2026-12-23) |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **off** (the common default) | the sleeping enemies' sprites flagged (bit 0 at `$5101 + 4n`, `$5401 + 4n` on the second page): Zaxnes draws them grey |
+| 7 | `megaman_attacks_4_3` | Mega Man's attacks limited to 4:3 / Attaques de Mega Man limitées au 4:3 | **off** (the common default) | off: his weapons and helpers (slots 1-7) live within the margins and hit the enemies there (never Mega Man's touch); on, they keep the original limits |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `MEGAMAN5_OPTIONS`; the
 layout of Mega Man 2's); the ROM does not depend on them being set (all 0 is the hack without

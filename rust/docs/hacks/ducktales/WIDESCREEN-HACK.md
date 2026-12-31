@@ -160,9 +160,9 @@ Zaxnes writes their bits at `$500A` (0-7) and `$501D` (8-15) every frame.
 | 1 | `invincible` | Invincible | off | a testing aid, a component of its own: no hit point lost |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own: the camera reported at the gameplay loop's wait |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | an enemy of the list that spawns in a margin sleeps until it reaches the original screen or is hit |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the sleeping enemies' sprites flagged grey (`$5101 + 4n`, `$5401 + 4n`) |
-| 7 | `scrooge_attacks_4_3` | Scrooge's attacks limited to 4:3 / Attaques de Picsou limitées au 4:3 | on | off: the blocks Scrooge sends flying live within the margins and hit the objects there |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | an enemy of the list that spawns in a margin sleeps until it reaches the original screen or is hit |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the sleeping enemies' sprites flagged grey (`$5101 + 4n`, `$5401 + 4n`) |
+| 7 | `scrooge_attacks_4_3` | Scrooge's attacks limited to 4:3 / Attaques de Picsou limitées au 4:3 | off | off: the blocks Scrooge sends flying live within the margins and hit the objects there |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the edge spawner's enemy made at the wide view's edges |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the reserve of section 3: 16 extra objects for the margins' entries; off, the slot rules alone (the margins' entries wait for room; an entry reaching the screen takes the farthest one behind) |
 

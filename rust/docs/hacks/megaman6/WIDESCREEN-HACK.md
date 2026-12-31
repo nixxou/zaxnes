@@ -177,9 +177,9 @@ components Zaxnes applies itself, with or without the advanced mode.
 | 1 | `invincible` | Invincible | off | a testing aid: Mega Man loses no health (the knockback stays; pits and spikes still kill) |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own (with or without the widescreen): the camera reported at the scheduler's wait (`$C57D`, section 2) |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** (the common default) | on: an enemy that spawns in a margin sleeps until it reaches the original screen (the hack's behaviour before 2026-12-23) |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **on** (the common default) | with `margin_freeze`: the asleep enemies' sprites flagged (bit 0 at `$5101 + 4n`, `$5401 + 4n`), Zaxnes draws them grey |
-| 7 | `megaman_attacks_4_3` | Mega Man's attacks limited to 4:3 / Attaques de Mega Man limitées au 4:3 | **on** (the common default) | off: his weapons and helpers (slots 1-7) live within the margins and hit the enemies there (Mega Man's touch never: he stays on the original screen); on, the original limits |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **off** (the common default) | on: an enemy that spawns in a margin sleeps until it reaches the original screen (the hack's behaviour before 2026-12-23) |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **off** (the common default) | with `margin_freeze`: the asleep enemies' sprites flagged (bit 0 at `$5101 + 4n`, `$5401 + 4n`), Zaxnes draws them grey |
+| 7 | `megaman_attacks_4_3` | Mega Man's attacks limited to 4:3 / Attaques de Mega Man limitées au 4:3 | **off** (the common default) | off: his weapons and helpers (slots 1-7) live within the margins and hit the enemies there (Mega Man's touch never: he stays on the original screen); on, the original limits |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | (`$501D` bit 1) the reserve (section 2): off, an enemy asleep stays in its game slot, and awake none is set aside when the slots are full (a spawn then fails, as in the game) |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `MEGAMAN6_OPTIONS`); the

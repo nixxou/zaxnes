@@ -70,8 +70,8 @@ MMC5, `$500B` = `$C0`: the code reaches the extension's registers and RAM at `$3
 variables at `$3200`, `-D ZONE_DATA`; the code reads no data of its own), and the hooks, each with
 the game's bytes it replaces, are checked and applied by Zaxnes; the ROM keeps its size (nothing
 written in its free space). The option "Invincible" is a component of its own (`LDA #$02` in place
-of the health subtraction), applied with or without the advanced mode. The level selector needs the
-hack's code: it stays with the widescreen. The BPS patch described here is kept to compare.
+of the health subtraction), applied with or without the advanced mode. The level select and the smooth
+scrolling are aids of their own too, applied with or without the widescreen. The BPS patch described here is kept to compare.
 
 ## 2. The extension and the code's place
 
@@ -220,7 +220,7 @@ reads them there.
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of none: the game never runs late (no lag frame) |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid, a component of its own (with or without the widescreen; its hook the NMI's call after the state dispatch, `JSR $C195` / Rev 1 and Europe `JSR $C1D6`, Japan `$C0CF` `JSR $C1FC`, PlayChoice-10 `$C0A9` `JSR $C1B7`): after the state dispatch, while playing, the camera `$2F:$2E` reported at `$57F0`-`$57F2` (status `$01` last; Simon walks by whole pixels: no fraction). Stage 1: the report is the scroll the PPU draws the next picture with, frame for frame |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the objects followed in 16 bits and kept as far as the margins; off, the game's bounds (`wide_bounds` and the terrain the game's, the 9-bit objects removed 64 pixels past an edge), the margins still showing what the game keeps there |
-| 7 | `simon_attacks_4_3` | Simon's attacks limited to 4:3 / Attaques de Simon limitées au 4:3 | **on** (the common default) | Simon's weapons hit nothing past an edge (the hack's behaviour so far); off, an object past an edge (flags `$01`) goes to the weapons' test alone, their distance across in 16 bits from both 9-bit x, never to the whip's test or Simon's contact (its 8-bit x would be 256 pixels off). Stage 1, daggers thrown running right: a candle at x 284 burnt, none with the option |
+| 7 | `simon_attacks_4_3` | Simon's attacks limited to 4:3 / Attaques de Simon limitées au 4:3 | **off** (the common default) | Simon's weapons hit nothing past an edge (the hack's behaviour so far); off, an object past an edge (flags `$01`) goes to the weapons' test alone, their distance across in 16 bits from both 9-bit x, never to the whip's test or Simon's contact (its 8-bit x would be 256 pixels off). Stage 1, daggers thrown running right: a candle at x 284 burnt, none with the option |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the spawners' enemies made at an edge place put the objects' margin further out (`$501D` bit 0; needs `margin_enemies`) |
 
 There is no `margin_freeze`: Castlevania makes no enemy ahead of the screen that the margins would

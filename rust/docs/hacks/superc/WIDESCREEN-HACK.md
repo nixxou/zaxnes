@@ -125,7 +125,7 @@ routine itself runs on the low byte, as the game's. With the enemies kept to the
 (`margin_enemies` off, a margin of 0, or a level that does not scroll across) the high byte is
 always 0 and the original's code runs: every routine does what the code it replaces does.
 
-**Asleep.** With `margin_freeze` (on by default) an enemy the list makes in the right margin runs its
+**Asleep.** With `margin_freeze` (off by default) an enemy the list makes in the right margin runs its
 first frame (its set up), then sleeps: drawn (in grey with `margin_freeze_tint`), not run, moved by
 the scroll only, removed past the wide view's edge, until it reaches the original screen
 (`PH = 0`); then it is awake for good. An enemy awake in a margin (one that walked off the screen, a
@@ -169,7 +169,7 @@ of an unseeded kind draws (`wide_seen_learn`). A kind that never draws a sprite 
 the enemies the game draws in the background: the grass-covered turret, the ceiling vent) stays
 without one, as the original shows it.
 
-**Asleep without a slot** (`margin_freeze_slotless`, on). An asleep enemy waits as a record: when the
+**Asleep without a slot** (`margin_freeze_slotless`, off by default). An asleep enemy waits as a record: when the
 first frame of an enemy the hack made in the margin is done (and that frame made no other enemy, so
 that no link between slots is left), the hack keeps its picture (sprite, attributes, y, its 16-bit
 x, its list entry) in a record (`RS`, 16 records) and frees its slot. The record is drawn every
@@ -314,12 +314,12 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every fra
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock (else 0, or with `margin_enemies` on 130 / 205 / 250: section 3) |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera reported before the sprites (`$FBBF`): x `$63:$FD`, y `$82 x 240 + $FC`, status 5, in play (`$18 = 4`, `$38 = 3`) out of the boss screens |
 | 4 | `level_select` | Level select (the game's hidden AREA menu after the title: Up/Down, then Start) / Choix du niveau (le menu AREA caché du jeu après le titre : Haut/Bas, puis Start) | off | the game's own menu, levels 1 to 8 |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis endormis dans les marges | on | an enemy the list makes in the right margin sleeps there until the original screen |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis endormis en gris | on | the sleeping enemies' sprites flagged grey |
-| 7 | `superc_attacks_4_3` | The players' shots limited to 4:3 / Tirs des joueurs limités au 4:3 | on | off: the shots fly on into the margins and hit the enemies there |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis endormis dans les marges | off | an enemy the list makes in the right margin sleeps there until the original screen |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis endormis en gris | off | the sleeping enemies' sprites flagged grey |
+| 7 | `superc_attacks_4_3` | The players' shots limited to 4:3 / Tirs des joueurs limités au 4:3 | off | off: the shots fly on into the margins and hit the enemies there |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord du widescreen | on | the soldiers come in from the wide view's edges |
 | 9 | `margin_reserve` | Extra room for the margins' enemies / Place en plus pour les ennemis des marges | on | an enemy of the list made in a margin past the two slots kept for the game's own goes to the records; off, it waits until it fits |
-| 10 | `margin_freeze_slotless` | Asleep enemies take no slot (pictures until they wake) / Ennemis endormis sans case (images jusqu'au réveil) | on | an asleep enemy waits as a record (its picture), its slot freed, made again by the game's spawn on the screen |
+| 10 | `margin_freeze_slotless` | Asleep enemies take no slot (pictures until they wake) / Ennemis endormis sans case (images jusqu'au réveil) | off | an asleep enemy waits as a record (its picture), its slot freed, made again by the game's spawn on the screen |
 
 Not here, for this game: nothing. Every option of the Options window is in the pack. The
 enemies of the margins apply while the level scrolls across (`$61` = 0: levels 1, 3, 4, 8 and the

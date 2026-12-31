@@ -151,8 +151,8 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
 
   A person crossing the screen's edge is drawn by the game on its side and by the page on the
   other, from the same x. The 8-sprites-per-line limit now counts the margins' people too.
-- **Still people** (`margin_freeze`, on by default as in Dragon Warrior III; off, the game's own
-  rule that every person walks wherever it is; and `margin_freeze_tint`, on by default), read by
+- **Still people** (`margin_freeze`, off by default as in Dragon Warrior III; off, the game's own
+  rule that every person walks wherever it is; and `margin_freeze_tint`, off by default), read by
   `wide_still` at the
   people's moves (`$D924`, in place of `LDA $03 / AND #$0F`, X the person, with the people's
   margin only): a person past the game's own band (its x less the player's plus 128 from -7 to
@@ -211,8 +211,8 @@ against the ROM's bytes (the probe kit's `dis6502.py`) and at run time with the 
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the people of the towns, castles and shrines drawn in the margins |
-| `margin_freeze` | 5 | on | the people past the game's band stand still until they come into it |
-| `margin_freeze_tint` | 6 | on | the still people of the margins drawn grey |
+| `margin_freeze` | 5 | off | the people past the game's band stand still until they come into it |
+| `margin_freeze_tint` | 6 | off | the still people of the margins drawn grey |
 | `invincible` | 1 | off | no hit points lost: the battles' damage, Defeat, Sacrifice, the poison, the swamps, the floors |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): far fewer lag frames |
 | `smooth_scroll` | 3 | off | the player's pixel less the screen's offset reported at the wait for the NMI, x and y |

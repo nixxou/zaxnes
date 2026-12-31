@@ -85,11 +85,11 @@ Sunsoft FME-7) and the USA beta are done (section 4).
 | Option | Bit | Default | Label |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | Enemies in the margins |
-| `margin_freeze` | 5 | on | Enemies asleep in the margins |
-| `margin_freeze_tint` | 6 | on | Asleep enemies in grey |
-| `gizmo_attacks_4_3` | 7 | on | Gizmo's shots limited to 4:3 |
+| `margin_freeze` | 5 | off | Enemies asleep in the margins |
+| `margin_freeze_tint` | 6 | off | Asleep enemies in grey |
+| `gizmo_attacks_4_3` | 7 | off | Gizmo's shots limited to 4:3 |
 | `margin_reserve` | 9 | on | Extra room for the margins' enemies |
-| `margin_freeze_slotless` | 10 | on | Asleep enemies take no slot (pictures until they wake) |
+| `margin_freeze_slotless` | 10 | off | Asleep enemies take no slot (pictures until they wake) |
 | `no_slowdown` | 2 | on | No slowdown |
 | `smooth_scroll` | 3 | off | Smooth scrolling (from game RAM) |
 | `invincible` | 1 | off | Invincible (hits and falls cost no heart) |
@@ -164,8 +164,8 @@ Sunsoft FME-7) and the USA beta are done (section 4).
   game's own spawns, and waits (tried again each frame) when it cannot; the game makes the entry at
   its own column at the latest. A test build with every margin spawn waiting (`RES_KEEP=10`) makes
   the original's entries at the original's frames.
-- **Gizmo's attacks** (`gizmo_attacks_4_3`). On (default): his shots are removed at the screen's
-  edge and hit the enemies on the screen only, as in the original. Off: a shot leaving the screen
+- **Gizmo's attacks** (`gizmo_attacks_4_3`). On: his shots are removed at the screen's
+  edge and hit the enemies on the screen only, as in the original. Off (default): a shot leaving the screen
   into a margin is removed by the game as in the original (bank 10 `$9CDC`, in game time: the
   game's shots, RAM and time stay the original's), and the hack keeps a copy of it, a ghost
   (`wide_shot` at `$9CA5`, `ghost_keep`: the shot's eleven fields, this frame's move across undone

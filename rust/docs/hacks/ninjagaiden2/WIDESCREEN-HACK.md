@@ -129,7 +129,7 @@ the ROM, the CDL, the labels and `disasm/names.txt`; `disasm/HANDOFF.md` lists w
   A record's entry is marked made (`$0440`) only while the lists run (`wide_spawns`, `rs_bits`):
   a state saved with the pack and loaded without it has those entries free, and the original makes
   them at their blocks (a slotless sleeper's entry is free already).
-- **Ryu's attacks** (`ryu_attacks_4_3`, on). On: his special weapons are removed at the screen's
+- **Ryu's attacks** (`ryu_attacks_4_3`, off by default). On: his special weapons are removed at the screen's
   edge and nothing outside the screen is hit (`wide_hit_x`, `move_gate`), as the original. Off: the
   weapons fly on in the margins and the sword and the weapons hit what is there, from the 16-bit
   distances; an asleep enemy hit there wakes.
@@ -181,11 +181,11 @@ Not here, for this game:
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | the game's stage select at a new game (A+Right / A+Left, then Start) |
-| `margin_freeze` | 5 | on | enemies made ahead asleep until they are on the screen |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `ryu_attacks_4_3` | 7 | on | Ryu's weapons removed at the screen's edge, nothing hit outside it |
+| `margin_freeze` | 5 | off | enemies made ahead asleep until they are on the screen |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `ryu_attacks_4_3` | 7 | off | Ryu's weapons removed at the screen's edge, nothing hit outside it |
 | `margin_reserve` | 9 | on | awake margin enemies in 4 extra records, the game's slots left to it |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 
 With the widescreen on and every option off, at margin 0 and at margin 128, the RAM is the
 original's over 6000 frames from power-on (the same inputs, compared every 500 frames, every byte

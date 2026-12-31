@@ -82,7 +82,7 @@ removed by the game at once and never went on in the left margin.
 
 ### The oil cans (`clarice_attacks_4_3`)
 
-On (default) the cans are removed at the screen's edges as in the game. Off, the two cans (`$78`,
+On, the cans are removed at the screen's edges as in the game. Off (the default), the two cans (`$78`,
 `$7C`, one sprite each) are followed as the other objects (a high byte to their x, shown at the
 edge to the game, removed M + 16 pixels out), so they fly on into the margins. The game's only
 targets for a can are the heavy enemies (`$DBCB`/`$DBD2`: `JSR $969D` with Y = `$78`, `$7C`); that
@@ -122,7 +122,7 @@ paths: 3000 frames at M = 0 and at M = 128, the RAM equal to the previous pack's
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$25:$24` reported at the NMI's end (`$8426`) |
 | 4 | `level_select` | Level select (Select: next stage) / Sélecteur de niveau (Select : niveau suivant) | off | Select while driving ends the stage as painting the last road does (`$840A`) |
-| 7 | `clarice_attacks_4_3` | Oil cans limited to 4:3 / Bidons d'huile limités au 4:3 | on | off: the cans followed into the margins, the heavy enemies' can test on the whole x, the stand-ins hit (`$DBCD`, `$DBD4`, `wide_post`) |
+| 7 | `clarice_attacks_4_3` | Oil cans limited to 4:3 / Bidons d'huile limités au 4:3 | off | off: the cans followed into the margins, the heavy enemies' can test on the whole x, the stand-ins hit (`$DBCD`, `$DBD4`, `wide_post`) |
 
 Not offered for this game, with the reason:
 

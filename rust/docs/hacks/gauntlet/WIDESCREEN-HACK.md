@@ -147,9 +147,9 @@ a margin touches, aims and is hit with the game's own code (D22 does not arise).
 | Option | Key | Bit | Default |
 |---|---|---|---|
 | Monsters in the margins | `margin_enemies` | 0 | on |
-| Monsters asleep in the margins | `margin_freeze` | 5 | on |
-| Asleep Death, acid and Hydra in grey (tile monsters keep their colours) | `margin_freeze_tint` | 6 | on |
-| Heroes' shots limited to 4:3 | `hero_attacks_4_3` | 7 | on |
+| Monsters asleep in the margins | `margin_freeze` | 5 | off |
+| Asleep Death, acid and Hydra in grey (tile monsters keep their colours) | `margin_freeze_tint` | 6 | off |
+| Heroes' shots limited to 4:3 | `hero_attacks_4_3` | 7 | off |
 | Free slots kept for the screen's generators | `margin_reserve` | 9 | on |
 | No slowdown | `no_slowdown` | 2 | on |
 | Smooth scrolling (from game RAM) | `smooth_scroll` | 3 | off |

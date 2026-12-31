@@ -265,11 +265,11 @@ Not here, for this game, and why:
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the enemies and the lanterns made ahead, living and drawn in the margins; the enemies coming from behind made at the widescreen edge |
-| `margin_freeze` | 5 | on | an enemy made ahead in a margin asleep until it reaches the screen |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `ryu_attacks_4_3` | 7 | on | Ryu's weapons lost at the screen's edge, nothing outside it hit (off: they fly on and hit there) |
+| `margin_freeze` | 5 | off | an enemy made ahead in a margin asleep until it reaches the screen |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `ryu_attacks_4_3` | 7 | off | Ryu's weapons lost at the screen's edge, nothing outside it hit (off: they fly on and hit there) |
 | `margin_reserve` | 9 | on | a spawn ahead leaves two slots free, and waits when it cannot |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 | `invincible` | 1 | off | no health lost to enemies and shots |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |

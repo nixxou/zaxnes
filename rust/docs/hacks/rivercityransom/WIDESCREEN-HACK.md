@@ -185,8 +185,8 @@ there.
 |---|---|---|---|---|
 | `margin_enemies` | 0 | on | Gang members and objects in the margins | `wide_spx`, `wide_gone`, `wide_turn` |
 | `margin_edge_spawns` | 8 | on | Gang members arrive from past the widescreen edge | `wide_spawn` (with the objects' margin) |
-| `margin_freeze` | 5 | on | Bosses start their fight only on the 4:3 screen | `wide_come`: the game's band, else widened |
-| `alex_attacks_4_3` | 7 | on | Attacks limited to 4:3 (no hits in the margins) | `wide_box`: the game's screen test, else the wide view's |
+| `margin_freeze` | 5 | off | Bosses start their fight only on the 4:3 screen | `wide_come`: the game's band, else widened |
+| `alex_attacks_4_3` | 7 | off | Attacks limited to 4:3 (no hits in the margins) | `wide_box`: the game's screen test, else the wide view's |
 | `no_slowdown` | 2 | on | No slowdown | the component `no_slowdown` |
 | `smooth_scroll` | 3 | off | Smooth scrolling (from game RAM) | the component `smooth_scroll` |
 | `invincible` | 1 | off | Invincible | the component `invincible` (hit and grab) |

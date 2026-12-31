@@ -109,7 +109,7 @@ here, and why, is in section 3, "Not here, for this game".
   the distance), the others when the game would make them (at `$F0`). The game's own read order is
   kept: one entry per frame, the same pages, the same list bytes (a jump of the camera, a new
   stage or a camera going back starts the read again from the game's place).
-- **Attacks in 4:3** (A3, `vic_attacks_4_3`, on): an enemy in a margin does not touch the ship nor
+- **Attacks in 4:3** (A3, `vic_attacks_4_3`, off by default): an enemy in a margin does not touch the ship nor
   take its shots or missiles (`$D4C9`). Off, the ship's attacks reach the margins:
   - the shots fly on into the right margin (`$CA0A`, `$CA2A`, their own high x `WV_SHI`), their
     terrain there read from the stage's map (`map_solid`: removed on a solid tile, the terrain
@@ -120,12 +120,12 @@ here, and why, is in section 3, "Not here, for this game".
     and tile as the game draws them, solid as `$E30B` makes it; Salamander's the terrain type as
     `$E0FA` makes it, its pages unpacked into the hack's RAM, the map's bank switched as the game
     switches it), and they hit the enemies of their margin (`$D2D7`).
-- **Asleep in the margins** (A4, `margin_freeze`, on): an enemy made in the right margin waits
+- **Asleep in the margins** (A4, `margin_freeze`, off by default): an enemy made in the right margin waits
   there, scrolled with the stage (x less `$41` each frame), and wakes when it reaches the screen's
   edge (x 240): from there it runs as the game's; its generator's enemies wait with it.
-- **Grey when asleep** (A5, `margin_freeze_tint`, on): an asleep enemy's sprites carry the
+- **Grey when asleep** (A5, `margin_freeze_tint`, off by default): an asleep enemy's sprites carry the
   extension's tint flag (`WIDE_SPRHI`+1).
-- **Asleep take no slot** (A6, `margin_freeze_slotless`, on): an asleep enemy is kept as a record
+- **Asleep take no slot** (A6, `margin_freeze_slotless`, off by default): an asleep enemy is kept as a record
   (24 records, `$3500`-`$36FF`: x, kind, y, list byte, picture) and drawn from it (`$F6CF`),
   without a slot; it gets its slot when it wakes.
 - **Spawns at the edge** (A8, `margin_edge_spawns`, on): a generator on screen places its enemies
@@ -171,12 +171,12 @@ Not here, for this game:
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | pause, then Select: next stage |
-| `margin_freeze` | 5 | on | an enemy made in the right margin waits until it reaches the screen |
-| `margin_freeze_tint` | 6 | on | asleep enemies drawn grey |
-| `vic_attacks_4_3` | 7 | on | enemies in the margins harmless and out of reach |
+| `margin_freeze` | 5 | off | an enemy made in the right margin waits until it reaches the screen |
+| `margin_freeze_tint` | 6 | off | asleep enemies drawn grey |
+| `vic_attacks_4_3` | 7 | off | enemies in the margins harmless and out of reach |
 | `margin_edge_spawns` | 8 | on | generators place their enemies at the margin's edge |
 | `margin_reserve` | 9 | on | margin enemies leave slots free for the screen |
-| `margin_freeze_slotless` | 10 | on | asleep enemies take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies take no slot |
 
 Zaxnes idles the game in its main loop (`$E761`-`$E76A`; Salamander `$E66E`-`$E677`). With a
 margin of 0 and margin_enemies off, or every option off, the game is the original, cycle for cycle (section 5).

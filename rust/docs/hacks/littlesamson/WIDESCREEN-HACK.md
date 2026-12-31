@@ -98,12 +98,12 @@ the same for the three builds):
 | 2 | `no_slowdown` | No slowdown | on |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) | off |
 | 4 | `level_select` | Level select (Select in play: the next stage) | off |
-| 5 | `margin_freeze` | Enemies asleep in the margins | on |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey | on |
-| 7 | `samson_attacks_4_3` | Attacks limited to 4:3 (all four heroes) | on |
+| 5 | `margin_freeze` | Enemies asleep in the margins | off |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey | off |
+| 7 | `samson_attacks_4_3` | Attacks limited to 4:3 (all four heroes) | off |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge | on |
 | 9 | `margin_reserve` | Margin enemies leave room for the game's own | on |
-| 10 | `margin_freeze_slotless` | Asleep enemies take no slot (pictures until they wake) | on |
+| 10 | `margin_freeze_slotless` | Asleep enemies take no slot (pictures until they wake) | off |
 
 Bits 5-10 act only with bit 0 on.
 
@@ -188,8 +188,8 @@ greyed (`WIDE_SPRHI + 1`).
 
 ### The heroes' attacks (`samson_attacks_4_3`, bit 7)
 
-On (default): slots 0-3 take no page, so the heroes' attacks are removed at the screen's edge and
-unseen past it, as in the original, whichever hero throws them. Off: they fly on into the margins
+On: slots 0-3 take no page, so the heroes' attacks are removed at the screen's edge and
+unseen past it, as in the original, whichever hero throws them. Off (default): they fly on into the margins
 (their own scripts run as above) and hit the enemies there, the hit test across taking the two
 16-bit x's.
 

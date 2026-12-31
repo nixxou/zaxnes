@@ -268,11 +268,11 @@ the band too: they fly on into the margins, where the boxes' overlap hits the en
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no slowdown |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | on the information screen, Select starts the next area |
-| `margin_freeze` | 5 | on | enemies made in a margin asleep until the game's own place |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `turtle_attacks_4_3` | 7 | on | the thrown weapons removed at the 4:3 edge, as the original's |
+| `margin_freeze` | 5 | off | enemies made in a margin asleep until the game's own place |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `turtle_attacks_4_3` | 7 | off | the thrown weapons removed at the 4:3 edge, as the original's |
 | `margin_reserve` | 9 | on | the game's own spawns take a margin object's slot when they need one; that object waits as a picture |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 
 ## 5. Checks
 

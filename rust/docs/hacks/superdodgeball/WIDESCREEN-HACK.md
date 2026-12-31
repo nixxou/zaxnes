@@ -204,9 +204,9 @@ Not here, for this game:
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the players acted and drawn in the margins (the game's freeze moved out by the margin) |
-| `margin_freeze` | 5 | on | a player past the original view stays frozen as the game freezes him, drawn still |
-| `margin_freeze_tint` | 6 | on | the asleep players in grey |
-| `sam_attacks_4_3` | 7 | on | a knocked player wraps at the 4:3 edges (off: at the wide view's) |
+| `margin_freeze` | 5 | off | a player past the original view stays frozen as the game freezes him, drawn still |
+| `margin_freeze_tint` | 6 | off | the asleep players in grey |
+| `sam_attacks_4_3` | 7 | off | a knocked player wraps at the 4:3 edges (off: at the wide view's) |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the playfield's scroll reported to Zaxnes |
 | `invincible` | 1 | off | your team loses no life |

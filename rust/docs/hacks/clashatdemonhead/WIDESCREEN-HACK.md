@@ -150,7 +150,7 @@ objects' own reader of the map), point 4 (section 5).
   in a new last slot (`keep_back`, not kinds `$29`-`$2C`, the made-once list's, and never in an area up and down, where no object is a margin one); the wide far
   bands are swapped in only while an object the original does not have runs (`wide_iter`,
   `turn_back`).
-- **Asleep in the margins** (`margin_freeze`, bit 5, on): an entry in a margin is a picture (or,
+- **Asleep in the margins** (`margin_freeze`, bit 5, off by default): an entry in a margin is a picture (or,
   with `margin_freeze_slotless` off, an object made ahead whose handler is skipped:
   `wide_handler`, bank 5 `$8083`). It never wakes by itself: on the screen's columns it stays
   hidden (the game's own hidden path, `$F7A3`) until the game makes the entry at its own column
@@ -158,9 +158,9 @@ objects' own reader of the map), point 4 (section 5).
   the game's new object stays and the hack's leaves (`made_asleep`), as in the original. Off: the
   entries of the margins are made at once (object slots permitting) and, as every object of the
   margins, act as on the screen (below).
-- **Grey** (`margin_freeze_tint`, bit 6, on): the asleep pictures and objects drawn grey (the
+- **Grey** (`margin_freeze_tint`, bit 6, off by default): the asleep pictures and objects drawn grey (the
   second page's flag bit 0).
-- **No slot taken** (`margin_freeze_slotless`, bit 10, on): the entries of the margins are
+- **No slot taken** (`margin_freeze_slotless`, bit 10, off by default): the entries of the margins are
   pictures only, the objects the game's own. With it on (and `margin_freeze` on), the game's RAM
   stays the original's: checked over 900 frames of play at margin 128 (only the stack's
   `$01F0`-`$01FB` differ, the hack's calls), and the births (kind, column, y, frame) identical

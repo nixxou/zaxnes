@@ -97,14 +97,14 @@ the right side ([0, 120)) and the left ([136, 256)) never meet.
 
 ### Asleep, previews, attacks, generators
 
-- Asleep (`margin_freeze`, default on): an object the list makes at a wide edge (on the other
+- Asleep (`margin_freeze`, default off): an object the list makes at a wide edge (on the other
   page, ahead of the game) is noted asleep (`$3220` + slot). The enemies' loop skips its routine
   (`wide_run`) once started (its first pass, `$03D8` 0, sets its look), until it reaches the
   screen's page (where the game makes it) or is hit (`$04F8`); it still moves with the scroll
   and is removed past the band. With `margin_freeze_tint` it is grey. Checked at night in Jova
   (options `$03E5`): a zombie made at frame 177 at x 343 (the wide edge at margin 88) stays at
   its world x (its screen x falls as the camera's rises) until frame 260, then walks to Simon.
-- Pictures (`margin_freeze_slotless`, default on, with `margin_freeze`): the list makes nothing
+- Pictures (`margin_freeze_slotless`, default off, with `margin_freeze`): the list makes nothing
   ahead. Each pass (`$8036`) notes the entries in the margins whose kind the game would make
   there (its rules `$80F2`-`$815B`: the towns' enemies at night, the townsfolk by day, kind `$BC`
   without `$42`), at most 8; at the draw's end each is drawn, still, facing the screen, from the
@@ -114,7 +114,7 @@ the right side ([0, 120)) and the left ([136, 256)) never meet.
   are the game's. Checked at night in Jova (options `$07E5`, 3000 frames walking right, left,
   right): every zombie made at x 3, 251 or 254, the game's edges; the pictures drawn grey at the
   wide edge.
-- Attacks (`simon_attacks_4_3`, default on): on, the game's rule (status 0); the whip's shots
+- Attacks (`simon_attacks_4_3`, default off): on, the game's rule (status 0); the whip's shots
   past the edge are also kept to the game's band (64 pixels) and not drawn in the margins. Off,
   the whip (`$11`) and the sub-weapons hit an enemy hidden only across (bits 0 and 7) when both
   x, on 9 bits, are within 128 pixels (the game's 8-bit distance is then the true one); the
@@ -154,12 +154,12 @@ is as walked to.
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 more scanlines of CPU time |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the scroll `$53`, its nametable `$54` bit 0, reported as the main loop sets it for the next NMI (`$D2F5`, `LDA $53 / STA $FD`); from the NMI it was one picture late |
 | 4 | `level_select` | Level select (hold Left / Right, press Select: previous / next town) / Sélecteur de niveau (gauche / droite maintenu, Select : ville précédente / suivante) | off | the play's Select test (`$D332`): with Left or Right held, the previous or next town |
-| 5 | `margin_freeze` | Enemies asleep in the margins (made ahead, woken at the screen's edge) / Ennemis figés dans les marges (créés en avance, réveillés au bord de l'écran) | on | `wide_place`, `wide_run`: the objects made at a wide edge asleep until the screen's page or a hit |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep and their pictures drawn in grey |
-| 7 | `simon_attacks_4_3` | Simon's attacks limited to 4:3 / Attaques de Simon limitées au 4:3 | on | off: `wide_hit`, `wide_shot`, `wide_target`, the weapons' band and draw |
+| 5 | `margin_freeze` | Enemies asleep in the margins (made ahead, woken at the screen's edge) / Ennemis figés dans les marges (créés en avance, réveillés au bord de l'écran) | off | `wide_place`, `wide_run`: the objects made at a wide edge asleep until the screen's page or a hit |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the asleep and their pictures drawn in grey |
+| 7 | `simon_attacks_4_3` | Simon's attacks limited to 4:3 / Attaques de Simon limitées au 4:3 | off | off: `wide_hit`, `wide_shot`, `wide_target`, the weapons' band and draw |
 | 8 | `margin_edge_spawns` | Enemy generators also send in the margins / Les générateurs d'ennemis envoient aussi dans les marges | on | `wide_gen`: kind `$0D` sends in the wide view |
 | 9 | `margin_reserve` | The margins' enemies never take the last free slot / Les ennemis des marges ne prennent jamais la dernière case libre | on | made at a wide edge only with two enemy slots free, kept past the game's 64 pixels only while one is |
-| 10 | `margin_freeze_slotless` | Asleep enemies take no slot (pictures until the screen's edge) / Ennemis figés sans case (images jusqu'au bord de l'écran) | on | `wide_listedge`, `wide_note`, `wide_previews`: nothing made ahead, pictures in the margins |
+| 10 | `margin_freeze_slotless` | Asleep enemies take no slot (pictures until the screen's edge) / Ennemis figés sans case (images jusqu'au bord de l'écran) | off | `wide_listedge`, `wide_note`, `wide_previews`: nothing made ahead, pictures in the margins |
 
 Every common option applies to this game; none is left out.
 

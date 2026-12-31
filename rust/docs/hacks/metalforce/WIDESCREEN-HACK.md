@@ -82,8 +82,8 @@ edge. Shots: the player's at `$0373 + Y`, the enemies' at `$056B + Y`.
 | damage (`$E76A`, `$E79E`, `$E7D5`, `$E80F`, `$E849`: 2, 3, 4, 4 and 8 points from the health `$031C`) | nothing while the blinking `$032B` runs | nor when the option "Invincible" is on |
 | mission screen (state 4, step 2) | shows the mission `$0370` | with the option "Level select", right / left pick the next / previous mission (1 to 7) and start the screen over (step 0) |
 
-The shots keep the original screen by default (owner request; option "Player's attacks limited to
-4:3"): the player's are removed at its edges (`$D97D` going right, `$D9A3` going left), the
+The shots keep the original screen with the option "Player's attacks limited to
+4:3" on (an owner request; off by default, the common default): the player's are removed at its edges (`$D97D` going right, `$D9A3` going left), the
 enemies' as soon as they leave it (bank 13 `$ADE8`); an enemy awake in a margin fires shots that
 vanish at once, as off the original screen. With the option off, both live within the wide view
 (`[-M, 256 + M)`), the player's hit the enemies of the margins through the game's own test (each
@@ -184,9 +184,9 @@ there (`WIDE_OPTIONS`, `WIDE_OPTIONS2`). They follow the common defaults of ever
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera reported after the game's frame (a component) |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off: the objects keep the game's window (`M = 0` for them), the background still wide |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | an enemy made in a margin sleeps until the original makes it; off, it lives there at once |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the sleeping enemies' sprites in grey (flag bit 0) |
-| 7 | `player_attacks_4_3` | Player's attacks limited to 4:3 / Attaques du joueur limitées au 4:3 | on | off: the shots live within the wide view and hit the enemies there |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | an enemy made in a margin sleeps until the original makes it; off, it lives there at once |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the sleeping enemies' sprites in grey (flag bit 0) |
+| 7 | `player_attacks_4_3` | Player's attacks limited to 4:3 / Attaques du joueur limitées au 4:3 | off | off: the shots live within the wide view and hit the enemies there |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the flyers set off at the wide view's edge; off, where the game puts them |
 | 9 | `margin_reserve` | A slot kept for the game's enemies / Une case gardée pour les ennemis du jeu | on | a spawn in a margin needs two free slots, else waits |
 

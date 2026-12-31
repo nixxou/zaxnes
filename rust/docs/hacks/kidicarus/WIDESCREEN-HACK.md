@@ -123,7 +123,7 @@ MMC1, not UNROM as `HANDOFF.md` says, and the sprite page is rotated, section 2)
     the screen's edge (x from 240 and the sprite wrapped below 16, or the other way) is drawn in
     the margin it is in, not at the other edge.
 - **Asleep, tint, reserve, slotless** (world 2's list objects):
-  - with `margin_freeze` and `margin_freeze_slotless` on (the defaults), an entry ahead is a
+  - with `margin_freeze` and `margin_freeze_slotless` on (both off by default), an entry ahead is a
     picture: the game's own drawing of its sprite set (`$C667` set `$1B` for a platform, `$19` or
     `$C4CD` set `$36` for an item, as `$A9F4` and `$AA98` pick them) in a scratch slot (`$E0`,
     its object bytes and sprites put back after), copied to the second page; it takes no slot, and
@@ -183,7 +183,7 @@ MMC1, not UNROM as `HANDOFF.md` says, and the sprite page is rotated, section 2)
     meanwhile (the game's drawing `$A812`, greyed with the tint); off, made at once in its slot at
     the wide edge, awake: its handler (`$A6FC`) walks it on the tile reads at its true x, handed to
     the game at x `$E7` or wherever it walks in.
-- **Pit's arrows** (`pit_attacks_4_3`, on: removed at the screen's edge as the game removes them,
+- **Pit's arrows** (`pit_attacks_4_3`, off by default; on: removed at the screen's edge as the game removes them,
   `$D675`). Off, in world 2 and the sky world with a margin: at that test (in place of `LDA
   $0703,X / CMP #$FC`) the arrows `$38` and `$3C` fly on across 256 (a 9th bit of x, set from Pit's
   side when the arrow is new: its kind seen going from 0 to `$8x`, not its timer, which starts at
@@ -239,12 +239,12 @@ Not here, for this game:
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the objects drawn in the margins: world 2's items and platforms ahead, the objects leaving left, the sprites across the edges (a vertical stage's margins are black, without objects) |
-| `margin_freeze` | 5 | on | world 2's platforms ahead asleep (not run) until the game makes them; the waves at the wide edges pictures until the game makes them (off: awake in their slots) |
-| `margin_freeze_tint` | 6 | on | the asleep objects and the pictures in grey |
+| `margin_freeze` | 5 | off | world 2's platforms ahead asleep (not run) until the game makes them; the waves at the wide edges pictures until the game makes them (off: awake in their slots) |
+| `margin_freeze_tint` | 6 | off | the asleep objects and the pictures in grey |
 | `margin_reserve` | 9 | on | world 2's margin platforms give their slots back as soon as the game's wave of four could come |
-| `margin_freeze_slotless` | 10 | on | an asleep platform takes no slot: a picture until the game makes it |
+| `margin_freeze_slotless` | 10 | off | an asleep platform takes no slot: a picture until the game makes it |
 | `margin_edge_spawns` | 8 | on | the waves born at the screen's edges (world 2 with its `$48`, the sky world) come from the wide view's edges |
-| `pit_attacks_4_3` | 7 | on | Pit's arrows end at the screen's edge; off, in world 2 and the sky world they fly into the margins, hit what is there and stop on world 2's walls there |
+| `pit_attacks_4_3` | 7 | off | Pit's arrows end at the screen's edge; off, in world 2 and the sky world they fly into the margins, hit what is there and stop on world 2's walls there |
 | `invincible` | 1 | off | touches, shots, hurting tiles and the sky world's damage take nothing; falls still end a life |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes: y in a vertical stage, x across |

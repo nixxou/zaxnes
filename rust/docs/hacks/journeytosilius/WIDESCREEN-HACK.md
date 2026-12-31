@@ -120,9 +120,9 @@ in and out `$E356`/`$E407` and the tables' clearing `$CE32` (fixed bank), the sl
 | `no_slowdown` | 2 | on | the extension's overclock at 255 lines: no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported for Zaxnes' smooth scrolling (a component of its own: also without the widescreen). Checked 2026-12-26 (probe `SMOOTHLOG`, stage 1 walking right, 2400 frames): on the 522 frames the camera moved (margin 128 and 0) the camera reported across is the playfield's scroll the PPU drew, 0 pixels off, lag 0: the next picture's; y is reported at the same place (not measured by the probe, which reads x) |
 | `margin_enemies` | 4 | on | the enemies (and their shots) live and show in the margins; off, the game's bounds |
-| `margin_freeze` | 5 | on | an enemy in a margin sleeps until it reaches the original screen; off, it is awake there |
-| `margin_freeze_tint` | 6 | on | the asleep enemies drawn in grey |
-| `jay_attacks_4_3` | 7 | on | Jay's shots keep to the original screen, as in the game; off, they fly on into the margins and hit (and wake) the enemies there |
+| `margin_freeze` | 5 | off | an enemy in a margin sleeps until it reaches the original screen; off, it is awake there |
+| `margin_freeze_tint` | 6 | off | the asleep enemies drawn in grey |
+| `jay_attacks_4_3` | 7 | off | Jay's shots keep to the original screen, as in the game; off, they fly on into the margins and hit (and wake) the enemies there |
 | `margin_reserve` | 9 | on | extra slots for the margins' enemies: 16 more in the extension's RAM (the reserve); off, a column of the lists past the screen's edge spawns only when a slot stays free for the game's own |
 
 Not offered for this game, with the reason:

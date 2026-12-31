@@ -194,7 +194,7 @@ from the ROM's bytes with a 6502 disassembler, at the addresses this document gi
   `ram.inc`), every slot used by the game (0 Nova, 1-3 his blades, 4-12 the children, 13-18 the
   list's), the loops count to 19 (`$8277`, `$E952`), the children's search to 13 (`$C65B`): a 20th slot would
   move every table of the game.
-- **Nova's blades** (`nova_attacks_4_3`, on). On: the game's own code, a blade removed as soon
+- **Nova's blades** (`nova_attacks_4_3`, off by default). On: the game's own code, a blade removed as soon
   as it passes the screen's edge and hitting only an enemy on the screen. Off (with an objects'
   margin): a blade keeps a high byte of its x in hack RAM (`$DD20` made, `$DFA7` its move, `$DF16`
   its step), flies on to OM + 64 past the edge (the walls from the collision map's ring, past it
@@ -298,11 +298,11 @@ Not here, for this game:
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select on the sector map: the next sector, the gate too |
-| `margin_freeze` | 5 | on | enemies made in a margin asleep until the screen's page |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `nova_attacks_4_3` | 7 | on | Nova's blades removed at the screen's edge, as the original's |
+| `margin_freeze` | 5 | off | enemies made in a margin asleep until the screen's page |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `nova_attacks_4_3` | 7 | off | Nova's blades removed at the screen's edge, as the original's |
 | `margin_reserve` | 9 | on | room kept for the screen's enemies: margin spawns leave two list slots free; the game's own spawns take a slot back |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 
 With every option off, or the widescreen off, the game is the original (only the reset's hook,
 cycle-exact). With `margin_enemies` on at margin 0, the game's logic is the original's; the

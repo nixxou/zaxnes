@@ -164,7 +164,7 @@ Japanese *Pajama Hero Nemo* (section 3, "The other builds").
   With the option they are made OM further out (`wide_edge_right`, `wide_edge_table`): past the
   wide view's edge by as much as the game puts them past the screen's, with the band's 32 pixels
   of slack kept. Capped by the game: the handlers' own counts and slots.
-- **Nemo's attacks** (`nemo_attacks_4_3`, on). Slots 14 and 15 (the candy thrown, the scepter's
+- **Nemo's attacks** (`nemo_attacks_4_3`, off by default). Slots 14 and 15 (the candy thrown, the scepter's
   swing; the enemies never take them, `$D8FB`): on, they keep the original's band and are not
   drawn in the margins; off, they fly on to the wide band, drawn there, and hit an enemy there
   (the game's 16-bit test, `$DD9A`). The candy flies some 40 pixels and the scepter swings at
@@ -219,12 +219,12 @@ Not here, for this game: nothing of the list.
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera across and down reported to Zaxnes |
 | `level_select` | 4 | off | Select on the title opens the game's dream select |
-| `margin_freeze` | 5 | on | enemies made in a margin asleep until they reach where the game makes them |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `nemo_attacks_4_3` | 7 | on | the candy and the scepter's swing kept to the original's band, unseen in the margins |
+| `margin_freeze` | 5 | off | enemies made in a margin asleep until they reach where the game makes them |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `nemo_attacks_4_3` | 7 | off | the candy and the scepter's swing kept to the original's band, unseen in the margins |
 | `margin_edge_spawns` | 8 | on | the objects made at the screen's edge made at the wide view's edge |
 | `margin_reserve` | 9 | on | margin spawns leave two slots free, never take the changing CHR bank, wait when they cannot |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 
 With the widescreen off, the game is the original (the pack's widescreen is not applied). With
 every option off, at any margin, it is the original byte for byte (no code runs in a frame). With

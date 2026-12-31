@@ -122,7 +122,7 @@ disassembler, at the addresses this document gives.
   through `$EB22` row by row), the flyer (`$B07C`), the zone's spawn point (`$AF18`) and bank 7's
   edge entries (`$AB00`) are placed OM further, at the wide view's edge; one-screen rooms (the
   bosses) have no push. Checked in stage 6: born at dx 384 instead of 256.
-- **The Gunner's attacks** (`gunner_attacks_4_3`, on). On: his shots (slots 1 to 3) keep the
+- **The Gunner's attacks** (`gunner_attacks_4_3`, off by default). On: his shots (slots 1 to 3) keep the
   game's band (`$DA8F`, `wide_slot_band`) and are not drawn past the screen's edge, as the
   original's. Off: drawn in the margins and removed at the wide band; they can wake a sleeper.
 - **CPU time.** The hack's code runs in the core's timeless zone (`$5007` bit 6): the machine
@@ -203,12 +203,12 @@ Not here, for this game:
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select in play clears the stage |
-| `margin_freeze` | 5 | on | enemies made in a margin asleep until the game's own column, or a shot |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `gunner_attacks_4_3` | 7 | on | the shots unseen past the screen's edge, as the original's |
+| `margin_freeze` | 5 | off | enemies made in a margin asleep until the game's own column, or a shot |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `gunner_attacks_4_3` | 7 | off | the shots unseen past the screen's edge, as the original's |
 | `margin_edge_spawns` | 8 | on | the generators placed at the wide view's edge |
 | `margin_reserve` | 9 | on | margin spawns leave 4 slots free and wait when they cannot |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 
 With the widescreen off, the game is the original. With every option off, nothing of the hack
 runs but the reset's request: 6000 frames from power-on (Start, then right, jumps, shots, gravity

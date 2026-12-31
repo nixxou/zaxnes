@@ -130,7 +130,7 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
   at the screen's edge, then walks in through the margin. The waves make as many enemies as without
   the option: the script's cap counts the living ones, wherever they are (section 5). With
   `margin_enemies` off (OM 0) the places are the game's.
-- **The stage's list read ahead** (`margin_freeze`, on). The list (bank 0 `$A001`, called each
+- **The stage's list read ahead** (`margin_freeze`, off by default). The list (bank 0 `$A001`, called each
   frame at bank 30 `$839B`, its cursor `$0766`) makes an entry at an exact camera, relative to
   the screen of that moment: the objects it places past the right edge (x 256 to 511) the
   original makes there, at their camera, and they walk in. The hack's scan (`wide_ahead`, in
@@ -144,7 +144,7 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
   screen's edge stay as they are (they have `margin_edge_spawns`). Not read ahead: the entries
   placed on the 4:3 screen (x below 256: they would show in the 4:3 before their camera) and the
   ones placed past the left edge (x -257: behind a camera that moves right).
-  - As pictures (`margin_freeze_slotless`, on): no slot is taken; each entry is drawn where it
+  - As pictures (`margin_freeze_slotless`, off by default): no slot is taken; each entry is drawn where it
     waits, still, through the game's own drawing of an object (bank 30 `$95B9`), drawn last: at
     the build's end (`$94A2`, in place of `LDX $1B / LDA #$F4`; `wide_last`), after the objects and
     the effects' slots 10-29, in the sprites the game left free (when they fill the page the game's
@@ -166,7 +166,7 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
     `$A042`) takes its asleep object away, as the original never makes it; a slot the game makes
     anew is awake (`$A38C`). While the scroll is locked (`$78` bit 7) the asleep objects are taken
     away: the game's lock fights count the enemies (bank 11 `$C4C6`).
-  - Grey (`margin_freeze_tint`, on): the asleep objects' and the pictures' sprites take the
+  - Grey (`margin_freeze_tint`, off by default): the asleep objects' and the pictures' sprites take the
     extension's asleep tint (`WIDE_SPRHI + 1 + 4n` bit 0, `wide_sx`).
   - A slot given back: whenever the game finds no free slot (the waves `$A32A`, the list `$A0A6`,
     the enemies' own `$D35E`, its `LDX $0760` at `$D368`) an asleep object gives its slot back
@@ -182,7 +182,7 @@ disassembly shows every bank at `$8000` (and bank 30 at `$C000`), so its `L_8000
   hooks give the game's own result until its scan runs); one made with it is not loaded without it
   (the pack's states, `to_off` false): the asleep objects of the read ahead are in the game's slots,
   and without the hack their routine would run at once, ahead of their camera.
-- **The turtles' attacks** (`turtle_attacks_4_3`, on: the original's). A turtle fights with its
+- **The turtles' attacks** (`turtle_attacks_4_3`, off by default; on: the original's). A turtle fights with its
   hands and stays in the screen; what flies is an enemy it knocked or threw, a missile against the
   other enemies while its `$05C9,e` bit 7 is set. On, the game ends that bit as the enemy leaves
   the screen and takes only pairs on the screen. Off, the bit is kept while the enemy flies in a
@@ -250,11 +250,11 @@ Not here, for this game:
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the enemies off the screen drawn in the margins (up to 224 pixels); the stage's objects kept within the wide view when the scroll leaves them |
 | `margin_edge_spawns` | 8 | on | the waves' enemies made at the wide view's edge instead of the screen's: they walk in through the margin |
-| `margin_freeze` | 5 | on | the stage's list read ahead: the objects it places past the right edge shown asleep in the margin until their entry, where the game makes them |
-| `margin_freeze_tint` | 6 | on | the asleep enemies and pictures in grey |
+| `margin_freeze` | 5 | off | the stage's list read ahead: the objects it places past the right edge shown asleep in the margin until their entry, where the game makes them |
+| `margin_freeze_tint` | 6 | off | the asleep enemies and pictures in grey |
 | `margin_reserve` | 9 | on | asleep objects made only with two enemy slots free, and given back when the game finds none |
-| `margin_freeze_slotless` | 10 | on | the asleep enemies are pictures, taking no slot (off: asleep objects in the game's slots) |
-| `turtle_attacks_4_3` | 7 | on | a knocked or thrown enemy stops being a missile at the screen's edge (off: it flies on into the margin and knocks down the enemies there) |
+| `margin_freeze_slotless` | 10 | off | the asleep enemies are pictures, taking no slot (off: asleep objects in the game's slots) |
+| `turtle_attacks_4_3` | 7 | off | a knocked or thrown enemy stops being a missile at the screen's edge (off: it flies on into the margin and knocks down the enemies there) |
 | `invincible` | 1 | off | a hit or a hold takes nothing from the turtles' health (a fall off the bottom still kills) |
 | `level_select` | 4 | off | pause, then Select: the stage ends the game's way, on to the next |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |

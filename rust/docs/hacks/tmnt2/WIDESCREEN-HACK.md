@@ -105,14 +105,14 @@ on the bank (`probes/`).
   The flag stays the game's: in a margin an object acts, is hit by nothing and is removed as the
   original's off the screen; an object on the screen is held at the left edge by the scroll as in
   the original (`$F793`: its AI, collisions and the turtles' reach are 8-bit screen coordinates).
-- **Asleep** (`margin_freeze`, bit 5, on) and **grey** (`margin_freeze_tint`, bit 6, on): an
+- **Asleep** (`margin_freeze`, bit 5, off by default) and **grey** (`margin_freeze_tint`, bit 6, off by default): an
   object made ahead sleeps: the object loop's script call (`$F0F1`, through a vector: the game's
   `$F10A` without OM) runs it once (its set-up), then not, and moves it back by the scroll as the
   game moves a world object (`$F7BC`); it wakes at its trigger (the place and the time the game
   makes it), when it reaches the screen, or with the option off. Greyed: its sprites' flag
   `WIDE_SPRHI + 1`. The sleeper is known by its slot and its kind as the set-up leaves it (the
   turrets of stage 9 are made as kind `$94` and set `$92`); another kind in the slot wakes it.
-- **Attacks limited to 4:3** (`turtle_attacks_4_3`, bit 7, on): the objects that hurt the enemies
+- **Attacks limited to 4:3** (`turtle_attacks_4_3`, bit 7, off by default): the objects that hurt the enemies
   (slots 4-6) keep the original's band (48 pixels) and are not drawn past the edge. Off, they are
   drawn in the margins and removed at the moved band (eight scripts remove their object as soon
   as it is flagged, `LDA $0556,X / AND #$03`: banks 0, 9, 12 and 23; `wide_flagged` reads 0 there
@@ -131,7 +131,7 @@ on the bank (`probes/`).
   anything the turn made (a shot, an item) is moved by the same offset; a turtle out of the
   translated screen is put at its far end and an attacker out of it flagged (no hit). A soldier
   hit in a margin is knocked back there, recovers there and is hit again there; with the option
-  on (the default) no turn is translated.
+  on (off by default) no turn is translated.
 - **Edge spawns** (`margin_edge_spawns`, bit 8, on): the generators' foot soldiers (bank 10
   `$815A`) are sent OM further out past their edge (the same `push_x`, within the stage's ends).
   The generator's own cap (its count of its kind alive, `$81C1`) and the slot pairs bound them.
@@ -141,7 +141,7 @@ on the bank (`probes/`).
   it at its trigger). The game's state of an enemy spans 30 tables and its scripts run on its
   slot, so the soldiers keep their slots; the pair kept free is the room for the game's own
   spawns (its list, its generators, the enemies' shots and items).
-- **Slotless** (`margin_freeze_slotless`, bit 10, on, with `margin_freeze`): an object made ahead
+- **Slotless** (`margin_freeze_slotless`, bit 10, off by default, with `margin_freeze`): an object made ahead
   is a picture instead: made in a free pair, its script run once (its bank pair `$20`), its frame,
   palette, kind and place kept, its slot freed (`$F4D1`); at the sprite build's end (`$CE95`) each
   picture is drawn through the draw's copy in a free slot (7-17) lent for the draw alone, greyed;
@@ -182,12 +182,12 @@ options (section 6).
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |
 | `level_select` | 4 | off | paused, Select: the next stage |
-| `margin_freeze` | 5 | on | an object made ahead asleep until its trigger |
-| `margin_freeze_tint` | 6 | on | asleep objects in grey |
-| `turtle_attacks_4_3` | 7 | on | the objects that hurt the enemies removed at the original's band |
+| `margin_freeze` | 5 | off | an object made ahead asleep until its trigger |
+| `margin_freeze_tint` | 6 | off | asleep objects in grey |
+| `turtle_attacks_4_3` | 7 | off | the objects that hurt the enemies removed at the original's band |
 | `margin_edge_spawns` | 8 | on | the generators' soldiers sent from the wide edge |
 | `margin_reserve` | 9 | on | margin spawns leave an enemy slot pair free |
-| `margin_freeze_slotless` | 10 | on | an asleep object is a picture, taking no slot |
+| `margin_freeze_slotless` | 10 | off | an asleep object is a picture, taking no slot |
 
 With a margin of 0, or `margin_enemies` off, the game's code and data are the original's (section
 5 for the timing).

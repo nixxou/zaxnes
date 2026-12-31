@@ -149,7 +149,7 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   The game's logic is untouched: the collisions and the enemies' moves are of the 16-bit positions
   already, as in the original (a scan of banks 4-7 found no 8-bit compare of two objects' x).
   Checked with objects put in each margin (x -60 and 300, camera 0): both drawn at their places.
-- **Asleep enemies** (`margin_freeze`, on; tint `margin_freeze_tint`, on). A section's waiting
+- **Asleep enemies** (`margin_freeze`, off by default; tint `margin_freeze_tint`, off by default). A section's waiting
   enemy stands where its list made it until its trigger: past the screen in the original, in a
   margin here. With `margin_freeze` on, the triggers stay the game's: the enemy is asleep in the
   margin until the original wakes it (the band test's 192, `wide_band`; the screen x threshold,
@@ -162,7 +162,7 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
   mission 3 at margin 248: the forest's first waiting enemy (x 400, frame 2) stays asleep there with
   the option on until the camera brings it within the game's band; with it off it walks in at
   once. A hit wakes an enemy as in the game (its state changes).
-- **Billy's attacks** (`billy_attacks_4_3`, on). Billy cannot leave the screen (the camera follows
+- **Billy's attacks** (`billy_attacks_4_3`, off by default). Billy cannot leave the screen (the camera follows
   him within the section's box); his reach into the margins is the knives he throws (the other
   weapons fly past the edges in the original already). `wide_fly` reads the thrower kept in the
   knife's `$039E` (`weapon_margin`: its class, 0 a player). On: a knife a player threw is removed
@@ -231,9 +231,9 @@ and is wrong in three places (the objects' x and y are swapped, `$8AAA` is not t
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes for the smooth scrolling |
 | `level_select` | 4 | off | Right / Left on the mode menu: the starting mission |
-| `margin_freeze` | 5 | on | the waiting enemies keep the game's triggers: asleep in the margins until the original wakes them |
-| `margin_freeze_tint` | 6 | on | those asleep enemies in grey |
-| `billy_attacks_4_3` | 7 | on | the knives Billy throws removed at the 4:3 edge (not in the Beta: see 6) |
+| `margin_freeze` | 5 | off | the waiting enemies keep the game's triggers: asleep in the margins until the original wakes them |
+| `margin_freeze_tint` | 6 | off | those asleep enemies in grey |
+| `billy_attacks_4_3` | 7 | off | the knives Billy throws removed at the 4:3 edge (not in the Beta: see 6) |
 | `margin_reserve` | 9 | on | while the list has enemies to come, an enemy leaves at the game's band: the next comes on time |
 
 With `margin_enemies` and the aids off, the game is the original: only the reset hook is applied.

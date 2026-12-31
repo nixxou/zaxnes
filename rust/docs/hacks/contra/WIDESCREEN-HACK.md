@@ -119,7 +119,7 @@ routine itself runs on the low byte, as the game's. With the enemies kept to the
 (`margin_enemies` off or a margin of 0) the high byte is always 0: every routine does what the code
 it replaces does.
 
-**Asleep.** With `margin_freeze` (on by default, the common default) an enemy the list makes in the
+**Asleep.** With `margin_freeze` (off by default, the common default) an enemy the list makes in the
 right margin runs its first frame (its set up), then sleeps: drawn (in grey with
 `margin_freeze_tint`), not run, moved by the scroll only, removed past the wide view's edge, until it
 reaches the original screen; then it is awake for good. An enemy awake in a margin (one that
@@ -325,9 +325,9 @@ Zaxnes writes their bits at `$500A` (bits 0-7) and `$501D` (bits 8-15) every fra
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | a component of its own: the camera reported after the logic (`$C0A0`) |
 | 4 | `level_select` | Level select (pause, then Select: next level) / Sélecteur de niveau (pause, puis Select : niveau suivant) | off | a component of its own: Select in the pause (`$D059`, Europe `$D05B`, in place of `LDA $F5` / `AND #$10`) ends it and sets `$3B` as the boss's fall does; the game's own end of the level follows, then the next level (`$CF4D`) |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | an enemy the list makes in the right margin sleeps there until the original screen |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the sleeping enemies' sprites flagged grey |
-| 7 | `contra_attacks_4_3` | The players' shots limited to 4:3 / Tirs des joueurs limités au 4:3 | on | off: the shots fly on into the margins and hit the enemies there |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | an enemy the list makes in the right margin sleeps there until the original screen |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the sleeping enemies' sprites flagged grey |
+| 7 | `contra_attacks_4_3` | The players' shots limited to 4:3 / Tirs des joueurs limités au 4:3 | off | off: the shots fly on into the margins and hit the enemies there |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the soldiers come in from the wide view's edges |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | an enemy of the list made in a margin past the two slots kept for the game's own goes to a reserve of 16 more enemies; off, it waits until it leaves two of the 16 slots free |
 

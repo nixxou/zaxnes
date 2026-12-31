@@ -154,9 +154,9 @@ common ones of the options' Widescreen & Hacks page); Zaxnes writes their bits a
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off (the common default of the hacks' smooth scrolling applies) | a component of its own: the play's scroll (`$FF33`, `JSR $A03A`) becomes `JSR wide_smooth`, which makes the scroll then reports the camera it was made from (`$37:$36` / 16, its fraction `($36 & 15) x 16`) at `$37F1`-`$37F3`, status 3: the next picture's. Checked: the camera reported is the scroll the PPU draws on every play frame (1040 frames, margin 128 and 0). Rechecked 2026-12-26 (stage 1 walking right, 3200 frames): 381 frames moving (349 at margin 0), 0 pixels off, lag 0. |
 | 4 | `level_select` | Level select (pause, then Select: next part) / Sélecteur de niveau (pause, puis Select : partie suivante) | off | a component of its own: the pause's wait for Start (`$E0F1`, Japan `$E0F3`, `LDA $04 / AND #$10`); Select there ends the pause and starts the next part: `$40` + 1 (the last, 18, stays), its first state `$02` from the table a password start reads (`$F963`, Europe `$F918`, Japan `$EBEA`) |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | section 3 |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep enemies' sprites flagged grey |
-| 7 | `ninja_attacks_4_3` | The ninja's attacks limited to 4:3 / Attaques du ninja limitées au 4:3 | on | off: the ninjas' attacks hit an awake enemy wherever it is |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | section 3 |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the asleep enemies' sprites flagged grey |
+| 7 | `ninja_attacks_4_3` | The ninja's attacks limited to 4:3 / Attaques du ninja limitées au 4:3 | off | off: the ninjas' attacks hit an awake enemy wherever it is |
 | 9 | `margin_reserve` | Extra slots for the margins' enemies / Cases en plus pour les ennemis des marges | on | the reserve: 16 extra enemies for the spawns past the game's ring; off, such a spawn needs two free slots |
 
 Not done: `margin_freeze_slotless` (an asleep enemy is in a slot or in the reserve).

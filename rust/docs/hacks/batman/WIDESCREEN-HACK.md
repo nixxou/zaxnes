@@ -138,9 +138,9 @@ M is the host's margin (at most 248), K = (M + 31) / 32 columns of 32 pixels.
 | `no_slowdown` | 2 | on | 255 lines of overclock instead of 32 |
 | `smooth_scroll` | 3 | off | aid: the camera `$DA:$DB` reported (`$37F1`-`$37F2`, status 1, 3 with the fraction `$37F3`) at `$DD86`, once the scroll is done; the camera is Batman's x (`$D4:$D5`) rounded to the pixel, so the fraction is `$D5` XOR `$80` (the gap plus half a pixel: the picture half a pixel behind, gliding at his 1.31 px a frame), while his rounded distance to the camera stays that of the frame before; else whole pixels. Checked 2026-12-26 (probe `SMOOTHLOG`, stage 1 walking right, 1800 frames): on the 773 frames the camera moved (779 at margin 0) the camera reported is the playfield's scroll the PPU drew, 0 pixels off, the motions agree at lag 0: the next picture's. |
 | `level_select` | 4 | off | aid: Start in the pause (Select) ends it and sends Batman on to the next area (`$CF` = `$40`, the main loop's end `$DE5D`) |
-| `margin_freeze` | 5 | on | the enemies outside the original window asleep |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `batman_attacks_4_3` | 7 | on | Batman's weapons kept to the original screen; off, the dirk flies to the wide edge (381 at margin 128, 255 with the option) |
+| `margin_freeze` | 5 | off | the enemies outside the original window asleep |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `batman_attacks_4_3` | 7 | off | Batman's weapons kept to the original screen; off, the dirk flies to the wide edge (381 at margin 128, 255 with the option) |
 | `margin_reserve` | 9 (`$301D` bit 1) | on | the reserve: 14 extra objects for the margins' enemies; off, the margins' entries take the game's slots while two are free |
 
 Not applicable: `margin_edge_spawns` (the enemies found come from the stage's list; no generator

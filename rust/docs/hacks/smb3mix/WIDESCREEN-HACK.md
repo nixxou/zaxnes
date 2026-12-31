@@ -111,12 +111,12 @@ margin 0 it is the original game.
 | `no_slowdown` | 2 | on | extra CPU time each frame: no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported from the game's RAM: Horz_Scroll, and Mario's fraction while the screen follows him (from a frame both moved as far until one moves alone; a frame neither moved keeps it). Owner's movie mv1 of 2026-12-30: slow, the screen moving a pixel every other frame, the frames between reported no fraction and the picture went back and forth; replayed, the reported camera now only goes forward (frames 236-245: 438.31, 438.75 ... 444.38) |
 | `margin_enemies` | 4 | on | the enemies made and deleted as far out as the margin |
-| `margin_freeze` | 5 | on | the enemies made ahead asleep until the game's own window |
-| `margin_freeze_tint` | 6 | on | the asleep enemies drawn in grey |
-| `mario_attacks_4_3` | 7 | on | Mario's fireballs and hammers kept to the game's screen |
+| `margin_freeze` | 5 | off | the enemies made ahead asleep until the game's own window |
+| `margin_freeze_tint` | 6 | off | the asleep enemies drawn in grey |
+| `mario_attacks_4_3` | 7 | off | Mario's fireballs and hammers kept to the game's screen |
 | `margin_edge_spawns` | 8 | on | the Spike Cheeps and Parabeetles made at the wide view's edges |
 | `margin_reserve` | 9 | on | a slot kept for the enemies of the game's own column |
-| `margin_freeze_slotless` | 10 | on | the asleep enemies take no slot (a frozen picture) |
+| `margin_freeze_slotless` | 10 | off | the asleep enemies take no slot (a frozen picture) |
 
 ## 5. Checks
 

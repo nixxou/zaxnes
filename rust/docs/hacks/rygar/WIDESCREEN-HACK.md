@@ -69,10 +69,10 @@ Every option of the list is here, for the USA builds, Europe (PAL) and Japan (se
 | Option | Key | Bit | Default | What it does in Rygar |
 |---|---|---|---|---|
 | Enemies in the margins | `margin_enemies` | 0 | on | objects kept, drawn and active in the margins up to 88 pixels (their routine run as on the screen, their terrain from the decoder) |
-| Enemies asleep in the margins | `margin_freeze` | 5 | on | an entry made ahead waits until it reaches the place the game makes it at |
-| Asleep enemies in grey | `margin_freeze_tint` | 6 | on | their sprites greyed |
-| Asleep enemies take no slot | `margin_freeze_slotless` | 10 | on | a sleeper is a picture in hack RAM, made again by the game's spawn where it wakes |
-| Attacks limited to 4:3 | `rygar_attacks_4_3` | 7 | on | the Diskarmor drawn back at the screen's edges as by the game, never touching the margins' objects; off: it reaches into the margins |
+| Enemies asleep in the margins | `margin_freeze` | 5 | off | an entry made ahead waits until it reaches the place the game makes it at |
+| Asleep enemies in grey | `margin_freeze_tint` | 6 | off | their sprites greyed |
+| Asleep enemies take no slot | `margin_freeze_slotless` | 10 | off | a sleeper is a picture in hack RAM, made again by the game's spawn where it wakes |
+| Attacks limited to 4:3 | `rygar_attacks_4_3` | 7 | off | the Diskarmor drawn back at the screen's edges as by the game, never touching the margins' objects; off: it reaches into the margins |
 | Enemy generators pushed to the widescreen edge | `margin_edge_spawns` | 8 | on | the timed generator's enemy made at the game's edge, then pushed out: along the ground for a walker, to the wide edge for a flyer (A5) |
 | Extra room for the margins' enemies | `margin_reserve` | 9 | on | the margins' objects not counted in the area's limit, three slots left to the game |
 | No slowdown | `no_slowdown` | 2 | on | overclock 255, every task and enemy run each frame |
@@ -202,8 +202,8 @@ the game's fresh bytes (timer `$0542` 0, `$05BC` `$C0`, x 7 page 1); the in-slot
 
 The Diskarmor (slot 1) is the player's x plus its chain's; the game draws it back once its 8-bit x
 reaches 240 or passes 0 (bank 5 `$AC6D`), and the player stays within x 47 to 199 when the camera
-stops: in the original it never leaves the screen. On (the default): the game's, and it never
-touches an object past the original's band. Off: its x followed on 9 bits (bank 5 `$AC6A`, its
+stops: in the original it never leaves the screen. On: the game's, and it never
+touches an object past the original's band. Off (the default): its x followed on 9 bits (bank 5 `$AC6A`, its
 page in bit 0 of its flags), drawn back from -OM or 240 + OM on, drawn in the margins and touching
 the margin's objects on its own page. Checked: area `$0E`, the chain lengthened (`$C0` bit 4), the
 player at the area's left wall, B thrown left: on, drawn back at x -1; off, it goes to -9 and is

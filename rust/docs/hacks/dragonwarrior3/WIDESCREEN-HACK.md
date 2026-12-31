@@ -152,7 +152,7 @@ screen and by the routine in the margin: seamless at the edges. The page is read
 frame: the scroll's lag and a walking person's step are taken one frame ahead (the NMI after
 the DMA). At most 64 sprites on the page; the sprites of the frame before cleared.
 
-With `margin_freeze` (on by default) the people of the margins stand still, as the game keeps
+With `margin_freeze` (off by default) the people of the margins stand still, as the game keeps
 them off the screen (they still turn round, a person crossing onto the screen steps again);
 `margin_freeze_tint` draws them grey (the page's asleep flag, `$3401` + 4 n bit 0).
 
@@ -293,8 +293,8 @@ the NMI's sound call (`$C96F`, `JSR $8000`): `wide_pre` zeroes the overclock bef
 | Key | Bit | Default | What it does |
 |---|---|---|---|
 | `margin_enemies` | 0 | on | the people of the towns and castles drawn in the margins (section 3.3) |
-| `margin_freeze` | 5 | on | the people of the margins still, as the game keeps them off the screen |
-| `margin_freeze_tint` | 6 | on | the still people of the margins drawn grey |
+| `margin_freeze` | 5 | off | the people of the margins still, as the game keeps them off the screen |
+| `margin_freeze_tint` | 6 | off | the still people of the margins drawn grey |
 | `invincible` | 1 | off | no hit points lost (bank 0 `$9302` takes nothing) |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported at the main loop's wait (`$C341`) |

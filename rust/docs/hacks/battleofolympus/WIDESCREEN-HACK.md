@@ -174,9 +174,9 @@ other places, found by matching the USA's bytes around each place (`probes/scan2
 | Option | Key, bit, default | What it does in this game |
 |---|---|---|
 | Enemies in the margins | `margin_enemies`, 0, on | the room's enemies drawn and acting in the margins (up to 248 pixels) |
-| Enemies asleep in the margins | `margin_freeze`, 5, on | an enemy the game puts back past 256 pixels shown asleep in the wide view, woken where the game wakes it; off: awake in the wide view |
-| Asleep enemies in grey | `margin_freeze_tint`, 6, on | those sprites in grey |
-| Attacks limited to 4:3 | `orpheus_attacks_4_3`, 7, on | the Staff of Fennel's fire removed at the screen's edge; off: on into the margins |
+| Enemies asleep in the margins | `margin_freeze`, 5, off | an enemy the game puts back past 256 pixels shown asleep in the wide view, woken where the game wakes it; off: awake in the wide view |
+| Asleep enemies in grey | `margin_freeze_tint`, 6, off | those sprites in grey |
+| Attacks limited to 4:3 | `orpheus_attacks_4_3`, 7, off | the Staff of Fennel's fire removed at the screen's edge; off: on into the margins |
 | Enemy generators pushed to the widescreen edge | `margin_edge_spawns`, 8, on | the flying enemies come back from the wide view's edge |
 | No slowdown | `no_slowdown`, 2, on | overclock 255, every frame (the NMI's pad read) |
 | Smooth scrolling (from game RAM) | `smooth_scroll`, 3, off | the playfield's scroll reported after `$D019`, with Orpheus' fraction while it follows him |

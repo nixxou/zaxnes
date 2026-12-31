@@ -167,7 +167,7 @@ limits that stay). Sections 2 to 5 give the USA build's addresses; section 6 the
   just past the 4:3 edge (the list's entries are recorded from 256 pixels on): those of its
   sprites that reach inside the 4:3 picture are left out (`WV_AH`, set at DrawObject's head), as
   the original shows nothing there until the game makes the enemy.
-- **Asleep enemies take no slot** (`margin_freeze_slotless`, on): an asleep entry is a picture
+- **Asleep enemies take no slot** (`margin_freeze_slotless`, off by default): an asleep entry is a picture
   only: the game's own `DrawObject` draws its record in a free slot lent for the draw alone
   (`list_pictures`: the slot's 48 bytes of `$0300`-`$05FF` put back); no slot is held, the
   game makes the enemy at its column exactly as without the hack. Off: the entry is made asleep
@@ -180,7 +180,7 @@ limits that stay). Sections 2 to 5 give the USA build's addresses; section 6 the
   (above): it walks and acts in the margins, is never hit nor counted, and the game makes the
   enemy itself at its column. Neither it nor an asleep one shows a sprite inside the 4:3
   picture (`WV_AH`).
-- **Attacks limited to 4:3** (`cody_attacks_4_3`, on): an enemy off the 4:3 screen keeps the
+- **Attacks limited to 4:3** (`cody_attacks_4_3`, off by default): an enemy off the 4:3 screen keeps the
   game's cleared bit 7 (`$EA4D`, `wide_flag`): punches, kicks, throws and the special move miss
   it, and it hits nothing, as at the 4:3 edge in the original. Off: an awake enemy drawn in a
   margin within 256 pixels of the player keeps bit 7: hit and hitting as on the screen (the
@@ -269,12 +269,12 @@ What stays, for this game:
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frame |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select in play ends the section: the next section, the next stage, the ending |
-| `margin_freeze` | 5 | on | the list's enemies seen in the margin asleep until the game's list reaches them |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `cody_attacks_4_3` | 7 | on | punches, throws and the special move reach the 4:3 screen only |
+| `margin_freeze` | 5 | off | the list's enemies seen in the margin asleep until the game's list reaches them |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `cody_attacks_4_3` | 7 | off | punches, throws and the special move reach the 4:3 screen only |
 | `margin_edge_spawns` | 8 | on | the generator's gangs sent in past the margin's edge |
 | `margin_reserve` | 9 | on | the margins leave two enemy slots to the game |
-| `margin_freeze_slotless` | 10 | on | an asleep enemy is a picture, in no slot |
+| `margin_freeze_slotless` | 10 | off | an asleep enemy is a picture, in no slot |
 
 With the widescreen off, the game is the original. With every option off the game is the
 original's byte for byte (section 5). With the margins' options on and `no_slowdown` off the pack

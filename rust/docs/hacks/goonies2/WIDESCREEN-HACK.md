@@ -205,12 +205,12 @@ Not here, for this game:
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off |
 | 4 | `level_select` | Level select (hold Right / Left, press Select: next / previous area) / Choix du niveau (Droite / Gauche tenu, Select : zone suivante / précédente) | off |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis endormis dans les marges | on |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis endormis en gris | on |
-| 7 | `mikey_attacks_4_3` | Attacks limited to 4:3 / Attaques limitées au 4:3 | on |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis endormis dans les marges | off |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis endormis en gris | off |
+| 7 | `mikey_attacks_4_3` | Attacks limited to 4:3 / Attaques limitées au 4:3 | off |
 | 8 | `margin_edge_spawns` | Swooping enemies wait past the widescreen edge / Ennemis plongeurs en attente au-delà du bord du widescreen | on |
 | 9 | `margin_reserve` | Extra room for the margins' enemies / Place en plus pour les ennemis des marges | on |
-| 10 | `margin_freeze_slotless` | Asleep enemies take no slot (pictures until they wake) / Ennemis endormis sans case (images jusqu'au réveil) | on |
+| 10 | `margin_freeze_slotless` | Asleep enemies take no slot (pictures until they wake) / Ennemis endormis sans case (images jusqu'au réveil) | off |
 
 ## 5. Checks
 

@@ -264,7 +264,7 @@ their instruction sequences where their code is laid out otherwise (section 6).
   frame 2230 with a flyer near Kuros; with the option the flyers are still in the margins then, it does
   not run, and the objects it would have removed live on (more births of their kind `$13`). The
   same with Kuros invincible: a change of the play by design, not of the game's rules.
-- **Kuros' shots** (`kuros_attacks_4_3`, on). On: the item shot (slot 1) keeps the game's band,
+- **Kuros' shots** (`kuros_attacks_4_3`, off by default). On: the item shot (slot 1) keeps the game's band,
   unseen past the screen's edge (`slot_margin` gives it OM 0). Off: drawn in the margins and kept
   to the wide band. The dagger and the second item (`$78` = 5 or `$0C`, states `$3E`/`$3F`) fly
   on at about 2.5 pixels a frame and reach the margins: with the option on they vanish at the
@@ -338,12 +338,12 @@ their instruction sequences where their code is laid out otherwise (section 6).
 | `no_slowdown` | 2 | on | extra CPU time each frame after the NMI's work (overclock 255, ended at the main loop's wait) |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select while paused: the next level |
-| `margin_freeze` | 5 | on | enemies made in a margin asleep until the game's own band |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `kuros_attacks_4_3` | 7 | on | Kuros' item shots unseen past the screen's edge, as the original's |
+| `margin_freeze` | 5 | off | enemies made in a margin asleep until the game's own band |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `kuros_attacks_4_3` | 7 | off | Kuros' item shots unseen past the screen's edge, as the original's |
 | `margin_edge_spawns` | 8 | on | the generator's objects made at the wide view's edge |
 | `margin_reserve` | 9 | on | margin spawns leave two slots free and wait when they cannot |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 
 With the widescreen off, the game is the original. With it on and every option off, only the
 reset's path runs, ending on the game's own cycle: the game is the original byte for byte

@@ -214,9 +214,9 @@ off and at margin 0, CPU RAM equal to the previous pack's on every frame.
 | `smooth_scroll` | 3 | off | component |
 | `level_select` | 0 | off | component: the main loop's test of Start (`$C77B`, `LDA $14 / AND #$10`); Select in the pause (`$98` set) sets `$6D` to 1, the boss's fall's countdown: the game's own end of a zone follows (`$C879`: the zone marked done in `$38`/`$39`, its scene, the map), and the pause ends (Select cleared from `$14` that frame, which the loop would take for its own use at `$C79C`) |
 | `margin_enemies` | 4 | on | off: every object keeps the original screen's bounds, spawns at its edges |
-| `margin_freeze` | 5 | on | enemies made in a margin asleep until the original screen |
-| `margin_freeze_tint` | 6 | on | the asleep ones in grey |
-| `chip_attacks_4_3` | 7 | on | the thrown crates kept to the original screen |
+| `margin_freeze` | 5 | off | enemies made in a margin asleep until the original screen |
+| `margin_freeze_tint` | 6 | off | the asleep ones in grey |
+| `chip_attacks_4_3` | 7 | off | the thrown crates kept to the original screen |
 | `margin_edge_spawns` | 8 (`$301D` bit 0) | on | behaviour `$0A`'s re-entry at the wide edge |
 | `margin_reserve` | 9 (`$301D` bit 1) | on | the reserve (3.4): 16 extra objects for the margins' enemies; off, the game's 10 slots alone (an entry finding none is passed, as in the game) |
 | `margin_fill` | 11 (host only, the ROM does not read it) | on | the margin decoder fills the places the map has no screen for with the camera's screen's blocks; off, they stay black |

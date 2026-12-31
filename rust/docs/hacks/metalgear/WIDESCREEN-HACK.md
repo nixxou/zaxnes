@@ -75,7 +75,7 @@ A state saved while a held soldier walks in and loaded without the pack keeps th
 | `invincible` | 1 | off | Snake loses no life (touch, bullets, floors, gas, traps); the escape timer still kills |
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `level_select` | 4 | off | warp: Left / Right held, Select in play: the next / previous of the game's five start places |
-| `margin_freeze_tint` | 6 | on | the still guards of the margins drawn grey |
+| `margin_freeze_tint` | 6 | off | the still guards of the margins drawn grey |
 | `margin_edge_spawns` | 8 | on | the alarm's soldiers made at a room's left or right edge come in from the widescreen edge |
 
 ## 5. Checks

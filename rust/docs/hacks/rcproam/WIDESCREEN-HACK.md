@@ -199,8 +199,8 @@ Not here, for this game:
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no frame cut by the next NMI |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select in a race wins it: the results, then the next track |
-| `margin_freeze` | 5 | on | the other segments' objects in the margins asleep (run for their picture only) |
-| `margin_freeze_tint` | 6 | on | the asleep objects in grey |
+| `margin_freeze` | 5 | off | the other segments' objects in the margins asleep (run for their picture only) |
+| `margin_freeze_tint` | 6 | off | the asleep objects in grey |
 
 With the widescreen off, the game is the original. With every option off, or with the margins'
 options on and `no_slowdown` off, the game's logic is the original's frame for frame over the

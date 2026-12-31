@@ -158,7 +158,7 @@ this game (section 3, "Not here").
   below 32 or from 224) are made OM pixels farther out (bank 3 `$AD60`, `wide_gen_hi`): at the
   wide view's edge, with the pixels the game leaves them before the removal (16 or 24). The flyer
   of type `$89` (bank 10 `$BF4F`, `wide_flyer`) starts at 248 + OM.
-- **The player's attacks** (`rad_attacks_4_3`, on). On: his shots and his arm (slots 1-5) keep
+- **The player's attacks** (`rad_attacks_4_3`, off by default). On: his shots and his arm (slots 1-5) keep
   the game's band and removal: unseen past the screen's edge and removed there, as the original's.
   Off: they fly into the margins, drawn there, removed at the wide band, and hit the enemies there
   with the 16-bit distances.
@@ -209,9 +209,9 @@ Not here, for this game:
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes, in play |
 | `level_select` | 4 | off | on the map, Select: the next area, Left + Select: the previous one |
-| `margin_freeze` | 5 | on | the area's enemies asleep in the margins until the game's own band |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `rad_attacks_4_3` | 7 | on | the shots and the arm unseen and removed past the screen's edge |
+| `margin_freeze` | 5 | off | the area's enemies asleep in the margins until the game's own band |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `rad_attacks_4_3` | 7 | off | the shots and the arm unseen and removed past the screen's edge |
 | `margin_edge_spawns` | 8 | on | the area generators' edge spawns made at the wide view's edge |
 | `margin_reserve` | 9 | on | margin enemies leave a slot free; the screen's own take one the margins kept |
 

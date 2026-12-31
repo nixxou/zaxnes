@@ -104,7 +104,7 @@ rebuilt byte for byte with our own ca65/ld65); its names, `docs/DATA.md` and
   the multiplexer wrote this frame (its two rings from the start table) and writes their high
   bytes, with the projectiles' and Mike's shots' (`apply_hi`; again after
   `ProjectilesDrawMain`, `$817A`, which comes after the multiplexer in the USA build).
-  - With `margin_freeze` on (the default) such an enemy is held as the game holds it off the
+  - With `margin_freeze` on (off by default) such an enemy is held as the game holds it off the
     screen: bit 7 of `EnemyStatus` clear, its script running but no chase, no shot, no contact
     (`wide_build` sets `EnemyX` to its screen x for the draw alone). It wakes when the game's
     own band takes it, or when one of Mike's shots reaches it in the margin
@@ -127,7 +127,7 @@ rebuilt byte for byte with our own ca65/ld65); its names, `docs/DATA.md` and
   `$BB91`, `$BC3F`, `$BC97`: one with a ninth bit, or any while the margins are awake, flies on
   into the margins, within the room, removed past them). The item that strikes every enemy on the
   screen in turn (`ItemRun_11`, `$B6A4`, `$B6E9`) leaves an enemy awake in a margin out.
-- **Mike's shots** (`mike_attacks_4_3`, bit 7, on): on, a shot is removed at the 4:3 screen's
+- **Mike's shots** (`mike_attacks_4_3`, bit 7, off by default): on, a shot is removed at the 4:3 screen's
   edge (bank 26 `$AFBD`-`$AFD3`, 8 and `$F8`) as in the original. Off, in a wide room, it flies on
   into the margins within the room with its ninth bit (`shot_move`; kept on a shot fired, turned
   round and placed by the item: `$AE07`, `$AE92`, `$B6E9`), hits the enemies there through the
@@ -189,9 +189,9 @@ not moved).
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera of the next picture reported from the game's RAM |
 | `level_select` | 4 | off | the game's chapter and dungeon select at power-on; those games are not saved |
-| `margin_freeze` | 5 | on | people and enemies in a margin asleep until the original screen reaches them |
-| `margin_freeze_tint` | 6 | on | the asleep people and enemies in grey |
-| `mike_attacks_4_3` | 7 | on | Mike's shots removed at the 4:3 screen's edge; off, they fly into the margins |
+| `margin_freeze` | 5 | off | people and enemies in a margin asleep until the original screen reaches them |
+| `margin_freeze_tint` | 6 | off | the asleep people and enemies in grey |
+| `mike_attacks_4_3` | 7 | off | Mike's shots removed at the 4:3 screen's edge; off, they fly into the margins |
 
 With a margin of 0, or `margin_enemies` off (every option but the aids), the game is the
 original (the ninth bit's hooks take the game's own instructions while every high byte is 0): the RAM is the same as the original ROM's (NES 2.0 MMC6 header, the same debug start)

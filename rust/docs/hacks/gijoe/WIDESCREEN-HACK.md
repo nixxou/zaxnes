@@ -188,7 +188,7 @@ fan translations and trainers get the same pack (section 5).
   in slot 0, `boss_on`) no margin entry is made and the records are dropped (`records_run`): the
   game's read-ahead makes their entries in its own time (REQUIREMENTS.md D33: the margins send no
   enemy into a boss's fight). The boss itself is drawn whole in the margins as it flies there.
-- **The player's attacks in the margins** (`player_attacks_4_3`, on). On: the player's shots are
+- **The player's attacks in the margins** (`player_attacks_4_3`, off by default). On: the player's shots are
   the original's, unseen past the 4:3 edge and removed there. Off (with an objects' margin): the
   shots' table (`$05C0`, 14 shots; `$05CE` x and `$05DC` y on the screen, 8 bits) gets a ninth bit
   of x in the hack's RAM, set to 0 by the table's one allocator (`$DD0B`: every shot starts at the
@@ -351,12 +351,12 @@ there).
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Up held and Select in play: the next stage |
-| `margin_freeze` | 5 | on | enemies made in a margin asleep until the game's own place |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `player_attacks_4_3` | 7 | on | the player's shots unseen past the 4:3 edge, as the original's; off: they fly into the margins and hit the enemies there |
+| `margin_freeze` | 5 | off | enemies made in a margin asleep until the game's own place |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `player_attacks_4_3` | 7 | off | the player's shots unseen past the 4:3 edge, as the original's; off: they fly into the margins and hit the enemies there |
 | `margin_edge_spawns` | 8 | on | the kind `$39` fliers made at the wide view's edge |
 | `margin_reserve` | 9 | on | margin spawns leave 4 slots free and wait when they cannot |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 
 With the widescreen off, the game is the original (the pack is not applied). With every option off
 the game's code is the original's but for the reset's 7 real cycles more, which end its first

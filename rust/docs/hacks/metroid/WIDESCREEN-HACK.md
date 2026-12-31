@@ -46,8 +46,8 @@ game's data reads at `$2000`-`$3FFF` reach the PPU, so the code reads no data of
 of a room's entries are a test (`entry_size`, in the BPS build too). The widescreen is in groups:
 "core" (Base: the settings, the rooms of the nametables, the position test and the sprites' high
 bytes), "enemies", "doors" (the doors, their twins and the items), "previews" (the enemies of the
-rooms ahead), and the two testing aids, "invincible" and "level select", which need the hack's
-code; each but the core needs it. Checks of the game's code the hack relies on go with them: the
+rooms ahead), each but the core needing the core. The testing aids, "invincible" and "level select", are
+components of their own, applied while their option is on, with or without the widescreen. Checks of the game's code the hack relies on go with them: the
 nametable a room is built on; an enemy's resting animation, its update without moving and where
 its drawing goes on; an object's animation and drawing and where they go on; a game's start in an
 area. Over a pool of 116 ROMs of the game (the USA, European, Virtual Console and PlayChoice-10
@@ -166,9 +166,9 @@ game has not built are previews). Zaxnes writes their bits at `$500A` every fram
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid, a component of its own (with or without the widescreen; hook `$C0C2`, the main loop's call of the game's routine, the camera reported after it, before the wait): in play while the screen scrolls across, the camera reported at `$57F0`-`$57F3` (status `$03` last): the screen's left room on the map (`$50`, less one scrolling right past 0) and the scroll `$FD`; when the screen moved as far as Samus, its fraction is hers (`$0311`, `SamusSubPixelX` in the disassembly) |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | the enemies shown, living and previewed within the margins; off, the original screen's, no previews |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **on** (the common default) | a room's enemy asleep in a margin until it reaches the original screen (the hack's behaviour from the start); off, awake within the margins |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **on** (the common default) | the asleep enemies and the previews drawn in grey |
-| 7 | `samus_attacks_4_3` | Samus' attacks limited to 4:3 / Attaques de Samus limitées au 4:3 | **on** (the common default) | her shots and bombs kept to the original screen's test (removed when they leave it); off, they live within the margins |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | **off** (the common default) | a room's enemy asleep in a margin until it reaches the original screen (the hack's behaviour from the start); off, awake within the margins |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | **off** (the common default) | the asleep enemies and the previews drawn in grey |
+| 7 | `samus_attacks_4_3` | Samus' attacks limited to 4:3 / Attaques de Samus limitées au 4:3 | **off** (the common default) | her shots and bombs kept to the original screen's test (removed when they leave it); off, they live within the margins |
 
 The options live in Zaxnes (`rust/crates/zax-nes/src/builtin_patches.rs`, `CATALOGUE`); the ROM does
 not depend on them being set.

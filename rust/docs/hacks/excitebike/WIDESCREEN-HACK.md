@@ -96,14 +96,14 @@ and runs all of it there, off the screen too: its speed, its jumps, the track un
 it knows is a ring of 64 columns of 8 pixels in RAM (`$0400`-`$057F`, `($03),Y` with Y = `$E0,X`),
 drawn about 19 columns past the screen's right edge: from some -100 to 408. With the riders in the
 margins they are removed past the wide view instead; a rider past the game's own places would run
-on a track the game does not hold (the ring's other side), so it is **asleep** there by default:
+on a track the game does not hold (the ring's other side), so with "Riders asleep" on (off by default) it is **asleep** there:
 drawn, not run, its whole state held as it was but its move, which the game makes from its speed
 (`$9A7A`: x += own pixels - the player's), until it comes back between the game's places. A rider
 the game makes is made as fast as the game makes it (speed 4 from the left, 0 from the right); made
 at a wide edge it comes at that speed to the game's place and wakes as the game would have made it
 there (its state is the game's new rider's, its column of the track kept by the game's own
 `$E70B`). A rider gone on past where the game removes it keeps the speed it had and wakes if it
-comes back. Off ("Riders asleep" off) they run in the margins, the terrain past the ring wrong.
+comes back. Off ("Riders asleep" off, the default) they run in the margins, the terrain past the ring wrong.
 
 **Collisions.** The game tests two riders against each other only when both are on the screen's
 page (`$9FD7`, `$8F96`: page 1), so the riders of the margins never collide with anything and the
@@ -157,8 +157,8 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 0 | `margin_enemies` | Riders in the margins / Pilotes dans les marges | on | the riders shown in the margins and removed past them; off, the game's hiding and places |
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006 = 255`: no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | the camera reported to Zaxnes (`$57F0`-`$57F3`), a component of its own |
-| 5 | `margin_freeze` | Riders asleep in the margins / Pilotes figés dans les marges | on | a rider past the game's places drawn, not run, until it comes back between them |
-| 6 | `margin_freeze_tint` | Asleep riders in grey / Pilotes figés en gris | on | their sprites drawn in the extension's grey tint |
+| 5 | `margin_freeze` | Riders asleep in the margins / Pilotes figés dans les marges | off | a rider past the game's places drawn, not run, until it comes back between them |
+| 6 | `margin_freeze_tint` | Asleep riders in grey / Pilotes figés en gris | off | their sprites drawn in the extension's grey tint |
 | 8 (`$501D` bit 0) | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the riders made at the wide view's edges when those are farther than the game's places |
 
 The options of the other widescreen hacks that do not apply here: the player's attacks limited to

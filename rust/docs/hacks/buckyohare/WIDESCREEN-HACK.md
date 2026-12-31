@@ -151,7 +151,7 @@ bank is an 8 KiB bank of the file (bank 0 is `prg0.asm`'s first half).
   small rocks), from a hatch drawn in a static room (jetpack troopers), at fixed places of a static
   room (Yoku blocks) or from their own place while it is on the screen (boulders): none at the
   screen's edge.
-- **The crew's attacks** (`bucky_attacks_4_3`, on): the shots leave at the screen's edge, as the
+- **The crew's attacks** (`bucky_attacks_4_3`, off by default): the shots leave at the screen's edge, as the
   original's. Off: they are tracked, fly through the band, wake an asleep enemy they reach
   (`wide_dx_shot`: the full boxes) or a picture's entry, and the three shot slots all taken, one in
   a margin gives way (`shots_give_way`): the player fires as often as in the original.
@@ -203,12 +203,12 @@ Not here, for this game, and why:
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | paused, Select goes to the next area, past the last one the level is cleared |
-| `margin_freeze` | 5 | on | enemies made in a margin asleep until on the screen |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `bucky_attacks_4_3` | 7 | on | the crew's shots leave at the screen's edge, as the original's |
+| `margin_freeze` | 5 | off | enemies made in a margin asleep until on the screen |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `bucky_attacks_4_3` | 7 | off | the crew's shots leave at the screen's edge, as the original's |
 | `margin_edge_spawns` | 8 | on | the floating logs start at the band's edge |
 | `margin_reserve` | 9 | on | an object in a margin giving its slot to a new entry is kept and put back |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 
 With the widescreen off, the game is the original (the pack's widescreen is not applied). With
 every option off, at margin 0 or 128, the RAM, nametables and work RAM are the original's byte for

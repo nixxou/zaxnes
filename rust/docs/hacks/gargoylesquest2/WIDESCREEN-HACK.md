@@ -258,7 +258,7 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
   only the list, the sprite build, the scrolling and drawers, the menus' text (`$F925`, banks 6, 7
   and 9) and two objects that remove themselves off the screen (bank 13 `$B2C8`, bank 12 `$8B90`):
   no code makes an enemy at the screen's edge.
-- **Bosses (D33)**: with `margin_freeze` on (the default), margin entries of a locked arena stay
+- **Bosses (D33)**: with `margin_freeze` on (off by default), margin entries of a locked arena stay
   asleep pictures until they come into the 4:3 view, which a locked camera never shows: they never
   join a fight. With it off they act as any margin enemy.
 
@@ -271,11 +271,11 @@ pairs (`$FF33`: bank A at `$8000`, A + 1 at `$A000`), the last two fixed at `$C0
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select in play: the next map (Left + Select: the previous one) |
-| `margin_freeze` | 5 | on | enemies made in a margin asleep until they come into the 4:3 view |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `firebrand_attacks_4_3` | 7 | on | Firebrand's shots removed at the 4:3 edge, as the original's; no hit off the 4:3 screen |
+| `margin_freeze` | 5 | off | enemies made in a margin asleep until they come into the 4:3 view |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `firebrand_attacks_4_3` | 7 | off | Firebrand's shots removed at the 4:3 edge, as the original's; no hit off the 4:3 screen |
 | `margin_reserve` | 9 | on | margin spawns leave two slots free and wait when they cannot |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 
 ## 5. Checks
 

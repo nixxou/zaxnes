@@ -162,8 +162,8 @@ The common keys and bits (`FELIX_OPTIONS`): the defaults are the common ones.
 | `no_slowdown` | 2 | on | 255 lines of overclock (`$3006`), ended at the main loop's wait (`idle_loop` `$C17B`-`$C17E`) |
 | `smooth_scroll` | 3 | off | a component: the camera `$B7:$B9` reported at the gameplay loop's wait, with Felix's x fraction `$062C` when the camera follows him (steady 2.08 px steps running). Checked 2026-12-26 (probe `SMOOTHLOG`, stage 1 walking right, 1500 frames): on the 261 frames the camera moved (margin 128 and 0) the camera reported is the playfield's scroll the PPU drew less a constant 248 (harmless), lag 0: the next picture's |
 | `level_select` | 4 | off | a component: the pads' read ends (`$C9A1`, Europe `$C9A4`, `STA $00 / RTS`); Select pressed in a stage (`$28` 4 or 5) holds `$03B7`, the game's "stage over", set each frame until the stage (`$33`) changes: the game's own end of the stage follows (`$FA20`, the time bonus), then the next one |
-| `margin_freeze` | 5 | on | the stage map's objects made ahead past the game's window asleep, woken where the game makes them; off, awake from the start |
-| `margin_freeze_tint` | 6 | on | the asleep ones in grey |
+| `margin_freeze` | 5 | off | the stage map's objects made ahead past the game's window asleep, woken where the game makes them; off, awake from the start |
+| `margin_freeze_tint` | 6 | off | the asleep ones in grey |
 | `margin_reserve` | 9 (`$301D` bit 1) | on | the reserve: the objects made ahead kept in 16 extra objects, the game's 12 enemy slots left to its own spawns; off, they take slots while 3 are free |
 
 Not applicable, on purpose:

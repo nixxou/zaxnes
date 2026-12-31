@@ -9,7 +9,7 @@ The background of the margins is not the hack's work: the emulator's DuckTales 2
 ROM, as the game itself does (see [`../../WIDESCREEN-EXTENSION.md`](../../WIDESCREEN-EXTENSION.md),
 section 4); it widens the game on its own, the simple mode. The hack does the objects: every
 sprite placed in 16 bits, enemies that spawn, live and show in the margins (asleep and in grey
-there, by default, until the original's window reaches them), the flyers the game sends from the
+there with those options on, off by default, until the original's window reaches them), the flyers the game sends from the
 screen's edge sent from the margin's edge, and, as components of their own, the camera reported to
 Zaxnes for its smooth scrolling and the invincibility.
 
@@ -118,9 +118,9 @@ M is the margin the host offers, at most 248; the objects' margin is M with `mar
 | `invincible` | 1 | off | no damage (component) |
 | `no_slowdown` | 2 | on | 255 lines of overclock |
 | `smooth_scroll` | 3 | off | the camera reported (component); timing checked, below |
-| `margin_freeze` | 5 | on | an enemy made in a margin asleep there |
-| `margin_freeze_tint` | 6 | on | asleep enemies in grey |
-| `scrooge_attacks_4_3` | 7 | on | what Scrooge sends flying removed at the original's edges |
+| `margin_freeze` | 5 | off | an enemy made in a margin asleep there |
+| `margin_freeze_tint` | 6 | off | asleep enemies in grey |
+| `scrooge_attacks_4_3` | 7 | off | what Scrooge sends flying removed at the original's edges |
 | `margin_edge_spawns` | 8 | on | the edge flyers from the margin's edge |
 | `margin_reserve` | 9 | on | the reserve: 16 extra objects for the margins' enemies; off, a margin spawn leaves a slot free |
 

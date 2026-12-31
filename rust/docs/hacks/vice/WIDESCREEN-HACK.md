@@ -237,11 +237,11 @@ left free.
 | `no_slowdown` | 2 | on | No slowdown / Sans ralentissements | `$E5C1`: overclock 255 each frame |
 | `smooth_scroll` | 3 | off | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | `$E427`: the camera reported before the wait, frames on time only |
 | `level_select` | 4 | off | Level select (Select on the title or a story scene: Up/Down, then A) / Choix du niveau (Select sur le titre ou une scène : Haut/Bas, puis A) | `$E4C2`: Select newly pressed in mode `$0B` opens `$E4D2` |
-| `margin_freeze` | 5 | on | Enemies ahead in the margins wait asleep / Les ennemis en avance dans les marges attendent endormis | `$F20D`, `$F21D` |
-| `margin_freeze_tint` | 6 | on | Asleep enemies greyed / Ennemis endormis grisés | the second page's flag |
-| `quinn_attacks_4_3` | 7 | on | Quinn's attacks limited to 4:3 / Attaques de Quinn limitées au 4:3 | slots 1-3: band and sprites 4:3, the sight `[16, 240]` |
+| `margin_freeze` | 5 | off | Enemies ahead in the margins wait asleep / Les ennemis en avance dans les marges attendent endormis | `$F20D`, `$F21D` |
+| `margin_freeze_tint` | 6 | off | Asleep enemies greyed / Ennemis endormis grisés | the second page's flag |
+| `quinn_attacks_4_3` | 7 | off | Quinn's attacks limited to 4:3 / Attaques de Quinn limitées au 4:3 | slots 1-3: band and sprites 4:3, the sight `[16, 240]` |
 | `margin_reserve` | 9 | on | Enemies of the margins wait for their slot (reserve) / Les ennemis des marges attendent leur emplacement (réserve) | `reserve_slot_*` |
-| `margin_freeze_slotless` | 10 | on | Asleep enemies take no slot (pictures) / Les ennemis endormis ne prennent pas d'emplacement (images) | `$EBF4`, `slotless_frame` |
+| `margin_freeze_slotless` | 10 | off | Asleep enemies take no slot (pictures) / Les ennemis endormis ne prennent pas d'emplacement (images) | `$EBF4`, `slotless_frame` |
 
 **Not here, with their reasons.**
 

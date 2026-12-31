@@ -150,7 +150,7 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
     stack, its pointer `$22` while it sleeps, as deep as the original's), and `wide_hide` draws the
     people on each such frame after the game's build; `wide_pass`, `wide_load` and `wide_battle`
     clear `WV_MW`. In the menu itself no person moves and the page stays.
-  - **Still in the margins** (component `margin_freeze`, on by default, labelled "People of the
+  - **Still in the margins** (component `margin_freeze`, off by default, labelled "People of the
     margins shown still (as they left the screen)"): purely the drawing. The game's person goes on
     as in the original (no hook in its code: its steps, its timers and the random numbers they draw,
     `$F938`-`$F942`, which the encounters `$F4C9` and the battles share, are the original's), and
@@ -165,7 +165,7 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
     put its sprites over the 4:3 picture. Back in the window it shows where it is,
     the copy dropped; a map's change drops them all. With the option off, or with no margin, each
     person is drawn where it is.
-  - **Grey** (component `margin_freeze_tint`, on by default, "Still people in grey"): the copies'
+  - **Grey** (component `margin_freeze_tint`, off by default, "Still people in grey"): the copies'
     sprites drawn grey (the page's flag `$3401 + 4 n` bit 0).
 
   A person crossing the screen's edge is drawn by the game on its side and by the page on the
@@ -233,8 +233,8 @@ read from the ROM's code and checked at run time with the probe (`probes/`).
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames; off, the original's late frames (the hack's code runs in the zone's hold) |
 | `smooth_scroll` | 3 | off | the next picture's scroll, x and y in world pixels, reported at the field frame's wait |
 | `level_select` | 4 | off | in the field, B held and Select: the next place visited, through its door on the world map |
-| `margin_freeze` | 5 | on | a person of the margins (out of the original's window) drawn still where it left it; the game's person moves on as in the original |
-| `margin_freeze_tint` | 6 | on | the people kept still in the margins drawn grey |
+| `margin_freeze` | 5 | off | a person of the margins (out of the original's window) drawn still where it left it; the game's person moves on as in the original |
+| `margin_freeze_tint` | 6 | off | the people kept still in the margins drawn grey |
 
 With `margin_enemies` off, its hooks are not in the ROM at all (the NMI's count, the sprite build's
 calls, the menu wait's hide, the map's people, the battle are the game's bytes; `margin_freeze`

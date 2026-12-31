@@ -122,7 +122,7 @@ a few frames behind after a few thousand frames (the frames it takes longer, wit
 
 **The right margin.** Objects are created 64 pixels past the screen (x = 320) and live up to
 x = 400: within a margin of 64 pixels they show, moving, before they reach the screen, as the game
-runs them. Past it, with the option "Enemies asleep in the margins" on (the default), the
+runs them. Past it, with the option "Enemies asleep in the margins" on (off by default), the
 **previews** show each object still where the game will create it, from the edge of the view on,
 grey with "Asleep enemies in grey" (the second page's flags, `$5401 + 4n` bit 0); the game's own
 object takes its place, at the same place, the frame the game creates it.
@@ -147,7 +147,7 @@ itself (a rolling rock, a bird) is under way earlier and meets Higgins elsewhere
 original.
 
 **Higgins' attacks.** His axes and fires (kind `$42`) fall as they fly and seldom pass 320. With
-"Higgins' attacks limited to 4:3" on (the default) they go as far as the game takes them: to x =
+"Higgins' attacks limited to 4:3" on (off by default) they go as far as the game takes them: to x =
 400 on the right, where the game lets them hit what it has created off the screen, and to the left
 edge, where an axe goes (it is no ghost: a ghost axe would be counted among the game's two and keep
 Higgins from throwing). Off, an axe in the left margin goes on as a ghost and hits the ghosts there
@@ -246,9 +246,9 @@ Zaxnes writes their bits at `$500A` every frame (the game's hacks screen, "Advan
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | `$5006 = 255`: no lag frame; with Zaxnes' yield (`idle_loop`), a frame that does not need it costs nothing more |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off (Zaxnes' `emu.smooth_scroll_hack`) | a component of its own, with or without the widescreen: the camera reported at the main loop's wait |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off, the objects show where the original screen shows them: no ghost, no preview, nothing made ahead |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | the previews (still) in the right margin; off, the objects made at the wide view's edge, alive there |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the previews grey |
-| 7 | `higgins_attacks_4_3` | Higgins' attacks limited to 4:3 / Attaques de Higgins limitées au 4:3 | on | the axes as far as the game takes them; off, to the wide view's edges, hitting the ghosts of the left margin |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | the previews (still) in the right margin; off, the objects made at the wide view's edge, alive there |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the previews grey |
+| 7 | `higgins_attacks_4_3` | Higgins' attacks limited to 4:3 / Attaques de Higgins limitées au 4:3 | off | the axes as far as the game takes them; off, to the wide view's edges, hitting the ghosts of the left margin |
 
 The defaults are the common ones of every pack (the options window's). Not offered, with the
 reason: `margin_edge_spawns` (the game makes nothing at the screen's edge: every enemy comes from

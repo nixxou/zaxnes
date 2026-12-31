@@ -291,11 +291,11 @@ reads the metatiles from PRG, so the German bank 4 and its CHR need nothing more
 | Option | Key | Bit | Default |
 |---|---|---|---|
 | Enemies in the margins | `margin_enemies` | 0 | on |
-| Enemies asleep in the margins | `margin_freeze` | 5 | on |
-| Asleep enemies in grey | `margin_freeze_tint` | 6 | on |
-| Darkwing's gas limited to 4:3 | `darkwing_attacks_4_3` | 7 | on |
+| Enemies asleep in the margins | `margin_freeze` | 5 | off |
+| Asleep enemies in grey | `margin_freeze_tint` | 6 | off |
+| Darkwing's gas limited to 4:3 | `darkwing_attacks_4_3` | 7 | off |
 | Extra room for the margins' enemies | `margin_reserve` | 9 | on |
-| Asleep enemies take no slot (pictures until they wake) | `margin_freeze_slotless` | 10 | on |
+| Asleep enemies take no slot (pictures until they wake) | `margin_freeze_slotless` | 10 | off |
 | No slowdown | `no_slowdown` | 2 | on |
 | Smooth scrolling (from game RAM) | `smooth_scroll` | 3 | off |
 | Invincible (pits still kill) | `invincible` | 1 | off |

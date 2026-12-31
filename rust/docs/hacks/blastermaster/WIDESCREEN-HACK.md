@@ -187,9 +187,9 @@ Zaxnes writes their bits at `$500A` every frame, the hack reads them there (`WID
 | 2 | `no_slowdown` | No slowdown / Sans ralentissements | on | 255 lines of overclock instead of 64 |
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) / Défilement lissé (RAM du jeu) | off | an aid: the camera reported at the game loop's frame wait (a component of its own, with or without the widescreen); checked: steady 1.5-pixel steps running, the drawn scroll following frame for frame |
 | 4 | `margin_enemies` | Enemies in the margins / Ennemis dans les marges | on | off, the enemies keep to the original screen and the game's windows |
-| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | on | off, an enemy that comes out in a margin is awake at once (terrain window, aim) |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | the asleep enemies' sprites grey (`$5101 + 4n` bit 0) |
-| 7 | `jason_attacks_4_3` | Jason's attacks limited to 4:3 / Attaques de Jason limitées au 4:3 | on | off, the shots (slots 1-7) live in the margins and hit the enemies there |
+| 5 | `margin_freeze` | Enemies asleep in the margins / Ennemis figés dans les marges | off | off, an enemy that comes out in a margin is awake at once (terrain window, aim) |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | the asleep enemies' sprites grey (`$5101 + 4n` bit 0) |
+| 7 | `jason_attacks_4_3` | Jason's attacks limited to 4:3 / Attaques de Jason limitées au 4:3 | off | off, the shots (slots 1-7) live in the margins and hit the enemies there |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the generators' insects made 16 pixels in from the wide picture's edges |
 | 9 | `margin_reserve` | A slot kept for the game's enemies / Une case gardée pour les ennemis du jeu | on | the list's slots kept for the entries of the game's window (see `$CAD5`) |
 

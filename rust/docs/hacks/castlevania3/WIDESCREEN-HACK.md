@@ -280,7 +280,7 @@ yet has no candle, though its place can be well inside a margin (the right one r
 loading stops at 320 - k). In a room across, a spawner on the other page stays loaded, and its
 script makes nothing there (its test of `$07E0`).
 
-With `margin_freeze` (default on) each such spawner inside a margin, and the room's columns no
+With `margin_freeze` (default off) each such spawner inside a margin, and the room's columns no
 slot holds within reach of the margins (d = -2, -1, 5, 6, 7 from the camera's column, read from
 the room's data as `sub_80FC` reads it, the quest's rule for D0-FF included), is shown as the
 enemy its script makes (`tbl_92DA`), still, at its place: a picture only, no object, no slot. The
@@ -291,7 +291,7 @@ margin's reach: [256, 384) on the right, its x's low byte below `$80`, [-128, 0)
 from `$80` (the other page's byte, as a spawner there holds it). A look (picture, sprite set,
 palette, facing) is the first the game drew of that kind in this stage (kept at `$3400`, `$3500`,
 `$3600`, `$3800` by kind, learned again at each stage); a kind not met yet in the stage has no
-preview. With `margin_freeze_tint` (default on) the enemies' pictures are grey. When the spawner
+preview. With `margin_freeze_tint` (default off) the enemies' pictures are grey. When the spawner
 reaches the screen's page its script runs as in the game and makes the real enemy, and a column
 loaded makes its candle: the play is the game's. Scripts that send their enemy from a screen's
 edge (01, 03, 04, 0C, 12, 2B, 3A, 3B) have no place of their own and no preview
@@ -323,8 +323,8 @@ picture with every option off differs only by those candles.
 | 3 | `smooth_scroll` | Smooth scrolling (from game RAM) | off | `$E0B1` (`LDA #$00` / `JSR $ED14`, the NMI's last call; Europe `$E0D6`, Japan `$E0CA`): `wide_smooth`, the camera `$57:$56` and its fraction `$58` reported once the main script has moved it for the next picture (at the NMI's copy, `$E098`, it was one picture late: the PPU's scroll of the frame is written before); in a room that scrolls down the same bytes are the camera down, 240 lines a screen (`$CA62`), reported down as `$57` x 240 + `$56` (the core smooths across only: no shift there, where reporting them across shook the picture by half a pixel, the fraction going `$80`, `$00`) |
 | 4 | `level_select` | Level select (title: Select, room menu) | off | `$E3BE` (`LDA $F8` / `AND #$30`): `wide_title`; on the title Select, which there does what Start does, opens the game's debug menu (A and B change the number, Select moves, Start plays), the lives set to 2 as a new game sets them |
 | 8 | `margin_edge_spawns` | Enemy generators pushed to the widescreen edge / Générateurs d'ennemis repoussés au bord de l'écran élargi | on | the enemies the spawners send in at the screen's edges sent from E pixels farther (bank `$14`, nine table reads and `$8E05`); needs `margin_enemies` |
-| 5 | `margin_freeze` | Enemies asleep in the margins (spawners shown ahead) / Ennemis figés dans les marges (générateurs montrés en avance) | on | the spawners in the margins and the room's columns past the loaded ones shown as still pictures of their enemy, no slot (section 3); the candles of those columns are shown with `margin_enemies` alone; off, the spawners in the wide view make their enemies there, awake, the margins' columns no slot holds included (extra spawners, section 3) |
-| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | on | those pictures in grey |
+| 5 | `margin_freeze` | Enemies asleep in the margins (spawners shown ahead) / Ennemis figés dans les marges (générateurs montrés en avance) | off | the spawners in the margins and the room's columns past the loaded ones shown as still pictures of their enemy, no slot (section 3); the candles of those columns are shown with `margin_enemies` alone; off, the spawners in the wide view make their enemies there, awake, the margins' columns no slot holds included (extra spawners, section 3) |
+| 6 | `margin_freeze_tint` | Asleep enemies in grey / Ennemis figés en gris | off | those pictures in grey |
 | 9 | `margin_reserve` | The margins' enemies never take the last free slot / Les ennemis des marges ne prennent jamais la dernière case libre | on | an object past the game's 48 pixels kept only while an enemy slot is free |
 
 Not offered for this game, with the reason:

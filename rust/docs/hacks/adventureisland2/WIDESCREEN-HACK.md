@@ -120,7 +120,7 @@ for want of their ROMs (section 3, "Not here").
   rather than from the list: bank 11 `$A9C3`, while Higgins rides the mount `$40`, in slot 8 at
   x 272, 16 pixels past the right edge. With the option it is made 16 pixels past the wide view's
   edge (one slot, one at a time: capped by the game).
-- **Higgins' attacks** (`higgins_attacks_4_3`, on). On: his axes (slots 2 and 3, which the
+- **Higgins' attacks** (`higgins_attacks_4_3`, off by default). On: his axes (slots 2 and 3, which the
   enemies never take) stay unseen past the screen's edge and are removed at the original's band,
   as the original's. Off: drawn in the margins, removed at the wide band, and the collision test
   (`$FD55`, `wide_hit_gate`) takes an attack (slots 2, 3 and 15, as `$DDA5`) and an enemy in
@@ -166,12 +166,12 @@ Not here, for this game: the other builds (A12): neither the European build nor 
 | `no_slowdown` | 2 | on | extra CPU time each frame (overclock 255): no lag frames |
 | `smooth_scroll` | 3 | off | the camera reported to Zaxnes |
 | `level_select` | 4 | off | Select in a stage of the islands' maps clears it |
-| `margin_freeze` | 5 | on | enemies made in a margin asleep until the game's own place |
-| `margin_freeze_tint` | 6 | on | the asleep enemies in grey |
-| `higgins_attacks_4_3` | 7 | on | the attacks unseen past the screen's edge, as the original's |
+| `margin_freeze` | 5 | off | enemies made in a margin asleep until the game's own place |
+| `margin_freeze_tint` | 6 | off | the asleep enemies in grey |
+| `higgins_attacks_4_3` | 7 | off | the attacks unseen past the screen's edge, as the original's |
 | `margin_edge_spawns` | 8 | on | the edge spawn made at the wide view's edge |
 | `margin_reserve` | 9 | on | margin spawns leave two slots free and wait when they cannot |
-| `margin_freeze_slotless` | 10 | on | asleep enemies are pictures and take no slot |
+| `margin_freeze_slotless` | 10 | off | asleep enemies are pictures and take no slot |
 
 With the widescreen off, the game is the original (the pack's widescreen is not applied). With it
 on at margin 0, or with every option off, the game's logic is the original's; the timing differs
