@@ -324,9 +324,10 @@ fn a_nes_button_is_captured_with_the_pad_and_that_press_is_not_a_press_of_the_sc
     let pad = FakeGamepad::new("Pad");
     plug(&mut harness, &pad);
     open(&mut harness, &mut handheld, ControlsSection::Pads);
-    // The buttons shown first are those of the type of the pad that plays.
+    // The buttons shown first are those of the type of the pad that plays: the NES pad's eight
+    // and A+B (issue #4).
     assert_eq!(
-        8,
+        9,
         rows(&mut harness, &mut handheld)
             .iter()
             .filter(|row| matches!(row.id, RowId::Nes(_)))
