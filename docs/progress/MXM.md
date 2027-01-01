@@ -98,3 +98,17 @@ outputs at 44 100 Hz. Checks:
 Leads MX14-MX17 (interpolation phases against the blog's 2048-entry table, delay addressing,
 level, region). The blog ("Expansion Evolution") confirms 8 voices of 8-bit PCM (4 SFX, 4 music),
 44.1 kHz at most, windowed sinc and two echo buffers.
+
+## Tile capture (lot WAG-FORMERDAWN, 2026-12-31)
+
+- `substitutes_background_tiles` is now true on the MXM-1 (mapper 800, not 801) whenever its
+  metatile or descriptor mode is armed, for every mapper-800 game, not only Former Dawn: the tile
+  capture (widescreen margins, 3D tiles) then asks the board for each tile's eight rows
+  (`captured_background_rows`), one record per palette the rows use. The capture asks once per
+  row (`gives_background_rows`, false with the remap or the read inhibit) before its column
+  loop; the MMC5, 284 and 682 pay nothing more per tile.
+- A tile past the two-screen plane (the widescreen's margins, `lap` != 0) is read with the
+  nametable and descriptor windows extrapolated: `here + 2 * (other - here)`. That assumes Former
+  Dawn's layout (the world in CHR-ROM a page a screen at a constant step, the two windows one
+  screen apart); another game with windows laid out otherwise gets wrong margins there (its
+  on-screen tiles are unaffected). Metatile mode gives blank rows past the plane.
