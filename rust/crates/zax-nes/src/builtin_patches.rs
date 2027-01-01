@@ -13969,7 +13969,7 @@ impl HackOption {
         // The testing aids are never the widescreen's, whatever bit their pack gave them: the
         // level select sits on bit 0 in most packs, and was shown with the widescreen's options
         // and held off while it did not run (owner, 2026-12-31).
-        if AID_KEYS.contains(&self.key) {
+        if AID_KEYS.contains(&self.key) || OWN_PACK_KEYS.contains(&self.key) {
             return false;
         }
         WIDESCREEN_BITS & (1 << (self.bit & 15)) != 0 || self.key == "no_slowdown"
@@ -13978,6 +13978,12 @@ impl HackOption {
 
 /// The keys of the testing aids, which work with or without the widescreen.
 const AID_KEYS: [&str; 3] = ["level_select", "invincible", "smooth_scroll"];
+
+/// The keys of the components of packs that have no widescreen (the Famicom Network System
+/// translations: JRA-PAT, Super Mario Club), which sit on bits the widescreen options use: they
+/// were shown with the widescreen's options and held off while no widescreen ran, so the
+/// translation never applied (owner, 2027-01-01).
+const OWN_PACK_KEYS: [&str; 2] = ["english", "fast_connect"];
 
 #[cfg(test)]
 mod aid_key_tests {
@@ -13996,6 +14002,17 @@ mod aid_key_tests {
         }
         // The packs whose level select is on bit 0 (SMB1, SMB3, Castlevania...).
         assert!(level_selects > 0);
+    }
+
+    #[test]
+    fn the_translations_apply_without_the_widescreen() {
+        for name in [super::JRAPAT_ENGLISH, super::SMC_ENGLISH] {
+            let patch = super::by_name(name).expect(name);
+            for option in patch.options {
+                assert!(!option.is_widescreen(), "{name} {}", option.key);
+                assert!(patch.is_aid(option.key), "{name} {}", option.key);
+            }
+        }
     }
 }
 
