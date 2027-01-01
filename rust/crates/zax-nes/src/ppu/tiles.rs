@@ -355,6 +355,13 @@ impl Ppu2C02 {
         } else {
             0
         };
+        // Lot WAG-FORMERDAWN: asked once per row, so that the boards that substitute without
+        // giving rows (the MMC5, 284, 682) pay nothing more per tile.
+        #[cfg(feature = "board-mmc5-exattr-split")]
+        let board_rows = SUBSTITUTED
+            && cart
+                .as_deref()
+                .is_some_and(Cartridge::gives_background_rows);
 
         for k in -extra..=(32 + extra) {
             let x = (8 * k) - fine_x_scroll;
@@ -389,15 +396,20 @@ impl Ppu2C02 {
             if SUBSTITUTED {
                 // Lot WAG-FORMERDAWN: a board whose substitution changes per pixel row (the
                 // MXM-1) gives the tile's eight rows itself, a record per palette they use.
-                let tile = self.read_nametable_inner::<K>(nametable_address, cart.as_deref());
-                if let Some(rows) = cart.as_deref().and_then(|cartridge| {
-                    cartridge.captured_background_rows(
-                        nametable_address,
-                        tile,
-                        (i32::from(coarse_x) + k).div_euclid(64),
-                        pattern_table,
-                    )
-                }) {
+                let rows = if board_rows {
+                    let tile = self.read_nametable_inner::<K>(nametable_address, cart.as_deref());
+                    cart.as_deref().and_then(|cartridge| {
+                        cartridge.captured_background_rows(
+                            nametable_address,
+                            tile,
+                            (i32::from(coarse_x) + k).div_euclid(64),
+                            pattern_table,
+                        )
+                    })
+                } else {
+                    None
+                };
+                if let Some(rows) = rows {
                     let attribute_address =
                         0x23C0 | (table << 10) | ((coarse_y & 0x1C) << 1) | (column >> 2);
                     let attribute =
