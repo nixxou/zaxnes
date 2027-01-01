@@ -940,6 +940,14 @@ pub trait Mapper {
     /// metatiles and descriptors): each row's low plane, high plane and palette (`$FF`: the
     /// tile's attribute). `None`: the capture reads the tile the usual way. Lot WAG-FORMERDAWN:
     /// the widescreen margins of Former Dawn.
+    /// Whether [`Mapper::captured_background_rows`] answers for this frame's rows: asked once
+    /// per row before the column loop, so that the boards that do not give rows (the MMC5, 284,
+    /// 682) pay nothing per tile.
+    #[cfg(feature = "board-mmc5-exattr-split")]
+    fn gives_background_rows(&self) -> bool {
+        false
+    }
+
     #[cfg(feature = "board-mmc5-exattr-split")]
     fn captured_background_rows(
         &self,
