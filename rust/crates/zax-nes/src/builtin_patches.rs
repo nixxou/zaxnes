@@ -7456,8 +7456,13 @@ const CATALOGUE: [BuiltinPatch; 290] = [
         // The Mesen build of the demo (Something Nerdy's MXM-1, mapper 800), NES 2.0 header
         // excluded. A hack pack (`formerdawnwide`, `tools/build.py --pack`): the code in the zone
         // fantome with its data at $3000 (the board keeps $5000-$5FFF), the hooks checked and
-        // applied by the core. The margins are the game's own four nametables (512 x 480 of
-        // metatiles the board draws, captured row by row: `Mxm::captured_background_rows`).
+        // applied by the core. The margins are the world as the board draws it: each tile's rows
+        // from its descriptors, whose windows point into the world in CHR-ROM, those past the
+        // two-screen plane from the next screens (`Mxm::captured_background_rows`); none out of
+        // the field or in a dialog. Not made: attacks reaching the margins (8-bit collision
+        // loops), edge spawns, reserve and slotless: the game makes entities at run time (bank
+        // 494 $AAF9 and $B5A1 on deaths, bank 509 $AE90 screen-fixed, bank 492 $B532) but none
+        // is a generator nor made from the margins, and none waits for a slot.
         source_crc: 0x6A92_7AE7,
         bps: &[],
         pack_file: "formerdawn-widescreen.zxpk",
@@ -11571,8 +11576,8 @@ const FORMER_DAWN_OPTIONS: &[HackOption] = &[
     // are a pack component.
     HackOption {
         key: "margin_enemies",
-        label: "Enemies in the margins",
-        label_fr: "Ennemis dans les marges",
+        label: "People and enemies in the margins",
+        label_fr: "Personnages et ennemis dans les marges",
         bit: 0,
         default: true,
     },
@@ -11580,15 +11585,15 @@ const FORMER_DAWN_OPTIONS: &[HackOption] = &[
     // the margins: their entities drawn still, their handlers not run.
     HackOption {
         key: "margin_freeze",
-        label: "Enemies asleep in the margins (as off the screen)",
-        label_fr: "Ennemis endormis dans les marges (comme hors de l'\u{e9}cran)",
+        label: "Asleep in the margins (people and enemies as off the screen)",
+        label_fr: "Endormis dans les marges (personnages et ennemis comme hors de l'\u{e9}cran)",
         bit: 5,
         default: false,
     },
     HackOption {
         key: "margin_freeze_tint",
-        label: "Asleep enemies in grey",
-        label_fr: "Ennemis endormis en gris",
+        label: "Asleep people and enemies in grey",
+        label_fr: "Personnages et ennemis endormis en gris",
         bit: 6,
         default: false,
     },
@@ -11600,8 +11605,9 @@ const FORMER_DAWN_OPTIONS: &[HackOption] = &[
         bit: 2,
         default: true,
     },
-    // The camera ($8B:$8A, $8D:$8C) reported at the NMI's call that writes the scroll ($E7CB),
-    // its fraction from the walk's three-frame beat ($05E4), in the field only.
+    // The camera ($91:$90 across, $93:$92 down, the culling's) reported at the culling's start
+    // (bank 498 $AAD8), where the next picture's camera is final: walking, its third of a pixel
+    // from the three-frame beat ($05E4); running, half a pixel every other step; field only.
     HackOption {
         key: "smooth_scroll",
         label: "Smooth scrolling (from game RAM)",
