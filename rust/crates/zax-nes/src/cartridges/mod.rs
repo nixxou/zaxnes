@@ -2616,6 +2616,14 @@ impl Cartridge {
             .position_captured_background_tile(address, column, line);
     }
 
+    /// Whether the board gives this row's background rows (see
+    /// [`Mapper::gives_background_rows`]): `false` on every board but the MXM-1.
+    #[cfg(feature = "board-mmc5-exattr-split")]
+    #[must_use]
+    pub fn gives_background_rows(&self) -> bool {
+        self.board.gives_background_rows()
+    }
+
     /// The background tile's rows as the board's substitution draws them (see
     /// [`Mapper::captured_background_rows`]); `None` on every board but the MXM-1.
     #[cfg(feature = "board-mmc5-exattr-split")]
