@@ -21,7 +21,7 @@ studied are labelled there.
 | Zaxnes declaration | `builtin_patches.rs`, `FORMER_DAWN`: `boot_zone: true`, `zone_data: true`, `idle_loop: Some((0xF77C, 0xF77F))` |
 | Core | `cartridges/mappers/mxm.rs` (`captured_background_rows`) and `ppu/tiles.rs`: the board's own background rows in the margins (section 3) |
 
-| Other builds | the N8 Pro build of the same demo (`former_dawn.nes`, `54EF47AC`) is not served: see section 5 |
+| Other builds | the N8 Pro build of the same demo (`former_dawn.nes`, data CRC-32 `54EF47AC`, 8 MiB, its world read from the SD card's `worlds/` at each map): `formerdawn-n8-widescreen.zxpk`, the same code built with `-D N8` (section 2, *The builds*) |
 
 ## 2. The game
 
@@ -57,6 +57,15 @@ studied are labelled there.
   the east forest `$34`, interiors `$1C`, `$28`, `$2D`, `$22`, `$27`, `$26`; the current map
   `$0335`. A way out of a map is a 13-byte record; taking it (bank 496 `$CA44`) sets
   `$032A`-`$0331` and `$05F4`-`$05F9`.
+- **The builds.** The N8 Pro build is the same demo for a cartridge on a console: 29 of its 512
+  8 KiB PRG banks differ from the MesenMXM build's, and its world is not in CHR-ROM (4 MiB there
+  against 19 MiB) but loaded from the SD card into the board's CHR memory when a map loads (the
+  EverDrive's file reads, `docs/progress/MXM.md`). Where the hack reads or hooks, the fixed bank
+  511, bank 494 and the RAM are the same; bank 498's code is 16 bytes lower (`$AB2A` at `$AB1A`,
+  the culling, drawing and sprite writer all moved alike) and bank 496's damage 4 bytes higher
+  (`$C503` at `$C507`). `tools/build.py` lists those places for the build and assembles the code
+  with `-D N8`, which moves the code's own targets in those banks (`B498`, `B496` in `wide.s`).
+  Its world in CHR memory reads for the margins as the MesenMXM build's (section 5).
 - **The pads.** One byte per button, this frame `$42`-`$49` (A, B, Select, Start, Up, Down, Left,
   Right), the frame before `$4E`-`$55`.
 
@@ -69,14 +78,21 @@ studied are labelled there.
   plane of 512 pixels further) is read from the next screens of the world in CHR-ROM, the windows'
   step extrapolated (`here + 2 * (other - here)`); a tile with more than one palette in its rows is
   captured as one part per palette. The margins stop at the map's edges: the hack gives the
-  extents each frame (`$5004`/`$5005`) from the camera and the map's width. Rooms, the title,
-  dialogs and battles are one screen: the margins stay empty there. The board's registers and
-  sound are untouched: the pack's registers and RAM are at `$3000`-`$3FFF`.
+  extents each frame (`$5004`/`$5005`) from the camera and the map's width. Out of the field (the
+  main loop's mode `$0615` not 0: the menu `$0D`, the turn-based battles `$0B` then `$01`, the
+  other modes) and while a dialog box is open (`$04F2`, set at bank 497 `$C029`, the field's mode
+  kept) the extents are 0: the windows then show the menu, the battle's picture or the split of
+  the dialog, not the world, and the margins stay empty; rooms and the title are one screen wide.
+  The board's registers and sound are untouched: the pack's registers and RAM are at
+  `$3000`-`$3FFF`.
 - **The reset and the NMI.** The reset vector points to `wide_boot` (the zone made timeless, the
   margin asked for); the NMI's first instructions (`$E72D`) call `wide_nmi`: the margin asked for
   every frame (128), the sprites' high bytes kept across pages, the overclock back to 0, the
-  extents, the objects' margin of the frame (OM, 0 with `margin_enemies` off) and the state of the
-  margins' entities (awake, asleep, greyed).
+  extents, the objects' margin of the frame (OM, 0 with `margin_enemies` off, out of the field or in
+  a dialog) and the state of the margins' entities (awake, asleep, greyed). Out of the field or in
+  a dialog it also clears the sprites' high bytes and tint flags the field's last sprite build left
+  (menus, dialogs and battles draw their own sprites in the same slots, and `$AC2C` is not reached
+  there).
 - **The entities in the margins** (`margin_enemies`): the culling's x test (`$AB2A`, `wide_cull`)
   keeps, for an entity off the screen but inside a margin with its y on the screen, its margin and
   its screen place in the hack's RAM. It keeps +$B5 = 1: for the game it is off the screen as in
@@ -86,8 +102,13 @@ studied are labelled there.
   high bytes set the frame before. That pass is held (the original draws nothing for them).
 - **Awake or asleep.** With `margin_freeze` off, the handlers' loop (`$FA91`, `wide_awake`) runs
   the handler of a margin entity too, held, its screen place given as the edge it is past (x 0 or
-  255, so it turns towards the player the right way) and the game's random number (`$05CE`/`$05CF`)
-  kept around the call. With `margin_freeze` on it sleeps as the game's off the screen, drawn
+  255) and the game's random number (`$05CE`/`$05CF`) kept around the call. The handlers test the
+  player from both records' 8-bit screen x (bank 494 `$A54C`, `$A583`, `$A9C4`-`$AA1C` with the
+  probe points x - $10, x + $08, x + $20 through `$FA49` and the attack started at `$AA43`, `$B34A`-
+  `$B36E`, `$B5E8`-`$B60C`; bank 509 `$AE30`): for the call the player's own +$89 is kept between
+  `$60` and `$A0` (`player_far`, put back after), so every such test sees him on the right side and
+  at least 95 pixels away; no probe point wraps round onto him. A margin entity therefore walks and
+  turns, and the close-range attack test of `$A91B` does not fire from the margin. With `margin_freeze` on it sleeps as the game's off the screen, drawn
   still; `margin_freeze_tint` greys it (the tint flag of `WIDE_SPRHI`).
 - **Not here, for this game.**
   - *Attacks limited to 4:3 or reaching the margins* (`former_dawn_attacks_4_3`, bit 7): not made.
@@ -97,11 +118,15 @@ studied are labelled there.
     option's "on" behaviour, always); reaching the margins, its default, would need a 16-bit
     collision loop of the hack's own for both routines, and the entities' contacts with the player
     there too, left undone.
-  - *Edge spawns* (`margin_edge_spawns`, bit 8): the game has no generators. Every entity of a map
-    gets its record at the map's load (bank 510 `$CA6F`); none is made as the camera moves.
+  - *Edge spawns* (`margin_edge_spawns`, bit 8): the game has no generators. The entities of a map
+    get their records at the map's load (bank 510 `$CA6F`); those made at run time (bank 494 `$AAF9`
+    and `$B5A1` when an enemy dies, bank 509 `$AE90` screen-fixed ones, bank 492 `$B532`) come from
+    an event of the game, none from a timer, a page of the map or the camera's move: nothing to
+    push to the wide edge.
   - *Reserve and slotless* (`margin_reserve`, bit 9; `margin_freeze_slotless`, bit 10): no entity
-    ever waits for a slot, they all have their record from the map's load, and the margins' entities
-    take none (the hack only draws them and runs their handlers).
+    waits for a slot because of the margins: the map's own have their records from its load, the
+    ones made at run time are made where the game makes them, and the margins' entities take none
+    (the hack only draws them and runs their handlers).
   - The turn-based battles are not made invincible (their own engine, section 2): `invincible`
     covers the real-time combat of the field.
 
@@ -109,7 +134,7 @@ studied are labelled there.
 
 | Bit | Option | Default | What it does |
 |---|---|---|---|
-| 0 | `margin_enemies` | on | the map's entities drawn and alive in the margins (section 3) |
+| 0 | `margin_enemies` | on | people and enemies: the map's entities drawn and alive in the margins (section 3) |
 | 5 | `margin_freeze` | off | the margins' entities asleep, as the game's off the screen |
 | 6 | `margin_freeze_tint` | off | and greyed |
 | 1 | `invincible` | off | the damage of a hit taken (`$C503`, `wide_hurt`) and the other subtraction (`$A206`, `wide_hurt2`) leave the player's life alone; his knock-back stays, the enemies' damage runs |
@@ -125,7 +150,15 @@ All on the MesenMXM build with the Zaxnes probe (`formerdawnwide/probes`), the p
 
 - **Margins** at 128: the town, the world map and the west forest across and down, continuous with
   the centre on both sides past the two screens of the windows, blank past the map's edges; the
-  title, rooms and dialogs plain.
+  title and rooms plain. Out of the field and in dialogs, plain margins (pictures): the menu
+  (Start in the field, `$0615` = `$0D`, with the options off and with `$61`), a town dialog (the
+  old lady by the house, `$04F2` = 1, 900 frames through its pages), a turn-based battle (the
+  map `$1E` reached through the game's own way out of a map, modes `$0B` then `$01`). A row drawn
+  with a fine horizontal scroll (the battle's and the dialog's lower split) shows the PPU's
+  partial 33rd column: up to 7 pixels of it just past each 4:3 edge. That is the core's general
+  behaviour for every game (the app's strict edges option clips it), not the hack's.
+- **Sprites out of the field**: an entity put in the right margin with `$61` (asleep, grey), then
+  Start: the menu shows no sprite of it in the margins.
 - **`margin_enemies`**: an entity put at world x `$037D`, y `$02A0` drawn in the right margin
   (about x 424 of the wide picture), its handler running (x `$38C` to `$3AA`); with
   `margin_freeze` it stays still, with the tint greyed. The player's sprites untouched by it.
@@ -144,11 +177,31 @@ All on the MesenMXM build with the Zaxnes probe (`formerdawnwide/probes`), the p
   128 KiB of PRG-RAM the same as the game without the pack at frames 1000 to 6000, with a margin of
   0 and of 128, every option off.
 
-**Other builds.** The N8 Pro build of the same demo (`54EF47AC`, 8 MiB) is made for a cartridge on
-a real console (it opens on a CRT warning). 29 of its 512 PRG banks differ (the entity code of bank
-498 moved by 16 bytes, bank 496's damage elsewhere) and its world is not laid out in 4 MiB of
-CHR-ROM as the MesenMXM build's 19 MiB, on which the margins' reading rests. It would need its
-own study and pack: not made. The *Hoverboots* demo is another game (mapper 801).
+- **Handlers of margin entities**: with the player's x kept away, the entity of the test above
+  (handler `$A91B`) still walks in the right margin (x `$386` to `$3CA` in 200 frames). The wrap
+  that made an entity at x 255 look beside a player near x 16-31 is closed by construction (the
+  probe points `$EF`, `$07`, `$1F` or `$F0`, `$08`, `$20` never reach a box from `$60` to `$B0`); no
+  scene with the player at the left edge and an entity in the right margin was played.
+- **The asleep tint** is the NES greys (`$00`, `$10`, `$20`, `$30` with the opacity bit in the
+  wide picture's bytes): an earlier probe converter had a shifted palette table, which made them
+  look yellow; the core's tint path needed no change for the MXM-1.
+
+**The N8 Pro build** (`54EF47AC`), with its SD card (the `worlds/` folder of its archive, a copy)
+served by Zaxnes' EverDrive: the warning, the title, the start room; the town through the game's
+own way out of a map; then with the pack:
+
+- the margins of the town and of the world map at 128, continuous with the centre, blank past the
+  map's edges (pictures, walking right, left and down);
+- an entity put in the left margin drawn there, grey with `$61`;
+- `level_select` from the town to the world map;
+- `smooth_scroll` on the world map: camera less picture 0 on all 370 moving frames, steps of 2/3;
+- off: 6000 frames of the scripted walk from the world map, internal RAM, `$6000`-`$7FFF` and
+  PRG-RAM the same as the game without the pack at frames 1000 to 6000, margins 0 and 128.
+
+Not checked on the N8 build: `invincible` (its hooks' bytes are the MesenMXM build's, checked by
+the build script, the fight not played), the forests, the dialogs and battles' pictures.
+
+The *Hoverboots* demo is another game (mapper 801): not served.
 
 ---
 
@@ -202,6 +255,10 @@ WV_FRAC         = EXT + $20C    ; the smooth scrolling's fraction of x
 WV_CAM1         = EXT + $20D    ; the camera's pixels at its last read, and the one before
 WV_CAM2         = EXT + $20E
 WV_WARP         = EXT + $20F    ; the level select's place (0-3)
+WV_NY           = EXT + $210    ; the game's Y kept by the NMI's clearing of the high bytes
+WV_PX           = EXT + $211    ; the player's screen x kept around a margin entity's handler
+WV_Z0           = EXT + $212    ; the game's $00/$01 kept meanwhile
+WV_Z1           = EXT + $213
 WV_MF           = EXT + $220    ; per entity (its page less $80): the margin it is in ($FF left,
                                 ; 1 right, 0 none), set by the culling each frame
 WV_MX           = EXT + $240    ; its screen x's low byte there
@@ -209,6 +266,17 @@ WV_MY           = EXT + $260    ; its screen y there
 
 .ifndef MAX_MARGIN
 MAX_MARGIN      = 128           ; the four nametables hold 512 x 480: 128 a side
+.endif
+
+; The builds: the N8 Pro build of the demo (-D N8) has the code of bank 498 16 bytes lower
+; and that of bank 496 around the damage 4 bytes higher; the fixed bank, bank 494 and the RAM
+; are where the MesenMXM build has them (tools/build.py, BUILDS).
+.ifdef N8
+B498            = -16
+B496            = 4
+.else
+B498            = 0
+B496            = 0
 .endif
 
 ; The game.
@@ -222,24 +290,25 @@ CAMERA_Y        = $92           ; the camera down (the culling's), high byte
 CAMERA_Y_HIGH   = $93
 ENTITY_COUNT    = $0526         ; the entities of the map
 ENTITY_PAGES    = $056B         ; their pages (each entity a 256-byte record at $8000 + page)
-CULL_OFF        = $AB2E         ; bank 498: the culling's off-screen path (+$B5 = 1)
-CULL_ON         = $AB35         ; bank 498: the culling's y test (x on the screen)
-DRAW_ORA        = $AC73         ; bank 498: the drawing's test of +$A7
-DRAW_POS_GO     = $AC9E         ; bank 498: the drawing after its screen x and y
-DRAW_LOOP       = $AC5A         ; bank 498: the drawing loop's next entity
-DRAW_ONE        = $AC6D         ; bank 498: one entity drawn (its page in $19)
-SX_PLUS         = $B069         ; bank 498: the sprite writer's x, a positive offset
-SX_MINUS        = $B071         ; a negative one
-SX_STORE        = $B07F         ; the x stored in both sprite pages
-SX_SKIP         = $B08C         ; the sprite left out (past the screen)
-BUILD_GO        = $AC31         ; bank 498: the sprite build after its count's reset
+CULL_OFF        = $AB2E + B498  ; bank 498: the culling's off-screen path (+$B5 = 1)
+CULL_ON         = $AB35 + B498  ; bank 498: the culling's y test (x on the screen)
+DRAW_ORA        = $AC73 + B498  ; bank 498: the drawing's test of +$A7
+DRAW_POS_GO     = $AC9E + B498  ; bank 498: the drawing after its screen x and y
+DRAW_LOOP       = $AC5A + B498  ; bank 498: the drawing loop's next entity
+DRAW_ONE        = $AC6D + B498  ; bank 498: one entity drawn (its page in $19)
+SX_PLUS         = $B069 + B498  ; bank 498: the sprite writer's x, a positive offset
+SX_MINUS        = $B071 + B498  ; a negative one
+SX_STORE        = $B07F + B498  ; the x stored in both sprite pages
+SX_SKIP         = $B08C + B498  ; the sprite left out (past the screen)
+BUILD_GO        = $AC31 + B498  ; bank 498: the sprite build after its count's reset
 HANDLER_RUN     = $FA95         ; the handlers' loop: the entity's handler called
 HANDLER_NEXT    = $FAC5         ; the handlers' loop: the next entity
 NMI_TEST_GO     = $E741         ; the NMI after its LDA $070F
-SMOOTH_GO       = $AADB         ; bank 498: the culling after its LDX $0526
+SMOOTH_GO       = $AADB + B498  ; bank 498: the culling after its LDX $0526
 SELECT_TEST_GO  = $F79E         ; the main loop's BCS after its Select test
 SELECT_NONE     = $F7C7         ; its target: no Select pressed
 FIELD_MODE      = $0615         ; the main loop's mode: 0 in the field
+DIALOG          = $04F2         ; a dialog box open (bank 497 $C029), in the field's mode
 CAMERA_YS       = $8C           ; the camera down: pixels, high byte
 CAMERA_YS_HIGH  = $8D
 BEAT            = $05E4         ; goes 0, 2, 1 every frame: the walk's two pixels in three frames
@@ -300,6 +369,15 @@ wide_nmi:
     JSR      extents
     JSR      objects_margin
     STA      WV_OM
+    LDA      FIELD_MODE             ; out of the field (menus, battles) or in a dialog: no margin
+    ORA      DIALOG                 ; entities, and the high bytes and tint flags left by the
+    BEQ      :+                     ; field's last sprite build cleared (menus, dialogs and battles
+    STY      WV_NY                  ; draw their own sprites in the same slots)
+    JSR      clear_high
+    LDY      WV_NY
+    LDA      #$00
+    STA      WV_OM
+:   LDA      WV_OM
     LDX      #$00                   ; awake (margin_freeze off) or asleep and maybe grey
     STX      WV_AWAKE
     STX      WV_TINT
@@ -338,7 +416,13 @@ objects_margin:
 ; camera ($8B:$8A, the scroll the NMI writes from $85 at $C953) and the map's width in screens
 ; ($0302) the game's own.
 extents:
-    LDA      CAMERA_X_HIGH
+    LDA      FIELD_MODE             ; out of the field (menus, battles) or in a dialog: no margins
+    ORA      DIALOG
+    BEQ      :+
+    LDA      #$00
+    STA      WIDE_LEFT
+    BEQ      @right                 ; (always)
+:   LDA      CAMERA_X_HIGH
     BNE      @left_max
     LDA      CAMERA_X
     CMP      #MAX_MARGIN
@@ -592,6 +676,12 @@ wide_build:
     STA      WIDE_WRITE
     LDA      #$02                   ; LDA #$81
     STA      WIDE_CHARGE
+    JSR      clear_high
+    LDA      #$81
+    JMP      BUILD_GO
+
+; The sprites' high bytes and tint flags set since the last clearing, cleared (A and Y lost).
+clear_high:
     LDA      WV_DIRTY
     BEQ      @done
     LDA      #$00
@@ -605,8 +695,7 @@ wide_build:
     INY
     BNE      :-
 @done:
-    LDA      #$81
-    JMP      BUILD_GO
+    RTS
 
 ; The drawing loop's end test (bank 498 $AC68, in place of LDA $1A / BPL LAC5A; the JMP's 3
 ; cycles are the LDA's): at the loop's end, the margin entities drawn, held, after the game's
@@ -710,7 +799,9 @@ wide_awake:
     INY
     LDA      ($3E),Y
     STA      $3D
+    JSR      player_far             ; the player's screen x moved away for the handler's 8-bit tests
     JSR      @call
+    JSR      player_back
     LDA      WV_RNG
     STA      RNG_LO
     LDA      WV_RNG + 1
@@ -725,7 +816,52 @@ wide_awake:
     LDA      #$01
     JMP      HANDLER_NEXT
 @call:
+    LDA      #$C4                   ; the registers the game's call leaves ($FABD-$FAC0)
+    TAX
+    LDY      #$0B
     JMP      ($003C)
+
+; The handlers (bank 494 $A91B and the others of the entities) test the player from the 8-bit
+; screen x of both records: probe points at x - $10, x + $08 and x + $20 against the player's box
+; ($A9C4-$AA1C through $FA49, the attack started at $AA43), and the chase's and facing's
+; comparisons. A margin entity is given the edge it is past (x 0 or 255); for its handler the
+; player's screen x (+$89 of his record, $052B:$052C) is kept between $60 and $A0, so that every
+; such test sees him on the right side and at least 95 pixels away (none of the probe points
+; wrapping round can reach him); his own x put back after the call. The game's zero page $00/$01
+; is kept around the pointer.
+player_far:
+    JSR      player_pointer
+    LDA      ($00),Y
+    STA      WV_PX
+    CMP      #$60
+    BCS      :+
+    LDA      #$60
+:   CMP      #$A1
+    BCC      :+
+    LDA      #$A0
+:   STA      ($00),Y
+    JMP      zero_back
+player_back:
+    JSR      player_pointer
+    LDA      WV_PX
+    STA      ($00),Y
+zero_back:
+    LDA      WV_Z0
+    STA      $00
+    LDA      WV_Z1
+    STA      $01
+    RTS
+player_pointer:
+    LDA      $00
+    STA      WV_Z0
+    LDA      $01
+    STA      WV_Z1
+    LDA      $052B
+    STA      $00
+    LDA      $052C
+    STA      $01
+    LDY      #$89
+    RTS
 
 ; ---------------------------------------------------------------------------------------------
 ; The aids (each a component, its code run only while its option is on).
@@ -745,7 +881,7 @@ wide_awake:
 .endmacro
 
 PLAYER_PAGE     = $052C         ; the player's record's page (his pointer $052B:$052C)
-DAMAGE_GO       = $C507         ; bank 496: the damage's compare with the life (+$7E)
+DAMAGE_GO       = $C507 + B496  ; bank 496: the damage's compare with the life (+$7E)
 DAMAGE2_GO      = $A20B         ; bank 494: the other damage's BMI
 
 ; Invincible (component invincible): the damage of a hit taken (bank 496 $C503, in place of
@@ -1017,8 +1153,22 @@ free space and the ROM keeps its size.
 NAME = 'Former Dawn (demo v3.2) widescreen'
 SOURCE_CRC = 0x6A927AE7         # former_dawn_demo_v3_2_mesen.nes, data without the header
 # The builds: (name, region, places moved from the MesenMXM build's).
+# (name, region, places moved, assembler defines)
 BUILDS = {
-    0x6A927AE7: (NAME, 'ntsc', {}),
+    0x6A927AE7: (NAME, 'ntsc', {}, []),
+    # former_dawn.nes of the N8 Pro build (its world read from the SD card at each map): bank 498's
+    # code 16 bytes lower, bank 496's damage 4 bytes higher; the fixed bank, bank 494 and the RAM
+    # as the MesenMXM build's.
+    0x54EF47AC: ('Former Dawn (demo v3.2, N8 Pro) widescreen', 'ntsc', {
+        (498, 0xAB2A): (498, 0xAB1A),
+        (498, 0xAC6F): (498, 0xAC5F),
+        (498, 0xAC95): (498, 0xAC85),
+        (498, 0xB065): (498, 0xB055),
+        (498, 0xAC2C): (498, 0xAC1C),
+        (498, 0xAC68): (498, 0xAC58),
+        (498, 0xAAD8): (498, 0xAAC8),
+        (496, 0xC503): (496, 0xC507),
+    }, ['N8']),
 }
 BUILD = BUILDS[SOURCE_CRC]       # set by main() for the build being made
 MAPPERS = (800,)
@@ -1040,7 +1190,7 @@ CHECKS = [(0xE6F4, 0x0E), (0xE731, 0x02)]
 WIDE_COMPONENTS = [
     # Enemies in the margins: the culling's x test, the drawing's test of +$B5 and its screen
     # place, the sprite writer's x, the sprite build's start, the drawing loop's end (bank 498).
-    ('margin_enemies', 'Enemies in the margins', 'Ennemis dans les marges', [
+    ('margin_enemies', 'People and enemies in the margins', 'Personnages et ennemis dans les marges', [
         ((498, 0xAB2A), 'a5 05 f0 07', lambda s: jmp(s['wide_cull'])),
         ((498, 0xAC6F), 'b1 18 a0 a7', lambda s: jmp(s['wide_draw'])),
         ((498, 0xAC95), 'b1 18 85 10 c8 b1 18 85 11', lambda s: jmp(s['wide_pos'])),
@@ -1178,10 +1328,10 @@ def pack(data, out):
     sys.path.insert(0, tools)
     import hackpack
     hackpack.place = place_from_end
-    extra = [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
+    name, region, moved, defines = BUILD
+    extra = list(defines) + [d for d in os.environ.get('WIDE_DEFINES', '').split(',') if d]
     code, sym = assemble(extra)
     used = (sym['wide_end'] - PACK_START + 0xFF) & ~0xFF
-    name, region, moved = BUILD
     result = hackpack.Pack(name, code[:used], region=region, mappers=MAPPERS)
 
     def hook(group, place, original, new):
