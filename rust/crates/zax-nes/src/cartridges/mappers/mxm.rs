@@ -2039,6 +2039,10 @@ impl Mapper for Mxm {
         !self.mxm801 && (self.metatile_enabled || self.descriptor_enabled)
     }
 
+    fn gives_background_rows(&self) -> bool {
+        self.substitutes_background_tiles() && !self.remap_enabled && self.read_inhibit == 0
+    }
+
     fn captured_background_rows(
         &self,
         memory: &CartridgeMemory,
