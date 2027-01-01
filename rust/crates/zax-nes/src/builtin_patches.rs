@@ -1427,7 +1427,7 @@ const METALSTORM_USA_OPTIONS: &[HackOption] = &[
 
 /// The catalogue: every patch the core knows, the packs outside the repository by their file
 /// name only. [`patches`] gives the ones whose bytes are there.
-const CATALOGUE: [BuiltinPatch; 290] = [
+const CATALOGUE: [BuiltinPatch; 291] = [
     BuiltinPatch {
         name: ZELDA2_USA,
         game: "Zelda II",
@@ -7475,6 +7475,25 @@ const CATALOGUE: [BuiltinPatch; 290] = [
         zone_data: true,
         idle_loop: Some((0xF77C, 0xF77F)),
     },
+    BuiltinPatch {
+        name: FORMER_DAWN_N8,
+        game: "Former Dawn",
+        rom_name: "Former Dawn (demo v3.2, N8 Pro build)",
+        // The N8 Pro build of the same demo (its world read from the SD card at each map, into
+        // the board's CHR memory): the same pack built with bank 498's places 16 bytes lower and
+        // bank 496's damage 4 bytes higher (`tools/build.py`, `-D N8`).
+        source_crc: 0x54EF_47AC,
+        bps: &[],
+        pack_file: "formerdawn-n8-widescreen.zxpk",
+        options: FORMER_DAWN_OPTIONS,
+        after_other_way_state: None,
+        advanced: false,
+        boot_window: None,
+        boot_window_keeps_prg_ram: false,
+        boot_zone: true,
+        zone_data: true,
+        idle_loop: Some((0xF77C, 0xF77F)),
+    },
     // FORMERDAWN_ENTRY_END
 ];
 
@@ -11561,6 +11580,9 @@ const IRONSWORD_USA_OPTIONS: &[HackOption] = &[
 
 /// Name of the Former Dawn hack of the host (lot FD-SMOOTH).
 pub const FORMER_DAWN: &str = "Former Dawn";
+
+/// Name of the Former Dawn (demo v3.2, N8 Pro build) widescreen pack.
+pub const FORMER_DAWN_N8: &str = "Former Dawn (N8 Pro)";
 
 /// The hacks of the host alone (lot FD-SMOOTH): no byte of the ROM changed, their options read
 /// by the core only. Kept apart from the catalogue, whose every entry patches the ROM or brings a
