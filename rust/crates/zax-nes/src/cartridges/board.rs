@@ -761,6 +761,16 @@ impl Mapper for Board {
         }
     }
 
+    /// The MXM-1 alone (lot WAG-FORMERDAWN): whether it gives this row's background rows.
+    #[cfg(feature = "board-mmc5-exattr-split")]
+    fn gives_background_rows(&self) -> bool {
+        match self {
+            #[cfg(feature = "board-mxm")]
+            Board::IrqBoard(IrqBoard::Mxm(board)) => board.gives_background_rows(),
+            _ => false,
+        }
+    }
+
     /// The MXM-1 alone (lot WAG-FORMERDAWN): its background rows as its substitution draws them.
     #[cfg(feature = "board-mmc5-exattr-split")]
     fn captured_background_rows(
