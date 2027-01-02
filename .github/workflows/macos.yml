@@ -22,6 +22,8 @@ env:
   # The branch of the FCEUX fork the packages link (its commit is recorded in README.txt).
   FCEUX_REF: zax
   CARGO_TERM_COLOR: always
+  # The runners' CMake 4 refuses the SDL2 of sdl2-sys 0.38 (cmake_minimum_required below 3.5).
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
 jobs:
   build:
