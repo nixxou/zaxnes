@@ -380,10 +380,7 @@ fn absolute(path: &Path) -> PathBuf {
 }
 
 fn default_executable_directory() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf))
-        .unwrap_or_else(|| PathBuf::from("."))
+    zax_nes::pack_files::program_directory().unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn default_local_app_data() -> Option<PathBuf> {
@@ -392,6 +389,12 @@ fn default_local_app_data() -> Option<PathBuf> {
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
     };
+    // macOS: ~/Library/Application Support, the folder Apple's guidelines give an application's
+    // data.
+    #[cfg(target_os = "macos")]
+    if let Some(home) = from_env("HOME") {
+        return Some(home.join("Library").join("Application Support"));
+    }
     from_env("LOCALAPPDATA")
         .or_else(|| from_env("XDG_DATA_HOME"))
         .or_else(|| from_env("HOME").map(|home| home.join(".local").join("share")))

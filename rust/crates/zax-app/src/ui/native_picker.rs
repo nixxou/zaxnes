@@ -50,6 +50,10 @@ impl Desktop {
         } else {
             true
         };
+        // macOS: AppKit's dialogs belong to the main thread and this one runs on its own; until
+        // that is checked on a Mac, the ImGui browser is the default there (the variable can
+        // still ask for the native dialog).
+        let session = session && !cfg!(target_os = "macos");
         Self {
             handheld: linux && cfg!(target_arch = "aarch64"),
             session,

@@ -409,7 +409,7 @@ impl DeviceCapture {
         };
         let escape_down = down(Key::Escape);
         let modifiers = HeldModifiers {
-            control: down(Key::ControlLeft) || down(Key::ControlRight),
+            control: crate::ui::menu_shortcuts::control_held(down),
             alt: down(Key::AltLeft) || down(Key::AltRight),
             shift: down(Key::ShiftLeft) || down(Key::ShiftRight),
         };

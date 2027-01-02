@@ -45,7 +45,9 @@ Options:
   --builtin-font          Use the built-in ImGui font (no accents) instead of a
                           system font.
   --userdata <dir>        Where settings, save states and battery RAM go.
-                          Default: %LOCALAPPDATA%\Zaxnes, or userdata\ in portable mode.
+                          Default: %LOCALAPPDATA%\Zaxnes (Windows), ~/.local/share/Zaxnes
+                          (Linux), ~/Library/Application Support/Zaxnes (macOS), or
+                          userdata\ in portable mode.
   --list-profiles         Print the built-in catalogue and exit.
   --import-3dsen <path>   Import the profiles of your own 3dSen installation into your
                           profile folder, print the summary and exit. Give the folder

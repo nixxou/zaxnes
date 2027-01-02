@@ -51,9 +51,7 @@ fn scan(root: &std::path::Path) -> Vec<MachineScan> {
             let mut bios = systems::scan_bios(machine, &bios_folder);
             // The places a BIOS was read from before lot SYSTEMS, still read: beside the program
             // and in its `firmware` folder. Only the known BIOS found there are shown.
-            let executable = std::env::current_exe()
-                .ok()
-                .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));
+            let executable = zax_nes::pack_files::program_directory();
             for folder in executable
                 .iter()
                 .flat_map(|folder| [folder.clone(), folder.join("firmware")])

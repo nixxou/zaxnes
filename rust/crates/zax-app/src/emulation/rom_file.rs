@@ -436,9 +436,7 @@ pub const FDS_BIOS_MISSING_MESSAGE: &str = "disksys.rom (8 KiB, the Disk System'
 /// machine's `systems/<machine>/bios` folder (lot SYSTEMS), then, as before that folder, beside
 /// the executable and in the executable's `firmware` folder.
 fn find_bios(path: &Path, machine: &str, bios: &str) -> Option<Vec<u8>> {
-    let executable = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf));
+    let executable = zax_nes::pack_files::program_directory();
     let candidates = [
         path.parent().map(|folder| folder.join(bios)),
         crate::systems::folder(machine, crate::systems::Media::Bios)

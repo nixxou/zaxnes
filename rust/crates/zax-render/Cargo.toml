@@ -45,6 +45,12 @@ windows-sys = { version = "0.61", optional = true, features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+
+# macOS has neither Vulkan nor DirectX 12: the wgpu renderer draws through Metal there (the
+# "Vulkan" choice of `video.backend` opens Metal on a Mac).
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { version = "30.0.0", optional = true, default-features = false, features = ["metal"] }
+
 [dev-dependencies]
 flate2 = "1"
 # AMD-060 §4: the two precomputed tables are "reprises à l'octet", which

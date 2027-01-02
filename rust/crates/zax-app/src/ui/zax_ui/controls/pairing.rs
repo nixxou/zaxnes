@@ -54,6 +54,8 @@ pub(super) fn draw(ui: &Ui, frame: &mut UiFrame<'_>) {
         ) {
             ui.text_wrapped(text(if cfg!(target_os = "linux") {
                 "controls.pairing.system.linux"
+            } else if cfg!(target_os = "macos") {
+                "controls.pairing.system.macos"
             } else {
                 "controls.pairing.system.none"
             }));

@@ -56,8 +56,35 @@ fn folder() -> Option<PathBuf> {
     if let Some(folder) = std::env::var_os("ZAXNES_PACKS_DIR").filter(|value| !value.is_empty()) {
         return Some(PathBuf::from(folder));
     }
+    Some(program_directory()?.join(FOLDER))
+}
+
+/// The folder the program's files sit in, beside which the user puts `zxpk`, `profiles`,
+/// `portable.txt` and the rest: the executable's folder, and on macOS, for an executable inside
+/// an application bundle (`Zaxnes.app/Contents/MacOS/zaxnes`), the folder that holds the bundle,
+/// since nothing may be written inside a signed bundle.
+#[must_use]
+pub fn program_directory() -> Option<PathBuf> {
     let executable = std::env::current_exe().ok()?;
-    Some(executable.parent()?.join(FOLDER))
+    let folder = executable.parent()?.to_path_buf();
+    Some(bundle_parent(&folder).unwrap_or(folder))
+}
+
+/// The folder holding the application bundle whose `Contents/MacOS` is `folder`, on macOS.
+#[cfg(target_os = "macos")]
+fn bundle_parent(folder: &Path) -> Option<PathBuf> {
+    let contents = folder.parent().filter(|_| folder.ends_with("MacOS"))?;
+    let bundle = contents.parent().filter(|_| contents.ends_with("Contents"))?;
+    bundle
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("app"))
+        .then(|| bundle.parent().map(Path::to_path_buf))
+        .flatten()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn bundle_parent(_folder: &Path) -> Option<PathBuf> {
+    None
 }
 
 fn read_folder(folder: &Path, bytes: &mut HashMap<String, &'static [u8]>) -> usize {

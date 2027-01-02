@@ -1722,7 +1722,8 @@ fn emulation_rust_only(out: &mut Vec<SettingDescriptor>) {
         )
         .with_domain(Domain::choice(vec![
             opt(0, "OpenGL"),
-            opt(1, "Vulkan"),
+            // macOS: the wgpu renderer draws through Metal (`zax_platform::wgpu_display`).
+            opt(1, if cfg!(target_os = "macos") { "Metal" } else { "Vulkan" }),
             opt(2, "DirectX 12"),
         ]))
         .with_label("Graphics API"),

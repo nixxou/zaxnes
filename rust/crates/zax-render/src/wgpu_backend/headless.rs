@@ -16,6 +16,10 @@ pub enum GpuApi {
 impl GpuApi {
     const fn backends(self) -> wgpu::Backends {
         match self {
+            // macOS: Metal, the one modern API there (no Vulkan without MoltenVK).
+            #[cfg(target_os = "macos")]
+            Self::Vulkan => wgpu::Backends::METAL,
+            #[cfg(not(target_os = "macos"))]
             Self::Vulkan => wgpu::Backends::VULKAN,
             Self::Dx12 => wgpu::Backends::DX12,
         }

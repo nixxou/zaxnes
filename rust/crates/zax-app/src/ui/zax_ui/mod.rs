@@ -734,7 +734,7 @@ impl ZaxUi {
     /// shortcut: that press belongs to the application and not to the game.
     pub fn consumed_keys(&self, is_down: impl Fn(Key) -> bool) -> Vec<Key> {
         let modifiers = ShortcutModifiers {
-            control: is_down(Key::ControlLeft) || is_down(Key::ControlRight),
+            control: menu_shortcuts::control_held(&is_down),
             shift: is_down(Key::ShiftLeft) || is_down(Key::ShiftRight),
             alt: is_down(Key::AltLeft) || is_down(Key::AltRight),
         };

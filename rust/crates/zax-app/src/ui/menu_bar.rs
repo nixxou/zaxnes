@@ -234,7 +234,7 @@ impl MenuItem {
 fn shortcut_text(command: Command) -> String {
     match command.shortcut() {
         Shortcut::None => String::new(),
-        Shortcut::Fixed(text) => text.to_owned(),
+        Shortcut::Fixed(text) => crate::ui::menu_shortcuts::platform_text(text),
         Shortcut::Key(key) => strings::get(key),
     }
 }

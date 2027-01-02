@@ -506,8 +506,7 @@ impl ImguiFrontend {
         if self.console_shown() && !self.device {
             let down = |key: Key| keyboard.is_down(key as i32);
             let pressed = self.ui.rising_keys(down);
-            let plain = !(down(Key::ControlLeft)
-                || down(Key::ControlRight)
+            let plain = !(crate::ui::menu_shortcuts::control_held(down)
                 || down(Key::ShiftLeft)
                 || down(Key::ShiftRight)
                 || down(Key::AltLeft)
@@ -526,7 +525,7 @@ impl ImguiFrontend {
             }
             // The desktop's shortcuts work over the console's screens too (one interface, owner
             // 2026-12-31): a key with Ctrl or Alt, and F2 to F12. Ctrl+F stays the list's filter.
-            let control = down(Key::ControlLeft) || down(Key::ControlRight);
+            let control = crate::ui::menu_shortcuts::control_held(down);
             let alt = down(Key::AltLeft) || down(Key::AltRight);
             let shift = down(Key::ShiftLeft) || down(Key::ShiftRight);
             let shortcuts: Vec<Key> = pressed
@@ -585,7 +584,7 @@ impl ImguiFrontend {
         let down = |key: Key| keyboard.is_down(key as i32);
         let pressed = self.ui.rising_keys(down);
         let modifiers = ShortcutModifiers {
-            control: down(Key::ControlLeft) || down(Key::ControlRight),
+            control: crate::ui::menu_shortcuts::control_held(down),
             shift: down(Key::ShiftLeft) || down(Key::ShiftRight),
             alt: down(Key::AltLeft) || down(Key::AltRight),
         };

@@ -252,6 +252,11 @@ impl HostWindow {
         if settings.graphics == WindowGraphics::Wgpu(crate::wgpu_display::GpuApi::Vulkan) {
             builder.vulkan();
         }
+        // macOS: wgpu draws through Metal, on the Metal layer SDL gives such a window.
+        #[cfg(all(feature = "wgpu", target_os = "macos"))]
+        if matches!(settings.graphics, WindowGraphics::Wgpu(_)) {
+            builder.metal_view();
+        }
         builder.resizable().position_centered();
         if settings.fullscreen {
             // SPEC-09 REQ-PERS-067: the persisted full-screen state is restored at launch, on

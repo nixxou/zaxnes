@@ -2839,6 +2839,7 @@ pub(super) const ENGLISH: &[(&str, &str)] = &[
     ("controls.pairing.system.title", "Wii Remotes: pairing"),
     ("controls.pairing.system.linux", "On Linux, pair the Wii Remote in the system's Bluetooth settings (press its SYNC button, or hold 1 and 2). Zaxnes then finds it by itself, as long as your user may open its hidraw device: see the udev rule in the documentation."),
     ("controls.pairing.system.none", "The Wii Remote is not handled on this system."),
+    ("controls.pairing.system.macos", "Not on macOS: the Wii Remote is read natively on Windows and Linux only. Use it through a program that turns it into a gamepad."),
     ("controls.pairing.title", "Wii Remotes: Windows' Bluetooth"),
     ("controls.pairing.intro", "Zaxnes pairs the Wii Remotes with Windows' Bluetooth itself: no need for Windows' settings. A remote paired with its SYNC button (under the battery cover) is kept: it comes back by itself at the press of any button."),
     ("controls.pairing.noradio", "Windows has no working Bluetooth adapter."),

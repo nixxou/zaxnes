@@ -2832,6 +2832,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("controls.pairing.system.title", "Wiimotes : appairage"),
     ("controls.pairing.system.linux", "Sous Linux, appaire la Wiimote dans les réglages Bluetooth du système (appuie sur son bouton SYNC, ou maintiens 1 et 2). Zaxnes la trouve ensuite tout seul, à condition que ton utilisateur ait le droit d'ouvrir son périphérique hidraw : voir la règle udev dans la documentation."),
     ("controls.pairing.system.none", "La Wiimote n'est pas gérée sur ce système."),
+    ("controls.pairing.system.macos", "Pas sur macOS : la Wiimote n'est lue directement que sous Windows et Linux. Passe par un programme qui en fait une manette."),
     ("controls.pairing.title", "Wiimotes : Bluetooth de Windows"),
     ("controls.pairing.intro", "Zaxnes appaire lui-même les Wiimotes avec le Bluetooth de Windows : pas besoin des paramètres de Windows. Une télécommande appairée avec son bouton SYNC (sous le cache des piles) est gardée : elle revient toute seule d'une pression sur un bouton."),
     ("controls.pairing.noradio", "Windows n'a pas d'adaptateur Bluetooth en état de marche."),

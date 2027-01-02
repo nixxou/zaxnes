@@ -645,14 +645,42 @@ pub fn chord_text((key, modifiers): Chord) -> String {
         text.push('+');
     }
     text.push_str(key.name());
-    text
+    platform_text(&text)
 }
 
 /// The shortcuts of the layout, before the player's.
 fn defaults() -> Vec<MenuShortcut> {
-    match layout() {
+    let mut list = match layout() {
         KeyLayout::Zaxnes => zaxnes(),
         KeyLayout::RetroArch => retroarch(),
+    };
+    for shortcut in &mut list {
+        shortcut.text = platform_text(&shortcut.text);
+    }
+    list
+}
+
+/// Whether the shortcuts' Control is held: either Ctrl key, and on macOS either Command key too
+/// (Cmd+O, Cmd+Q... as Mac programs have them; Ctrl keeps working there).
+#[must_use]
+pub fn control_held(down: impl Fn(Key) -> bool) -> bool {
+    let control = down(Key::ControlLeft) || down(Key::ControlRight);
+    #[cfg(target_os = "macos")]
+    let control = control || down(Key::SuperLeft) || down(Key::SuperRight);
+    control
+}
+
+/// A shortcut's text as the menu shows it on this system: on macOS `Ctrl+` reads `Cmd+`, the
+/// key the Mac's shortcuts use ([`control_held`]); elsewhere the text as it is.
+#[must_use]
+pub fn platform_text(text: &str) -> String {
+    #[cfg(target_os = "macos")]
+    {
+        text.replace("Ctrl+", "Cmd+")
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        text.to_owned()
     }
 }
 
