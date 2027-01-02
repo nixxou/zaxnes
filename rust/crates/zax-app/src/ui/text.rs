@@ -380,6 +380,22 @@ pub const fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// The commit the build was made from (8 hex digits), when the build knew it.
+#[must_use]
+pub const fn build_commit() -> Option<&'static str> {
+    option_env!("ZAXNES_BUILD_COMMIT")
+}
+
+/// The window's title: the name, the version and the build's commit ("Zaxnes 0.8.2 (build
+/// 4fbb6eaa)"; owner request 2027-01-02).
+#[must_use]
+pub fn window_title() -> String {
+    match build_commit() {
+        Some(commit) => format!("Zaxnes {} (build {commit})", version()),
+        None => format!("Zaxnes {}", version()),
+    }
+}
+
 /// The version line of the about block and of the welcome screen.
 #[must_use]
 pub fn version_line() -> String {

@@ -5,7 +5,7 @@ supported_extensions = "nes|unf|unif|fds|qd|studybox|ima|img|ddi|tape|zip|7z"
 corename = "Zaxnes"
 license = "GPLv3"
 permissions = ""
-display_version = "0.8.1"
+display_version = "0.8.2"
 categories = "Emulator"
 
 # Hardware Information
