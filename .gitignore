@@ -76,6 +76,11 @@ local.settings.json
 *.3dn
 # The 3D profiles made for Zaxnes itself are part of the sources.
 !rust/profiles/*.3dn
+# The files the application includes with include_bytes! (the owner's demo game, its 3D
+# profile, and AccuracyCoin, MIT): a clean checkout must build (macOS CI, owner 2027-01-02).
+!rust/crates/zax-app/demo/FlappyZaxNes.nes
+!rust/crates/zax-app/demo/flappyzaxnes.3dn
+!rust/crates/zax-app/demo/AccuracyCoin.nes
 
 # A pattern without a slash is matched against every path component, directories
 # included -- and case-insensitively on Windows. "*.nes" therefore also matches the
