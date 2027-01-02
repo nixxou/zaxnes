@@ -66,7 +66,9 @@ jobs:
           git rev-parse HEAD | tee "$RUNNER_TEMP/fceux-commit.txt"
           cmake -S zax -B build-macos -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
-          cmake --build build-macos -j "$(sysctl -n hw.ncpu)"
+          # The static library alone: the fork's link-check library asks GNU ld for --no-undefined,
+          # which Apple's ld does not know; the final link of zaxnes checks the symbols anyway.
+          cmake --build build-macos --target zaxfceux -j "$(sysctl -n hw.ncpu)"
           ls -l build-macos/*.a
           echo "ZAX_FCEUX_DIR=$RUNNER_TEMP/fceux-zax" >> "$GITHUB_ENV"
           echo "ZAX_FCEUX_LIB=$RUNNER_TEMP/fceux-zax/build-macos" >> "$GITHUB_ENV"
