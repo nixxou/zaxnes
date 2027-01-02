@@ -404,6 +404,25 @@ mod tests {
     }
 
     #[test]
+    fn every_image_of_zelda_ii_gets_its_built_in_profile_first() {
+        let images: Vec<u32> = roms_of_game("Zelda II - The Adventure of Link")
+            .map(|rom| rom.data_crc)
+            .collect();
+        assert!(images.contains(&0xBA32_2865), "USA");
+        assert!(images.contains(&0x47FD_88CF), "Europe");
+        for crc in images {
+            assert_eq!(
+                Some("Zelda II - The Adventure of Link (Zaxnes).3dn"),
+                profile_of(crc)
+            );
+            assert_eq!(
+                Some(&"Zelda II - The Adventure of Link (Zaxnes)"),
+                profile_names(crc).first()
+            );
+        }
+    }
+
+    #[test]
     fn a_3dsen_profile_goes_with_its_game_or_only_with_its_images() {
         assert_eq!(
             vec!["Blaster Master (U)"],
