@@ -359,6 +359,11 @@ The USA pack has the options of the other widescreen packs (bits of `$500A`, `$5
   fired right in the field, margin 112): it flies to screen x 358 and kills the Bot at 272 and
   the Bit at 320 (asleep or awake); with the option on, or without a margin, it is gone at 246
   and hits nothing. Link's sword itself never reaches past the screen (he is always on it).
+  `$CD` is set to `$80` before `wr_blade_box` is called, so that a blade more than 112 pixels
+  away is put 128 pixels from the box tested (owner movie 2027-01-02: set after, a far blade was
+  put 128 pixels from the enemy's own 8-bit x, on the `$80` box of an enemy straddling an edge,
+  which died at x -1 or 259-269 whatever the blade's place on the screen). The flying blade's
+  short range is the game's: it bursts about 64 pixels from Link, margin or not.
 * **Smooth scrolling** (`smooth_scroll`, component of its own, with or without the
   widescreen): the side view's frame ends with `JMP L99E6` at `$D545` (bank 7); that becomes
   `JMP wide_smooth`, which writes `$072A:$072C` (the scroll the next picture's split sets, from
