@@ -1,0 +1,159 @@
+# The macOS build of Zaxnes: the app and the libretro core for Apple Silicon and Intel, joined
+# into universal binaries, Zaxnes.app signed ad hoc (not notarised), uploaded as artifacts of
+# the run. Nothing is released from here: the owner makes the releases.
+#
+# Each architecture builds on a runner of its own (native compilers, no cross build of SDL2 or of
+# the FCEUX fork); the `package` job joins them with rust/build/package-macos.sh.
+name: macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/macos-ci]
+
+permissions:
+  contents: read
+
+env:
+  # Zaxnes.app's LSMinimumSystemVersion: every object file is built for it (rustc, cc, CMake).
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+  # The collection rust/crates/zax-app/shaders/pack-files.txt was generated from.
+  SLANG_SHADERS_COMMIT: 2345ee91602a7404d3a1a6a5df6108d7305fdad4
+  # The branch of the FCEUX fork the packages link (its commit is recorded in README.txt).
+  FCEUX_REF: zax
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain (rust/rust-toolchain.toml)
+        working-directory: rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add ${{ matrix.target }}
+          rustc -Vv
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: ${{ matrix.target }}
+
+      - name: slang-shaders (feature `shaders`)
+        run: |
+          git init -q "$RUNNER_TEMP/slang-shaders"
+          cd "$RUNNER_TEMP/slang-shaders"
+          git remote add origin https://github.com/libretro/slang-shaders
+          git fetch -q --depth 1 origin "$SLANG_SHADERS_COMMIT"
+          git checkout -q FETCH_HEAD
+          echo "ZAXNES_SLANG_SHADERS=$RUNNER_TEMP/slang-shaders" >> "$GITHUB_ENV"
+
+      - name: FCEUX fork (feature `fceux-core`)
+        run: |
+          git clone -q --depth 1 --branch "$FCEUX_REF" https://github.com/nixxou/fceux-zax "$RUNNER_TEMP/fceux-zax"
+          cd "$RUNNER_TEMP/fceux-zax"
+          git rev-parse HEAD | tee "$RUNNER_TEMP/fceux-commit.txt"
+          cmake -S zax -B build-macos -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
+          cmake --build build-macos -j "$(sysctl -n hw.ncpu)"
+          ls -l build-macos/*.a
+          echo "ZAX_FCEUX_DIR=$RUNNER_TEMP/fceux-zax" >> "$GITHUB_ENV"
+          echo "ZAX_FCEUX_LIB=$RUNNER_TEMP/fceux-zax/build-macos" >> "$GITHUB_ENV"
+
+      - name: zaxnes (bundled SDL2, shaders, FCEUX)
+        working-directory: rust
+        run: |
+          cargo build --locked --release -p zax-app --features bundled,shaders,fceux-core \
+              --target ${{ matrix.target }}
+
+      - name: libretro core
+        working-directory: rust
+        run: cargo build --locked --profile libretro -p zax-libretro --target ${{ matrix.target }}
+
+      - name: Check the binaries
+        working-directory: rust
+        run: |
+          bin=target/${{ matrix.target }}/release/zaxnes
+          core=target/${{ matrix.target }}/libretro/libzax_libretro.dylib
+          for file in "$bin" "$core"; do
+              lipo -info "$file"
+              otool -L "$file"
+              otool -l "$file" | grep -A4 LC_BUILD_VERSION | head -n 5
+          done
+          # The program starts, prints the built-in catalogue and exits (no window).
+          if out="$(perl -e 'alarm 60; exec @ARGV' "$bin" --list-profiles 2>&1)"; then
+              printf '%s\n' "$out" | head -n 20
+          else
+              printf '%s\n' "$out" | tail -n 20
+              echo "warning: --list-profiles failed"
+          fi
+
+      - name: Stage
+        run: |
+          mkdir -p stage
+          cp rust/target/${{ matrix.target }}/release/zaxnes stage/
+          cp rust/target/${{ matrix.target }}/libretro/libzax_libretro.dylib stage/
+          cp "$RUNNER_TEMP/fceux-commit.txt" stage/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.target }}
+          path: stage/
+          retention-days: 7
+
+  package:
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: builds
+
+      - name: Universal binaries, Zaxnes.app, zips
+        run: |
+          arm=builds/build-aarch64-apple-darwin
+          intel=builds/build-x86_64-apple-darwin
+          chmod +x "$arm/zaxnes" "$intel/zaxnes"
+          cmp "$arm/fceux-commit.txt" "$intel/fceux-commit.txt"
+          export FCEUX_COMMIT="$(cat "$arm/fceux-commit.txt")"
+          bash rust/build/package-macos.sh "$arm" "$intel" "$PWD/dist"
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -n 1)"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Check the app
+        run: |
+          cd "$RUNNER_TEMP"
+          ditto -x -k "$GITHUB_WORKSPACE/dist/Zaxnes-$VERSION-macos-universal.zip" app
+          find app -maxdepth 4 | sort
+          plutil -p "app/Zaxnes-$VERSION-macos-universal/Zaxnes.app/Contents/Info.plist"
+          lipo -info "app/Zaxnes-$VERSION-macos-universal/Zaxnes.app/Contents/MacOS/zaxnes"
+          codesign -dv --verbose=2 "app/Zaxnes-$VERSION-macos-universal/Zaxnes.app"
+          spctl -a -vv "app/Zaxnes-$VERSION-macos-universal/Zaxnes.app" || echo "(not notarised: expected)"
+          ditto -x -k "$GITHUB_WORKSPACE/dist/Zaxnes-$VERSION-libretro-macos.zip" core
+          lipo -info core/zaxnes_libretro.dylib
+          otool -D core/zaxnes_libretro.dylib
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zaxnes-${{ env.VERSION }}-macos-universal
+          path: dist/Zaxnes-${{ env.VERSION }}-macos-universal.zip
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zaxnes-${{ env.VERSION }}-libretro-macos
+          path: dist/Zaxnes-${{ env.VERSION }}-libretro-macos.zip
+          compression-level: 0
