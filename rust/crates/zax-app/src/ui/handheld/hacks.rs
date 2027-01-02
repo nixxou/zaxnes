@@ -908,18 +908,15 @@ mod tests {
 
     const MEGA_MAN_2: u32 = 0x0FCF_C04D;
 
-    /// Lot FD-SMOOTH: Former Dawn's hack of the host shows its option in the hacks, as an aid,
-    /// and no widescreen.
+    /// Former Dawn had a hack of the host for its smooth scrolling (lot FD-SMOOTH) until its
+    /// widescreen pack (2027-01): it is a patch of the catalogue now, capable of the widescreen,
+    /// and no hack of the host.
     #[test]
-    fn a_hack_of_the_host_shows_its_options_alone() {
-        let hacks = model(Some(0x6A92_7AE7), Vec::new()).with_view(HacksView::Aids);
-        assert!(hacks.is_host_hack());
-        assert!(!hacks.is_capable());
-        assert_eq!([HackRow::PatchOption(0)].as_slice(), hacks.rows().as_slice());
-        assert!(hacks.is_aid_option(0));
-        assert_eq!(hacks.patch().map(|patch| patch.name), Some("Former Dawn"));
-        let widescreen = model(Some(0x6A92_7AE7), Vec::new()).with_view(HacksView::Widescreen);
-        assert!(widescreen.rows().is_empty());
+    fn former_dawn_is_a_widescreen_pack_not_a_hack_of_the_host() {
+        let hacks = model(Some(0x6A92_7AE7), Vec::new()).with_view(HacksView::Widescreen);
+        assert!(!hacks.is_host_hack());
+        assert!(hacks.is_capable());
+        assert!(!hacks.rows().is_empty());
     }
 
     /// The settings these tests start from: the widescreen off for every game, so that a game's
