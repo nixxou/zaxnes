@@ -23,6 +23,7 @@ fn main() {
     if let Some(cpu) = cpu {
         println!("cargo:rustc-env=ZAXNES_TARGET_CPU={cpu}");
     }
+    build_commit();
     if let Err(error) = bundled_profiles() {
         println!("cargo::error=the bundled 3D profiles: {error}");
     }
@@ -30,6 +31,43 @@ fn main() {
         if let Err(error) = shader_pack() {
             println!("cargo::error=the slang shader pack: {error}");
         }
+    }
+}
+
+/// Records the commit the build is made from (`ZAXNES_BUILD_COMMIT`, 8 hex digits) for the window
+/// title (owner request 2027-01-02). `ZAXNES_BUILD_COMMIT` in the environment wins (a build from
+/// `git archive` has no repository); without either the title shows the version alone. Rebuilt
+/// when HEAD or the branch it points to moves.
+fn build_commit() {
+    println!("cargo:rerun-if-env-changed=ZAXNES_BUILD_COMMIT");
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .and_then(|output| String::from_utf8(output.stdout).ok())
+            .map(|text| text.trim().to_owned())
+            .filter(|text| !text.is_empty())
+    };
+    let commit = std::env::var("ZAXNES_BUILD_COMMIT")
+        .ok()
+        .filter(|text| !text.is_empty())
+        .or_else(|| {
+            for path in ["HEAD", "packed-refs"] {
+                if let Some(file) = git(&["rev-parse", "--git-path", path]) {
+                    println!("cargo:rerun-if-changed={file}");
+                }
+            }
+            if let Some(branch) = git(&["symbolic-ref", "-q", "HEAD"]) {
+                if let Some(file) = git(&["rev-parse", "--git-path", &branch]) {
+                    println!("cargo:rerun-if-changed={file}");
+                }
+            }
+            git(&["rev-parse", "--short=8", "HEAD"])
+        });
+    if let Some(commit) = commit {
+        println!("cargo:rustc-env=ZAXNES_BUILD_COMMIT={commit}");
     }
 }
 

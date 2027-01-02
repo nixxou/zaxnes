@@ -364,7 +364,7 @@ impl Running {
 
         let request = pacing_request(options, &model);
         let window_settings = HostWindowSettings {
-            title: "Zaxnes".to_owned(),
+            title: crate::ui::text::window_title(),
             width: options.width,
             height: options.height,
             vsync: request.vsync,
