@@ -135,7 +135,7 @@ Licence: GNU GPL v3 (LICENSE). The FCEUX engine is a fork of FCEUX under the GPL
 at the commit built, are at $fceux_source
 EOF
 
-shipped="$(cd "$dir" && find . -type f -not -path './Zaxnes.app/*' | sort | tr '\n' ' ')"
+shipped="$(cd "$dir" && find . -type f -not -path './Zaxnes.app/*' | LC_ALL=C sort | tr '\n' ' ')"
 expected="./ASSETS-LICENSES.md ./HOWTO-RUN.md ./LICENSE ./MACOS-TESTING.md ./README.txt ./THIRD-PARTY-NOTICES.md ./profiles/README.txt "
 if [[ "$shipped" != "$expected" ]]; then
     echo "error: unexpected package contents: $shipped" >&2
