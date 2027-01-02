@@ -355,6 +355,13 @@ impl Ppu2C02 {
         } else {
             0
         };
+        // Lot WAG-FORMERDAWN: asked once per row, so that the boards that substitute without
+        // giving rows (the MMC5, 284, 682) pay nothing more per tile.
+        #[cfg(feature = "board-mmc5-exattr-split")]
+        let board_rows = SUBSTITUTED
+            && cart
+                .as_deref()
+                .is_some_and(Cartridge::gives_background_rows);
 
         for k in -extra..=(32 + extra) {
             let x = (8 * k) - fine_x_scroll;
@@ -387,6 +394,37 @@ impl Ppu2C02 {
             // the MMC2/MMC4 latch is (REQ-CORE-033). No other board has anything to position.
             #[cfg(feature = "board-mmc5-exattr-split")]
             if SUBSTITUTED {
+                // Lot WAG-FORMERDAWN: a board whose substitution changes per pixel row (the
+                // MXM-1) gives the tile's eight rows itself, a record per palette they use.
+                let rows = if board_rows {
+                    let tile = self.read_nametable_inner::<K>(nametable_address, cart.as_deref());
+                    cart.as_deref().and_then(|cartridge| {
+                        cartridge.captured_background_rows(
+                            nametable_address,
+                            tile,
+                            (i32::from(coarse_x) + k).div_euclid(64),
+                            pattern_table,
+                        )
+                    })
+                } else {
+                    None
+                };
+                if let Some(rows) = rows {
+                    let attribute_address =
+                        0x23C0 | (table << 10) | ((coarse_y & 0x1C) << 1) | (column >> 2);
+                    let attribute =
+                        self.read_nametable_inner::<K>(attribute_address, cart.as_deref());
+                    let shift = ((coarse_y & 0x02) << 1) | (column & 0x02);
+                    #[allow(clippy::cast_possible_truncation)] // x is -519..768.
+                    self.add_row_records(
+                        &rows,
+                        (attribute >> shift) & 0x03,
+                        x as i16,
+                        y,
+                        (row_index * row_width) + k + extra,
+                    );
+                    continue;
+                }
                 if let Some(cartridge) = cart.as_deref_mut() {
                     cartridge.position_captured_background_tile(nametable_address, k, i32::from(y));
                 }
@@ -430,6 +468,41 @@ impl Ppu2C02 {
                 cartridge.set_background_capture_state_as::<K>(saved_capture);
             }
         }
+    }
+
+    /// The records of a background tile given row by row ([`Cartridge::captured_background_rows`],
+    /// lot WAG-FORMERDAWN): one per palette its rows use (a row's `$FF` palette is the tile's
+    /// attribute `attribute`), each holding only its own rows; a tile of one palette is one
+    /// record, as any board's.
+    #[cfg(feature = "board-mmc5-exattr-split")]
+    #[inline(never)]
+    fn add_row_records(&mut self, rows: &[[u8; 3]; 8], attribute: u8, x: i16, y: i16, index: i32) {
+        let palette_of = |row: &[u8; 3]| if row[2] == 0xFF { attribute } else { row[2] & 0x03 };
+        let mut done = 0u8;
+        let mut parts = [TileRecord::default(); 8];
+        let mut count = 0;
+        for first in 0..8 {
+            if done & (1 << first) != 0 {
+                continue;
+            }
+            let palette = palette_of(&rows[first]);
+            let (mut plane0, mut plane1) = (0u64, 0u64);
+            for (r, row) in rows.iter().enumerate().skip(first) {
+                if palette_of(row) == palette {
+                    done |= 1 << r;
+                    plane0 |= u64::from(row[0]) << (8 * r);
+                    plane1 |= u64::from(row[1]) << (8 * r);
+                }
+            }
+            // A part with no pixel adds nothing to the picture (its tile keeps its first).
+            if count > 0 && plane0 | plane1 == 0 {
+                continue;
+            }
+            parts[count] =
+                TileRecord::new(plane0, plane1, x, y, index, false, false, false, palette, true);
+            count += 1;
+        }
+        self.tiles.add_tile_parts(&parts[..count]);
     }
 
     /// Replaces the margins of the frame just captured with the tiles `decoder` reads from the

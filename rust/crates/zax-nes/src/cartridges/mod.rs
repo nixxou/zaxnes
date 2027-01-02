@@ -2616,6 +2616,29 @@ impl Cartridge {
             .position_captured_background_tile(address, column, line);
     }
 
+    /// Whether the board gives this row's background rows (see
+    /// [`Mapper::gives_background_rows`]): `false` on every board but the MXM-1.
+    #[cfg(feature = "board-mmc5-exattr-split")]
+    #[must_use]
+    pub fn gives_background_rows(&self) -> bool {
+        self.board.gives_background_rows()
+    }
+
+    /// The background tile's rows as the board's substitution draws them (see
+    /// [`Mapper::captured_background_rows`]); `None` on every board but the MXM-1.
+    #[cfg(feature = "board-mmc5-exattr-split")]
+    #[must_use]
+    pub fn captured_background_rows(
+        &self,
+        address: u16,
+        tile: u8,
+        lap: i32,
+        pattern_table: u16,
+    ) -> Option<[[u8; 3]; 8]> {
+        self.board
+            .captured_background_rows(&self.memory, address, tile, lap, pattern_table)
+    }
+
     /// Writes a nametable byte the cartridge serves itself.
     pub fn write_nametable(&mut self, address: u16, value: u8) {
         self.write_nametable_as::<AnyBoard>(address, value);

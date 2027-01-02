@@ -934,6 +934,32 @@ pub trait Mapper {
     #[cfg(feature = "board-mmc5-exattr-split")]
     fn position_captured_background_tile(&mut self, _address: u16, _column: i32, _line: i32) {}
 
+    /// Whether [`Mapper::captured_background_rows`] answers for this frame's rows: asked once
+    /// per row before the column loop, so that the boards that do not give rows (the MMC5, 284,
+    /// 682) pay nothing per tile.
+    #[cfg(feature = "board-mmc5-exattr-split")]
+    fn gives_background_rows(&self) -> bool {
+        false
+    }
+
+    /// The eight pixel rows of the background tile whose nametable byte is at `address` (its
+    /// byte `tile`, the background's pattern table `pattern_table`), as the board's own
+    /// substitution draws them, for a board whose fetches change per pixel row (the MXM-1's
+    /// metatiles and descriptors): each row's low plane, high plane and palette (`$FF`: the
+    /// tile's attribute). `None`: the capture reads the tile the usual way. Lot WAG-FORMERDAWN:
+    /// the widescreen margins of Former Dawn.
+    #[cfg(feature = "board-mmc5-exattr-split")]
+    fn captured_background_rows(
+        &self,
+        _memory: &CartridgeMemory,
+        _address: u16,
+        _tile: u8,
+        _lap: i32,
+        _pattern_table: u16,
+    ) -> Option<[[u8; 3]; 8]> {
+        None
+    }
+
     /// Writes a nametable byte the board serves itself.
     fn write_nametable(&mut self, _memory: &mut CartridgeMemory, _address: u16, _value: u8) {}
 
