@@ -309,11 +309,17 @@ enemies as they are. The pack adds (all of it only with a margin):
 The collision rule stays the game's: an enemy in the margins touches nothing until it is on the
 original screen (Link's blade and flame excepted, with `link_attacks_4_3` off: 5.6).
 
-### 5.6 The pack's options (USA, lot WIDE-PARITY)
+### 5.6 The packs' options (lot WIDE-PARITY; every build since 2027-01-02)
 
-The USA pack has the options of the other widescreen packs (bits of `$500A`, `$501D` for bits
-8-15; the European and MMC5 packs keep their two aids and their old behaviour, built with
-`-D LEGACY_OPTIONS`). `wide_frame` copies them each frame to `WV_OPTS`/`WV_OPTS_HI`, and sets
+Every Zelda II pack (USA, Europe and its Rev 1, Europe Rev 2, the USA MMC5 hack) has the options
+of the other widescreen packs (bits of `$500A`, `$501D` for bits 8-15). The European and MMC5
+packs had only the two aids until the owner asked for the fixes on every build (2027-01-02):
+`-D LEGACY_OPTIONS` is no longer built, and `tools/build.py` gives the European builds the moved
+places of the options' hooks (`$98B5`, `$9215`, `$91CE` in bank 0, `$D545`, `$DC45`-`$DC80`,
+`$DE40`, `$DE54` in bank 7: one byte later in Europe, 31 earlier in bank 7 of the Rev 2, 13
+later in bank 0 of both, 15 for `$98B5` in the Rev 2); the MMC5 hack has the USA's. Checked on each build from power-on (the
+owner's USA save, a field encounter after North Palace): Thunder, Spell and Fire on an enemy
+of the right margin with the option off and on, and the smooth scrolling's camera report. `wide_frame` copies them each frame to `WV_OPTS`/`WV_OPTS_HI`, and sets
 `WV_EM`, the margin the enemies' code uses (`WV_M`, or 0 with `margin_enemies` off); every hook of
 5.2-5.5 tests `WV_EM` where it tested `WV_M`.
 
@@ -364,6 +370,15 @@ The USA pack has the options of the other widescreen packs (bits of `$500A`, `$5
   put 128 pixels from the enemy's own 8-bit x, on the `$80` box of an enemy straddling an edge,
   which died at x -1 or 259-269 whatever the blade's place on the screen). The flying blade's
   short range is the game's: it bursts about 64 pixels from Link, margin or not.
+* **Thunder and Spell in the margins** (`link_attacks_4_3` off; group "attacks"; owner request
+  2027-01-02). The game strikes (Thunder, bank 0 `$9215`) or turns into a Bot (Spell, `$91CE`)
+  only the enemies its column test (`$C9`) finds on the 4:3 screen: `LDA $C9 / AND #$88` becomes
+  `JSR wr_thunder_cols`, `LDX $10 / LDA $C9` becomes `JSR wr_spell_cols`, which also take an
+  enemy lying wholly within the wide view (`wr_in_wide`: screen x from -M to 256 + M - 16) and
+  wake it. Checked (a field encounter, MP given and the spell cast with Select): Thunder hits
+  all four enemies, the two of the right margin (x 265, 312) included; Spell turns those it may
+  into Bots (the one at 249 is immune, as in the game); with the option on, only those of the
+  4:3 screen, as in the game.
 * **Smooth scrolling** (`smooth_scroll`, component of its own, with or without the
   widescreen): the side view's frame ends with `JMP L99E6` at `$D545` (bank 7); that becomes
   `JMP wide_smooth`, which writes `$072A:$072C` (the scroll the next picture's split sets, from
