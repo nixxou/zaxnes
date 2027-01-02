@@ -39,7 +39,10 @@ for binary in "$work/zaxnes" "$work/zaxnes_libretro.dylib"; do
 done
 # Only the system's libraries: nothing from Homebrew or the build tree.
 for binary in "$arm/zaxnes" "$intel/zaxnes" "$arm/libzax_libretro.dylib" "$intel/libzax_libretro.dylib"; do
-    foreign="$(otool -L "$binary" | tail -n +2 | awk '{print $1}' \
+    # A dylib's first entry is its own install name (set below), not a dependency.
+    skip=2
+    [[ "$binary" == *.dylib ]] && skip=3
+    foreign="$(otool -L "$binary" | tail -n +"$skip" | awk '{print $1}' \
         | grep -v -E '^(/usr/lib/|/System/Library/|@rpath/libzax_libretro)' || true)"
     if [[ -n "$foreign" ]]; then
         echo "error: $binary links outside the system: $foreign" >&2
